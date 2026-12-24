@@ -56,6 +56,7 @@ test('where "no" is advised, "no" alone looks advised, not the button that merge
 for (const grows of ['the question', 'what follows the merge'])
   test(`a tap on "no" sends nothing when ${grows} grows and the merge moves under it`, async ({ company, page }) => {
     merge(company)
+    await page.clock.install({ time: '2026-05-04T08:15:00Z' })
     await page.setViewportSize({ width: 390, height: 844 })
     await company.open('/#task/T-0001')
     const buttons = page.locator(tile).locator('.acts .button')
@@ -66,16 +67,21 @@ for (const grows of ['the question', 'what follows the merge'])
     const more = ' It has the days without delivery, and the towns that have a driver.'.repeat(2)
     if (grows === 'the question') item!.what += more
     else item!.details!.choices[0]!.then += more
+    // The page's clock stands from here on, so a slow machine taps as soon as a fast one.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
     const point = { x: no.x + 40, y: no.y + no.height / 2 }
     company.move('waits')
-    await expect(page.locator(tile)).toContainText('the towns that have a driver')
+    await expect.poll(async () => {
+      await page.clock.runFor(20)
+      return page.locator(tile).textContent()
+    }, { intervals: [20] }).toContain('the towns that have a driver')
     expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.textContent, point)).toContain('Merge')
     await page.mouse.click(point.x, point.y)
     await page.mouse.click(point.x, point.y)
     await expect(buttons).toHaveCount(3)
     expect(company.sent.filter(({ send }) => send === 'press' || send === 'ask')).toEqual([])
     // Once it has stood there for a moment it takes the press.
-    await page.waitForTimeout(600)
+    await page.clock.runFor(600)
     await buttons.first().click()
     await expect.poll(() => company.sent.some(({ send }) => send === 'press')).toBe(true)
   })

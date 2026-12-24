@@ -14,7 +14,7 @@ import { over } from '../waiting.js'
  */
 export const row = (say, then, advised) => [el('b', '', say), ...(advised ? [' ', el('small', '', 'advised')] : []), ...(then ? [' ', el('span', '', then)] : [])]
 
-/** The answer that a button of its own gives: a plain "yes". One that says more is given in words. @param {Pick<Wait, 'details'>} wait */
+/** The answer that a button of its own gives: a plain "yes". One that says more is given in words. @param {Wait} wait */
 export const yes = ({ details }) => details?.choices.find(({ say }) => say.toLowerCase() === 'yes')
 
 /** @type {[Orbit, string][]} */

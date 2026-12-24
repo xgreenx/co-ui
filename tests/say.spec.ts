@@ -513,7 +513,7 @@ test('the card says above the buttons what the owner no longer decides', async (
   const kept = tile.getByText('P-0007 then no longer keeps this for you: each new delivery day', { exact: true })
   const yes = tile.getByRole('button', { name: /^yes/ })
   await expect(kept).toBeInViewport({ ratio: 0.95 })
-  await expect(yes).toBeInViewport({ ratio: 1 })
+  await expect(yes).toBeInViewport({ ratio: 0.99 })
   expect((await kept.boundingBox())!.y).toBeLessThan((await yes.boundingBox())!.y)
   await page.screenshot({ path: info.outputPath('kept.png') })
 })

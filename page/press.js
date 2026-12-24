@@ -1,7 +1,6 @@
 // The buttons of what waits on the owner: all that one does, and what became of a press.
 
 import { el, onGitHub, once, short, stands, takes } from './dom.js'
-import { yes } from './say/ways.js'
 import { facts, next, notes, parts, refusal, said, same } from './stands.js'
 
 /** @import { Item, Press, Ready, Refused, Shown, Stand } from './answers.js' */
@@ -69,7 +68,7 @@ export function buttons(sends, look, draw, sending) {
     stands(marks, n, mark)
     const button = el('button', 'button press', ...label(shown.words))
     // Beside another answer that we advise, it doesn't look advised.
-    button.classList.toggle('advise', !recommend || recommend === yes(item)?.say)
+    button.classList.toggle('advise', !recommend || recommend.toLowerCase() === 'yes')
     button.type = 'button'
     button.dataset.item = `${n}`
     button.dataset.mark = mark
