@@ -1,6 +1,7 @@
 // The buttons of what waits on the owner: all that one does, and what became of a press.
 
 import { el, onGitHub, once, short, stands, takes } from './dom.js'
+import { yes } from './say/ways.js'
 import { facts, next, notes, parts, refusal, said, same } from './stands.js'
 
 /** @import { Item, Press, Ready, Refused, Shown, Stand } from './answers.js' */
@@ -59,13 +60,16 @@ export function buttons(sends, look, draw, sending) {
   }
 
   /** @param {Item} item @param {Ready} ready @param {'list' | 'card'} where @param {HTMLElement[]} beside what stands beside the button @param {Label} label */
-  function ready({ n, stand, unread }, { shown, mark }, where, beside, label) {
+  function ready(item, { shown, mark }, where, beside, label) {
+    const { n, stand, unread, recommend } = item
     const last = pressed.get(n)
     const unanswered = last?.answer === null && same(stand, last.at)
     const before = read.get(`${where} ${n}`)
     const changed = before && changes(before, { shown, mark, unread })
     stands(marks, n, mark)
-    const button = el('button', 'button advise press', ...label(shown.words))
+    const button = el('button', 'button press', ...label(shown.words))
+    // Beside another answer that we advise, it doesn't look advised.
+    button.classList.toggle('advise', !recommend || recommend === yes(item)?.say)
     button.type = 'button'
     button.dataset.item = `${n}`
     button.dataset.mark = mark

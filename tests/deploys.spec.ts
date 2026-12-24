@@ -71,14 +71,16 @@ test('a step that ended says how, and keeps the row whole', async ({ company, pa
 })
 
 // Breaks: give the rail's tile the height of one without steps; or keep the steps where the answers have no room.
-for (const [width, height, steps] of [[390, 844, true], [390, 664, false]] as const) {
-  test(`beside a question a phone of ${width} by ${height} shows ${steps ? 'the steps' : 'the step that goes on'} whole`, async ({ company, page }) => {
+for (const [width, height, line] of [[390, 844, '.road small'], [390, 664, '.aim'], [360, 560, '.now']] as const) {
+  test(`beside a question a phone of ${width} by ${height} shows ${{ '.road small': 'the steps', '.aim': 'the step that goes on', '.now': 'what is deployed' }[line]} whole`, async ({ company, page }) => {
     await page.setViewportSize({ width, height })
     await company.open('/#task/T-0001')
     const card = page.locator('#card')
-    await expect(card.locator('.status').locator(steps ? '.road small' : '.aim').first()).toBeInViewport({ ratio: WHOLE })
-    await expect(card.locator('.needs').getByRole('button', { name: 'Another answer' })).toBeInViewport({ ratio: WHOLE })
-    await expect(card.locator('.needs').getByRole('button', { name: 'Later' })).toBeInViewport({ ratio: WHOLE })
+    await expect(card.locator('.status').locator(line).first()).toBeInViewport({ ratio: WHOLE })
+    const answers = card.locator('.needs')
+    await expect(answers.getByRole('button', { name: 'Later' })).toBeInViewport({ ratio: WHOLE })
+    if (height < 600) await answers.getByRole('button', { name: 'Another answer' }).scrollIntoViewIfNeeded()
+    await expect(answers.getByRole('button', { name: 'Another answer' })).toBeInViewport({ ratio: WHOLE })
   })
 }
 
