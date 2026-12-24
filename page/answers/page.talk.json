@@ -1,8 +1,4 @@
-// `cargo run -p co-web --example samples` writes this file.
-
-import type { Talk } from '../../page/answers.js'
-
-export const talk: Talk = {
+{
   "entries": [
     {
       "place": "2026-05-04T09:20:00/W-0003",

@@ -7,8 +7,9 @@ A page for the browser of a company's owner: the open tasks, who is on them, who
 - **`page/`** is what a browser loads. It runs these files as they stand, with no build step.
   - **`page.json`** says what `/` shows to the owner, what every other browser gets, and which files load without a sign-in.
   - **`answers.d.ts`** holds the types of what `co` answers.
+  - **`answers/`** holds the answers of a made-up company, as `co` writes them at the commit that `package.json` names under `co`. No browser gets them.
 - **`tests/`** opens the page in Chromium, WebKit and a phone's size, with no server.
-  - **`answers/`** holds the answers of a made-up company, from the commit of `co` that `package.json` names under `co`.
+  - **`samples.ts`** holds the same answers, where the types check them.
 - **`three/`** packs the parts of three.js that the page uses into `page/three/three.js`.
 
 ## Work on it
@@ -24,7 +25,7 @@ npm test
 
 `npm run check` checks the types, and that the page opens with fewer than 150,000 bytes.
 
-**For a newer `co`:** write its commit into `package.json`, then copy its samples with `npm run samples -- <clone of co>`.
+**For a newer `co`:** write its commit into `package.json`, then take over its samples with `npm run samples -- <clone of co>`.
 
 ## Licence
 

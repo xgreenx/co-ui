@@ -1,8 +1,4 @@
-// `cargo run -p co-web --example samples` writes this file.
-
-import type { Decisions } from '../../page/answers.js'
-
-export const decisions: Decisions = {
+{
   "decisions": [
     {
       "id": "P-0002",

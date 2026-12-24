@@ -1,8 +1,4 @@
-// `cargo run -p co-web --example samples` writes this file.
-
-import type { Day } from '../../page/answers.js'
-
-export const day: Day = {
+{
   "events": [
     {
       "at": "2026-05-04T07:00:00+00:00",

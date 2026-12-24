@@ -1,8 +1,4 @@
-// `cargo run -p co-web --example samples` writes this file.
-
-import type { Past } from '../../page/answers.js'
-
-export const past: Past = {
+{
   "entries": [
     {
       "place": "2026-05-04T07:40:00/https://github.com/acme/site/pull/12",
