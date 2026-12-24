@@ -50,8 +50,10 @@ jobs:
           echo "$projects"
           [ "$projects" = "android laptop safari" ]
 
+  # They take longer than all the rest, so they run on main and in a run started by hand.
   browsers:
     name: ${{ matrix.name }}
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     strategy:
@@ -105,7 +107,9 @@ jobs:
       - name: Every job passed
         env:
           CHECK: ${{ needs.check.result }}
+          # A pull request skips them.
           BROWSERS: ${{ needs.browsers.result }}
+          WANTED: ${{ github.event_name == 'pull_request' && 'skipped' || 'success' }}
         run: |
           echo "Check: $CHECK, browsers: $BROWSERS"
-          [ "$CHECK" = success ] && [ "$BROWSERS" = success ]
+          [ "$CHECK" = success ] && [ "$BROWSERS" = "$WANTED" ]
