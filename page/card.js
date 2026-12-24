@@ -298,9 +298,9 @@ function urgent(one, home, acts, says) {
     fit()
   }
 
-  /** What stands beside the question gives way to its answers, step by step, until they have room. */
+  /** Until the question and its answers have room, the steps give way, then the decisions, and last its own words. */
   const fit = () => {
-    for (const tight of ['', 'some', 'most']) {
+    for (const tight of ['', 'steps', 'decisions', 'words']) {
       home.dataset.tight = tight
       if (one.body.scrollHeight - one.body.clientHeight < 2) return
     }

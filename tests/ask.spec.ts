@@ -50,6 +50,28 @@ test('a merge on hold says who holds it, and takes no "yes"', async ({ company, 
   await expect(page.locator(tile).locator('.acts .button')).toHaveText(['On hold', 'no dev-1 changes what you name.', 'Another answer'])
 })
 
+// Breaks: shorten the question while the steps or the decisions still stand there; or cut a line of theirs in half.
+for (const [width, height, cut] of [[390, 844, false], [390, 664, true], [1280, 800, false]] as const)
+  test(`a long question at ${width} by ${height} comes before the steps and the decisions, and a tap opens it whole`, async ({ company, page, isMobile }, info) => {
+    test.skip(isMobile && width > 1000, 'no phone is as wide')
+    await page.setViewportSize({ width, height })
+    const [item] = company.answers['page.waits']!.items
+    item!.what = 'Say yes or no to a second shop window, for tools, on the web page only. Prices stay the same; it tries our order form before the spring sale, in each town that has a driver.'
+    item!.details!.why = 'The window shows the tools beside the seeds. Its orders go to the same driver as before. None is sold before you have seen the page yourself.'
+    item!.details!.choices[0]!.then = 'The window opens on Monday, in every town that has a driver, and the seeds stay where they are until the sale is over.'
+    await company.open('/#task/T-0001')
+    const card = page.locator('#card')
+    await expect(card.locator('.needs').getByRole('button', { name: 'Another answer' })).toBeInViewport({ ratio: 0.99 })
+    await page.screenshot({ path: info.outputPath('long.png') })
+    const hidden = (one: string) => card.locator(one).evaluate((element) => element.scrollHeight - element.clientHeight)
+    expect((await hidden('.needs .say')) > 1).toBe(cut)
+    if (cut) for (const one of ['.status .steps', '.decisions > .body']) await expect(card.locator(one)).toBeHidden()
+    for (const one of ['.status > .body', '.decisions > .body']) if (await card.locator(one).isVisible()) expect(await hidden(one), one).toBeLessThanOrEqual(1)
+    await card.locator('.needs .say').click({ force: true })
+    await expect(card.locator('.ask .what').first()).toHaveText(item!.what)
+    await expect(card.locator('.ask .what').first()).toBeInViewport({ ratio: 1 })
+  })
+
 // Break: draw an empty line where nothing says what follows.
 test('an answer whose sentence is missing stands with its words alone', async ({ company, page }) => {
   company.answers['page.waits']!.items[0]!.details!.choices[1]!.then = ''

@@ -105,8 +105,8 @@
 :is(.needs, .page .ask) .changed { color: #fff; font-weight: 700; }
 /* Every way to answer stays in reach, however little room there is. */
 .needs > .body { overflow-y: auto; scrollbar-width: none; }
-.needs .say { display: -webkit-box; overflow: hidden; font-size: 1.125rem; font-weight: 650; line-height: 1.2; letter-spacing: -0.01em; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-.why { display: -webkit-box; overflow: hidden; margin-top: 0.3rem; color: #ffffffd0; font-size: 0.9375rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.needs .say { display: -webkit-box; overflow: hidden; font-size: 1.125rem; font-weight: 650; line-height: 1.2; letter-spacing: -0.01em; -webkit-box-orient: vertical; }
+.why { display: -webkit-box; overflow: hidden; margin-top: 0.3rem; color: #ffffffd0; font-size: 0.9375rem; -webkit-box-orient: vertical; }
 .why:empty { display: none; }
 /* The words open the page of the tile; what can be pressed lies over that. */
 .tile :is(.button, a) { position: relative; z-index: 1; }
@@ -269,11 +269,11 @@
   .home.calm { grid-template-rows: minmax(3.25rem, auto) minmax(0, 1.5fr) minmax(0, 1.4fr) 4.1rem; }
   .parts .quiet { display: none; }
   .tile { padding: 0.5rem 0.75rem 0.55rem; }
-  .aim, .why { display: none; }
+  .aim { display: none; }
   .top h2 { font-size: 1.05rem; }
   .now { font-size: 1.35rem; }
   .some li > span { -webkit-line-clamp: 1; }
-  .say { font-size: 1.0625rem; -webkit-line-clamp: 2; }
+  .needs .say { font-size: 1.0625rem; }
 }
 /* Many kinds stand smaller, more than five in two rows. */
 @container deck (max-width: 35rem) {
@@ -292,7 +292,7 @@
 /* Half a laptop's screen */
 @container deck (min-width: 35rem) {
   /* Each row is as high as what it holds; the rest goes to the decisions. */
-  .home { grid-template: "top top" 3.25rem "status needs" minmax(0, max-content) "decisions decisions" minmax(5.5rem, 1fr) "parts team" minmax(5.6rem, max-content) / minmax(0, 1fr) minmax(0, 1.35fr); }
+  .home { grid-template: "top top" 3.25rem "status needs" minmax(0, max-content) "decisions decisions" minmax(var(--decided, 5.5rem), 1fr) "parts team" minmax(5.6rem, max-content) / minmax(0, 1fr) minmax(0, 1.35fr); }
   .home.calm { grid-template: "top top" 3.25rem "status status" minmax(0, max-content) "decisions decisions" minmax(5.5rem, 1fr) "parts team" minmax(5.6rem, max-content) / minmax(0, 1fr) minmax(0, 1.35fr); }
   .tile { padding: 1rem 1.1rem; }
   .now { font-size: 2rem; }
@@ -301,19 +301,24 @@
   .home .road:not(.many) li { grid-template-columns: 1.5rem minmax(0, 1fr) auto; justify-items: start; align-items: center; gap: 0.7rem; font-size: 1rem; text-align: left; }
   .home .road:not(.many) li::before { display: none; }
   .home .road:not(.many) small { font-size: 0.875rem; }
-  .needs .say { flex: none; -webkit-line-clamp: 5; }
-  .why { font-size: 1rem; -webkit-line-clamp: 3; }
+  .why { font-size: 1rem; }
   .deck .aim { -webkit-line-clamp: 2; }
   .acts { padding-top: 0.6rem; }
   .page .inside > * { width: min(100%, 40rem); margin-inline: auto; }
 }
-/* The other tiles make room for the answers. */
-.home:not([data-tight='']) { --status: 5.4rem; }
-.home:not([data-tight='']) .steps { display: none; }
-.home:not([data-tight='']) .status .aim { display: -webkit-box; }
-.home[data-tight='most'] { --decided: 2.4rem; --status: 4.3rem; }
-.home[data-tight='most'] :is(.why, .status .aim, .decisions .body) { display: none; }
-.home[data-tight='most'] .now { font-size: 1.25rem; }
+/* What gives way to a question and its answers, one after the other: a line that has no room is left out whole. */
+@container deck (max-width: 35rem) {
+  .home:not([data-tight='']) { --status: 5.4rem; }
+  .home:not([data-tight='']) .steps { display: none; }
+  .home:not([data-tight='']) .status .aim { display: -webkit-box; }
+  .home:is([data-tight='decisions'], [data-tight='words']) { --status: 4.5rem; }
+  .home:is([data-tight='decisions'], [data-tight='words']) .status .body > :not(.now) { display: none; }
+  .home:is([data-tight='decisions'], [data-tight='words']) .now { overflow: hidden; font-size: 1.25rem; text-overflow: ellipsis; white-space: nowrap; }
+}
+.home:is([data-tight='decisions'], [data-tight='words']) { --decided: 2.75rem; }
+.home:is([data-tight='decisions'], [data-tight='words']) .decisions .body { display: none; }
+.home[data-tight='words'] .say { -webkit-line-clamp: 3; }
+.home[data-tight='words'] .why { display: none; }
 @media (prefers-reduced-motion: reduce) { .deck .runs { display: none; } .road .goes i::after { animation: none; } }
 
 /* The card beside the space: a pane of its own, under the head and over the picture */
