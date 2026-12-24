@@ -4,8 +4,8 @@ import { el } from './dom.js'
 
 /** Its name alone, without what stands behind it. @param {HTMLElement} tab */
 const wordsOf = (tab) => tab.querySelector('span')?.firstChild?.textContent ?? ''
-/** Its icon and its words. @param {HTMLElement} tab */
-const faceOf = (tab) => [...tab.querySelectorAll('svg, span')].map((one) => one.cloneNode(true))
+/** Its icon and its name. @param {HTMLElement} tab */
+const faceOf = (tab) => [...[...tab.querySelectorAll('svg')].map((one) => one.cloneNode(true)), el('span', '', wordsOf(tab))]
 
 /** @typedef {{ name: string, tab: HTMLElement }} Entry a view, and its link in the menu */
 

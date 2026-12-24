@@ -125,6 +125,7 @@ async function switchSelf(to) {
 /** Deletes from the disk. A look that began before the press doesn't know of it. @param {string[]} marks */
 async function free(marks) {
   if (asked?.part === 'disk') asked.stop.abort()
+  looking?.abort()
   try {
     const answer = await (await sends()).freeDisk(marks)
     if ('freeing' in answer && parts.disk) parts = { ...parts, disk: { ...parts.disk, ...answer } }
@@ -903,6 +904,9 @@ async function sure(came) {
   if (!(await came)) throw new Error('no answer')
 }
 
+/** The last look at the disk for its icon. @type {AbortController | undefined} */
+let looking
+
 /** @param {AbortSignal} signal */
 async function live(signal) {
   /** The reads of this time in view, each by itself: none waits for another. @type {Map<string, ReturnType<typeof reading>>} */
@@ -930,7 +934,11 @@ async function live(signal) {
     marks = settled
   })
   // No mark tells of the room left on the disk.
-  const room = () => void take('disk', 'disk.look', signal).catch(() => {})
+  const room = () => {
+    looking?.abort()
+    looking = new AbortController()
+    void take('disk', 'disk.look', AbortSignal.any([looking.signal, signal])).catch(() => {})
+  }
   const minutely = setInterval(room, 60_000)
   signal.addEventListener('abort', () => clearInterval(minutely))
   room()
@@ -957,6 +965,7 @@ async function live(signal) {
         day = undefined
         play()
         draw()
+        room()
       }
       const has = marks
       const stirs = (/** @type {typeof PARTS[number]} */ [, , on]) => on.some((/** @type {keyof Marks} */ mark) => has?.[mark] !== next[mark])
