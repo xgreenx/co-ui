@@ -125,6 +125,11 @@ export class Company {
     })
     if (this.inside) await this.page.addInitScript((pass) => localStorage.setItem('press', pass), this.pass)
     await this.page.goto(`http://page.test${path}`)
+    // An open item moves its buttons while the page still loads.
+    if (/#waits\/\d/.test(path) && this.answers['page.waits']?.items.length) {
+      await this.page.locator('#waits .button').first().waitFor({ timeout: 3_000 }).catch(() => {})
+      await rest(this.page)
+    }
   }
 
   /** Moves marks as a write in the company does. */

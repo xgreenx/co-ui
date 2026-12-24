@@ -271,6 +271,7 @@ test('each stand says itself, and a failed one can be pressed again', async ({ c
   stand(company, { is: 'failed', at: AT, why: 'The branch moved.', link: RUN, next: again })
   await expect(button(page)).toHaveText('Merge')
   company.press = () => pressed
+  await rest(page)
   await button(page).click()
   await expect(open(page)).toContainText('It runs.')
 })
