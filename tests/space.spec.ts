@@ -219,6 +219,23 @@ test('after a pause the wheel goes on to the same planet', async ({ company, pag
   await expect(seen(page, 'T-0003')).toBeVisible()
 })
 
+// Break: leave the listener for `toggle` out of space.js: with still planets the words stay away.
+test('the words that the window of the view covered are back once it closes', async ({ company, page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await company.open()
+  await enter(page)
+  await expect(seen(page, 'T-0003')).toBeVisible()
+  await page.evaluate(() => {
+    const all = new CSSStyleSheet()
+    all.replaceSync('#sight:popover-open { inset: 0 !important; width: 100vw !important; height: 100vh !important }')
+    document.adoptedStyleSheets = [all]
+  })
+  await page.locator('#eye').click()
+  await expect(seen(page, 'T-0003')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(seen(page, 'T-0003')).toBeVisible()
+})
+
 test('an arrow leads to what lies outside, and one key back', async ({ company, page }) => {
   // Else the planets travel on, and on a slow machine the arrow never stands still for the press.
   await page.emulateMedia({ reducedMotion: 'reduce' })

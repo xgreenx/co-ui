@@ -113,6 +113,8 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
     decided.show(chooser?.decisions() ?? true)
     moved()
   })
+  // It covers words, which are drawn again where it stood.
+  sight.addEventListener('toggle', () => ask(), { signal })
   const setTitles = titles()
   const named = names(layer)
   const signed = signs(layer)
