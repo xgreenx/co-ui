@@ -75,8 +75,6 @@ body {
 
 /* Switch of views */
 .switch { display: inline-flex; gap: 0.25rem; padding: 0.25rem; border-radius: 2rem; background: var(--soft); }
-.switch button { min-height: 2.25rem; padding: 0 1.05rem; border: 0; border-radius: 2rem; background: none; color: var(--quiet); font: inherit; font-weight: 600; cursor: pointer; }
-.switch [aria-selected="true"] { background: var(--soft); color: var(--ink); }
 
 /* Glass over what lies behind it, in the card and in the head of the page while that stands over the space. Its place
    sets --base, --glass, --edge, --glow, --solid and --blur, 0 where what lies behind moves; --dim is what is left of the light behind it. */

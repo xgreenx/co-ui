@@ -315,3 +315,10 @@
 .edge-grip:is(:hover, :active, :focus-visible)::after { background: #fff; box-shadow: 0 0 0 3px #ffffff40; }
 .edge-over { position: absolute; top: calc(50% + 2.75rem); right: 0.5rem; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 50%; background: #1b2430; color: #fff; font-size: 1.25rem; line-height: 1; cursor: pointer; }
 :root[data-card=left] .edge-over { right: auto; left: 0.5rem; }
+/* The bar under the cards that wait one after another */
+.walk { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.5rem 0.75rem max(0.5rem, env(safe-area-inset-bottom)); background: #03140c; color: #f4fffa; }
+.walk[hidden] { display: none; }
+.walk p { margin: 0; font-weight: 600; }
+.walk .button { background: #ffffff1f; color: inherit; }
+.walk .button:disabled { opacity: 0.35; }
+.walk .button { width: 4.5rem; height: 2.75rem; font-size: 1.6rem; line-height: 1; }

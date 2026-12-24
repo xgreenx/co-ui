@@ -71,7 +71,15 @@ const answered = (press) =>
 /** The items with a press on its way, alone or in a list: none takes another. @type {Set<number>} */
 const sending = new Set()
 const says = forms(askWord, (sent) => answered(say(sent)))
-byId('say').append(...says.company)
+/** The buttons about the whole company. They load once the page stands. @type {ReturnType<typeof import('./say/company.js').company> | undefined} */
+let whole
+import('./say/company.js').then(
+  ({ company }) => {
+    whole = company(byId('say'), says)
+    whole.update(parts)
+  },
+  () => byId('say').append(again()),
+)
 /** @typedef {{ acts: ReturnType<typeof import('./press.js').buttons>, says: ReturnType<typeof import('./say/ways.js').ways> }} Hand */
 /** The buttons and the forms at what waits, once a card or a list has loaded them. @type {Hand | undefined} */
 let hand
@@ -197,6 +205,13 @@ const LATER = {
 /** Those of them that were opened, `null` until their files are there. @type {Map<string, View | null>} */
 const opened = new Map()
 
+/** What stands in the place of a script that did not load. */
+function again() {
+  const button = el('button', 'button', 'Load the page again')
+  button.addEventListener('click', () => location.reload())
+  return button
+}
+
 /** @param {typeof VIEWS[number][0]} name */
 async function load(name) {
   const later = LATER[name]
@@ -208,9 +223,7 @@ async function load(name) {
   one?.update(parts, role)
   if (name === 'waits') showNamed()
   if (!one) {
-    const again = el('button', 'button', 'Load the page again')
-    again.addEventListener('click', () => location.reload())
-    place.replaceChildren(el('p', 'none', 'This view did not load.'), again)
+    place.replaceChildren(el('p', 'none', 'This view did not load.'), again())
   }
 }
 
@@ -265,8 +278,11 @@ function draw() {
   const stopped = !!parts.switches?.stopped
   document.body.classList.toggle('stopped', stopped)
   byId('more').ariaLabel = stopped ? 'More: all work stands still' : 'More'
+  const room = parts.disk && `${Math.round(parts.disk.free / 1e9)} GB`
+  byId('room').textContent = room ?? ''
+  byId('free').textContent = room ? `, ${room} free` : ''
   shape.update(parts)
-  says.update(parts)
+  whole?.update(parts)
   hand?.acts.update(waits?.items ?? [])
   for (const one of opened.values()) one?.update(parts, role)
   drawRole()
@@ -284,8 +300,10 @@ function drawRole() {
   opened.get('roles')?.update(parts, role)
 }
 
-/** The button between the flat map and the space. */
-const depth = byId('depth')
+/** The window of all that changes the view, and its two buttons between the space and the flat map. */
+const sight = byId('sight')
+const solid = byId('solid')
+const flat = byId('flat')
 /** Where the choice between them is kept. */
 const CHOICE = 'shape'
 /** The canvas whose 3D the browser took away. @type {HTMLCanvasElement | undefined} */
@@ -302,11 +320,11 @@ async function choose(name) {
   shape.close()
   try {
     if (name === 'space' && !next) throw new Error('the space did not load')
-    shape = next ? next.space(byId('shape'), open, { bar: byId('rest'), over: head, beside: [needs], put }, stand) : map(byId('shape'), open, [needs])
+    shape = next ? next.space(byId('shape'), open, { sight, over: head, beside: [needs], put }, stand) : map(byId('shape'), open, [needs])
   } catch {
-    return flat()
+    return flatten()
   }
-  depth.textContent = next ? 'Flat map' : 'In 3D'
+  mark(!!next)
   shape.update(parts)
   // The new shape has not heard of the card that stands.
   stood = ''
@@ -319,10 +337,10 @@ async function choose(name) {
 const put = (member, task) => says.reach((form) => form.put(task, member))
 
 /** Where 3D fails, the flat map stands in. */
-function flat() {
+function flatten() {
   shape.close()
   shape = map(byId('shape'), open, [needs])
-  depth.textContent = 'In 3D'
+  mark(false)
   shape.update(parts)
 }
 
@@ -330,15 +348,26 @@ function flat() {
 function stand(canvas) {
   taken = canvas
   canvas.addEventListener('webglcontextrestored', () => { if (taken === canvas) void choose('space') }, { once: true })
-  flat()
+  flatten()
 }
 
-depth.textContent = 'In 3D'
-depth.addEventListener('click', () => {
-  const name = depth.textContent === 'In 3D' ? 'space' : 'map'
-  localStorage.setItem(CHOICE, name)
-  panel.hidePopover()
-  void choose(name)
+/** @param {boolean} deep whether the space stands */
+function mark(deep) {
+  solid.ariaPressed = `${deep}`
+  flat.ariaPressed = `${!deep}`
+}
+mark(false)
+for (const [button, name] of /** @type {const} */ ([[solid, 'space'], [flat, 'map']]))
+  button.addEventListener('click', () => {
+    if (button.ariaPressed === 'true') return
+    localStorage.setItem(CHOICE, name)
+    void choose(name)
+  })
+void style('sight.css')
+sight.addEventListener('beforetoggle', () => {
+  const { right, bottom } = byId('eye').getBoundingClientRect()
+  sight.style.setProperty('--top', `${bottom}px`)
+  sight.style.setProperty('--right', `${innerWidth - right}px`)
 })
 
 /** The question that the address names. */
@@ -349,7 +378,7 @@ function showNamed() {
 }
 
 /** The views in the menu until the owner chooses. @type {string[]} */
-const FIRST = VIEWS.slice(0, 8).map(([name]) => name)
+const FIRST = [...VIEWS.slice(0, 8), ...VIEWS.slice(-1)].map(([name]) => name)
 /** Those he chose, in his order. A view that a later version brings is none of them, so it stands under "More". */
 let chosen = FIRST
 try {
@@ -404,7 +433,8 @@ function drawView() {
     if (opens) tab.parentElement?.scrollTo({ left: tab.offsetLeft - tab.parentElement.offsetLeft - tab.parentElement.clientWidth / 3 })
   }
   void load(view)
-  depth.hidden = view !== 'shape' || !deep
+  byId('eye').hidden = view !== 'shape' || !deep
+  if (view !== 'shape') sight.hidePopover()
   if (view !== 'shape') playing?.abort()
   if (view === 'missed' && parts.missed) readTo(parts.missed.next ?? parts.missed.until)
 }
@@ -884,6 +914,11 @@ async function live(signal) {
     stop()
     marks = settled
   })
+  // No mark tells of the room left on the disk.
+  const room = () => void take('disk', 'disk.look', signal).catch(() => {})
+  const minutely = setInterval(room, 60_000)
+  signal.addEventListener('abort', () => clearInterval(minutely))
+  room()
   while (!signal.aborted) {
     try {
       const next = await moves(signal)

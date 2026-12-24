@@ -1,0 +1,18 @@
+.rest .icon span { left: auto; right: 0; }
+/* Held until it acts: a ring that fills, no text selected and no menu of a long press. */
+@property --held { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+.hold { color: var(--you); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.hold::after { content: ""; position: absolute; inset: -5px; padding: 3px; border-radius: 1.3rem; background: conic-gradient(var(--you) var(--held), #0000 0); opacity: 0; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.held::after { --held: 100%; opacity: 1; transition: --held 1s linear !important; }
+/* What a short press is told stands beside the button and leaves it where it is, for the next press. */
+.holds { position: relative; display: grid; }
+.short { position: absolute; z-index: 6; top: calc(100% + 0.4rem); right: 0; padding: 0.3rem 0.7rem; border-radius: 0.7rem; background: var(--you); color: var(--on-you); font-weight: 600; white-space: nowrap; }
+.short:empty { display: none; }
+.holds:has(.short:not(:empty)) .icon span { opacity: 0; }
+@media (max-width: 37.5rem) {
+  /* Under "More" an icon has its name beside it. */
+  .rest .buttons { display: grid; gap: 1.4rem; justify-items: start; }
+  .rest .icon span { position: static; padding: 0; background: none; color: inherit; opacity: 1; }
+  .short { right: auto; left: 0; }
+  .holds:has(.short:not(:empty)) .icon span { opacity: 1; }
+}

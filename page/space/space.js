@@ -73,13 +73,13 @@ const SLOW_PICTURE_MS = 20
  * It throws where the browser has no 3D.
  * @param {HTMLElement} place
  * @param {(task: string, page?: 'needs') => void} open
- * @param {{ bar: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put }} head the bar its button stands in, what lies over
+ * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put }} head the window of what changes the view, what lies over
  *   it at its top and its foot, and what stands in it anywhere: words and arrows keep clear of both; put puts a member on a task
  * @param {(canvas: HTMLCanvasElement) => void} lost the browser took its 3D away; the canvas hears when it is back
  * @param {Look} [look]
  * @returns {Shape}
  */
-export function space(place, open, { bar, over, beside = [], put }, lost, look = plain) {
+export function space(place, open, { sight, over, beside = [], put }, lost, look = plain) {
   const renderer = new WebGLRenderer({ powerPreference: 'low-power' })
   const off = new AbortController()
   const { signal } = off
@@ -104,19 +104,15 @@ export function space(place, open, { bar, over, beside = [], put }, lost, look =
   /** @param {Body} one */
   const shines = (one) => (told === undefined || one.id === told)
   const outside = arrows()
-  const home = el('button', 'button space-home', 'Whole space')
-  home.type = 'button'
-  home.addEventListener('click', () => whole())
   const none = el('p', 'none quiet')
   const sky = el('div', 'space-sky', renderer.domElement, layer)
   sky.tabIndex = -1
   place.classList.add('space')
   place.append(sky, outside.layer, none)
-  const chooser = look.chooser?.(bar, () => {
+  const chooser = look.chooser?.(sight, () => whole(), () => {
     decided.show(chooser?.decisions() ?? true)
     moved()
   })
-  bar.prepend(home)
   const setTitles = titles()
   const named = names(layer)
   const signed = signs(layer)
@@ -666,7 +662,6 @@ export function space(place, open, { bar, over, beside = [], put }, lost, look =
       if (!renderer.getContext().isContextLost()) renderer.forceContextLoss()
       place.classList.remove('space')
       place.replaceChildren()
-      home.remove()
       chooser?.close()
     },
   }
