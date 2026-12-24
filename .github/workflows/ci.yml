@@ -50,7 +50,7 @@ jobs:
           echo "$projects"
           [ "$projects" = "android laptop safari" ]
 
-  # They take longer than all the rest, so they run on main and in a run started by hand.
+  # They take longer than all the rest, so `ci` waits for them on main and in a run started by hand alone.
   browsers:
     name: ${{ matrix.name }}
     if: github.event_name != 'pull_request'
@@ -59,12 +59,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # WebKit is the slowest, so two jobs share its tests.
         include:
-          - name: Chromium
-            id: chromium
+          - &chromium-1
+            name: Chromium, 1 of 2
+            id: chromium-1
             browser: --only-shell chromium
-            tests: --project=laptop --project=android
+            tests: --project=laptop --project=android --shard=1/2
+          - &chromium-2
+            name: Chromium, 2 of 2
+            id: chromium-2
+            browser: --only-shell chromium
+            tests: --project=laptop --project=android --shard=2/2
           - name: WebKit, 1 of 2
             id: webkit-1
             browser: webkit
@@ -73,7 +78,7 @@ jobs:
             id: webkit-2
             browser: webkit
             tests: --project=safari --shard=2/2
-    steps:
+    steps: &browser
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -95,6 +100,20 @@ jobs:
           path: test-results
           if-no-files-found: ignore
           retention-days: 7
+
+  # A pull request sees early whether the page works in Chromium. `ci` does not wait for it.
+  early:
+    name: ${{ matrix.name }}
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - *chromium-1
+          - *chromium-2
+    steps: *browser
 
   # The one check that `main` requires. It runs whatever became of the others: GitHub counts a skipped check as passed.
   ci:
