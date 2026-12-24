@@ -856,9 +856,12 @@ test('the bar stays one row, with wider letters too', async ({ company, page }) 
     const bar = (await page.locator('#rest').boundingBox())!
     expect(bar.height).toBeLessThan((await stop.boundingBox())!.height * 1.5)
     expect(bar.x + bar.width).toBeLessThanOrEqual(900)
-    // Every button is whole; only the words beside them give way. The ring of the one that is held stands 5 px round it.
+    // Every button is whole, an icon by its picture, since its name stands outside; only the words beside them give way.
     for (const button of await page.locator('#rest button:visible').all())
-      expect(await button.evaluate((one) => one.scrollWidth - one.clientWidth - (one.classList.contains('hold') ? 5 : 0))).toBeLessThanOrEqual(0)
+      expect(await button.evaluate((one) => {
+        const icon = one.querySelector('svg')
+        return icon ? icon.getBoundingClientRect().right - one.getBoundingClientRect().right : one.scrollWidth - one.clientWidth
+      })).toBeLessThanOrEqual(0)
   }
 })
 

@@ -1,4 +1,4 @@
-:is(.rest .icon, #eye) span { left: auto; right: 0; }
+.rest .icon span, #eye span { left: auto; right: 0; }
 /* Held until it acts: a ring that fills, no text selected and no menu of a long press. */
 @property --held { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
 .hold { color: var(--you); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
