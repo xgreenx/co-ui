@@ -1,0 +1,2100 @@
+// `npm run samples` writes this file from page/answers/.
+
+import type { Routes } from '../page/answers.js'
+
+/** A sample for each route the page asks, and for those of co that it does not. */
+export const samples: Routes & Record<string, unknown> = {
+'disk.look': {
+  "looked_at": "2026-05-04T10:20:00+00:00",
+  "looking": false,
+  "failed": null,
+  "free": 61203283968,
+  "kinds": [
+    {
+      "kind": "builds",
+      "name": "Build folders",
+      "ticked": true,
+      "up_to": false,
+      "bytes": 52000000000,
+      "things": 2,
+      "mark": "54e688a95e47d1c9f9db9b93ae8828c16a3e7831f514197293dd4cfa3657973e",
+      "goes": [
+        {
+          "name": "work/site/target",
+          "bytes": 40000000000
+        },
+        {
+          "name": "work/timetable/target",
+          "bytes": 12000000000
+        }
+      ],
+      "stays": [
+        {
+          "name": "work/calendar/target",
+          "why": "a build runs in it"
+        }
+      ]
+    },
+    {
+      "kind": "caches",
+      "name": "Downloaded packages",
+      "ticked": true,
+      "up_to": false,
+      "bytes": 4300000000,
+      "things": 1,
+      "mark": "91ec3b7fa67517977833040e99d28886f3f2ae0d900edc448814d22200ef3e03",
+      "goes": [
+        {
+          "name": "downloads/npm",
+          "bytes": 4300000000
+        }
+      ],
+      "stays": []
+    },
+    {
+      "kind": "packages",
+      "name": "Installed packages",
+      "ticked": true,
+      "up_to": true,
+      "bytes": 12400000000,
+      "things": 1,
+      "mark": "d66c4b74658a3875899d803620d72de25e8844fc3debeadc2ff6fdc531fe5e84",
+      "goes": [
+        {
+          "name": "work/site/node_modules",
+          "bytes": 12400000000
+        }
+      ],
+      "stays": []
+    },
+    {
+      "kind": "images",
+      "name": "Docker images",
+      "ticked": false,
+      "up_to": true,
+      "bytes": 0,
+      "things": 0,
+      "mark": "6155c6f758c1b7d1463bc824c821f4e0a5f3a17944efaa2c3a104d72298dd71d",
+      "goes": [],
+      "stays": []
+    }
+  ],
+  "docker_off": false,
+  "by_settings": false,
+  "freeing": null,
+  "run": null,
+  "run_failed": null,
+  "docker": null
+},
+'msg.traffic': {
+  "asks": [
+    {
+      "id": "M-200014",
+      "since": "2026-05-04T10:15:00+00:00",
+      "from": "dev-2",
+      "to": "dev-1",
+      "read": "2026-05-04T10:16:00+00:00",
+      "review": false,
+      "state": "waiting",
+      "task": "T-0004"
+    },
+    {
+      "id": "M-200003",
+      "since": "2026-05-02T10:00:00+00:00",
+      "from": "rev-1",
+      "to": "dev-2",
+      "read": null,
+      "review": false,
+      "state": "old",
+      "task": null
+    },
+    {
+      "id": "M-200012",
+      "since": "2026-05-04T10:12:00+00:00",
+      "from": "dev-1",
+      "to": "rev-1",
+      "read": null,
+      "review": true,
+      "state": "waiting",
+      "task": "T-0001"
+    }
+  ],
+  "messages": [
+    {
+      "id": "M-200011",
+      "at": "2026-05-04T10:11:00+00:00",
+      "from": "rev-1",
+      "to": [
+        "dev-2"
+      ],
+      "kind": "answer",
+      "re": null,
+      "task": null
+    },
+    {
+      "id": "M-200012",
+      "at": "2026-05-04T10:12:00+00:00",
+      "from": "dev-1",
+      "to": [
+        "rev-1"
+      ],
+      "kind": "ask",
+      "re": null,
+      "task": "T-0001"
+    },
+    {
+      "id": "M-200013",
+      "at": "2026-05-04T10:13:00+00:00",
+      "from": "rev-1",
+      "to": [
+        "dev-1"
+      ],
+      "kind": "answer",
+      "re": null,
+      "task": "T-0001"
+    },
+    {
+      "id": "M-200014",
+      "at": "2026-05-04T10:15:00+00:00",
+      "from": "dev-2",
+      "to": [
+        "dev-1"
+      ],
+      "kind": "ask",
+      "re": null,
+      "task": "T-0004"
+    }
+  ],
+  "more": false
+},
+'page.day': {
+  "events": [
+    {
+      "at": "2026-05-04T07:00:00+00:00",
+      "task": "T-0001",
+      "by": "dev-1",
+      "kind": "linked",
+      "pr": "https://github.com/acme/shop/pull/7"
+    },
+    {
+      "at": "2026-05-04T07:10:00+00:00",
+      "task": "T-0002",
+      "by": "dev-1",
+      "kind": "created"
+    },
+    {
+      "at": "2026-05-04T07:15:00+00:00",
+      "task": "T-0002",
+      "by": null,
+      "kind": "moved",
+      "to": "next"
+    },
+    {
+      "at": "2026-05-04T07:20:00+00:00",
+      "task": "T-0001",
+      "by": "dev-1",
+      "kind": "settled",
+      "pr": "https://github.com/acme/shop/pull/7",
+      "state": "merged"
+    },
+    {
+      "at": "2026-05-04T07:30:00+00:00",
+      "task": "T-0003",
+      "by": "dev-1",
+      "kind": "blocked",
+      "to": "owner"
+    },
+    {
+      "at": "2026-05-04T07:40:00+00:00",
+      "task": "T-0009",
+      "by": "dev-1",
+      "kind": "taken",
+      "row": "Map"
+    }
+  ],
+  "titles": {
+    "T-0001": "Garden shop",
+    "T-0002": "Bus times",
+    "T-0009": "Town map"
+  },
+  "next": null,
+  "unread": 0
+},
+'page.decisions': {
+  "decisions": [
+    {
+      "id": "P-0002",
+      "day": "2026-05-04",
+      "task": "T-0001",
+      "words": "Leave the search as it is until the summer.",
+      "settles": "The search stays as it is until the summer.",
+      "replaced_by": null
+    },
+    {
+      "id": "P-0001",
+      "day": "2026-05-02",
+      "task": null,
+      "words": "Leave the search as it is.",
+      "settles": "The search stays as it is.",
+      "replaced_by": "P-0002"
+    }
+  ],
+  "next": null,
+  "unread": 0
+},
+'page.deploys': {
+  "deploys": [
+    {
+      "run": "https://github.com/acme/site/actions/runs/12",
+      "name": "The site",
+      "started": "2026-05-04T08:00:00+00:00",
+      "stands": {
+        "kind": "goes"
+      },
+      "ends": "2026-05-04T08:21:00+00:00",
+      "of": 4,
+      "steps": [
+        {
+          "name": "Build",
+          "stands": {
+            "kind": "ended",
+            "how": "success"
+          },
+          "started": "2026-05-04T08:00:10+00:00",
+          "ended": "2026-05-04T08:06:40+00:00",
+          "ends": null
+        },
+        {
+          "name": "Try it",
+          "stands": {
+            "kind": "ended",
+            "how": "success"
+          },
+          "started": "2026-05-04T08:07:00+00:00",
+          "ended": "2026-05-04T08:12:00+00:00",
+          "ends": null
+        },
+        {
+          "name": "Roll out",
+          "stands": {
+            "kind": "goes"
+          },
+          "started": "2026-05-04T08:14:00+00:00",
+          "ended": null,
+          "ends": "2026-05-04T08:19:00+00:00"
+        }
+      ]
+    },
+    {
+      "run": "https://github.com/acme/site/actions/runs/11",
+      "name": "The site",
+      "started": "2026-05-03T16:00:00+00:00",
+      "stands": {
+        "kind": "ended",
+        "how": "failure",
+        "at": "2026-05-03T16:09:00+00:00"
+      },
+      "ends": null,
+      "of": null,
+      "steps": []
+    }
+  ]
+},
+'page.follow': {
+  "started": "2026-05-04T08:00:00+00:00",
+  "mail": 1,
+  "store": 0,
+  "staff": 0,
+  "waits": 0,
+  "prs": 0,
+  "unnamed": 0,
+  "quiet": 0,
+  "disk": 0,
+  "deploys": 0,
+  "runs": 0
+},
+'page.history': {
+  "entries": [
+    {
+      "place": "2026-05-04T07:40:00/https://github.com/acme/site/pull/12",
+      "day": "2026-05-04",
+      "at": "2026-05-04T07:40:00+00:00",
+      "kind": "merged",
+      "pr": "https://github.com/acme/site/pull/12"
+    },
+    {
+      "place": "2026-05-04T07:30:00/item-4",
+      "day": "2026-05-04",
+      "at": "2026-05-04T07:30:00+00:00",
+      "kind": "asked",
+      "n": 4,
+      "text": "Put the new basket on the site?",
+      "ended": {
+        "how": "approved"
+      }
+    },
+    {
+      "place": "2026-05-04T00:00:00/P-0002",
+      "day": "2026-05-04",
+      "at": null,
+      "kind": "decided",
+      "id": "P-0002",
+      "text": "Seeds are sold by weight.",
+      "replaced_by": null
+    }
+  ],
+  "next": null,
+  "hidden": 1
+},
+'page.look': {
+  "creatures": {
+    "developer": "dart",
+    "reviewer": "eye"
+  },
+  "sigils": {
+    "developer": "code",
+    "reviewer": "eye"
+  },
+  "orbits": {
+    "now": "Now"
+  },
+  "names": {}
+},
+'page.members': {
+  "members": [
+    {
+      "name": "dev-1",
+      "role": "developer",
+      "state": "working",
+      "since": "2026-05-04T10:00:00+00:00"
+    },
+    {
+      "name": "dev-2",
+      "role": "developer",
+      "state": "idle",
+      "since": "2026-05-02T09:00:00+00:00"
+    },
+    {
+      "name": "dev-3",
+      "role": null,
+      "state": "off",
+      "since": null
+    },
+    {
+      "name": "rev-1",
+      "role": "reviewer",
+      "state": "headless",
+      "since": null
+    }
+  ]
+},
+'page.merge_titles': {
+  "titles": [
+    {
+      "pr": {
+        "owner": "acme",
+        "repo": "site",
+        "number": 28
+      },
+      "title": "Show the opening hours"
+    },
+    {
+      "pr": {
+        "owner": "acme",
+        "repo": "site",
+        "number": 31
+      },
+      "title": "Print the menu for summer"
+    }
+  ]
+},
+'page.merges': {
+  "switched": {
+    "to": "on",
+    "by": {
+      "member": "lead-1"
+    },
+    "at": "2026-05-04T08:40:00+00:00"
+  },
+  "repos": [
+    "site"
+  ],
+  "holds": [
+    {
+      "pr": {
+        "owner": "acme",
+        "repo": "site",
+        "number": 31
+      },
+      "by": "dev-1",
+      "since": "2026-05-04T09:12:00+00:00",
+      "reason": "The menu shows last year's prices."
+    },
+    {
+      "pr": {
+        "owner": "acme",
+        "repo": "site",
+        "number": 34
+      },
+      "by": "rev-1",
+      "since": "2026-05-04T09:41:00+00:00",
+      "reason": "It waits for https://github.com/acme/site/pull/33."
+    }
+  ],
+  "hidden": 0,
+  "merged": [
+    {
+      "pr": {
+        "owner": "acme",
+        "repo": "site",
+        "number": 29
+      },
+      "at": "2026-05-04T09:30:20+00:00",
+      "end": {
+        "not_merged": "GitHub asks for one more approval"
+      },
+      "commit": null,
+      "approved": [
+        "rev-1",
+        "lead-1"
+      ]
+    },
+    {
+      "pr": {
+        "owner": "acme",
+        "repo": "site",
+        "number": 28
+      },
+      "at": "2026-05-04T08:50:20+00:00",
+      "end": {
+        "merged": "acme-merger"
+      },
+      "commit": "5555555555555555555555555555555555555555",
+      "approved": [
+        "rev-1",
+        "lead-1"
+      ]
+    }
+  ],
+  "merged_days": 7,
+  "merged_more": 0,
+  "merged_hidden": 0
+},
+'page.notes': {
+  "notes": [
+    {
+      "id": "N-0001",
+      "text": "Unlock the label printer with its own key: https://github.com/acme/site/pull/12 has the steps.",
+      "by": "dev-1",
+      "since": "2026-05-01T15:00:00+00:00",
+      "repositories": [
+        "acme/site"
+      ],
+      "roles": [
+        "developer"
+      ],
+      "event": {
+        "on": "answer",
+        "words": [
+          [
+            "label printer is locked",
+            "label printer was locked"
+          ]
+        ],
+        "lacks": [],
+        "command": [
+          [
+            "till open"
+          ]
+        ]
+      },
+      "question": {
+        "topic": "Label printer",
+        "question": "What opens the label printer?"
+      },
+      "program": "Unlocks the printer first.",
+      "shown": {
+        "times": 3,
+        "members": 2,
+        "last": "2026-05-04T10:00:00+00:00"
+      }
+    },
+    {
+      "id": "N-0002",
+      "text": "A `new price` holds from the next morning on.",
+      "by": "dev-1",
+      "since": "2026-05-02T15:00:00+00:00",
+      "repositories": [],
+      "roles": [],
+      "event": {
+        "on": "message",
+        "words": [
+          [
+            "new price"
+          ]
+        ],
+        "lacks": [],
+        "command": []
+      },
+      "question": null,
+      "program": null,
+      "shown": {
+        "times": 0,
+        "members": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "N-0003",
+      "text": "Seeds keep for two years in a dry room.",
+      "by": "dev-1",
+      "since": "2026-05-01T15:00:00+00:00",
+      "repositories": [],
+      "roles": [],
+      "event": null,
+      "question": {
+        "topic": "Seeds",
+        "question": "How are seeds kept and sold?"
+      },
+      "program": null,
+      "shown": {
+        "times": 0,
+        "members": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "N-0004",
+      "text": "The app rounds a weight up to ten grams.",
+      "by": "dev-1",
+      "since": "2026-05-03T15:00:00+00:00",
+      "repositories": [
+        "acme/app"
+      ],
+      "roles": [],
+      "event": null,
+      "question": {
+        "topic": "Seeds",
+        "question": "How are seeds kept and sold?"
+      },
+      "program": null,
+      "shown": {
+        "times": 0,
+        "members": 0,
+        "last": null
+      }
+    }
+  ],
+  "waiting": 1,
+  "unread": 0
+},
+'page.roles': {
+  "roles": [
+    {
+      "id": "developer",
+      "title": "Developer",
+      "description": "Builds what the plan names, with a test for each change.",
+      "model": "opus",
+      "effort": "medium",
+      "tools": [
+        "Read",
+        "Edit",
+        "Bash"
+      ],
+      "skills": [
+        "plain-words"
+      ],
+      "opens": [
+        {
+          "when": "before a change of the shop",
+          "what": "docs/shop.md"
+        }
+      ],
+      "prompt": [
+        {
+          "depth": 0,
+          "title": null,
+          "text": "You build the shop."
+        },
+        {
+          "depth": 1,
+          "title": "How you work",
+          "text": "Write the test first.\n\n- One change at a time.\n- <b>No markup</b> of yours is drawn."
+        },
+        {
+          "depth": 2,
+          "title": null,
+          "text": null
+        },
+        {
+          "depth": 2,
+          "title": "When you are done",
+          "text": "Say what you did not check. Load `plain-words` for it."
+        }
+      ],
+      "members": [
+        {
+          "name": "dev-1",
+          "current": true
+        },
+        {
+          "name": "dev-2",
+          "current": false
+        },
+        {
+          "name": "dev-3",
+          "current": null
+        }
+      ],
+      "reviews": [],
+      "changed": {
+        "at": "2026-05-03T15:00:00+00:00",
+        "subject": "Ask for the test first",
+        "pr": {
+          "owner": "acme",
+          "repo": "site",
+          "number": 8
+        }
+      }
+    },
+    {
+      "id": "reviewer",
+      "title": "Reviewer",
+      "description": null,
+      "model": "opus",
+      "effort": "high",
+      "tools": [
+        "Read"
+      ],
+      "skills": [],
+      "opens": [],
+      "prompt": [
+        {
+          "depth": 1,
+          "title": "What you look for",
+          "text": "What breaks an order."
+        }
+      ],
+      "members": [
+        {
+          "name": "rev-1",
+          "current": true
+        }
+      ],
+      "reviews": [
+        {
+          "asked": "always",
+          "any_of": [
+            "reviewer"
+          ],
+          "paths": []
+        },
+        {
+          "asked": "security",
+          "any_of": [
+            "reviewer",
+            "auditor"
+          ],
+          "paths": [
+            {
+              "repo": "acme/site",
+              "globs": [
+                "pay/**",
+                "login/**"
+              ]
+            }
+          ]
+        }
+      ],
+      "changed": {
+        "at": "2026-05-01T06:00:00+00:00",
+        "subject": "Write the roles",
+        "pr": {
+          "owner": "acme",
+          "repo": "site",
+          "number": 3
+        }
+      }
+    }
+  ],
+  "unread": 0
+},
+'page.rows': {
+  "rows": [
+    {
+      "id": "Part1",
+      "label": "Part1",
+      "text": "Part1",
+      "owners": [
+        "dev-1"
+      ],
+      "taken": null,
+      "state": "done",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Part2",
+      "label": "Part2",
+      "text": "Part2",
+      "owners": [
+        "dev-1"
+      ],
+      "taken": null,
+      "state": "done",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Part3",
+      "label": "Part3",
+      "text": "Part3",
+      "owners": [
+        "dev-1"
+      ],
+      "taken": null,
+      "state": "done",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Part4",
+      "label": "Part4",
+      "text": "Part4",
+      "owners": [
+        "dev-1"
+      ],
+      "taken": null,
+      "state": "done",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Part5",
+      "label": "Part5",
+      "text": "Part5",
+      "owners": [
+        "dev-1"
+      ],
+      "taken": null,
+      "state": "done",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Part6",
+      "label": "Part6",
+      "text": "Part6",
+      "owners": [
+        "dev-1"
+      ],
+      "taken": null,
+      "state": "done",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Part7",
+      "label": "Part7",
+      "text": "Part7",
+      "owners": [
+        "dev-1"
+      ],
+      "taken": null,
+      "state": "done",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Part8",
+      "label": "Part8",
+      "text": "Part8",
+      "owners": [
+        "dev-1"
+      ],
+      "taken": null,
+      "state": "done",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Part9",
+      "label": "Part9",
+      "text": "Part9",
+      "owners": [
+        "dev-1"
+      ],
+      "taken": null,
+      "state": "done",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Part10",
+      "label": "Part10",
+      "text": "Part10",
+      "owners": [
+        "dev-1"
+      ],
+      "taken": null,
+      "state": "done",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Part11",
+      "label": "Part11",
+      "text": "Part11",
+      "owners": [
+        "dev-1"
+      ],
+      "taken": null,
+      "state": "done",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Part12",
+      "label": "Part12",
+      "text": "Part12",
+      "owners": [
+        "dev-1"
+      ],
+      "taken": null,
+      "state": "done",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Part13",
+      "label": "Part13",
+      "text": "Part13",
+      "owners": [
+        "dev-1"
+      ],
+      "taken": null,
+      "state": "done",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Part14",
+      "label": "Part14",
+      "text": "Part14",
+      "owners": [
+        "dev-1"
+      ],
+      "taken": null,
+      "state": "done",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Part15",
+      "label": "Part15",
+      "text": "Part15",
+      "owners": [
+        "dev-1"
+      ],
+      "taken": null,
+      "state": "done",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Part16",
+      "label": "Part16",
+      "text": "Part16",
+      "owners": [
+        "dev-1"
+      ],
+      "taken": null,
+      "state": "done",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Part17",
+      "label": "Part17",
+      "text": "Part17",
+      "owners": [
+        "dev-1"
+      ],
+      "taken": null,
+      "state": "done",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Part18",
+      "label": "Part18",
+      "text": "Part18",
+      "owners": [
+        "dev-1"
+      ],
+      "taken": null,
+      "state": "done",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Calendar",
+      "label": "Calendar: days without delivery",
+      "text": "Calendar: days without delivery",
+      "owners": [
+        "dev-1"
+      ],
+      "taken": "2026-05-04T09:35:00+00:00",
+      "state": "held",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Basket",
+      "label": "Basket: seeds by weight",
+      "text": "Basket: seeds by weight",
+      "owners": [
+        "dev-2",
+        "rev-1"
+      ],
+      "taken": null,
+      "state": "held",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Receipt",
+      "label": "Receipt",
+      "text": "Receipt",
+      "owners": [],
+      "taken": null,
+      "state": "waiting",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Search",
+      "label": "Search",
+      "text": "Search",
+      "owners": [],
+      "taken": null,
+      "state": "waiting",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Labels",
+      "label": "Labels",
+      "text": "Labels",
+      "owners": [],
+      "taken": null,
+      "state": "waiting",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Opening",
+      "label": "Opening",
+      "text": "Opening",
+      "owners": [],
+      "taken": null,
+      "state": "waiting",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    },
+    {
+      "id": "Stock",
+      "label": "Stock",
+      "text": "Stock",
+      "owners": [],
+      "taken": null,
+      "state": "waiting",
+      "after": [],
+      "elsewhere": [],
+      "words": []
+    }
+  ]
+},
+'page.runs': {
+  "since": "2026-05-04T07:20:00+00:00",
+  "requests": [
+    {
+      "pr": {
+        "owner": "acme",
+        "repo": "app",
+        "number": 7
+      },
+      "title": "Show three buses at each stop",
+      "owner": "dev-1",
+      "task": "T-0002",
+      "read": "2026-05-04T10:18:00+00:00",
+      "through": false,
+      "checks": [
+        {
+          "name": "Lints",
+          "stands": "passed",
+          "since": "2026-05-04T10:14:00+00:00",
+          "ended": "2026-05-04T10:15:00+00:00"
+        },
+        {
+          "name": "Tests on Linux",
+          "stands": "runs",
+          "since": "2026-05-04T10:14:00+00:00",
+          "ended": null
+        },
+        {
+          "name": "The shop's pages",
+          "stands": "waits",
+          "since": "2026-05-04T10:14:00+00:00",
+          "ended": null
+        }
+      ]
+    },
+    {
+      "pr": {
+        "owner": "acme",
+        "repo": "site",
+        "number": 34
+      },
+      "title": "Seeds by weight",
+      "owner": null,
+      "task": null,
+      "read": "2026-05-04T10:16:00+00:00",
+      "through": true,
+      "checks": [
+        {
+          "name": "Lints",
+          "stands": "passed",
+          "since": "2026-05-04T10:01:00+00:00",
+          "ended": "2026-05-04T10:02:00+00:00"
+        },
+        {
+          "name": "Tests on Linux",
+          "stands": "passed",
+          "since": "2026-05-04T10:01:00+00:00",
+          "ended": "2026-05-04T10:06:00+00:00"
+        },
+        {
+          "name": "Tests on a Mac",
+          "stands": "waits",
+          "since": "2026-05-04T10:01:00+00:00",
+          "ended": null
+        }
+      ]
+    },
+    {
+      "pr": {
+        "owner": "acme",
+        "repo": "site",
+        "number": 36
+      },
+      "title": "A calendar without the days nobody delivers",
+      "owner": null,
+      "task": null,
+      "read": "2026-05-04T09:52:00+00:00",
+      "through": false,
+      "checks": [
+        {
+          "name": "Lints",
+          "stands": "passed",
+          "since": "2026-05-04T09:45:00+00:00",
+          "ended": "2026-05-04T09:46:00+00:00"
+        },
+        {
+          "name": "Tests on Linux",
+          "stands": "failed",
+          "since": "2026-05-04T09:45:00+00:00",
+          "ended": "2026-05-04T09:51:00+00:00"
+        },
+        {
+          "name": "The shop's pages",
+          "stands": "passed",
+          "since": "2026-05-04T09:45:00+00:00",
+          "ended": "2026-05-04T09:48:00+00:00"
+        }
+      ]
+    }
+  ],
+  "here": [
+    {
+      "id": 40,
+      "owner": "dev-1",
+      "what": {
+        "task": "T-0001",
+        "repo": "site",
+        "holds": false,
+        "command": "npm test",
+        "front": null
+      },
+      "added": "2026-05-04T08:50:00+00:00",
+      "started": "2026-05-04T08:51:00+00:00",
+      "ended": {
+        "at": "2026-05-04T08:58:00+00:00",
+        "how": "passed"
+      }
+    },
+    {
+      "id": 41,
+      "owner": "rev-1",
+      "what": {
+        "task": "T-0002",
+        "repo": "site",
+        "holds": false,
+        "command": "npm test",
+        "front": null
+      },
+      "added": "2026-05-04T08:55:00+00:00",
+      "started": null,
+      "ended": {
+        "at": "2026-05-04T08:58:00+00:00",
+        "how": "answered"
+      }
+    },
+    {
+      "id": 42,
+      "owner": "dev-1",
+      "what": {
+        "task": "T-0001",
+        "repo": "site",
+        "holds": false,
+        "command": "npm run lint",
+        "front": null
+      },
+      "added": "2026-05-04T09:10:00+00:00",
+      "started": "2026-05-04T09:10:00+00:00",
+      "ended": {
+        "at": "2026-05-04T09:12:00+00:00",
+        "how": "passed"
+      }
+    },
+    {
+      "id": 43,
+      "owner": "rev-1",
+      "what": {
+        "task": "T-0002",
+        "repo": "site",
+        "holds": false,
+        "command": "npm run pages",
+        "front": null
+      },
+      "added": "2026-05-04T09:15:00+00:00",
+      "started": null,
+      "ended": {
+        "at": "2026-05-04T09:20:00+00:00",
+        "how": "not_run"
+      }
+    },
+    {
+      "id": 44,
+      "owner": "dev-1",
+      "what": {
+        "task": "T-0001",
+        "repo": "site",
+        "holds": false,
+        "command": "npm test basket",
+        "front": null
+      },
+      "added": "2026-05-04T09:30:00+00:00",
+      "started": "2026-05-04T09:31:00+00:00",
+      "ended": {
+        "at": "2026-05-04T09:36:00+00:00",
+        "how": "failed"
+      }
+    },
+    {
+      "id": 45,
+      "owner": "rev-1",
+      "what": {
+        "task": "T-0002",
+        "repo": "site",
+        "holds": false,
+        "command": "npm test menu",
+        "front": null
+      },
+      "added": "2026-05-04T09:40:00+00:00",
+      "started": "2026-05-04T09:41:00+00:00",
+      "ended": {
+        "at": "2026-05-04T09:44:00+00:00",
+        "how": "passed"
+      }
+    },
+    {
+      "id": 46,
+      "owner": "dev-1",
+      "what": {
+        "task": "T-0001",
+        "repo": "site",
+        "holds": false,
+        "command": "npm test",
+        "front": null
+      },
+      "added": "2026-05-04T10:02:00+00:00",
+      "started": "2026-05-04T10:05:00+00:00",
+      "ended": null
+    },
+    {
+      "id": 47,
+      "owner": "rev-1",
+      "what": {
+        "task": "T-0002",
+        "repo": "site",
+        "holds": false,
+        "command": "npm run pages",
+        "front": null
+      },
+      "added": "2026-05-04T10:08:00+00:00",
+      "started": null,
+      "ended": null
+    },
+    {
+      "id": 48,
+      "owner": "dev-1",
+      "what": {
+        "task": "T-0001",
+        "repo": "site",
+        "holds": false,
+        "command": "npm test basket",
+        "front": "The shop is down without it."
+      },
+      "added": "2026-05-04T10:12:00+00:00",
+      "started": null,
+      "ended": null
+    }
+  ]
+},
+'page.steps': {
+  "steps": [
+    {
+      "step": "intake",
+      "started": "2026-05-01T07:00:00+00:00",
+      "ended": "2026-05-01T07:00:00+00:00",
+      "logged_waits": []
+    },
+    {
+      "step": "discovery",
+      "started": "2026-05-01T07:00:00+00:00",
+      "ended": "2026-05-03T08:00:00+00:00",
+      "logged_waits": [
+        {
+          "started": "2026-05-02T09:00:00+00:00",
+          "ended": "2026-05-02T11:00:00+00:00"
+        }
+      ]
+    },
+    {
+      "step": "planning",
+      "started": "2026-05-03T08:00:00+00:00",
+      "ended": null,
+      "logged_waits": []
+    }
+  ],
+  "ahead": [
+    "execution",
+    "knowledge",
+    "learning"
+  ]
+},
+'page.switches': {
+  "stopped": null,
+  "quiet": {
+    "since": null
+  }
+},
+'page.talk': {
+  "entries": [
+    {
+      "place": "2026-05-04T09:20:00/W-0003",
+      "day": "2026-05-04",
+      "at": "2026-05-04T09:20:00+00:00",
+      "kind": "word",
+      "id": "W-0003",
+      "text": "Print the day on the bill too.",
+      "task": "T-0001",
+      "readers": [
+        {
+          "member": "lead-1",
+          "asked": true,
+          "read": false,
+          "until": null
+        },
+        {
+          "member": "manager",
+          "asked": false,
+          "read": false,
+          "until": null
+        }
+      ],
+      "stands": {
+        "is": "sent",
+        "to": "lead-1",
+        "since": "2026-05-04T09:20:00+00:00"
+      },
+      "settled": []
+    },
+    {
+      "place": "2026-05-04T09:05:00/M-200004",
+      "day": "2026-05-04",
+      "at": "2026-05-04T09:05:00+00:00",
+      "kind": "answer",
+      "to": "W-0002",
+      "by": "lead-1",
+      "text": "The calendar is ready: https://github.com/acme/site/pull/12 has it."
+    },
+    {
+      "place": "2026-05-04T09:00:00/W-0002",
+      "day": "2026-05-04",
+      "at": "2026-05-04T09:00:00+00:00",
+      "kind": "word",
+      "id": "W-0002",
+      "text": "When can I see the calendar?",
+      "task": "T-0001",
+      "readers": [
+        {
+          "member": "lead-1",
+          "asked": true,
+          "read": true,
+          "until": null
+        },
+        {
+          "member": "manager",
+          "asked": false,
+          "read": false,
+          "until": null
+        }
+      ],
+      "settled": []
+    },
+    {
+      "place": "2026-05-02T10:00:00/P-0001",
+      "day": "2026-05-02",
+      "at": "2026-05-02T10:00:00+00:00",
+      "kind": "said",
+      "text": "They pay at the door.\nNo card, no account.",
+      "settled": [
+        {
+          "id": "P-0001",
+          "text": null,
+          "replaced_by": "P-0002"
+        },
+        {
+          "id": "P-0002",
+          "text": "Customers pay at the door.",
+          "replaced_by": null
+        }
+      ]
+    },
+    {
+      "place": "2026-05-01T00:00:00/1",
+      "day": "2026-05-01",
+      "at": null,
+      "kind": "said",
+      "text": "I want a shop for seeds.",
+      "settled": []
+    }
+  ],
+  "next": null,
+  "hidden": 0
+},
+'page.tasks': {
+  "tasks": [
+    {
+      "id": "T-0001",
+      "title": "Garden shop",
+      "goal": "Customers can order seeds for a day they choose.",
+      "step": "execution",
+      "orbit": "now",
+      "placed": "2026-05-01T08:00:00+00:00",
+      "paused": null,
+      "merges_without_owner": true,
+      "rows": [
+        {
+          "id": "Calendar",
+          "label": "Calendar: days without delivery",
+          "says": null,
+          "owners": [
+            "dev-1"
+          ],
+          "taken": "2026-05-04T09:35:00+00:00",
+          "written": null,
+          "free_for": null,
+          "on_hold": null
+        },
+        {
+          "id": "Basket",
+          "label": "Basket: seeds by weight",
+          "says": null,
+          "owners": [
+            "dev-2",
+            "rev-1"
+          ],
+          "taken": null,
+          "written": null,
+          "free_for": null,
+          "on_hold": null
+        },
+        {
+          "id": "Receipt",
+          "label": "Receipt",
+          "says": null,
+          "owners": [],
+          "taken": null,
+          "written": null,
+          "free_for": "developer",
+          "on_hold": null
+        },
+        {
+          "id": "Search",
+          "label": "Search",
+          "says": null,
+          "owners": [],
+          "taken": null,
+          "written": null,
+          "free_for": "developer",
+          "on_hold": null
+        },
+        {
+          "id": "Labels",
+          "label": "Labels",
+          "says": null,
+          "owners": [],
+          "taken": null,
+          "written": null,
+          "free_for": "developer",
+          "on_hold": null
+        },
+        {
+          "id": "Opening",
+          "label": "Opening",
+          "says": null,
+          "owners": [],
+          "taken": null,
+          "written": null,
+          "free_for": "developer",
+          "on_hold": null
+        },
+        {
+          "id": "Stock",
+          "label": "Stock",
+          "says": null,
+          "owners": [],
+          "taken": null,
+          "written": null,
+          "free_for": "developer",
+          "on_hold": null
+        }
+      ],
+      "filled": {
+        "done": 18,
+        "all": 25
+      },
+      "prs": [
+        {
+          "owner": "acme",
+          "repo": "site",
+          "number": 12,
+          "registered_by": "dev-1",
+          "move": "merge",
+          "since": "2026-05-04T09:40:00+00:00"
+        }
+      ],
+      "decisions": [
+        {
+          "id": "P-0002",
+          "day": "2026-05-04",
+          "text": "Seeds are sold by weight."
+        },
+        {
+          "id": "P-0001",
+          "day": "2026-05-02",
+          "text": "The shop opens in one country first."
+        }
+      ],
+      "blockers": [],
+      "last": "2026-05-04T09:40:00+00:00"
+    },
+    {
+      "id": "T-0002",
+      "title": "Bus times",
+      "goal": "Each stop shows the next three buses.",
+      "step": "execution",
+      "orbit": "now",
+      "placed": "2026-05-02T08:00:00+00:00",
+      "paused": null,
+      "merges_without_owner": true,
+      "rows": [
+        {
+          "id": "Stops",
+          "label": "Stops: the next three buses",
+          "says": null,
+          "owners": [
+            "rev-1"
+          ],
+          "taken": null,
+          "written": null,
+          "free_for": null,
+          "on_hold": null
+        },
+        {
+          "id": "Routes",
+          "label": "Routes",
+          "says": null,
+          "owners": [],
+          "taken": null,
+          "written": null,
+          "free_for": "developer",
+          "on_hold": null
+        },
+        {
+          "id": "Delays",
+          "label": "Delays",
+          "says": null,
+          "owners": [],
+          "taken": null,
+          "written": null,
+          "free_for": "developer",
+          "on_hold": null
+        },
+        {
+          "id": "Holidays",
+          "label": "Holidays",
+          "says": null,
+          "owners": [],
+          "taken": null,
+          "written": null,
+          "free_for": "developer",
+          "on_hold": null
+        },
+        {
+          "id": "Night",
+          "label": "Night",
+          "says": null,
+          "owners": [],
+          "taken": null,
+          "written": null,
+          "free_for": "developer",
+          "on_hold": null
+        },
+        {
+          "id": "Map",
+          "label": "Map",
+          "says": null,
+          "owners": [],
+          "taken": null,
+          "written": null,
+          "free_for": "developer",
+          "on_hold": null
+        },
+        {
+          "id": "Screen",
+          "label": "Screen",
+          "says": null,
+          "owners": [],
+          "taken": null,
+          "written": null,
+          "free_for": "developer",
+          "on_hold": null
+        },
+        {
+          "id": "Sound",
+          "label": "Sound",
+          "says": null,
+          "owners": [],
+          "taken": null,
+          "written": null,
+          "free_for": "developer",
+          "on_hold": null
+        },
+        {
+          "id": "Tickets",
+          "label": "Tickets",
+          "says": null,
+          "owners": [],
+          "taken": null,
+          "written": null,
+          "free_for": "developer",
+          "on_hold": null
+        },
+        {
+          "id": "Colours",
+          "label": "Colours",
+          "says": null,
+          "owners": [],
+          "taken": null,
+          "written": null,
+          "free_for": "developer",
+          "on_hold": null
+        },
+        {
+          "id": "Print",
+          "label": "Print",
+          "says": null,
+          "owners": [],
+          "taken": null,
+          "written": null,
+          "free_for": "developer",
+          "on_hold": null
+        }
+      ],
+      "filled": {
+        "done": 9,
+        "all": 20
+      },
+      "prs": [
+        {
+          "owner": "acme",
+          "repo": "app",
+          "number": 7,
+          "registered_by": "dev-1",
+          "move": "reviewers",
+          "since": "2026-05-04T09:30:00+00:00"
+        }
+      ],
+      "decisions": [],
+      "blockers": [
+        {
+          "id": "B1",
+          "by": "dev-2",
+          "what": "Which town comes second?",
+          "to": "owner",
+          "since": "2026-05-04T10:30:00+00:00"
+        }
+      ],
+      "last": "2026-05-04T10:30:00+00:00"
+    },
+    {
+      "id": "T-0003",
+      "title": "Recipe book",
+      "goal": "Families keep their recipes in one place.",
+      "step": "execution",
+      "orbit": "next",
+      "placed": "2026-05-03T08:00:00+00:00",
+      "paused": null,
+      "merges_without_owner": true,
+      "rows": [],
+      "filled": {
+        "done": 8,
+        "all": 8
+      },
+      "prs": [],
+      "decisions": [],
+      "blockers": [],
+      "last": "2026-05-03T08:00:00+00:00"
+    },
+    {
+      "id": "T-0004",
+      "title": "Old maps",
+      "goal": "The town's old maps can be seen online.",
+      "step": "execution",
+      "orbit": "later",
+      "placed": "2026-05-04T08:00:00+00:00",
+      "paused": null,
+      "merges_without_owner": true,
+      "rows": [
+        {
+          "id": "Scans",
+          "label": "Scans: sorted by year",
+          "says": null,
+          "owners": [],
+          "taken": null,
+          "written": null,
+          "free_for": "developer",
+          "on_hold": null
+        },
+        {
+          "id": "Names",
+          "label": "Names",
+          "says": null,
+          "owners": [],
+          "taken": null,
+          "written": null,
+          "free_for": "developer",
+          "on_hold": null
+        },
+        {
+          "id": "Paper",
+          "label": "Paper",
+          "says": null,
+          "owners": [],
+          "taken": null,
+          "written": null,
+          "free_for": "developer",
+          "on_hold": null
+        }
+      ],
+      "filled": {
+        "done": 3,
+        "all": 6
+      },
+      "prs": [],
+      "decisions": [],
+      "blockers": [],
+      "last": "2026-05-04T08:00:00+00:00"
+    },
+    {
+      "id": "T-0005",
+      "title": "Choir plan",
+      "goal": null,
+      "step": "discovery",
+      "orbit": null,
+      "placed": null,
+      "paused": null,
+      "merges_without_owner": true,
+      "rows": [],
+      "filled": null,
+      "prs": [],
+      "decisions": [],
+      "blockers": [],
+      "last": "2026-05-01T07:00:00+00:00"
+    }
+  ],
+  "unread": 1
+},
+'page.waits': {
+  "items": [
+    {
+      "n": 1,
+      "by": "lead-1",
+      "what": "Offer delivery on Sundays?",
+      "recommend": "yes",
+      "since": "2026-05-04T09:30:00+00:00",
+      "details": {
+        "task": "T-0001",
+        "step": "The calendar is built; Sunday is its last open day.",
+        "why": "One in five orders asks for a Sunday.",
+        "act": [
+          "Say yes or no to the manager"
+        ],
+        "because": "It costs one more driver and brings more than that.",
+        "choices": [
+          {
+            "say": "yes",
+            "then": "The calendar opens Sundays from June."
+          },
+          {
+            "say": "no",
+            "then": "Sunday stays grey in the calendar."
+          }
+        ],
+        "takes": "one answer",
+        "by": "before June",
+        "undo": "Close Sundays again; orders already placed are still driven.",
+        "holds": [
+          {
+            "row": {
+              "task": "T-0001",
+              "row": "Calendar"
+            }
+          },
+          {
+            "member": "dev-1"
+          }
+        ]
+      },
+      "mark": "469bf0306979da4c3b22d6148c2a2313923323f313daea3b8c4000f7da106159",
+      "stand": null
+    },
+    {
+      "n": 2,
+      "by": "lead-1",
+      "what": "Merge the calendar",
+      "recommend": "yes",
+      "link": "https://github.com/acme/site/pull/12",
+      "since": "2026-05-04T10:00:00+00:00",
+      "details": {
+        "task": "T-0001",
+        "step": "Written and reviewed.",
+        "why": "Customers choose a day in it.",
+        "act": [
+          "Open https://github.com/acme/site/pull/12 and press \"Merge\""
+        ],
+        "because": "Every check has passed and rev-1 has approved it.",
+        "choices": [
+          {
+            "say": "yes",
+            "then": "The shop shows it within the hour."
+          },
+          {
+            "say": "no",
+            "then": "dev-1 changes what you name."
+          }
+        ],
+        "takes": "two presses",
+        "undo": "Merge the change that takes it out again."
+      },
+      "mark": "7d1feb32c3a6108d8dac5e501202c230aa6bc4b98d9a0049fb52d5f8a1282608",
+      "stand": {
+        "is": "ready",
+        "shown": {
+          "words": "Merge",
+          "facts": [
+            {
+              "name": "Pull request",
+              "text": "https://github.com/acme/site/pull/12"
+            },
+            {
+              "name": "Commit",
+              "text": "0123456789abcdef0123456789abcdef01234567"
+            },
+            {
+              "name": "Goes into",
+              "text": "main"
+            },
+            {
+              "name": "Merged",
+              "text": "squash"
+            },
+            {
+              "name": "Approval",
+              "text": "yours, given first"
+            },
+            {
+              "name": "Title",
+              "text": "A calendar of the days without delivery"
+            },
+            {
+              "name": "What it does",
+              "text": "The site's next release has this change."
+            }
+          ],
+          "notes": [],
+          "passkey": false
+        },
+        "mark": "75f2fd322b68442f2805ee417d364ca65c29da2b71f0683cdc03ffff4d3e8ddf"
+      }
+    },
+    {
+      "n": 3,
+      "by": null,
+      "what": "Order new paper",
+      "recommend": "yes",
+      "since": "2026-05-03T10:00:00+00:00",
+      "mark": "5e5048250b927feac11c477a8eef858c1de348223e2d8ac38ad253610acfb7f6",
+      "stand": null
+    }
+  ],
+  "blockers": [
+    {
+      "blocker": {
+        "task": "T-0002",
+        "id": "B1"
+      },
+      "by": "dev-1",
+      "what": "Which town comes second?",
+      "recommend": "the one by the sea",
+      "since": "2026-05-04T10:30:00+00:00"
+    }
+  ],
+  "lists": [],
+  "hidden": 1,
+  "later": [],
+  "later_hidden": 0,
+  "unread": 0
+},
+'page.wishes': {
+  "wishes": [
+    {
+      "number": 1,
+      "kind": "action",
+      "section": "What you do on the page",
+      "wish": "Close a day",
+      "what": "The calendar shows it grey at once.",
+      "said": "2 May",
+      "state": "live",
+      "written": null,
+      "rows": [],
+      "lost": [],
+      "prs": [
+        {
+          "owner": "acme",
+          "repo": "site",
+          "number": 12
+        },
+        {
+          "owner": "acme",
+          "repo": "site",
+          "number": 14
+        }
+      ]
+    },
+    {
+      "number": 1,
+      "kind": "wish",
+      "section": "The shop",
+      "wish": "A calendar of the days without delivery",
+      "what": null,
+      "said": "1 May, 10:00",
+      "state": "in work",
+      "written": "planned",
+      "rows": [
+        {
+          "task": "T-0001",
+          "row": "Calendar",
+          "state": "held"
+        },
+        {
+          "task": "T-0001",
+          "row": "Paper",
+          "state": "done"
+        }
+      ],
+      "lost": [],
+      "prs": []
+    },
+    {
+      "number": 2,
+      "kind": "wish",
+      "section": "The shop",
+      "wish": "Stops by the sea",
+      "what": null,
+      "said": null,
+      "state": "in work",
+      "written": "in work",
+      "rows": [
+        {
+          "task": "T-0002",
+          "row": "Stops",
+          "state": "done"
+        },
+        {
+          "task": "T-0002",
+          "row": "Ferry",
+          "state": "dropped"
+        }
+      ],
+      "lost": [],
+      "prs": []
+    },
+    {
+      "number": 3,
+      "kind": "wish",
+      "section": "The shop",
+      "wish": "A second colour",
+      "what": null,
+      "said": null,
+      "state": "with you",
+      "written": null,
+      "rows": [],
+      "lost": [
+        {
+          "task": "T-0001",
+          "row": "Colour"
+        }
+      ],
+      "prs": []
+    },
+    {
+      "number": 4,
+      "kind": "wish",
+      "section": "The shop",
+      "wish": "A paper catalogue",
+      "what": null,
+      "said": null,
+      "state": "dropped: nobody asked for one",
+      "written": null,
+      "rows": [],
+      "lost": [],
+      "prs": []
+    },
+    {
+      "number": 5,
+      "kind": "wish",
+      "section": "The shop",
+      "wish": "Gift cards",
+      "what": null,
+      "said": null,
+      "state": "built: the till takes them from Monday on",
+      "written": null,
+      "rows": [],
+      "lost": [],
+      "prs": []
+    },
+    {
+      "number": 6,
+      "kind": "wish",
+      "section": "The shop",
+      "wish": "A bell at the door",
+      "what": null,
+      "said": null,
+      "state": "hangs since 2 May, 21:30, and rings",
+      "written": null,
+      "rows": [],
+      "lost": [],
+      "prs": []
+    }
+  ],
+  "unread": 0
+},
+'versions.read': {
+  "report": {
+    "run": "https://github.com/acme/site/actions/runs/7",
+    "at": "2026-05-04T08:15:00+00:00",
+    "images": [
+      {
+        "name": "shop",
+        "state": "same",
+        "testnet": "1.4.0",
+        "mainnet": "1.4.0",
+        "hold": null,
+        "releases": []
+      },
+      {
+        "name": "timetable",
+        "state": "testnet_ahead",
+        "testnet": "2.2.0",
+        "mainnet": "2.0.0",
+        "hold": {
+          "reason": "the new stops open in June",
+          "owner": "dev-2",
+          "expires": "2026-06-01",
+          "pr": "https://github.com/acme/site/pull/9"
+        },
+        "releases": [
+          "v2.1.0",
+          "v2.2.0"
+        ]
+      },
+      {
+        "name": "scanner",
+        "state": "testnet_only",
+        "testnet": "0.1.0",
+        "mainnet": null,
+        "hold": null,
+        "releases": []
+      },
+      {
+        "name": "database",
+        "state": "unparsed",
+        "testnet": null,
+        "mainnet": null,
+        "hold": null,
+        "releases": []
+      }
+    ]
+  },
+  "failed": null
+},
+}
