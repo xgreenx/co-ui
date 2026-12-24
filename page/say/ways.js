@@ -8,6 +8,15 @@ import { over } from '../waiting.js'
 /** @import { forms } from './say.js' */
 /** @import { Wait } from '../waiting.js' */
 
+/**
+ * What stands on the button of an answer: its words, whether we advise it, and what follows it.
+ * @param {string} say @param {string} then @param {boolean} [advised]
+ */
+export const row = (say, then, advised) => [el('b', '', say), ...(advised ? [' ', el('small', '', 'advised')] : []), ...(then ? [' ', el('span', '', then)] : [])]
+
+/** The answer that a button of its own gives. @param {Wait} wait */
+export const yes = ({ details }) => details?.choices.find(({ say }) => /^yes\b/i.test(say))
+
 /** @type {[Orbit, string][]} */
 const ORBITS = [['now', 'Now'], ['next', 'Next'], ['later', 'Later']]
 
@@ -49,8 +58,9 @@ export function ways({ send, button, turn }, draw) {
     /**
      * The forms at one that waits; none for one that is off the list.
      * @param {Wait} wait @param {'list' | 'card' | 'tile'} where a card and its tile say themselves that an answer was written down, so no window stays over them
+     * @param {boolean} [acts] whether a button of its own ends it, which gives the answer `yes`, also while something holds that button
      */
-    wait(wait, where = 'list') {
+    wait(wait, where = 'list', acts = false) {
       const { n, mark, details, recommend, stand, task, what } = wait
       if (n === undefined ? !task : !mark) return []
       /** What blocks a task has no number, so an answer to it is a word about the task. @param {string} text @returns {Word} */
@@ -76,30 +86,32 @@ export function ways({ send, button, turn }, draw) {
       if (answer !== undefined && !changing.has(read(wait))) {
         return [...said, at(el('div', 'buttons', plain('Change it', () => { changing.add(read(wait)); draw() })))]
       }
-      const choices = (details?.choices ?? []).map(({ say }) => {
-        const one = button(brief ? say : `Answer: ${say}`, ({ answer }) => answer(words, wait, keep, written, say))
-        if (say === recommend) {
-          one.classList.add('advise')
-          if (brief) one.append(el('small', '', 'advised'))
-        }
+      const open = (details?.choices ?? []).filter((one) => !acts || one !== yes(wait))
+      const choices = open.map(({ say, then }) => {
+        const one = button(`Answer: ${say}`, ({ answer }) => answer(words, wait, keep, written, say))
+        if (written) one.replaceChildren(...row(say, then, say === recommend))
+        one.classList.toggle('advise', say === recommend)
         return one
       })
       // Where a button of its own ends it, that one is the advice.
       if (!choices.length && recommend && !stand) {
-        const one = button('As advised', ({ answer }) => answer(words, wait, keep, written, recommend))
-        one.classList.add('advise', 'whole')
-        one.append(el('small', '', recommend))
+        const one = button('', ({ answer }) => answer(words, wait, keep, written, recommend))
+        one.replaceChildren(...row('As advised', recommend))
+        one.classList.add('advise')
         choices.push(one)
       }
       const own = button(choices.length ? 'Another answer' : 'Answer', ({ answer }) => answer(words, wait, keep, written))
+      own.classList.add('own')
       const last = answer !== undefined
         ? [plain('Keep it', () => { changing.delete(read(wait)); draw() })]
-        : n === undefined ? [] : [button('Later', ({ later }) => later(n, wait, written))]
+        : brief ? [] : this.later(wait, where)
       const all = at(el('div', 'buttons says', ...choices, own, ...last))
       // The list says it beside what follows each answer.
-      const ends = brief ? (details?.choices ?? []).flatMap(({ say, ends }) => (ends ? over(ends).map((text, at) => el('p', 'ends', at ? text : `“${say}” ends ${text}`)) : [])) : []
+      const ends = brief ? open.flatMap(({ say, ends }) => (ends ? over(ends).map((text, at) => el('p', 'ends', at ? text : `“${say}” ends ${text}`)) : [])) : []
       return [...(answer === undefined ? [] : said), ...ends, all]
     },
+    /** The form that puts it off; none for one that has no number. @param {Wait} wait @param {'list' | 'card' | 'tile'} where */
+    later: (wait, where) => (wait.n === undefined ? [] : [button('Later', ({ later }) => later(/** @type {number} */ (wait.n), wait, where !== 'list'))]),
     /** The forms at a role. @param {RoleSetup} role */
     role(role) {
       const { id, members } = role

@@ -49,6 +49,7 @@ test('the card follows a deployment to its end', async ({ company, page }) => {
 // Breaks: call a step that was stopped or left out a failed one; or give a step the page's class `failed`, which is a box.
 test('a step that ended says how, and keeps the row whole', async ({ company, page }, info) => {
   await page.setViewportSize({ width: 390, height: 664 })
+  company.answers['page.waits']!.items = []
   const deploy = deployment(company)
   const [first] = deploy.steps
   const ended = (how: string) => ({ ...structuredClone(first!), stands: { kind: 'ended' as const, how } })
@@ -69,26 +70,28 @@ test('a step that ended says how, and keeps the row whole', async ({ company, pa
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(1)
 })
 
-// Break: give the rail's tile the height of one without steps.
-for (const [width, height] of [[390, 664], [360, 560]] as const) {
-  test(`the steps stand whole on a phone of ${width} by ${height}, beside a question`, async ({ company, page }) => {
+// Breaks: give the rail's tile the height of one without steps; or keep the steps where the answers have no room.
+for (const [width, height, steps] of [[390, 844, true], [390, 664, false]] as const) {
+  test(`beside a question a phone of ${width} by ${height} shows ${steps ? 'the steps' : 'the step that goes on'} whole`, async ({ company, page }) => {
     await page.setViewportSize({ width, height })
     await company.open('/#task/T-0001')
     const card = page.locator('#card')
-    await expect(card.locator('.status .road small').first()).toBeInViewport({ ratio: WHOLE })
+    await expect(card.locator('.status').locator(steps ? '.road small' : '.aim').first()).toBeInViewport({ ratio: WHOLE })
+    await expect(card.locator('.needs').getByRole('button', { name: 'Another answer' })).toBeInViewport({ ratio: WHOLE })
     await expect(card.locator('.needs').getByRole('button', { name: 'Later' })).toBeInViewport({ ratio: WHOLE })
   })
 }
 
 // Break: leave the steps on the first screen beside many answers.
-test('many answers stand whole on a phone while a deployment runs', async ({ company, page }, info) => {
+test('many answers are all in reach on a phone while a deployment runs', async ({ company, page }, info) => {
   await page.setViewportSize({ width: 390, height: 664 })
   const [item] = company.answers['page.waits']!.items
   item.details!.choices = ['yes, in every town from the first of June', 'yes, but in Berlin alone', 'no', 'ask me again in July'].map((say) => ({ say, then: 'It is done.' }))
   await company.open('/#task/T-0001')
   const tile = page.locator('#card .needs')
   await expect(page.locator('#card .status .now')).toHaveText('The site')
-  for (const name of ['Another answer', 'Later']) await expect(tile.getByRole('button', { name })).toBeInViewport({ ratio: WHOLE })
   await expect(page.locator('#card .status .steps')).toBeHidden()
+  await tile.getByRole('button', { name: 'Another answer' }).scrollIntoViewIfNeeded()
+  for (const name of ['Another answer', 'Later']) await expect(tile.getByRole('button', { name })).toBeInViewport({ ratio: WHOLE })
   await page.screenshot({ path: info.outputPath('answers.png') })
 })

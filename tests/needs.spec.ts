@@ -122,7 +122,7 @@ test('the walk shows all answers of a question at once, and its button covers no
     await page.setViewportSize({ width, height })
     await company.open()
     await edge(page).click()
-    await expect(card(page).locator('.needs .says .button')).toHaveCount(4)
+    await expect(card(page).locator('.needs .says .button')).toHaveCount(3)
     const over = () => card(page).locator('.needs > .body').evaluate((one) => one.scrollHeight - one.clientHeight)
     await page.screenshot({ path: info.outputPath(`card-${width}-${height}.png`) })
     expect(await over()).toBeLessThanOrEqual(1)

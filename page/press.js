@@ -58,14 +58,14 @@ export function buttons(sends, look, draw, sending) {
     draw()
   }
 
-  /** @param {Item} item @param {Ready} ready @param {'list' | 'card'} where @param {HTMLElement[]} beside what stands beside the button */
-  function ready({ n, stand, unread }, { shown, mark }, where, beside) {
+  /** @param {Item} item @param {Ready} ready @param {'list' | 'card'} where @param {HTMLElement[]} beside what stands beside the button @param {Label} label */
+  function ready({ n, stand, unread }, { shown, mark }, where, beside, label) {
     const last = pressed.get(n)
     const unanswered = last?.answer === null && same(stand, last.at)
     const before = read.get(`${where} ${n}`)
     const changed = before && changes(before, { shown, mark, unread })
     stands(marks, n, mark)
-    const button = el('button', 'button advise press', shown.words)
+    const button = el('button', 'button advise press', ...label(shown.words))
     button.type = 'button'
     button.dataset.item = `${n}`
     button.dataset.mark = mark
@@ -78,7 +78,7 @@ export function buttons(sends, look, draw, sending) {
       ...(unanswered && !sending.has(n)
         ? [el('p', 'changed', last.refused ? refusal(last.refused, (n) => items.get(n)?.what ?? 'this') : 'The press had no answer. The list does not show it yet. It may still start.')]
         : []),
-      sending.has(n) ? el('p', 'quiet', 'Sent. Waiting for the answer…') : el('div', 'buttons', button, ...beside),
+      sending.has(n) ? el('p', 'quiet sent', 'Sent. Waiting for the answer…') : el('div', 'buttons', ...beside, button),
     ]
   }
 
@@ -101,8 +101,9 @@ export function buttons(sends, look, draw, sending) {
      * @param {number} n
      * @param {boolean} open whether the owner has it before him
      * @param {'list' | 'card'} [where] on the card its facts stand apart from the button
+     * @param {Label} [label]
      */
-    of(n, open, where = 'list') {
+    of(n, open, where = 'list', label = (words) => [words]) {
       const item = items.get(n)
       const stand = standOf(n)
       if (!item || !stand) return undefined
@@ -119,11 +120,13 @@ export function buttons(sends, look, draw, sending) {
       if (open || card) opened(n)
       const way = item.link ? onGitHub(item.link, card ? short(item.link) : undefined) : []
       const beside = card && now && !sending.has(n) ? way : []
-      const drawn = [...(stand.is === 'ready' ? [] : said(stand)), ...(now ? ready(item, now, where, beside) : [])]
+      const drawn = [...(stand.is === 'ready' ? [] : said(stand)), ...(now ? ready(item, now, where, beside, label) : [])]
       return [el('section', 'act', ...drawn), ...(beside.length ? [] : way)]
     },
   }
 }
+
+/** What stands on a button that has these words. @typedef {(words: string) => (Node | string)[]} Label */
 
 /** What the owner read of a button, and whether GitHub had yet to tell of it. @typedef {Ready & { unread?: boolean }} Read */
 
