@@ -34,6 +34,15 @@ test('the button of a merge says what follows it, and "no" is an answer in words
   expect(company.sent.some(({ send }) => send === 'press')).toBe(false)
 })
 
+// Break: take each answer that begins with "yes" for the button's own.
+test('a "yes" that says more than the button does stays an answer beside it', async ({ company, page }) => {
+  merge(company)
+  const [item] = company.answers['page.waits']!.items
+  item!.details!.choices = [{ say: 'yes to both', then: 'Both go out.' }, { say: 'yes, only the first', then: 'The second waits.' }]
+  await company.open('/#task/T-0001')
+  await expect(page.locator(tile).locator('.acts .button')).toHaveText(['Merge', 'yes to both Both go out.', 'yes, only the first The second waits.', 'Another answer'])
+})
+
 // Break: say only of the answers in words which decision they end.
 test('a merge says which decision it ends', async ({ company, page }) => {
   merge(company)
