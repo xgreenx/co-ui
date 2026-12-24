@@ -4,6 +4,9 @@ import { type Company, expect, test } from './open.js'
 const stop = (page: Page) => page.getByRole('button', { name: 'Stop all work' })
 const said = (company: Company) => company.sent.flatMap((sent) => (sent.send === 'word' ? [sent.word] : []))
 
+/** Whether the hold runs at this moment. */
+const held = (page: Page) => stop(page).evaluate((it) => it.classList.contains('held'))
+
 /** A daemon that writes down each word, with a clock that stands until the test moves it. */
 async function open(company: Company, page: Page) {
   company.press = (sent) => {
@@ -39,13 +42,16 @@ test('a pointer that slides off and a key that is let go stop nothing, a key hel
   await open(company, page)
   await stop(page).hover()
   await page.mouse.down()
+  expect(await held(page)).toBe(true)
   await page.mouse.move(5, page.viewportSize()!.height - 5)
+  expect(await held(page)).toBe(false)
   await page.clock.runFor(2000)
   await page.mouse.up()
   await stop(page).focus()
   await page.keyboard.down('Enter')
   await page.clock.runFor(500)
   await page.keyboard.up('Enter')
+  expect(await held(page)).toBe(false)
   await page.clock.runFor(2000)
   expect(company.sent).toEqual([])
   await page.keyboard.down('Enter')
@@ -59,9 +65,10 @@ test('a pointer that slides off and a key that is let go stop nothing, a key hel
 // Break: take a script's press for one of the owner's.
 test('a press that a script makes stops nothing', async ({ company, page }) => {
   await open(company, page)
-  await stop(page).dispatchEvent('pointerdown', { button: 0, pointerId: 1 })
-  await stop(page).dispatchEvent('keydown', { key: 'Enter' })
-  await stop(page).dispatchEvent('click')
+  for (const [name, init] of [['pointerdown', { button: 0, pointerId: 1 }], ['keydown', { key: 'Enter' }], ['click', {}]] as const) {
+    await stop(page).dispatchEvent(name, init)
+    expect(await held(page)).toBe(false)
+  }
   await page.clock.runFor(2000)
   expect(company.sent).toEqual([])
 })
