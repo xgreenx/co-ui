@@ -1,6 +1,6 @@
 import { drawNothing, expect, test } from './open.js'
 
-/** Each view, and the chat over a card, with how many buttons show there. */
+/** Each view, a card and the chat over it, with how many buttons show there. */
 const PLACES: [string, number][] = [
   ['', 7],
   ['#waits', 7],
@@ -13,7 +13,8 @@ const PLACES: [string, number][] = [
   ['#notes', 3],
   ['#roles', 6],
   ['#disk', 5],
-  ['#task/T-0001', 17],
+  ['#task/T-0001', 11],
+  ['#task/T-0001 chat', 16],
 ]
 
 /** Each button on the page that shows, as it is while nobody points at it. Runs in the page. */
@@ -60,13 +61,13 @@ for (const colorScheme of ['light', 'dark'] as const)
     company.styled = (css) => css.replaceAll('light-dark(', 'unknown(')
     for (const [place, count] of PLACES) {
       await page.goto('about:blank')
-      await company.open(`/${place}`)
-      if (place.startsWith('#task')) await page.getByRole('button', { name: /^Chat/ }).click()
+      await company.open(`/${place.split(' ')[0]}`)
+      if (place.endsWith('chat')) await page.getByRole('button', { name: /^Chat/ }).click()
       await expect.poll(async () => (await page.evaluate(atRest)).length, `buttons at ${place || 'the first view'}`).toBe(count)
       const all = await page.evaluate(atRest)
       const unseen = all.filter(({ link, advised, fill, edge, contrast }) => (advised ? fill < 1 || contrast < 4.5 : !link && (fill >= 1 || edge < 0.25)))
       expect.soft(unseen, place || 'the first view').toEqual([])
-      if (place === '#waits') expect(all.filter(({ advised }) => advised), 'answers we advise').not.toEqual([])
+      if (['#waits', '#task/T-0001'].includes(place)) expect(all.filter(({ advised }) => advised), 'answers we advise').not.toEqual([])
       await page.screenshot({ path: info.outputPath(`${place.replace(/\W/g, '') || 'first'}.png`) })
     }
   })

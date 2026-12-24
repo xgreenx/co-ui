@@ -363,7 +363,7 @@ test('what changed while a card was open is marked on it, whatever the list show
   await expect(ask).not.toContainText('This changed while it was open')
   stand(company, changed(company))
   await expect(ask).toContainText('This changed while it was open: Commit.')
-  await expect(ask.locator('.press')).toHaveText('Merge')
+  await expect(ask.locator('.press b')).toHaveText('Merge')
 })
 
 /** The merge stands first on the card, a second one after it. */

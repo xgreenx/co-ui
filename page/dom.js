@@ -168,13 +168,13 @@ export function once(event) {
 /** How long a button takes no press once it does something else: a tap was meant for what stood there before, ms. */
 export const SETTLES = 500
 
-/** Since when each place shows what it shows, by the page's own clock. @typedef {Map<number, { what: string, since: number }>} Shows */
+/** Since when each place shows what it shows, by the page's own clock. @template [K=number] @typedef {Map<K, { what: string, since: number }>} Shows */
 
-/** Notes that `what` stands at a place now; what stands there first has stood long enough. @param {Shows} shows @param {number} place @param {string} what */
+/** Notes that `what` stands at a place now; what stands there first has stood long enough. @template K @param {Shows<K>} shows @param {K} place @param {string} what */
 export function stands(shows, place, what) {
   const last = shows.get(place)
   if (last?.what !== what) shows.set(place, { what, since: last ? performance.now() : -Infinity })
 }
 
-/** Whether what stands at a place has stood long enough to be pressed. @param {Shows} shows @param {number} place */
+/** Whether what stands at a place has stood long enough to be pressed. @template K @param {Shows<K>} shows @param {K} place */
 export const takes = (shows, place) => performance.now() - (shows.get(place)?.since ?? -Infinity) >= SETTLES
