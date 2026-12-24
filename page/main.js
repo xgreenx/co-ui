@@ -4,8 +4,9 @@ import { called, clock, el, SETTLES, style } from './dom.js'
 import { map } from './map/map.js'
 import { learn } from './named.js'
 import { opens, REST, stops, walk } from './needs.js'
+import { company } from './say/company.js'
 import { forms } from './say/say.js'
-import { AGAIN_MS, askWord, expectMerges, expectPress, follow, freeDisk, lately, press, pressList, read, reading, say, switchMerges, wishDocker } from './source.js'
+import { AGAIN_MS, follow, lately, read, reading } from './source.js'
 import { arrive, leave, readTo } from './visit.js'
 import { waiting } from './waiting.js'
 
@@ -70,23 +71,21 @@ const answered = (press) =>
   })
 /** The items with a press on its way, alone or in a list: none takes another. @type {Set<number>} */
 const sending = new Set()
-const says = forms(askWord, (sent) => answered(say(sent)))
-/** The buttons about the whole company. They load once the page stands. @type {ReturnType<typeof import('./say/company.js').company> | undefined} */
-let whole
-import('./say/company.js').then(
-  ({ company }) => {
-    whole = company(byId('say'), says)
-    whole.update(parts)
-  },
-  () => byId('say').append(again()),
-)
+/** What sends his presses and words. It loads with the first thing that can send. */
+const sends = () => import('./send.js')
+const says = forms(async () => {
+  const [{ sending }, { askWord, say }] = await Promise.all([import('./say/sending.js'), sends()])
+  return sending(askWord, (sent) => answered(say(sent)))
+})
+/** The buttons about the whole company. */
+const whole = company(byId('say'), says)
 /** @typedef {{ acts: ReturnType<typeof import('./press.js').buttons>, says: ReturnType<typeof import('./say/ways.js').ways> }} Hand */
 /** The buttons and the forms at what waits, once a card or a list has loaded them. @type {Hand | undefined} */
 let hand
 
 /** Loads them: every card and list shares one, which knows what was pressed and answered here. @returns {Promise<Hand>} */
 async function tools() {
-  const [{ buttons }, { ways }] = await Promise.all([import('./press.js'), import('./say/ways.js')])
+  const [{ buttons }, { ways }, { press, expectPress }] = await Promise.all([import('./press.js'), import('./say/ways.js'), sends()])
   if (hand) return hand
   const acts = buttons(
     { press: (sent, passkey) => answered(press(sent, passkey)), expect: (sent) => expectPress({ send: 'press', ...sent }) },
@@ -107,7 +106,7 @@ function measure() {
 /** Asks for the machine that Docker runs in, or lets it go. @param {DockerWish['wish']} wish */
 async function wishMachine(wish) {
   try {
-    return await wishDocker(wish)
+    return await (await sends()).wishDocker(wish)
   } finally {
     diskAsked = undefined
     readOpened()
@@ -117,7 +116,7 @@ async function wishMachine(wish) {
 /** Turns merging by itself on or off. @param {Switching['switch']} to */
 async function switchSelf(to) {
   try {
-    return await switchMerges(to)
+    return await (await sends()).switchMerges(to)
   } finally {
     readOpened()
   }
@@ -127,7 +126,7 @@ async function switchSelf(to) {
 async function free(marks) {
   if (asked?.part === 'disk') asked.stop.abort()
   try {
-    const answer = await freeDisk(marks)
+    const answer = await (await sends()).freeDisk(marks)
     if ('freeing' in answer && parts.disk) parts = { ...parts, disk: { ...parts.disk, ...answer } }
     draw()
     return answer
@@ -168,7 +167,8 @@ const styled = async (script, href) => (await Promise.all([script, style(href)])
  */
 const LATER = {
   waits: async (place) => {
-    const [{ waits }, { together }, { acts, says }] = await Promise.all([import('./waits.js'), import('./together.js'), tools()])
+    const [{ waits }, { together }, { acts, says }, { pressList, expectPress }] =
+      await Promise.all([import('./waits.js'), import('./together.js'), tools(), sends()])
     const several = el('div', 'several')
     const lists = together(
       several,
@@ -198,9 +198,12 @@ const LATER = {
     return roles(place, says)
   },
   wishes: async (place) => (await styled(import('./wishes.js'), 'wishes.css')).wishes(place),
-  merges: async (place) => (await styled(import('./merges.js'), 'merges.css')).merges(place, switchSelf, expectMerges),
+  merges: async (place) => {
+    const [{ merges }, { expectMerges }] = await Promise.all([styled(import('./merges.js'), 'merges.css'), sends()])
+    return merges(place, switchSelf, expectMerges)
+  },
   runs: async (place) => (await styled(import('./runs.js'), 'runs.css')).runs(place, open),
-  disk: async (place) => (await import('./disk.js')).disk(place, measure, free, wishMachine),
+  disk: async (place) => (await Promise.all([import('./disk.js'), sends()]))[0].disk(place, measure, free, wishMachine),
 }
 /** Those of them that were opened, `null` until their files are there. @type {Map<string, View | null>} */
 const opened = new Map()
@@ -282,7 +285,7 @@ function draw() {
   byId('room').textContent = room ?? ''
   byId('free').textContent = room ? `, ${room} free` : ''
   shape.update(parts)
-  whole?.update(parts)
+  whole.update(parts)
   hand?.acts.update(waits?.items ?? [])
   for (const one of opened.values()) one?.update(parts, role)
   drawRole()
@@ -355,20 +358,21 @@ function stand(canvas) {
 function mark(deep) {
   solid.ariaPressed = `${deep}`
   flat.ariaPressed = `${!deep}`
+  hang()
 }
-mark(false)
 for (const [button, name] of /** @type {const} */ ([[solid, 'space'], [flat, 'map']]))
   button.addEventListener('click', () => {
     if (button.ariaPressed === 'true') return
     localStorage.setItem(CHOICE, name)
     void choose(name)
   })
-void style('sight.css')
-sight.addEventListener('beforetoggle', () => {
+/** Hangs the window under its button, which stands elsewhere over the space. */
+function hang() {
   const { right, bottom } = byId('eye').getBoundingClientRect()
   sight.style.setProperty('--top', `${bottom}px`)
   sight.style.setProperty('--right', `${innerWidth - right}px`)
-})
+}
+sight.addEventListener('beforetoggle', hang)
 
 /** The question that the address names. */
 const named = () => location.hash.match(/^#waits\/(.+)$/)?.[1]
@@ -400,10 +404,21 @@ function tuck() {
   for (const [name, link] of VIEWS) byId(link).hidden = name !== view && !chosen.includes(name)
 }
 const panel = byId('under')
+/** Whether the style of both windows is there: the first that opens waits for it. */
+let ready = false
+for (const [it, source] of [[panel, byId('more')], [sight, byId('eye')]])
+  it.addEventListener('beforetoggle', async (event) => {
+    if (ready || /** @type {ToggleEvent} */ (event).newState !== 'open') return
+    event.preventDefault()
+    // Without its style a window still does all it can.
+    await style('sight.css').catch(() => {})
+    ready = true
+    if (!it.matches(':popover-open')) it.showPopover({ source })
+  })
 /** @type {Promise<ReturnType<typeof import('./menu.js').menu>> | undefined} */
 let menu
 panel.addEventListener('beforetoggle', (event) => {
-  if (/** @type {ToggleEvent} */ (event).newState !== 'open') return
+  if (event.defaultPrevented || /** @type {ToggleEvent} */ (event).newState !== 'open') return
   panel.style.setProperty('--at', `${byId('more').offsetLeft}px`)
   menu ??= styled(import('./menu.js'), 'menu.css').then(({ menu }) =>
     menu(byId('views'), VIEWS.map(([name, link]) => ({ name, tab: byId(link) })), FIRST, chosen, (names) => {

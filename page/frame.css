@@ -9,7 +9,6 @@ header p { margin: 0; }
 #more { margin-right: auto; }
 #count, #eye { order: 1; }
 .rest > * { order: 2; }
-#eye span { left: auto; right: 0; }
 @media (max-width: 37.5rem) {
   header { flex-wrap: nowrap; gap: 0.5rem; padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) 0.75rem max(0.75rem, env(safe-area-inset-left)); }
   header .switch { flex: 1; flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; }
@@ -19,7 +18,6 @@ header p { margin: 0; }
   header:has(#count:not(:empty)):not(:has(#count b)) { flex-wrap: wrap; }
   #count:not(:has(b)) { order: 3; flex: 1 0 100%; }
   #more { order: 2; margin: 0; }
-  .stopped #more::after { content: ""; position: absolute; top: 0; right: 0; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--you); }
   .switch a:not([aria-current]) span { width: 1px; padding: 0; overflow: hidden; top: 0; }
   .rest { display: grid; gap: 0.75rem; justify-items: start; }
 }
@@ -35,7 +33,6 @@ main > section { scroll-margin-top: 100vh; }
 /* What stands as an icon: a plate that is seen as a button before anybody touches it. */
 .icon, .switch a { position: relative; flex: none; display: flex; align-items: center; justify-content: center; gap: 0.45rem; min-width: var(--touch); min-height: var(--touch); padding: 0 0.6rem; border-radius: var(--r-ask); }
 .switch a { background: var(--soft); box-shadow: inset 0 0 0 1px var(--rim); color: var(--ink); font-weight: 600; text-decoration: none; }
-#under i { font-style: normal; }
 header svg { flex: none; width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #more svg { stroke-width: 3; }
 .switch [aria-current] { background: var(--press); color: var(--on-press); }
@@ -50,16 +47,6 @@ select { appearance: none; min-height: var(--touch); padding: 0 2.2rem 0 0.9rem;
 summary { display: grid; gap: 0.2rem; min-height: var(--touch); align-content: center; cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 summary strong { font-size: var(--t-ask); line-height: 1.25; }
-.later { margin-top: 1.2rem; color: var(--quiet); }
-.later summary { text-decoration: underline; }
-.later ul { margin: 0; padding: 0; list-style: none; }
-.later li { display: grid; padding: 0.5rem 0; overflow-wrap: anywhere; }
-details.ask:is(:not([open]), .answered) { border-color: var(--line); background: none; box-shadow: none; }
-.ask section h4 { margin-top: 0.9rem; color: var(--quiet); font-size: var(--t-small); font-weight: 600; }
-.ask section p, .ask ol { margin: 0.2rem 0 0; }
-.ask ol { padding-left: 1.3rem; }
-.ask .what { margin: 0.2rem 0 0; color: var(--ink); font-size: var(--t-ask); }
-.ask a { color: inherit; overflow-wrap: anywhere; }
 p:has(> .go) { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.6rem; }
 .go { display: inline-grid; align-content: center; min-width: 0; overflow-wrap: anywhere; text-decoration: none; }
 .go + .quiet { flex: none; }

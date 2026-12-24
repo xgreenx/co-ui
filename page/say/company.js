@@ -1,13 +1,11 @@
 // The buttons about the whole company: a new task, the stop of all work and what lifts it, and the machine's speed.
 
-import { el, moment, style } from '../dom.js'
+import { el, moment } from '../dom.js'
 import { svg } from '../svg.js'
 import { hold } from './hold.js'
 
 /** @import { Parts } from '../answers.js' */
 /** @import { forms } from './say.js' */
-
-await style('say/company.css')
 
 /** Turns a button's words into an icon with a name. @param {HTMLElement} button @param {string} path */
 function icon(button, path) {

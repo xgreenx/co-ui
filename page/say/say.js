@@ -1,17 +1,16 @@
 // The forms the owner speaks with, and what opens one.
 
 import { el, once } from '../dom.js'
-import { sending } from './sending.js'
 
 /** @import { Word } from '../answers.js' */
+/** @import { sending } from './sending.js' */
 /** @import { fields } from './fields.js' */
 
-/**
- * @param {Parameters<typeof sending>[0]} ask
- * @param {Parameters<typeof sending>[1]} say
- */
-export function forms(ask, say) {
-  const send = sending(ask, say)
+/** @param {() => Promise<ReturnType<typeof sending>>} load what sends a word */
+export function forms(load) {
+  /** Sends a word that has no form. @type {ReturnType<typeof sending>} */
+  const send = (word, files) =>
+    load().then((go) => go(word, files), () => ({ refused: 'What sends it did not load. Load the page again.' }))
   /** The files of the forms, fetched with the first one that opens. @type {Promise<ReturnType<typeof fields>> | undefined} */
   let made
   let opening = false
@@ -21,7 +20,7 @@ export function forms(ask, say) {
     // The click acts, so the second of two quick ones must not act once more.
     if (opening) return true
     opening = true
-    made ??= import('./fields.js').then(({ fields }) => fields(send))
+    made ??= Promise.all([import('./fields.js'), load()]).then(([{ fields }, go]) => fields(go))
     const all = await made.catch(() => null)
     opening = false
     if (all) press(all)
@@ -49,7 +48,6 @@ export function forms(ask, say) {
   const turn = (words, note, word) => button(words, ({ open }) => open({ title: words, note, make: () => word }))
 
   return {
-    /** Sends a word that has no form. */
     send,
     button,
     reach,
