@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
-import type { Happened } from '../answers.js'
-import { schedule } from '../playback.js'
+import type { Happened } from '../page/answers.js'
+import { schedule } from '../page/playback.js'
 import { drawNothing, expect as soon, test } from './open.js'
 
 test.beforeEach(async ({ page }) => {

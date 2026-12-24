@@ -1,6 +1,6 @@
 // `cargo run -p co-web --example samples` writes this file.
 
-import type { Day } from '../../answers.js'
+import type { Day } from '../../page/answers.js'
 
 export const day: Day = {
   "events": [

@@ -1,6 +1,6 @@
 // The flight alone, without a page: where things stand on the screen after what the hand did.
 
-import { view } from '../space/view.js'
+import { view } from '../page/space/view.js'
 import { expect, test } from './open.js'
 
 const planet = { x: 300, y: 0, z: -200 }

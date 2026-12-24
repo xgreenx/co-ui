@@ -1,6 +1,6 @@
 // `cargo run -p co-web --example samples` writes this file.
 
-import type { TestRuns } from '../../answers.js'
+import type { TestRuns } from '../../page/answers.js'
 
 export const runs: TestRuns = {
   "since": "2026-05-04T07:20:00+00:00",

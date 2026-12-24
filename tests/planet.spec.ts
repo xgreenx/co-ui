@@ -1,4 +1,4 @@
-import { COLOURS, kind } from '../planets.js'
+import { COLOURS, kind } from '../page/planets.js'
 import { expect, test } from './open.js'
 
 /** What the card's ground is painted in, as the browser says it. */

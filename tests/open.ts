@@ -3,7 +3,8 @@
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { test as base, type Page } from '@playwright/test'
-import type { AskedWord, AtDoor, DockerAsked, Freeing, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, Switched } from '../answers.js'
+import type { AskedWord, AtDoor, DockerAsked, Freeing, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, Switched } from '../page/answers.js'
+import list from '../page/page.json' with { type: 'json' }
 import { type Answers, marks, sample } from './answers.js'
 
 const TYPES: Record<string, string> = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp' }
@@ -112,9 +113,10 @@ export class Company {
         const json = this.door(url.pathname.slice('/door/'.length), route.request().postDataJSON())
         return json ? route.fulfill({ json }) : route.fulfill({ status: 502 })
       }
-      const start = this.inside ? '/index.html' : '/door.html'
-      const file = url.pathname === '/' ? start : url.pathname.startsWith('/door/') ? '/door.html' : url.pathname
-      const body = await readFile(new URL(`..${file}`, import.meta.url))
+      const asked = url.pathname.slice(1)
+      const seen = this.inside || list.open.includes(asked)
+      const file = asked.startsWith('door/') || !seen ? list.stranger : asked || list.owner
+      const body = await readFile(new URL(`../page/${file}`, import.meta.url))
       this.bytes += body.length
       return route.fulfill({ body, contentType: TYPES[extname(file)] })
     })

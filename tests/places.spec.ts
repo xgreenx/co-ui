@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { type Body, type Places, places, SUN } from '../map/places.js'
+import { type Body, type Places, places, SUN } from '../page/map/places.js'
 
 const ORBITS = ['now', 'next', 'later', null] as const
 

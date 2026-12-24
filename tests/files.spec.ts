@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { Attached, Sent } from '../answers.js'
+import type { Attached, Sent } from '../page/answers.js'
 import { type Company, expect, test } from './open.js'
 
 interface Given {

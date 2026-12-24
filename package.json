@@ -2,8 +2,10 @@
   "private": true,
   "license": "FSL-1.1-ALv2",
   "type": "module",
+  "co": "b38e2115f1b2d422fc70da35e96ada1241d5b9d0",
   "scripts": {
     "check": "tsc && node size.ts",
+    "samples": "node samples.ts",
     "three": "node three/pack.ts",
     "test": "playwright test"
   },

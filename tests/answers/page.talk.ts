@@ -1,6 +1,6 @@
 // `cargo run -p co-web --example samples` writes this file.
 
-import type { Talk } from '../../answers.js'
+import type { Talk } from '../../page/answers.js'
 
 export const talk: Talk = {
   "entries": [

@@ -147,7 +147,7 @@ for (const file of ['card.js', 'press.js', 'say/ways.js'])
     await expect(card).toContainText('18 of 25 pieces done')
   })
 
-/** Break: let the steps in `web/card.css` take the press, and it opens nothing. */
+/** Break: let the steps in `page/card.css` take the press, and it opens nothing. */
 test('a press on a step opens its tile', async ({ company, page }) => {
   const [task] = company.answers['page.tasks']!.tasks
   Object.assign(task, { orbit: 'now', paused: null, rows: [] })

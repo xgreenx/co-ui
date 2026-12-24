@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  # A newer push of a pull request stops the run before it. On main one run goes on and the newest push waits.
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Types, size and samples
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the tools
+        run: npm ci --ignore-scripts
+
+      - name: Check the types and the size
+        run: npm run check
+
+      - name: Compare the samples with those of the program
+        run: |
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/xgreenx/co "$RUNNER_TEMP/co"
+          npm run samples -- --check "$RUNNER_TEMP/co"
+
+      - name: Pack three.js from its locked package again, and compare
+        run: |
+          npm run three
+          git diff --exit-code page/three/three.js
+
+      - name: Look for a project of the browsers' tests that no job runs
+        run: |
+          projects=$(npx playwright test --list | sed -nE 's/^ +\[([^]]+)\].*/\1/p' | sort -u | xargs)
+          echo "$projects"
+          [ "$projects" = "android laptop safari" ]
+
+  browsers:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # WebKit is the slowest, so two jobs share its tests.
+        include:
+          - name: Chromium
+            id: chromium
+            browser: --only-shell chromium
+            tests: --project=laptop --project=android
+          - name: WebKit, 1 of 2
+            id: webkit-1
+            browser: webkit
+            tests: --project=safari --shard=1/2
+          - name: WebKit, 2 of 2
+            id: webkit-2
+            browser: webkit
+            tests: --project=safari --shard=2/2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the tools
+        run: npm ci --ignore-scripts
+
+      - name: Install the browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Test
+        run: npm test -- ${{ matrix.tests }}
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: page-${{ matrix.id }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The one check that `main` requires. It runs whatever became of the others: GitHub counts a skipped check as passed.
+  ci:
+    name: ci
+    if: always()
+    needs: [check, browsers]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          CHECK: ${{ needs.check.result }}
+          BROWSERS: ${{ needs.browsers.result }}
+        run: |
+          echo "Check: $CHECK, browsers: $BROWSERS"
+          [ "$CHECK" = success ] && [ "$BROWSERS" = success ]

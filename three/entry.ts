@@ -1,4 +1,4 @@
-// What the page uses of three.js. `npm run three` packs it into three.js beside this file.
+// What the page uses of three.js. `npm run three` packs it into page/three/three.js.
 
 export {
   AdditiveBlending,

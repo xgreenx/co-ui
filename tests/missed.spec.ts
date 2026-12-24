@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
-import type { Happened } from '../answers.js'
-import { changes } from '../missed.js'
+import type { Happened } from '../page/answers.js'
+import { changes } from '../page/missed.js'
 import { expect, test } from './open.js'
 
 const at = (minute: number) => `2026-05-04T10:0${minute}:00+00:00`

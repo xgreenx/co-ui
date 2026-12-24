@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
-import type { Said, Talk } from '../answers.js'
-import { joined } from '../talk.js'
+import type { Said, Talk } from '../page/answers.js'
+import { joined } from '../page/talk.js'
 import { type Company, expect, stopAt, test } from './open.js'
 
 const said = (n: number): Said => ({ place: `p${n}`, day: '2026-05-01', at: null, kind: 'said', text: `Sentence ${n}`, settled: [] })

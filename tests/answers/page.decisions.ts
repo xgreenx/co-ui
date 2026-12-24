@@ -1,4 +1,4 @@
-import type { Decisions } from '../../answers.js'
+import type { Decisions } from '../../page/answers.js'
 
 export const decisions: Decisions = {
   decisions: [

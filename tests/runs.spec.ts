@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { TestRuns } from '../answers.js'
+import type { TestRuns } from '../page/answers.js'
 import { type Company, expect, test } from './open.js'
 
 test.use({ timezoneId: 'UTC' })

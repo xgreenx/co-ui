@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { PressedList, Ready, Stand } from '../answers.js'
+import type { PressedList, Ready, Stand } from '../page/answers.js'
 import { type Company, expect, test } from './open.js'
 
 const AT = '2026-05-04T11:00:00Z'

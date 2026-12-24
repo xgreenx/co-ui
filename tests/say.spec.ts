@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { Sent } from '../answers.js'
+import type { Sent } from '../page/answers.js'
 import { sample } from './answers.js'
 import { type Company, expect, test } from './open.js'
 
@@ -90,7 +90,7 @@ function twins(company: Company) {
   waits.blockers = ['T-0001', 'T-0002'].map((task) => ({ ...structuredClone(one), what: 'Which day suits?', recommend: 'Monday', blocker: { ...one.blocker, task, id: 'B1' } }))
 }
 
-/** Break: don't call `another` in `web/card.js`, and leave the key off the buttons. */
+/** Break: don't call `another` in `page/card.js`, and leave the key off the buttons. */
 test('an answer goes to the task whose card is open, though another waits for the same', async ({ company, page }) => {
   writes(company, 'About it: Monday')
   twins(company)
@@ -108,7 +108,7 @@ test('an answer goes to the task whose card is open, though another waits for th
   await expect(tile.getByRole('button', { name: /^As advised/ })).toBeVisible()
 })
 
-/** Break: don't call `another` in `web/card.js`, and leave the key off "Change it". */
+/** Break: don't call `another` in `page/card.js`, and leave the key off "Change it". */
 test('"Change it" opens the answer that it stands at', async ({ company, page }) => {
   writes(company, 'About it: Monday')
   twins(company)
@@ -126,7 +126,7 @@ test('"Change it" opens the answer that it stands at', async ({ company, page })
   await expect(tile.getByRole('button', { name: 'Keep it' })).toBeVisible()
 })
 
-/** Break: don't call `another` in `web/card.js`, and leave the task's id off the buttons. */
+/** Break: don't call `another` in `page/card.js`, and leave the task's id off the buttons. */
 test('a switch of the card turns the task that is open', async ({ company, page }) => {
   writes(company, 'Show each request first.')
   const [one, two] = company.answers['page.tasks']!.tasks

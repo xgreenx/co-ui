@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { DiskRun, DockerMachine } from '../answers.js'
+import type { DiskRun, DockerMachine } from '../page/answers.js'
 import { sample } from './answers.js'
 import { type Company, expect, test } from './open.js'
 

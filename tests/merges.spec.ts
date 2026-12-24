@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { Merges } from '../answers.js'
+import type { Merges } from '../page/answers.js'
 import { type Company, expect, test } from './open.js'
 
 const view = (page: Page) => page.getByRole('region', { name: 'Merges' })

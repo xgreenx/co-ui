@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 
 export const MOST = 150_000
 
-const file = (path: string) => new URL(path, import.meta.url).pathname
+const file = (path: string) => new URL(`page/${path}`, import.meta.url).pathname
 
 /** Follows the static imports; what is imported once a view opens is left out. */
 export async function opening(): Promise<number> {

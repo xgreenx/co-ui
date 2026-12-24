@@ -1,11 +1,11 @@
 // Where the members are in the space, reckoned without a page.
 
 import { expect, test } from '@playwright/test'
-import type { Act, Standing } from '../answers.js'
-import { hides } from '../space/crowd.js'
-import { members } from '../space/members.js'
-import { LASTS, trails } from '../space/trails.js'
-import { PerspectiveCamera, Vector3 } from '../three/three.js'
+import type { Act, Standing } from '../page/answers.js'
+import { hides } from '../page/space/crowd.js'
+import { members } from '../page/space/members.js'
+import { LASTS, trails } from '../page/space/trails.js'
+import { PerspectiveCamera, Vector3 } from '../page/three/three.js'
 
 const NOW = Date.parse('2026-05-04T10:00:00Z')
 const planets = new Map([['T-0001', { x: 300, y: 0, z: 0 }], ['T-0002', { x: -300, y: 0, z: 0 }]])

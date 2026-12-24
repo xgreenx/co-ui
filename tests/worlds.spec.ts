@@ -1,7 +1,7 @@
 // The planets alone, each before a dark ground with the sun to its left.
 
 import type { Page } from '@playwright/test'
-import { kind } from '../planets.js'
+import { kind } from '../page/planets.js'
 import { expect, test } from './open.js'
 
 const KINDS = ['cracked', 'ocean', 'violet', 'gas', 'ice', 'swirl'] as const

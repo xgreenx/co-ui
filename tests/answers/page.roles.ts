@@ -1,6 +1,6 @@
 // `cargo run -p co-web --example samples` writes this file.
 
-import type { Roles } from '../../answers.js'
+import type { Roles } from '../../page/answers.js'
 
 export const roles: Roles = {
   "roles": [

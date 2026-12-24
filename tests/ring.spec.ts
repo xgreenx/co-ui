@@ -1,4 +1,4 @@
-import type { Moved, OpenAsk } from '../answers.js'
+import type { Moved, OpenAsk } from '../page/answers.js'
 import { expect, test } from './open.js'
 
 const line = (kind: string) => `#ring .line.${kind}`

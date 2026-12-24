@@ -1,6 +1,6 @@
 // `cargo run -p co-web --example samples` writes this file.
 
-import type { Versions } from '../../answers.js'
+import type { Versions } from '../../page/answers.js'
 
 export const versions: Versions = {
   "report": {

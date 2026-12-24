@@ -1,6 +1,6 @@
 // `cargo run -p co-web --example samples` writes this file.
 
-import type { Past } from '../../answers.js'
+import type { Past } from '../../page/answers.js'
 
 export const past: Past = {
   "entries": [

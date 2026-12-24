@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "owner": "index.html",
+  "stranger": "door.html",
+  "open": ["door.js", "passkey.js", "dom.js", "door.css", "look.css"]
+}

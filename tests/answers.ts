@@ -1,6 +1,6 @@
 // The sample company's answers, checked against the types the page reads.
 
-import type { Marks, Routes } from '../answers.js'
+import type { Marks, Routes } from '../page/answers.js'
 import { disk } from './answers/disk.look.js'
 import { traffic } from './answers/msg.traffic.js'
 import { day } from './answers/page.day.js'

@@ -1,14 +1,14 @@
 // The members as creatures: built and placed without a browser, so nothing is drawn here.
 
 import { expect, test } from '@playwright/test'
-import type { OpenAsk } from '../answers.js'
-import { crowd } from '../space/crowd.js'
-import { type Drawn, MEMBER } from '../space/look.js'
-import { creatures } from '../space/look/creatures.js'
-import { Body } from '../space/look/creatures/body.js'
-import { LAP } from '../space/look/creatures/herd.js'
-import { pods } from '../space/look/pods.js'
-import { type InstancedMesh, Matrix4, PerspectiveCamera, Quaternion, Vector3 } from '../three/three.js'
+import type { OpenAsk } from '../page/answers.js'
+import { crowd } from '../page/space/crowd.js'
+import { type Drawn, MEMBER } from '../page/space/look.js'
+import { creatures } from '../page/space/look/creatures.js'
+import { Body } from '../page/space/look/creatures/body.js'
+import { LAP } from '../page/space/look/creatures/herd.js'
+import { pods } from '../page/space/look/pods.js'
+import { type InstancedMesh, Matrix4, PerspectiveCamera, Quaternion, Vector3 } from '../page/three/three.js'
 
 type Object = ReturnType<typeof creatures>['object']
 

@@ -1,6 +1,6 @@
 // `cargo run -p co-web --example samples` writes this file.
 
-import type { Waits } from '../../answers.js'
+import type { Waits } from '../../page/answers.js'
 
 export const waits: Waits = {
   "items": [

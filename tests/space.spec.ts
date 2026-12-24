@@ -2,8 +2,8 @@
 // is, and a test that only reads words has the browser draw nothing.
 
 import type { Page } from '@playwright/test'
-import { bend } from '../space/look/creatures/herd.js'
-import { Vector3 } from '../three/three.js'
+import { bend } from '../page/space/look/creatures/herd.js'
+import { Vector3 } from '../page/three/three.js'
 import { drawNothing, expect as soon, tab, test } from './open.js'
 
 test.use({ viewport: { width: 900, height: 600 } })
@@ -363,7 +363,7 @@ test('a name stands below the lowest part of its member', async ({ company, page
   await company.open()
   const below = await page.evaluate(async () => {
     const names = '/space/names.js'
-    const { names: named }: typeof import('../space/names.js') = await import(names)
+    const { names: named }: typeof import('../page/space/names.js') = await import(names)
     const V = { eye: { near: 0.1 }, size: { w: 900, h: 900 }, room: { left: 0, right: 0 }, seen: () => ({ x: 450, y: 450, deep: 50, unit: 20 }) }
     const at = { x: 0, y: 0, z: 0 }
     const [title] = named(document.body)([{ name: 'dev-1', at, reach: 3 }], V as never)
@@ -377,7 +377,7 @@ test('an emblem moves as its member does, behind the emblem of a nearer one', as
   await company.open()
   const [steps, order, gone] = await page.evaluate(async () => {
     const file = '/space/signs.js'
-    const { signs }: typeof import('../space/signs.js') = await import(file)
+    const { signs }: typeof import('../page/space/signs.js') = await import(file)
     const V = { eye: { near: 0.1 }, size: { w: 900, h: 900 }, seen: ({ x, y, z }: { x: number, y: number, z: number }) => ({ x, y, deep: z, unit: 20 }) }
     const layer = document.body.appendChild(document.createElement('div'))
     const draw = signs(layer)
@@ -616,7 +616,7 @@ const moved = (page: Page, size: number, points: Record<string, number[]>[]) =>
   page.evaluate(
     async ([size, points]) => {
       const path = '/space/look/creatures/shaders.js'
-      const { BODY }: typeof import('../space/look/creatures/shaders.js') = await import(path)
+      const { BODY }: typeof import('../page/space/look/creatures/shaders.js') = await import(path)
       const gl = document.createElement('canvas').getContext('webgl2')!
       const program = gl.createProgram()
       const head = `#version 300 es
@@ -773,7 +773,7 @@ test('colours change by themselves only once asked, and never where less motion 
   await company.open()
   const kept = await page.evaluate(async () => {
     const file = '/space/look/chooser.js'
-    const { chooser }: typeof import('../space/look/chooser.js') = await import(file)
+    const { chooser }: typeof import('../page/space/look/chooser.js') = await import(file)
     const bar = document.body.appendChild(document.createElement('div'))
     let touches = 0
     const one = chooser(bar, () => touches++)

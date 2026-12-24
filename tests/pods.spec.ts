@@ -1,11 +1,11 @@
 // A merged request sends a pod round its task's planet. Reckoned without a page, so nothing is drawn here.
 
 import { expect, test } from '@playwright/test'
-import type { Happened } from '../answers.js'
-import { crowd } from '../space/crowd.js'
-import { type Pod, POD } from '../space/look.js'
-import { pods } from '../space/look/pods.js'
-import { Group, type InstancedBufferGeometry, type Mesh, PerspectiveCamera } from '../three/three.js'
+import type { Happened } from '../page/answers.js'
+import { crowd } from '../page/space/crowd.js'
+import { type Pod, POD } from '../page/space/look.js'
+import { pods } from '../page/space/look/pods.js'
+import { Group, type InstancedBufferGeometry, type Mesh, PerspectiveCamera } from '../page/three/three.js'
 
 const eye = new PerspectiveCamera()
 const merged = (pr: string, task = 'T-0001'): Happened =>

@@ -1,6 +1,6 @@
 // `cargo run -p co-web --example samples` writes this file.
 
-import type { DiskLook } from '../../answers.js'
+import type { DiskLook } from '../../page/answers.js'
 
 export const disk: DiskLook = {
   "looked_at": "2026-05-04T10:20:00+00:00",

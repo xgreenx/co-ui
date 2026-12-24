@@ -1,6 +1,6 @@
 // `cargo run -p co-web --example samples` writes this file.
 
-import type { MergeTitles } from '../../answers.js'
+import type { MergeTitles } from '../../page/answers.js'
 
 export const titles: MergeTitles = {
   "titles": [

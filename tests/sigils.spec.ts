@@ -4,7 +4,7 @@ import { expect, test } from './open.js'
 test('each emblem is drawn whole on a plate of its own colour, and a name that is not there is none', async ({ company, page }, info) => {
   await company.open()
   const drawn = await page.evaluate(async () => {
-    const { SIGILS, sigil } = await import(`${location.origin}/sigils.js`) as typeof import('../sigils.js')
+    const { SIGILS, sigil } = await import(`${location.origin}/sigils.js`) as typeof import('../page/sigils.js')
     const all = Object.keys(SIGILS).map((name) => sigil(name, 32)!)
     document.body.replaceChildren(...all)
     const paths = (one: Element) => [...one.querySelectorAll('path')].map((path) => path.getAttribute('d'))

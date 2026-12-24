@@ -1,7 +1,7 @@
 // The owner's decisions as stars in the space.
 
 import type { Page } from '@playwright/test'
-import type { OwnerSaid } from '../answers.js'
+import type { OwnerSaid } from '../page/answers.js'
 import { type Company, drawNothing, expect as soon, test } from './open.js'
 
 test.use({ viewport: { width: 900, height: 600 } })

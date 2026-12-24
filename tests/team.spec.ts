@@ -1,6 +1,6 @@
 import type { Company } from './open.js'
 import { expect, test } from './open.js'
-import { SIGILS } from '../sigils.js'
+import { SIGILS } from '../page/sigils.js'
 
 const NOW = '2026-05-04T12:00:00Z'
 

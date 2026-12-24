@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { SignInStart } from '../answers.js'
+import type { SignInStart } from '../page/answers.js'
 import { expect, test } from './open.js'
 
 const START: SignInStart = {

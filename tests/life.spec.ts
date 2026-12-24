@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
-import type { Happened, Member, OpenAsk } from '../answers.js'
-import { acts, standings } from '../life.js'
+import type { Happened, Member, OpenAsk } from '../page/answers.js'
+import { acts, standings } from '../page/life.js'
 import { sample } from './answers.js'
 
 const SHOP = 'https://github.com/acme/shop/pull/9'

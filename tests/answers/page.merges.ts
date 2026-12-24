@@ -1,6 +1,6 @@
 // `cargo run -p co-web --example samples` writes this file.
 
-import type { Merges } from '../../answers.js'
+import type { Merges } from '../../page/answers.js'
 
 export const merges: Merges = {
   "switched": {
