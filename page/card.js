@@ -208,11 +208,14 @@ function finished() {
   }
 }
 
-/** What stands at one that a button ends, and what follows its press. @param {ReturnType<typeof buttons>} acts @param {Wait} wait @param {boolean} open whether the owner has it before him */
+/** What stands at one that a button ends. The button says what it does and no more: what follows are the words of who asks. @param {ReturnType<typeof buttons>} acts @param {Wait} wait @param {boolean} open whether the owner has it before him */
 function pressed(acts, wait, open) {
   if (wait.n === undefined) return undefined
   const answer = yes(wait)
-  return acts.of(wait.n, open, 'card', (words) => row(words, answer?.then ?? '', !!answer && answer.say === wait.recommend))
+  const drawn = acts.of(wait.n, open, 'card', (words) => row(words, '', !!answer && answer.say === wait.recommend))
+  const button = drawn?.map((part) => part.querySelector('.press')).find((one) => one)
+  if (answer?.then) button?.after(el('p', 'then', el('b', '', 'If yes:'), ` ${answer.then}`))
+  return drawn
 }
 
 /** One thing that waits on the owner. @param {ReturnType<typeof buttons>} acts @param {ReturnType<typeof ways>} says @param {HTMLElement} title gets the focus of a button that is gone */

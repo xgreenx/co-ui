@@ -21,17 +21,30 @@ test('each answer of a question says what follows it', async ({ company, page })
 })
 
 // Breaks: offer a "yes" that is only a word beside the button that merges; or leave the other answers out.
-test('the button of a merge says what follows it, and "no" is an answer in words', async ({ company, page }) => {
+test('beside the button of a merge "no" is an answer in words', async ({ company, page }) => {
   const sentence = 'Item 2: no'
   company.press = ({ send }) => (send === 'ask' ? { ask: { sentence, mark: 'c4' } } : send === 'word' ? { said: { id: 'W-0001', sentence, undoable: false } } : undefined)
   merge(company)
   await company.open('/#task/T-0001')
   const buttons = page.locator(tile).locator('.acts .button')
-  await expect(buttons).toHaveText(['Merge advised The shop shows it within the hour.', 'no dev-1 changes what you name.', 'Another answer'])
+  await expect(buttons).toHaveText(['Merge advised', 'no dev-1 changes what you name.', 'Another answer'])
   await buttons.nth(1).click()
   await expect(page.locator(tile)).toContainText('You answered: no')
   expect(company.sent.flatMap((sent) => (sent.send === 'word' ? [sent.word] : []))).toMatchObject([{ says: 'answer', item: 2, text: 'no' }])
   expect(company.sent.some(({ send }) => send === 'press')).toBe(false)
+})
+
+// Break: put what the asker wrote on the button that merges.
+test('the button that merges says only that, whatever the asker wrote of a "yes"', async ({ company, page }) => {
+  merge(company)
+  company.answers['page.waits']!.items[0]!.details!.choices[0]!.then = 'It waits for the review.'
+  await company.open('/#task/T-0001')
+  await expect(page.locator(tile).locator('.press')).toHaveText('Merge advised')
+  const then = page.locator(tile).getByText('If yes: It waits for the review.', { exact: true })
+  await expect(then).toBeVisible()
+  await then.click()
+  await expect(page.locator(tile).locator('.press')).toBeVisible()
+  expect(company.sent.filter(({ send }) => send === 'press' || send === 'ask')).toEqual([])
 })
 
 // Break: take each answer that begins with "yes" for the button's own.
@@ -48,43 +61,45 @@ test('where "no" is advised, "no" alone looks advised, not the button that merge
   merge(company, { recommend: 'no' })
   await company.open('/#task/T-0001')
   const buttons = page.locator(tile).locator('.acts .button')
-  await expect(buttons).toHaveText(['Merge The shop shows it within the hour.', 'no advised dev-1 changes what you name.', 'Another answer'])
+  await expect(buttons).toHaveText(['Merge', 'no advised dev-1 changes what you name.', 'Another answer'])
   await expect(page.locator(tile).locator('.acts .button.advise')).toHaveText(/^no advised/)
 })
 
-// Breaks: take a press at once after its button moved; or see only where a button begins, not how far it reaches.
-for (const grows of ['the question', 'what follows the merge'])
-  test(`a tap on "no" sends nothing when ${grows} grows and the merge moves under it`, async ({ company, page }) => {
-    merge(company)
-    await page.clock.install({ time: '2026-05-04T08:15:00Z' })
-    await page.setViewportSize({ width: 390, height: 844 })
-    await company.open('/#task/T-0001')
-    const buttons = page.locator(tile).locator('.acts .button')
-    await expect(buttons).toHaveCount(3)
-    await expect(page.locator('#card .status .road small').first()).toBeInViewport({ ratio: 1 })
-    const no = (await buttons.nth(1).boundingBox())!
-    const [item] = company.answers['page.waits']!.items
-    const more = ' It has the days without delivery, and the towns that have a driver.'.repeat(2)
-    if (grows === 'the question') item!.what += more
-    else item!.details!.choices[0]!.then += more
-    // The page's clock stands from here on, so a slow machine taps as soon as a fast one.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
-    const point = { x: no.x + 40, y: no.y + no.height / 2 }
+// Break: take a press at once after its button moved.
+test('a tap on "no" sends nothing when the question grows and the merge moves under it', async ({ company, page }) => {
+  merge(company)
+  await page.clock.install({ time: '2026-05-04T08:15:00Z' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await company.open('/#task/T-0001')
+  const buttons = page.locator(tile).locator('.acts .button')
+  await expect(buttons).toHaveCount(3)
+  await expect(page.locator('#card .status .road small').first()).toBeInViewport({ ratio: 1 })
+  const no = (await buttons.nth(1).boundingBox())!
+  const point = { x: no.x + 40, y: no.y + no.height / 2 }
+  const under = () => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.textContent, point)
+  // The page's clock stands from here on, so a slow machine taps as soon as a fast one.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  const [item] = company.answers['page.waits']!.items
+  // It grows line by line until the merge stands where "no" did.
+  await expect(async () => {
+    item!.what += ' It has the days without delivery.'
+    const grown = item!.what
     company.move('waits')
     await expect.poll(async () => {
       await page.clock.runFor(20)
-      return page.locator(tile).textContent()
-    }, { intervals: [20] }).toContain('the towns that have a driver')
-    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.textContent, point)).toContain('Merge')
-    await page.mouse.click(point.x, point.y)
-    await page.mouse.click(point.x, point.y)
-    await expect(buttons).toHaveCount(3)
-    expect(company.sent.filter(({ send }) => send === 'press' || send === 'ask')).toEqual([])
-    // Once it has stood there for a moment it takes the press.
-    await page.clock.runFor(600)
-    await buttons.first().click()
-    await expect.poll(() => company.sent.some(({ send }) => send === 'press')).toBe(true)
-  })
+      return page.locator(tile).locator('.say').textContent()
+    }, { intervals: [20] }).toBe(grown)
+    expect(await under()).toBe('Merge advised')
+  }).toPass({ intervals: [1] })
+  await page.mouse.click(point.x, point.y)
+  await page.mouse.click(point.x, point.y)
+  await expect(buttons).toHaveCount(3)
+  expect(company.sent.filter(({ send }) => send === 'press' || send === 'ask')).toEqual([])
+  // Once it has stood there for a moment it takes the press.
+  await page.clock.runFor(600)
+  await buttons.first().click()
+  await expect.poll(() => company.sent.some(({ send }) => send === 'press')).toBe(true)
+})
 
 // Break: say only of the answers in words which decision they end.
 test('a merge says which decision it ends', async ({ company, page }) => {
@@ -103,9 +118,10 @@ test('a merge on hold says who holds it, and takes no "yes"', async ({ company, 
 })
 
 // Breaks: shorten the question while the steps or the decisions still stand there; or cut a line of theirs in half.
-for (const [width, height, cut] of [[390, 844, false], [390, 664, true], [1280, 800, false]] as const)
-  test(`a long question at ${width} by ${height} comes before the steps and the decisions, and a tap opens it whole`, async ({ company, page, isMobile }, info) => {
+for (const [kind, width, height, cut] of [['question', 390, 844, false], ['merge', 390, 844, false], ['question', 390, 664, true], ['question', 1280, 800, false]] as const)
+  test(`a long ${kind} at ${width} by ${height} comes before the steps and the decisions, and a tap opens it whole`, async ({ company, page, isMobile }, info) => {
     test.skip(isMobile && width > 1000, 'no phone is as wide')
+    if (kind === 'merge') merge(company)
     await page.setViewportSize({ width, height })
     const [item] = company.answers['page.waits']!.items
     item!.what = 'Say yes or no to a second shop window, for tools, on the web page only. Prices stay the same; it tries our order form before the spring sale, in each town that has a driver.'
