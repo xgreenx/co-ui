@@ -107,7 +107,7 @@ export function ways({ send, button, turn }, draw) {
         : brief ? [] : this.later(wait, where)
       const all = at(el('div', 'buttons says', ...choices, own, ...last))
       // The list says it beside what follows each answer.
-      const ends = brief ? open.flatMap(({ say, ends }) => (ends ? over(ends).map((text, at) => el('p', 'ends', at ? text : `“${say}” ends ${text}`)) : [])) : []
+      const ends = brief ? (details?.choices ?? []).flatMap(({ say, ends }) => (ends ? over(ends).map((text, at) => el('p', 'ends', at ? text : `“${say}” ends ${text}`)) : [])) : []
       return [...(answer === undefined ? [] : said), ...ends, all]
     },
     /** The form that puts it off; none for one that has no number. @param {Wait} wait @param {'list' | 'card' | 'tile'} where */

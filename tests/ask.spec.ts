@@ -34,6 +34,14 @@ test('the button of a merge says what follows it, and "no" is an answer in words
   expect(company.sent.some(({ send }) => send === 'press')).toBe(false)
 })
 
+// Break: say only of the answers in words which decision they end.
+test('a merge says which decision it ends', async ({ company, page }) => {
+  merge(company)
+  company.answers['page.waits']!.items[0]!.details!.choices[0]!.ends = { decision: { id: 'P-0007', settles: 'No calendar on the site.' } }
+  await company.open('/#task/T-0001')
+  await expect(page.locator(tile)).toContainText('\u201cyes\u201d ends P-0007: No calendar on the site.')
+})
+
 // Break: offer "yes" beside a button that is held.
 test('a merge on hold says who holds it, and takes no "yes"', async ({ company, page }) => {
   merge(company, { stand: { is: 'held', by: [{ by: 'rev-1', since: '2026-05-04T10:10:00+00:00', reason: ['The bill is wrong.'] }], why: [] } })
