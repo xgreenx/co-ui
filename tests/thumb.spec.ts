@@ -114,6 +114,16 @@ test('"back" shows the whole again and stays on the page', async ({ company, pag
   await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
 })
 
+// Break: leave `returned` out of what main.js gives the space.
+test('"The whole" takes the step of the way closer away', async ({ company, page }) => {
+  await enter(page, company)
+  await page.locator('.space-sun').tap()
+  await expect(named(page)).toHaveCount(1)
+  await page.getByRole('button', { name: 'The whole', exact: true }).tap()
+  await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => history.state as unknown)).toBeNull()
+})
+
 // Break: leave `if (state?.card) return` and the step below a card out of main.js: the whole comes with the card's end.
 test('"back" closes a card first, and leads out of the space after it', async ({ company, page }) => {
   // Without pieces a press on a planet opens its card.

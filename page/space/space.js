@@ -73,8 +73,6 @@ const STEP_OUT = 34
 const NEARLY = 90
 /** The radius of a planet: a task without pieces. */
 const PLANET = 40
-/** What a planet from far takes up at least, px of radius. */
-const LIGHT = 5
 /** A pointer this close to its middle means a planet, however small it is, px. */
 const LEAST = 20
 /** Dots a point, each way: at most, and where a processor draws. */
@@ -94,16 +92,16 @@ const SLOW_PICTURE_MS = 20
  * @param {HTMLElement} place
  * @param {(task: string, page?: 'needs') => void} open
  * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, move?: Move, moves?: ReturnType<typeof underWay>,
- *   out?: () => boolean, press?: (id: string) => boolean, letGo?: () => boolean, went?: () => void }} head the window of what changes the view, what lies
+ *   out?: () => boolean, press?: (id: string) => boolean, letGo?: () => boolean, went?: () => void, returned?: () => void }} head the window of what changes the view, what lies
  *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; put puts a member on a task, move a task on another orbit; moves are those under way;
  *   out leads from the inside of a task back to the company, and says whether there was a way; press hears of a press on
  *   the planet itself, and says whether that did all there is to do; letGo lets a lit chain go, and says whether one was
- *   lit; went hears that he goes closer to something
+ *   lit; went hears that he goes closer to something, returned that the whole is in sight again
  * @param {(canvas: HTMLCanvasElement) => void} lost the browser took its 3D away; the canvas hears when it is back
  * @param {Look} [look]
  * @returns {Shape}
  */
-export function space(place, open, { sight, over, beside = [], put, move, moves = underWay(), out, press, letGo, went }, lost, look = plain) {
+export function space(place, open, { sight, over, beside = [], put, move, moves = underWay(), out, press, letGo, went, returned }, lost, look = plain) {
   const renderer = new WebGLRenderer({ powerPreference: 'low-power' })
   const off = new AbortController()
   const { signal } = off
@@ -226,6 +224,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     const { far, slant, x, z } = flown
     V.fly(null, { far, slant, x, z, still: quick || still.matches })
     moved()
+    if (!quick) returned?.()
   }
   /** Whether a thing stands in the last picture with room for its words. @param {Thing} thing */
   function stands({ x, y, seen }) {
@@ -736,6 +735,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
       carded = id
       const one = begun && order.find((one) => one.id === id)
       if (one) fly(one)
+      return !!one
     },
     tell(beat) {
       const first = told === undefined

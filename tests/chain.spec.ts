@@ -59,6 +59,10 @@ test('a press on a planet lights it, a second one opens the card, and Escape let
     await page.mouse.move(4, 400)
   }
 
+  /** The step that "back" undoes: a chain that goes out leaves it. */
+  const step = () => page.evaluate(() => history.state as unknown)
+  expect(await step()).toEqual({ inside: true })
+
   await press(planet)
   await expect(whole).toContainText('The Walls')
   await expect(card).toBeHidden()
@@ -66,11 +70,13 @@ test('a press on a planet lights it, a second one opens the card, and Escape let
   await page.keyboard.press('Escape')
   await expect(whole).toHaveCount(0)
   await expect(walls).toBeAttached()
+  expect(await step()).toEqual({ inside: true })
 
   await press(planet)
   await expect(whole).toContainText('The Walls')
   await press({ x: 4, y: 400 })
   await expect(whole).toHaveCount(0)
+  expect(await step()).toEqual({ inside: true })
 
   // The whole system is in sight, so Z leads out of it, whatever is lit.
   await press(planet)
