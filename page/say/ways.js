@@ -141,7 +141,7 @@ export function ways({ send, button, turn }, draw) {
       const near = [...names.filter((name) => on.has(name)), ...names.filter((name) => !on.has(name))]
       const free = names.filter((name) => !on.has(name))
       const moves = ORBITS.filter(([orbit]) => orbit !== task.orbit).map(([to, words]) =>
-        button(`Move to ${words}`, ({ open }) => open({ title: called(task), make: () => ({ says: 'orbit', task: task.id, to }) })),
+        button(`Move to ${words}`, ({ move }) => move(task, to)),
       )
       const people = [
         ...(near.length ? [button('Write to a member', ({ line }) => line(near))] : []),

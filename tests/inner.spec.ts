@@ -31,7 +31,7 @@ test('a task has as many planets as open pieces, and a faint one for each finish
   expect(new Set(planets.map(({ id }) => id)).size).toBe(planets.length)
 })
 
-// Breaks: show the pieces that come after he has left; or open the card of a big task.
+// Breaks: show the pieces that come after he has left; or open the card of a big task; or give the star no pieces.
 test('a press flies into a big task and opens a small one, and the way out leads back to the company', async () => {
   const tasks = company()
   const [first, second] = [large(tasks.tasks[0]!), { ...tasks.tasks[1]!, rows: [], filled: { done: 0, all: 1 } }]
@@ -39,7 +39,7 @@ test('a press flies into a big task and opens a small one, and the way out leads
   const seen: string[] = []
   let answer: (rows: PlanRow[] | null) => void = () => {}
   const all = systems({
-    show: ({ system, tasks }) => seen.push(`${system ?? 'company'}: ${tasks?.tasks.length}`),
+    show: ({ system, sun, tasks }) => seen.push(`${system ?? 'company'}: ${tasks?.tasks.length}${sun ? `, a star of ${sun.pieces}` : ''}`),
     read: () => new Promise((resolve) => { answer = resolve }),
     open: (task, page) => seen.push(`card ${task} ${page ?? ''}`.trim()),
   })
@@ -53,7 +53,7 @@ test('a press flies into a big task and opens a small one, and the way out leads
   await all.press(`${first.id}/Piece 4`)
   await all.press(first.id, 'needs')
   expect(all.out()).toBe(true)
-  expect(seen).toEqual(['company: 2', `card ${second.id}`, `${first.id}: 27`, `card ${first.id}`, `card ${first.id} needs`, 'company: 2'])
+  expect(seen).toEqual(['company: 2', `card ${second.id}`, `${first.id}: 27, a star of ${first.filled?.all}`, `card ${first.id}`, `card ${first.id} needs`, 'company: 2'])
 
   const left = all.press(first.id)
   all.out()

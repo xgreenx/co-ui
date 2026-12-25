@@ -2,8 +2,9 @@
 // they read well. As many of them shine as the share of its pieces that is open; the outer ones step back first.
 
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, PlaneGeometry, Points, ShaderMaterial, Vector4 } from '../../three/three.js'
-import { colour, facing, MIXED, square } from './square.js'
-import { STAR, sunOf, SUNS } from './suns.js'
+import { colour, MIXED } from './square.js'
+import { drawn } from './star.js'
+import { sunOf, SUNS } from './suns.js'
 
 /** @import { Planet } from '../look.js' */
 
@@ -44,7 +45,7 @@ export function ringed(bodies, most, inmost) {
 
 /** @param {{ id: string, seed: number, pieces: number, sun?: string }} of @returns {Planet} */
 export function system({ id, seed, pieces, sun: wanted = sunOf({ id, seed, pieces }) }) {
-  const { tone, clear, drawn } = SUNS[wanted]
+  const { tone, clear } = SUNS[wanted]
   /** Its own numbers, 0 to 1. @param {number} nth */
   const own = (nth) => ((Math.sin(seed * 12.71 + nth * 4.13) * 9341.7) % 1) * 0.5 + 0.5
   const { radius, bodies, rings: most } = SIZES.find(({ most }) => pieces <= most) ?? SIZES[SIZES.length - 1]
@@ -54,20 +55,7 @@ export function system({ id, seed, pieces, sun: wanted = sunOf({ id, seed, piece
     time: { value: 0 }, awake: { value: 1 }, own: { value: seed % 61 }, tone: { value: colour(tone) }, far: { value: new Vector4(one, two, three, four) },
     belt: { value: most > 2 && own(4) < 0.4 ? clear + (OUTMOST - clear) * own(5) : 9 }, open: { value: 1 }, high: { value: 1 }, least: { value: 1 },
   }
-  const sun = new ShaderMaterial({
-    ...MIXED,
-    uniforms,
-    vertexShader: facing(1),
-    fragmentShader: `${STAR}
-void main() {
-  vec4 c = vec4(0.);
-  ${drawn}
-  c *= 1. - smoothstep(.8, 1., length(v));
-  gl_FragColor = vec4((1. - exp(-c.rgb * 1.35)) * mix(.15, 1., awake), c.a);
-  #include <colorspace_fragment>
-}`,
-  })
-  const star = new Mesh(square, sun)
+  const star = drawn(wanted, uniforms)
   star.renderOrder = 1
 
   const lines = new ShaderMaterial({
@@ -130,7 +118,7 @@ void main() {
     uniforms.high.value = renderer.domElement.height
     uniforms.least.value = renderer.getPixelRatio()
   }
-  for (const one of [star, plane, points]) one.frustumCulled = false
+  for (const one of [plane, points]) one.frustumCulled = false
   const disc = new Group().add(plane, points)
   disc.rotation.set(own(1) * LEAN.to, 0, (own(2) * 2 - 1) * LEAN.aside)
   const group = new Group().add(disc, star)
@@ -150,7 +138,7 @@ void main() {
       uniforms.time.value = time
     },
     close() {
-      for (const one of [sun, lines, dots, spots]) one.dispose()
+      for (const one of [star.material, lines, dots, spots]) one.dispose()
     },
   }
 }
