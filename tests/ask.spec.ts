@@ -140,6 +140,25 @@ for (const [kind, width, height, cut] of [['question', 390, 844, false], ['merge
     await expect(card.locator('.ask .what').first()).toBeInViewport({ ratio: 1 })
   })
 
+// Breaks: take 'beside' out of the steps in card.js; or cut each long question after three lines.
+for (const [width, height, letters, cut] of [[390, 664, 280, false], [393, 740, 380, false], [390, 664, 640, true]] as const)
+  test(`a question of ${letters} letters at ${width} by ${height} takes the empty room before it is cut`, async ({ company, page }, info) => {
+    await page.setViewportSize({ width, height })
+    const [item] = company.answers['page.waits']!.items
+    item!.what = `${'Seeds are sold by weight in every shop and the bill names it. '.repeat(12).slice(0, letters - 1).trim()}?`
+    await company.open('/#task/T-0001')
+    const card = page.locator('#card')
+    const needs = card.locator('.needs')
+    await expect(needs.getByRole('button', { name: cut ? 'Read it all' : /^yes/i }).first()).toBeInViewport({ ratio: 0.99 })
+    await page.screenshot({ path: info.outputPath('room.png') })
+    const [lines, unseen] = await needs.locator('.say').evaluate((one) => [Math.round(one.clientHeight / parseFloat(getComputedStyle(one).lineHeight)), one.scrollHeight - one.clientHeight])
+    if (cut) expect(lines).toBeGreaterThan(6)
+    else expect(unseen).toBeLessThanOrEqual(1)
+    expect(await needs.locator('.body').evaluate((one) => one.scrollHeight - one.clientHeight)).toBeLessThanOrEqual(0)
+    for (const name of ['Open Status', 'Open Your decisions']) await card.getByRole('button', { name }).click({ trial: true })
+    expect(await card.evaluate((one) => one.scrollHeight - one.clientHeight)).toBeLessThanOrEqual(0)
+  })
+
 // Breaks: take the low card's own `grid-template` out of card.css; the safe area out of `dialog.card`, or out of the
 // red number, in frame.css.
 // A small iPhone has no camera in its window.
