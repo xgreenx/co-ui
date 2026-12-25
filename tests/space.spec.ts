@@ -1136,19 +1136,28 @@ test('a member flies to the task whose row it takes', async ({ company, page }) 
 test('at rest the whole space moves in at most 12 pictures a second, and a touch brings the full pace', async ({ company, page }) => {
   test.slow()
   await company.open()
+  await page.locator('.space').waitFor()
   const { 'page.tasks': tasks, 'page.members': members, 'page.look': look } = company.answers
   const [touched, rest, again] = await page.evaluate(async (parts) => {
     const files = ['/space/space.js', '/space/look/plain.js']
     const [{ space }, { plain }] = await Promise.all(files.map((file) => import(file)))
-    // A picture each tenth of a second of its own time. What is kept is how long the space would wait for the next one.
+    // The page's own space behind this one draws no more once the browser has told it that it is hidden.
+    document.querySelector<HTMLElement>('.space')!.style.display = 'none'
+    for (const _ of [1, 2]) await new Promise(requestAnimationFrame)
+    // A picture each tenth of a second of its own time. What is kept is how long the space waits before it asks for the
+    // next one: the look at whether the shaders are ready waits too, and asks for none.
     let now = performance.now()
     const later = window.setTimeout.bind(window)
-    window.requestAnimationFrame = (draw) => later(() => draw((now += 100)))
+    let asks = false
+    window.requestAnimationFrame = (draw) => (asks = true, later(() => draw((now += 100))))
     performance.now = () => now
     let waits: number[] = []
     window.setTimeout = ((then: () => void, ms = 0) => {
-      if (ms > 0) waits.push(ms)
-      return later(then)
+      return later(() => {
+        asks = false
+        then()
+        if (asks && ms > 0) waits.push(ms)
+      })
     }) as typeof window.setTimeout
     const place = document.body.appendChild(document.createElement('div'))
     place.style.cssText = 'position:fixed;inset:0;width:1600px;height:1000px'
