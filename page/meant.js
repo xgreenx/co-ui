@@ -69,6 +69,8 @@ export function meant() {
     own = setTimeout(() => {
       if (!rest) return
       const what = under(rest.x, rest.y)
+      // The same button may come back there, as after a refusal.
+      if (!what) return
       const stands = asks(what)
       if (!stands || stands === asks(rest.what)) rest = { ...rest, what }
     }, OWN_MS)

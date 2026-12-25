@@ -41,6 +41,22 @@ const lists = (company: Company, ...now: PressedList[]) => {
   company.move('waits')
 }
 
+/** Break: keep the line of each that ended, also where he did not see it. */
+test('one that ended while he was elsewhere is no choice when he comes back', async ({ company, page }) => {
+  three(company)
+  await company.open('/#waits')
+  await expect(several(page).locator('label')).toHaveCount(4)
+  await page.evaluate(() => { location.hash = 'priorities' })
+  await expect(several(page)).toBeHidden()
+  const waits = company.answers['page.waits']!
+  waits.items = waits.items.slice(1)
+  company.move('waits')
+  await expect(several(page).locator('label')).toHaveCount(3)
+  await page.evaluate(() => { location.hash = 'waits' })
+  await expect(several(page)).toBeVisible()
+  await expect(several(page)).not.toContainText('it no longer waits for you')
+})
+
 test('all are chosen at once, stand there in full, and one press sends them', async ({ company, page }, info) => {
   three(company)
   company.press = () => pressed({ is: 'runs' }, { is: 'pressed', at: AT, link: RUN }, listed, listed)

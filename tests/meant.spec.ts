@@ -1,17 +1,16 @@
 // A press counts for what stood under the pointer when the hand decided on it.
 
 import type { Locator, Page } from '@playwright/test'
-import type { Ready } from '../page/answers.js'
 import { expect, rest, test, type Company } from './open.js'
 import { answering, opened } from './talk.js'
 
 const WHY = 'Nothing was sent: another button came here by itself.'
 
-/** Puts another question in the place of the first one, alike but for its words; or asks the same one anew with others. */
-function another(company: Company, n?: number) {
+/** Asks the first question anew with other words. */
+function another(company: Company) {
   const waits = company.answers['page.waits']!
   const [asked, ...others] = waits.items
-  waits.items = [{ ...asked!, n: n ?? asked!.n!, what: 'Close the shop for good?', mark: 'other' }, ...others]
+  waits.items = [{ ...asked!, what: 'Close the shop for good?', mark: 'other' }, ...others]
   company.move('waits')
 }
 
@@ -43,7 +42,6 @@ for (const [place, yes] of Object.entries(PLACES))
   for (const rests of [500, 2_000, 5_000]) {
     /** Breaks: leave `meant()` out of main.js; take what stands there at the press for his; leave the mark out of the meaning. */
     // The card keeps its question and the chat gives each its own place: there the same one is asked anew.
-    const n = place === 'the list' ? 91 : undefined
     test(`in ${place} a click ${rests} ms after another question came under the pointer sends nothing`, async ({ company, page, isMobile }) => {
       test.skip(isMobile, 'A finger rests nowhere before it presses.')
       answering(company)
@@ -53,8 +51,8 @@ for (const [place, yes] of Object.entries(PLACES))
       await rest(page)
       const at = await middle(one)
       await page.mouse.move(at.x, at.y)
-      const item = n ?? company.answers['page.waits']!.items[0]!.n
-      another(company, n)
+      const item = company.answers['page.waits']!.items[0]!.n
+      another(company)
       await expect.poll(() => markUnder(page, at)).toBe('other')
       await page.waitForTimeout(rests)
       await page.mouse.click(at.x, at.y)
@@ -102,48 +100,53 @@ test('another answer of the same question that comes under the pointer takes no 
   expect(sent(company)).toEqual([])
 })
 
-/** Break: let the page take each button that comes just after a press for his. */
-test('the next question in the place of the one he answered takes no second click', async ({ company, page, isMobile }) => {
-  test.skip(isMobile, 'A finger rests nowhere before it presses.')
-  answering(company)
-  const one = await PLACES['the list']!(company, page)
-  await expect(one).toBeVisible()
-  const at = await middle(one)
-  await page.mouse.move(at.x, at.y)
-  await rest(page)
-  await page.mouse.click(at.x, at.y)
-  await expect.poll(() => sent(company).length).toBe(2)
-  another(company, 91)
-  await expect.poll(() => markUnder(page, at)).toBe('other')
-  await page.waitForTimeout(1_000)
-  await page.mouse.click(at.x, at.y)
-  await expect(page.getByText(WHY)).toBeVisible()
-  expect(sent(company)).toHaveLength(2)
-})
-
-/** Break: leave `meant()` out of main.js. */
-test("on a card's page the question that moves up into the place of the answered one takes no second click", async ({ company, page, isMobile }) => {
+/** Break: let the card draw what waits, and nothing else. */
+test("on a card's page the answered question stays, and a second click there sends nothing", async ({ company, page, isMobile }) => {
   test.skip(isMobile, 'A finger rests nowhere before it presses.')
   answering(company)
   const waits = company.answers['page.waits']!
   const [first] = waits.items
-  const second = { ...structuredClone(first!), n: 8, mark: 'm8' }
+  const second = { ...structuredClone(first!), n: 8, mark: 'm8', what: 'Close the shop for good?' }
   waits.items = [first!, second]
   await company.open('/#task/T-0001/needs')
   const asked = page.locator('#card .page .ask')
   await expect(asked).toHaveCount(2)
   const at = await middle(asked.first().locator('.says .button').first())
   await page.mouse.move(at.x, at.y)
-  await rest(page)
   await page.mouse.click(at.x, at.y)
   await expect.poll(() => sent(company).length).toBe(2)
   waits.items = [second]
   company.move('waits')
-  await expect(asked).toHaveCount(1)
+  await expect(asked.first().locator('.says')).toHaveCount(0)
+  await expect(asked.first()).toContainText(first!.what)
   await page.waitForTimeout(2_500)
+  expect(await markUnder(page, at)).toBeUndefined()
   await page.mouse.click(at.x, at.y)
   await rest(page)
   expect(sent(company)).toHaveLength(2)
+})
+
+/** Break: let `did()` keep that nothing stands there. */
+test('"Merge" that comes back to its place after a refusal takes the next press', async ({ company, page, isMobile }) => {
+  test.skip(isMobile, 'A finger rests nowhere before it presses.')
+  let answer = Promise.withResolvers<{ refused: string }>()
+  company.press = () => answer.promise
+  await company.open('/#waits')
+  const merge = page.locator('#waits .quick .press').first()
+  await expect(merge).toBeVisible()
+  const at = await middle(merge)
+  const mark = await markUnder(page, at)
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.click(at.x, at.y)
+  await expect.poll(() => markUnder(page, at)).toBeUndefined()
+  await page.waitForTimeout(500)
+  answer.resolve({ refused: 'a check is red' })
+  answer = Promise.withResolvers()
+  await expect.poll(() => markUnder(page, at)).toBe(mark)
+  await page.waitForTimeout(1_000)
+  await page.mouse.click(at.x, at.y)
+  await expect.poll(() => sent(company).length).toBe(2)
+  await expect(page.getByText(WHY)).toBeHidden()
 })
 
 /** Break: take any question that a press brings under the pointer for his. */
@@ -169,34 +172,6 @@ test('the second click of two answers no question that the first one brought the
   await page.mouse.click(at.x, at.y)
   await expect(page.getByText(WHY)).toBeVisible()
   expect(sent(company)).toEqual([])
-})
-
-/** Break: leave `meant()` out of main.js. */
-test('a merge that came in the place of another takes no press before the pointer moves', async ({ company, page, isMobile }) => {
-  test.skip(isMobile, 'A finger rests nowhere before it presses.')
-  company.press = () => ({ is: 'pressed', at: '2026-05-04T11:00:00Z', link: null })
-  await company.open('/#waits')
-  const merge = page.locator('#waits .quick .press').first()
-  await expect(merge).toBeVisible()
-  const at = await middle(merge)
-  await page.mouse.move(at.x, at.y)
-  const { items } = company.answers['page.waits']!
-  const [first, asked, ...others] = items
-  const stand = { ...(asked!.stand as Ready), is: 'ready' as const, mark: 'other' }
-  company.answers['page.waits']!.items = [first!, { ...asked!, n: 92, what: 'Merge the prices', link: 'https://github.com/acme/site/pull/13', mark: 'm92', stand }, ...others]
-  company.move('waits')
-  await expect.poll(() => markUnder(page, at)).toBe('other')
-  await page.waitForTimeout(1_000)
-  await page.mouse.click(at.x, at.y)
-  await expect(page.getByText(WHY)).toBeVisible()
-  // The line lies over nothing that takes a press.
-  await page.screenshot({ path: test.info().outputPath('unsent.png') })
-  expect(sent(company)).toEqual([])
-  await page.mouse.move(at.x, at.y - 200, { steps: 4 })
-  await page.mouse.move(at.x, at.y, { steps: 4 })
-  await rest(page)
-  await page.mouse.click(at.x, at.y)
-  await expect.poll(() => sent(company)).toEqual([{ send: 'press', item: 92, mark: 'other' }])
 })
 
 /** Break: compare nothing at the click. */
@@ -279,11 +254,12 @@ test('in the chat no other question comes under the pointer as one is answered o
   await expect(second.locator('.says')).toHaveCount(0)
   await page.evaluate(() => new Promise(requestAnimationFrame))
   expect(Math.abs((await third()) - stood)).toBeLessThan(2)
-  // The first and the second one go.
+  // The first and the second one end.
   waits.items = [93, 94].map(alike)
   company.move('waits')
-  await expect(second).toHaveCount(0)
+  await expect(second.locator('.over')).toHaveCount(1)
   await page.evaluate(() => new Promise(requestAnimationFrame))
+  expect(Math.abs((await third()) - stood)).toBeLessThan(2)
   expect(await markUnder(page, at)).toBeUndefined()
   // Once he moves away nothing holds a gap open.
   await page.mouse.move(1, 1)
