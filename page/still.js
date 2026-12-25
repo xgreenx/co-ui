@@ -9,16 +9,16 @@ const SLIP = 4
 /**
  * Guards the buttons inside `places`. A key goes to its button wherever that stands.
  * @param {HTMLElement[]} places
- * @param {boolean} [late] whether the first ones come under his hand too
- * @returns {() => void} notes where they stand now: called whenever something may have moved them
+ * @returns {(() => void) & { anew: () => void }} notes where they stand now: called whenever something may have moved them;
+ *   `anew` where the page itself brought another part of them before his eyes: all of them came just now
  */
-export function still(places, late = false) {
+export function still(places) {
   /** @type {import('./dom.js').Shows<string>} */
   const spots = new Map()
   /** What each is known by, however often it is drawn. @type {WeakMap<Element, string>} */
   const names = new WeakMap()
-  /** Whether what is new came later: those that are there from the start take a tap at once. */
-  let looked = late
+  /** Whether some stood already: those that are there from the start take a tap at once. */
+  let looked = false
   for (const place of places) {
     // He sees what a tick of his moves or names anew, and a tick sends nothing. By now it is drawn.
     place.addEventListener('change', ({ target }) => {
@@ -35,7 +35,13 @@ export function still(places, late = false) {
       button.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: Math.max(left, 0), easing: 'ease-in' })
     }, true)
   }
-  return () => look(false)
+  return Object.assign(() => look(false), {
+    anew() {
+      spots.clear()
+      looked = true
+      look(false)
+    },
+  })
 
   /** @param {boolean} his whether a tick of his drew what stands here now */
   function look(his) {

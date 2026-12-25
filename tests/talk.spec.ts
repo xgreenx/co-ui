@@ -410,7 +410,7 @@ test('the chat opens at the question that waits longest, with its buttons', asyn
   await expect(first.locator('.what')).toBeInViewport({ ratio: 1 })
 })
 
-/** Breaks, each in turn: let the first buttons take a tap at once; note nothing once the chat is closed. */
+/** Break: `settle()` for `settle.anew()` in `stand`. */
 test('in the moment a yes comes to stand in the chat it takes no tap, and then it does', async ({ company, page }) => {
   const at = (n: number, hour: string): Said => ({ ...said(n), day: '2026-05-04', at: `2026-05-04T${hour}:00Z` })
   company.answers['page.talk'] = { entries: Array.from({ length: 60 }, (_, i) => at(60 - i, i < 30 ? '11:00' : '08:00')), next: null, hidden: 0 }
@@ -440,6 +440,35 @@ test('in the moment a yes comes to stand in the chat it takes no tap, and then i
   await page.locator('#card').getByRole('button', { name: 'Back' }).click()
   await expect(talk).toBeHidden()
   await page.locator('#card').getByRole('button', { name: /^Chat/ }).click()
+  await yes.click()
+  await expect(page.locator('dialog.say')).toBeHidden()
+  expect(went()).toEqual([])
+  await page.clock.runFor(600)
+  await yes.click()
+  await expect.poll(went).toEqual(['ask', 'word'])
+})
+
+/** Break: `settle()` for `settle.anew()` in `below`, and none in what hears the log scroll. */
+test('a yes that a jump to what is new brings under the finger takes no tap in that moment', async ({ company, page }) => {
+  const at = (n: number, hour: string): Said => ({ ...said(n), day: '2026-05-04', at: `2026-05-04T${hour}:00Z` })
+  company.answers['page.talk'] = { entries: Array.from({ length: 60 }, (_, i) => at(60 - i, i < 30 ? '11:00' : '08:00')), next: null, hidden: 0 }
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.clock.install({ time: '2026-05-04T12:00:00Z' })
+  const { talk } = await writing(company, page)
+  await expect(talk.locator('.asked').first().locator('.what')).toBeInViewport({ ratio: 1 })
+  const waits = company.answers['page.waits']!
+  const late = { ...structuredClone(waits.items[0]!), n: 77, what: 'Open on Mondays too?', since: '2026-05-04T11:30:00+00:00' }
+  company.answers['page.waits'] = { ...waits, items: [...waits.items, late] }
+  company.move('waits')
+  const more = talk.getByRole('button', { name: '1 new below' })
+  await expect(more).toBeVisible()
+  // Long after it came he goes down to it.
+  await page.clock.runFor(2_000)
+  await page.clock.pauseAt('2026-05-04T12:01:00Z')
+  await more.click()
+  const yes = talk.locator('.asked', { hasText: 'Open on Mondays too?' }).getByRole('button', { name: /^yes/ })
+  await expect(yes).toBeInViewport({ ratio: 1 })
+  const went = () => company.sent.map(({ send }) => send).filter((send) => send === 'ask' || send === 'word')
   await yes.click()
   await expect(page.locator('dialog.say')).toBeHidden()
   expect(went()).toEqual([])
