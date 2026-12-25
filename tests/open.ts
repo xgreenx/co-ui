@@ -222,6 +222,15 @@ export const test = base.extend<{ company: Company; deep: boolean }>({
 /** Lets the buttons stand where they are for long enough to take a press. */
 export const rest = (page: Page) => page.waitForTimeout(600)
 
+/** Has a read that hangs end after a second, and one without an answer go out again after half a second. */
+export const hurry = (page: Page) =>
+  page.addInitScript(() => {
+    const within = AbortSignal.timeout.bind(AbortSignal)
+    AbortSignal.timeout = (ms) => within(ms === 10_000 || ms === 15_000 ? 1_000 : ms)
+    const later = window.setTimeout.bind(window)
+    window.setTimeout = ((then: () => void, ms?: number) => later(then, ms === 5_000 ? 500 : ms)) as typeof window.setTimeout
+  })
+
 /** Presses a button in the window of what changes the view, and leaves the window open. */
 export async function look(page: Page, name: string) {
   const sight = page.locator('#sight')
