@@ -1,5 +1,6 @@
 // The keys that show what the space holds without moving it: V names the planets while it is held, Z shows the whole
-// system and, pressed again, the system around it, Tab and Shift+Tab go round the planets that wait on the owner, and Enter opens the one they came to.
+// system and, pressed again, the system around it, Tab and Shift+Tab go round the planets that wait on the owner, and
+// Enter opens the one that is marked.
 
 import { hasKeys } from './hands.js'
 
@@ -9,6 +10,7 @@ import { hasKeys } from './hands.js'
  * @property {() => boolean} whole the whole system in sight; whether it was in sight already
  * @property {() => void} out one system out, from a task's own to the company's; nothing in the company's
  * @property {(task: string) => void} go comes near a planet and marks it
+ * @property {() => string | undefined} marked the task whose planet is marked, until the whole system is in sight again
  * @property {(task: string) => void} open opens a planet's card
  * @property {() => string[]} asking the tasks that wait on the owner, in the order of their orbits
  */
@@ -53,8 +55,11 @@ export function keys(sky, calls, signal) {
       } else if (event.key === 'Tab') {
         // With nothing that waits, Tab leads on through the page.
         if (!round(event.shiftKey ? -1 : 1)) return
-      } else if (event.key === 'Enter' && !(event.target instanceof Element && event.target.closest('button, a')) && at !== undefined && calls.asking().includes(at)) calls.open(at)
-      else return
+      } else if (event.key === 'Enter' && !(event.target instanceof Element && event.target.closest('button, a'))) {
+        const marked = calls.marked()
+        if (marked === undefined || !calls.asking().includes(marked)) return
+        calls.open(marked)
+      } else return
       event.preventDefault()
     },
     { signal },
@@ -66,7 +71,5 @@ export function keys(sky, calls, signal) {
   return {
     /** Goes to the next one that waits, as Tab does; whether there is any. */
     next: () => round(1),
-    /** The task that Tab came to, while it still waits. */
-    at: () => (at !== undefined && calls.asking().includes(at) ? at : undefined),
   }
 }

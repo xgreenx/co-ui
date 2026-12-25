@@ -3,7 +3,7 @@ import type { Said, Stands, Talk } from '../page/answers.js'
 import { joined } from '../page/talk.js'
 import { type Company, expect, stopAt, test } from './open.js'
 
-const said = (n: number): Said => ({ place: `p${n}`, day: '2026-05-01', at: null, kind: 'said', text: `Sentence ${n}`, settled: [] })
+const said = (n: number): Extract<Said, { kind: 'said' }> => ({ place: `p${n}`, day: '2026-05-01', at: null, kind: 'said', text: `Sentence ${n}`, settled: [] })
 /** The sentences from the newest number down to the oldest. */
 const page = (newest: number, oldest: number, next: string | null = null): Talk => ({
   entries: Array.from({ length: newest - oldest + 1 }, (_, i) => said(newest - i)),
@@ -29,6 +29,7 @@ test('the chat opens over the card with all that was said, the newest last', asy
   await expect(talk.locator('li > p:first-child')).toHaveText([
     'I want a shop for seeds.',
     'They pay at the door.\nNo card, no account.',
+    'acme/site/pull/12',
     'When can I see the calendar?',
     'The calendar is ready: acme/site/pull/12 has it.',
     'Print the day on the bill too.',
@@ -47,8 +48,8 @@ test('the chat opens over the card with all that was said, the newest last', asy
 
 test('a sentence says what its reader waits for', async ({ company, page }) => {
   await page.clock.setFixedTime('2026-05-04T12:00:00Z')
-  const [first, , second] = company.answers['page.talk']!.entries
-  if (first.kind !== 'word' || second.kind !== 'word') throw new Error('two words stand there')
+  const [first, second] = company.answers['page.talk']!.entries.filter(({ kind }) => kind === 'word')
+  if (first?.kind !== 'word' || second?.kind !== 'word') throw new Error('two words stand there')
   Object.assign(first.readers[0], { read: true, until: 'https://github.com/acme/site/pull/12' })
   first.stands = { is: 'taken', by: 'lead-1', role: 'team-lead', since: null }
   second.readers[0].until = '2026-05-05T10:00:00+00:00'
@@ -59,7 +60,7 @@ test('a sentence says what its reader waits for', async ({ company, page }) => {
 
 test('the card of another task shows its own talk alone', async ({ company, page }) => {
   const talk = await opened(company, page)
-  await expect(talk.locator('li:is(.yours, .theirs)')).toHaveCount(5)
+  await expect(talk.locator('li:is(.yours, .theirs)')).toHaveCount(6)
   company.answers['page.talk'] = { entries: [{ ...said(1), text: 'Where do the buses stop?' }], next: null, hidden: 0 }
   await page.evaluate(() => { location.hash = 'task/T-0002' })
   await expect(page.getByRole('dialog', { name: 'Bus times' })).toBeVisible()
@@ -74,18 +75,70 @@ test('an entry of a kind that the page does not know is left out, and all others
   entries.splice(1, 0, later('2026-05-04T08:30:00/one'))
   entries.unshift(later('2026-05-04T23:00:00/two'))
   const talk = await opened(company, page)
-  await expect(talk.locator('li:is(.yours, .theirs)')).toHaveCount(5)
+  await expect(talk.locator('li:is(.yours, .theirs)')).toHaveCount(6)
   await expect(talk).toContainText('Print the day on the bill too.')
+})
+
+// Breaks: tell of the newest entry that is drawn, and one that the page does not know stays new for good; tell without a look at how far he scrolled; or tell of each look.
+test('the talk is read once its end was seen, down to its newest entry, and once', async ({ company, page: tab }) => {
+  const { place, log, says } = await read(company, tab, 40)
+  const end = () => log.evaluate((log) => log.scrollTo(0, log.scrollHeight))
+  // It opens at the question that waits longest, above its end.
+  await tab.waitForTimeout(300)
+  expect(company.seen).toEqual([])
+  await end()
+  await expect.poll(() => company.seen).toEqual([{ send: 'seen', task: 'T-0001', place: 'p40' }])
+  await log.hover()
+  await tab.mouse.wheel(0, -600)
+  await expect.poll(() => log.evaluate((log) => log.scrollHeight - log.scrollTop - log.clientHeight)).toBeGreaterThan(50)
+  const unknown = { ...later(51), place: 'p52', kind: 'later' } as unknown as Said
+  says(unknown, { ...later(50), place: 'p51' })
+  await expect(log.getByText('Sentence 50')).toBeAttached()
+  await tab.waitForTimeout(300)
+  expect(company.seen).toHaveLength(1)
+  await expect(place.getByRole('button', { name: '1 new below' })).toBeVisible()
+  await end()
+  await expect.poll(() => company.seen.map(({ place }) => place)).toEqual([expect.any(String), 'p52'])
+})
+
+// Breaks: take one that nobody heard of for told; send him to the door for it, as a press does.
+test('how far he read is told again where nobody heard of it, and the talk stays open meanwhile', async ({ company, page }) => {
+  company.hears = false
+  company.answers['page.waits']!.items = []
+  await opened(company, page)
+  await expect.poll(() => company.seen).toHaveLength(1)
+  await page.waitForTimeout(300)
+  await expect(page).toHaveURL(/#task/)
+  company.hears = true
+  company.move('store')
+  await expect.poll(() => company.seen).toHaveLength(2)
+  company.move('store')
+  await page.waitForTimeout(300)
+  expect(company.seen).toHaveLength(2)
+})
+
+// Break: leave a kind out of `KINDS`, or draw the question, and it stands there twice.
+test('what a member tells him and what was merged stand in the talk, a question only with its buttons', async ({ company, page }) => {
+  const at = { day: '2026-05-04', at: '2026-05-04T09:30:00+00:00' }
+  company.answers['page.talk']!.entries.unshift(
+    { ...at, place: '2026-05-04T09:30:00/4', kind: 'note', by: 'dev-1', text: null },
+    { ...at, place: '2026-05-04T09:30:00/3', kind: 'note', by: 'dev-1', text: 'The bill prints twice as fast.' },
+    { ...at, place: '2026-05-04T09:30:00/2', kind: 'merged', prs: ['https://github.com/acme/site/pull/12', 'https://github.com/acme/site/pull/14'] },
+    { ...at, place: '2026-05-04T09:30:00/1', kind: 'question', n: 5, by: 'lead-1', text: 'Offer delivery on Sundays?' },
+  )
+  const talk = await opened(company, page)
+  await expect(talk.locator('.theirs')).toContainText([/The calendar is ready/, /^acme\/site\/pull\/12 acme\/site\/pull\/14Merged · /, /^The bill prints twice as fast\.dev-1 · /, /^A note that is not shown here/])
+  await expect(talk.getByText('Offer delivery on Sundays?')).toHaveCount(1)
 })
 
 test('a new sentence comes in by itself, and markup in it shows as text', async ({ company, page }) => {
   await opened(company, page)
   const lines = page.locator('#card .log li > p:first-child')
-  await expect(lines).toHaveCount(5)
+  await expect(lines).toHaveCount(6)
   const text = '<img src=x onerror=alert(1)><b>Seeds</b>'
   company.answers['page.talk']!.entries.unshift({ ...said(9), text })
   company.move('mail')
-  await expect(lines).toHaveCount(6)
+  await expect(lines).toHaveCount(7)
   await expect(page.locator('#card').getByText(text)).toBeVisible()
 })
 
@@ -131,14 +184,14 @@ test('a talk without an answer says so and is read again', async ({ company, pag
   await expect(page.locator('#card')).toContainText('The talk has no answer now.')
   company.answers['page.talk'] = talk
   await page.getByRole('button', { name: 'Read again' }).click()
-  await expect(page.locator('#card .log li:is(.yours, .theirs)')).toHaveCount(5)
+  await expect(page.locator('#card .log li:is(.yours, .theirs)')).toHaveCount(6)
   await page.clock.resume()
   // What was read stays when a later answer does not come.
   delete company.answers['page.talk']
   company.reads()
   company.move('mail')
   await expect.poll(() => company.reads()).toContain('page.talk')
-  await expect(page.locator('#card .log li:is(.yours, .theirs)')).toHaveCount(5)
+  await expect(page.locator('#card .log li:is(.yours, .theirs)')).toHaveCount(6)
 })
 
 test('a script that does not load says so', async ({ company, page }) => {
@@ -154,7 +207,7 @@ test('a script that does not load says so', async ({ company, page }) => {
 
 test('what may be shown has changed: the talk goes with the rest', async ({ company, page }) => {
   await opened(company, page)
-  await expect(page.locator('#card .log li:is(.yours, .theirs)')).toHaveCount(5)
+  await expect(page.locator('#card .log li:is(.yours, .theirs)')).toHaveCount(6)
   company.answers['page.tasks']!.tasks.shift()
   company.move('unnamed')
   await expect(page.locator('#card')).toBeHidden()
@@ -164,7 +217,7 @@ test('what may be shown has changed: the talk goes with the rest', async ({ comp
 /** Break: leave the card that stands while the tasks are read anew. */
 test('what may be shown has changed: no sentence stays while the answers are on their way', async ({ company, page }) => {
   await opened(company, page)
-  await expect(page.locator('#card .log li:is(.yours, .theirs)')).toHaveCount(5)
+  await expect(page.locator('#card .log li:is(.yours, .theirs)')).toHaveCount(6)
   company.held['page.tasks'] = company.held['page.talk'] = new Promise(() => {})
   company.move('unnamed')
   await expect(page.locator('#card')).toContainText('Reading the task…')
