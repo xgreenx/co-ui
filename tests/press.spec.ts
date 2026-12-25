@@ -331,8 +331,11 @@ test('while the list has no answer either, nothing can be pressed again', async 
   const list = Promise.withResolvers<void>()
   company.held['page.waits'] = list.promise
   await button(page).click()
-  await expect(page.locator('#waits')).toContainText('What waits for you can’t be read right now.', { timeout: 15_000 })
-  await expect(button(page)).toHaveCount(0)
+  await expect(page.locator('#lost')).toHaveText('What waits for you can’t be updated right now. You see the last state.', { timeout: 15_000 })
+  await expect(button(page)).toHaveCSS('opacity', '0.35')
+  await rest(page)
+  await button(page).click()
+  await button(page).press('Enter')
   expect(company.sent).toHaveLength(1)
   merge(company).stand = pressed
   list.resolve()

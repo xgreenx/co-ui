@@ -32,6 +32,8 @@ async function meant(page: import('@playwright/test').Page, points: { x: number,
     const V = { stop: nothing }
     hands(sky, V, does, () => 100, new AbortController().signal)
     Object.assign(window, { seen })
+    // Until it is drawn, WebKit gives a move there to the page beneath.
+    await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)))
     return points
   }, points)
 }

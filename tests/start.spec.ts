@@ -1,7 +1,7 @@
 // A server that starts anew reads all of it again, and nothing that stands on the page goes or moves meanwhile.
 
 import type { Locator, Page } from '@playwright/test'
-import { type Company, drawNothing, expect as soon, names, test } from './open.js'
+import { type Company, drawNothing, expect as soon, names, rest, test } from './open.js'
 import { said } from './talk.js'
 
 test.use({ viewport: { width: 900, height: 600 } })
@@ -78,4 +78,40 @@ test('a long list stands where he reads it, and shows what the new server says',
   await expect(page.locator('#waits')).toContainText('Another question?')
   await expect(page.locator('.waits-line[data-before]')).toHaveCount(many)
   expect(Math.abs((await top(line)) - was)).toBeLessThan(1)
+})
+
+// Breaks: put `null` in place of a list whose read got no answer; leave the click in main.js alone; leave `.quick` out of `SENDS`.
+test('a list whose read got no answer stands as it stood, and takes no press until the next answer', async ({ company, page }) => {
+  const waits = company.answers['page.waits']!
+  const [one] = waits.items
+  waits.items = Array.from({ length: 40 }, (_, i) => ({ ...structuredClone(one!), n: i + 1, mark: `m${i}`, what: `Question ${i + 1}?` }))
+  await company.open('/#waits')
+  const lines = page.locator('#waits .waits-line')
+  const line = lines.filter({ hasText: 'Question 25?' })
+  await line.evaluate((it) => it.scrollIntoView({ block: 'center' }))
+  await page.waitForTimeout(400)
+  await marked(lines)
+  const was = await top(line)
+  delete company.answers['page.waits']
+  company.move('waits')
+  await expect(page.locator('#lost')).toHaveText('What waits for you can’t be updated right now. You see the last state.')
+  await expect(page.locator('.waits-line[data-before]')).toHaveCount(await lines.count())
+  expect(Math.abs((await top(line)) - was)).toBeLessThan(1)
+  const yes = line.locator('.quick').getByRole('button', { name: 'yes' })
+  await expect(yes).toHaveCSS('opacity', '0.35')
+  await yes.click()
+  await yes.press('Enter')
+  await page.waitForTimeout(300)
+  expect(company.sent).toEqual([])
+  // What he reads still opens.
+  await line.locator('summary').first().click()
+  await expect(line.locator('details').first()).toHaveAttribute('open')
+  await line.locator('summary').first().click()
+  company.answers['page.waits'] = waits
+  company.move('waits')
+  await expect(page.locator('#lost')).toBeEmpty()
+  await expect(yes).toHaveCSS('opacity', '1')
+  await rest(page)
+  await yes.click()
+  await expect.poll(() => company.sent.length).toBeGreaterThan(0)
 })

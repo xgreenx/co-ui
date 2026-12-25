@@ -2,6 +2,7 @@
 
 import { called } from '../dom.js'
 import { nameOf, orbitOf } from '../named.js'
+import { some } from '../parts.js'
 
 /** @import { Step, Task } from '../answers.js' */
 
@@ -63,6 +64,6 @@ export function spoken(task, asks) {
     STEPS[task.step].toLowerCase(),
     task.orbit ? `on ${orbitOf(task.orbit)}` : orbitOf(null).toLowerCase(),
     ...(names.length ? [`on it: ${names.map(nameOf).join(', ')}`] : []),
-    ...(asks ? [`${asks} ${asks === 1 ? 'waits' : 'wait'} for you`] : []),
+    ...(asks ? [`${some(asks, 'waits', 'wait')} for you`] : []),
   ].join(', ')
 }

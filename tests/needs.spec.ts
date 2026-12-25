@@ -199,7 +199,7 @@ test('the card stays while he reads a page of it, and while nobody knows what wa
   const { ['page.waits']: waits } = company.answers
   delete company.answers['page.waits']
   company.move('waits')
-  await expect(card(page)).toContainText('What waits for you can’t be read right now.')
+  await expect(page.locator('#lost')).toHaveText('What waits for you can’t be updated right now. You see the last state.')
   await page.clock.runFor(5_000)
   await expect(card(page).getByRole('heading', { name: 'Garden shop' })).toBeVisible()
   company.answers['page.waits'] = waits
@@ -262,8 +262,8 @@ const below = (page: Page, what: string) =>
     return Math.abs(one.getBoundingClientRect().top - round.getBoundingClientRect().top)
   })
 
-/** Breaks: open the chat at what waits longest; leave the chat where it is at "›"; or turn the card under the chat. */
-test('the chat opens at the question that stands on the card, and goes with it to the next', async ({ company, page }, info) => {
+/** Breaks: open the chat at a question; leave the chat where it is at "›"; or turn the card under the chat. */
+test('the chat opens at its end, and a step on the bar leads it to the next question', async ({ company, page }, info) => {
   alike(company)
   await company.open()
   await edge(page).click()
@@ -272,8 +272,7 @@ test('the chat opens at the question that stands on the card, and goes with it t
   await expect(bar(page)).toContainText('2 of 2')
   await expect(card(page).locator('.needs .say')).toHaveText(MONDAYS)
   await card(page).getByRole('button', { name: /^Chat/ }).click()
-  await expect(card(page).locator('.log').getByText('Sentence 60', { exact: true })).toBeAttached()
-  await expect.poll(() => below(page, MONDAYS)).toBeLessThan(20)
+  await expect(card(page).locator('.log').getByText('Sentence 60', { exact: true })).toBeInViewport()
   await expect(bar(page)).toContainText('2 of 2')
   await page.screenshot({ path: info.outputPath('second.png') })
   await next(page).click()
@@ -310,6 +309,15 @@ test('the page of all questions of a task opens at the one that stands on the ca
   await expect(card(page).locator('.page').getByRole('heading', { name: SUNDAYS })).not.toBeInViewport()
 })
 
+/** Two steps on the bar of an open chat lead round to the second question. */
+async function stepsTo(page: Page, what: string) {
+  await expect(card(page).locator('.log .ask')).toHaveCount(2)
+  await next(page).click()
+  await expect(bar(page)).toContainText('1 of 2')
+  await next(page).click()
+  await expect.poll(() => below(page, what)).toBeLessThan(20)
+}
+
 /** Break: leave out which question stood when the card was cleared. */
 test('a chat that is read anew stands at the same question, on the bar too', async ({ company, page }) => {
   alike(company)
@@ -317,7 +325,7 @@ test('a chat that is read anew stands at the same question, on the bar too', asy
   await edge(page).click()
   await next(page).click()
   await card(page).getByRole('button', { name: /^Chat/ }).click()
-  await expect.poll(() => below(page, MONDAYS)).toBeLessThan(20)
+  await stepsTo(page, MONDAYS)
   const old = await page.$('#card .page')
   company.move('unnamed')
   await expect.poll(() => old!.evaluate((one) => one.isConnected)).toBe(false)
@@ -334,7 +342,7 @@ test('a chat stands at the same question where what waits is read last', async (
   await edge(page).click()
   await next(page).click()
   await card(page).getByRole('button', { name: /^Chat/ }).click()
-  await expect.poll(() => below(page, MONDAYS)).toBeLessThan(20)
+  await stepsTo(page, MONDAYS)
   const old = await page.$('#card .page')
   const late = Promise.withResolvers<void>()
   company.held['page.waits'] = late.promise
@@ -352,28 +360,10 @@ test('a card that was opened by its name goes on once the chat is closed', async
   alike(company)
   await company.open('/#task/T-0001')
   await card(page).getByRole('button', { name: /^Chat/ }).click()
-  await expect.poll(() => below(page, SUNDAYS)).toBeLessThan(20)
+  await expect(card(page).locator('.log .ask')).toHaveCount(2)
   await rest(page)
   await card(page).locator('.log .ask').filter({ hasText: SUNDAYS }).getByRole('button', { name: /^yes/ }).click()
   await expect(card(page).locator('.log .ask.landed')).toHaveCount(1)
   await card(page).getByRole('button', { name: 'Back', exact: true }).click()
   await expect(card(page).locator('.needs .say')).toHaveText(MONDAYS)
-})
-
-/** Break: go back to where the chat was left while a question stands on the card. */
-test('a chat that was left at another question opens again at the one on the card', async ({ company, page }) => {
-  alike(company)
-  await company.open()
-  await edge(page).click()
-  await next(page).click()
-  await card(page).getByRole('button', { name: /^Chat/ }).click()
-  await expect.poll(() => below(page, MONDAYS)).toBeLessThan(20)
-  await card(page).locator('.log').hover()
-  await card(page).locator('.log .ask').filter({ hasText: SUNDAYS }).evaluate((one) => one.scrollIntoView({ block: 'start' }))
-  await expect.poll(() => below(page, SUNDAYS)).toBeLessThan(20)
-  await rest(page)
-  await card(page).getByRole('button', { name: 'Back', exact: true }).click()
-  await card(page).getByRole('button', { name: /^Chat/ }).click()
-  await expect(bar(page)).toContainText('2 of 2')
-  await expect.poll(() => below(page, MONDAYS)).toBeLessThan(20)
 })

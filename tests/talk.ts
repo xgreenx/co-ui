@@ -21,12 +21,17 @@ export async function opened(company: Company, page: Page, task = 'T-0001', stan
 
 export const about = (company: Company) => company.sent.flatMap((sent) => (sent.send === 'word' ? [sent] : []))
 
-/** The talk of a task in a company that writes each word down, with the field below it. */
-export async function writing(company: Company, page: Page, stands = false) {
+/** Lets the company write each word down. */
+export function answering(company: Company) {
   company.press = (sent) => {
     if (sent.send === 'ask') return { ask: { sentence: 'About Garden shop: a line', mark: 'c4' } }
     if (sent.send === 'word') return { said: { id: 'W-0009', sentence: 'About Garden shop: a line', undoable: false } }
   }
+}
+
+/** The talk of a task in a company that writes each word down, with the field below it. */
+export async function writing(company: Company, page: Page, stands = false) {
+  answering(company)
   const talk = await opened(company, page, 'T-0001', stands)
   return { talk, text: talk.getByRole('textbox', { name: 'Write here' }), send: talk.getByRole('button', { name: 'Send', exact: true }) }
 }
