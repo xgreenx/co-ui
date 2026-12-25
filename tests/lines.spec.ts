@@ -77,6 +77,24 @@ for (const [where, width, height] of [['a phone', 390, 844], ['a laptop', 1440, 
   })
 }
 
+// Breaks: keep in the page alone what he is about to change; or forget there that he keeps his answer.
+test('an answer that he began to change is open after a reload too, until he keeps it', async ({ company, page }) => {
+  const [first] = company.answers['page.waits']!.items
+  first!.answered = { at: '2026-05-04T10:00:00Z', words: 'no' }
+  await company.open('/#waits')
+  await rest(page)
+  await quick(page, 'Offer delivery').getByRole('button', { name: 'Change it' }).click()
+  await expect(quick(page, 'Offer delivery').getByRole('button')).toHaveText(['yes', 'no'])
+  await line(page, 'Offer delivery').locator('summary').click()
+  const keeps = page.locator('#waits-1').getByRole('button', { name: 'Keep my answer' })
+  await expect(keeps).toBeVisible()
+  await page.reload()
+  await keeps.click()
+  await expect(page.locator('#waits-1').getByRole('button', { name: 'Change it' })).toBeVisible()
+  await page.reload()
+  await expect(page.locator('#waits-1').getByRole('button', { name: 'Change it' })).toBeVisible()
+})
+
 // Break: leave the button that changes the answer inside.
 test('an answer is changed on its line', async ({ company, page }) => {
   writes(company)
