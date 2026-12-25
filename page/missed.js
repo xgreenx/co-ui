@@ -99,7 +99,7 @@ function sum(all) {
  * @param {(task: string) => void} open
  * @param {() => string | undefined} since from when on it tells
  * @param {() => void} again reads it anew, up to now
- * @param {() => void} play plays it back on the map
+ * @param {() => void} [play] plays it back in the space, where one stands
  */
 export function missed(place, open, since, again, play) {
   /** What stands there, so that an answer that changes none of it leaves an opened list open. @type {string | undefined} */
@@ -153,7 +153,7 @@ export function missed(place, open, since, again, play) {
       place.replaceChildren(
         el('h2', '', all.length ? sum(all) : 'Nothing changed'),
         el('p', 'quiet', `From ${moment(from)} to ${moment(missed.next ?? missed.until)}`),
-        ...(all.length ? [button('Play it back', play)] : []),
+        ...(all.length && play ? [button('Play it back', play)] : []),
         el('ul', '', ...lines.slice(0, SHOWN)),
         ...(more > 0
           ? [el('details', '', el('summary', '', `${some(more, 'more task')}`), el('ul', '', ...lines.slice(SHOWN)))]
