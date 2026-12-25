@@ -6,6 +6,7 @@ import { asks, questions } from './card/asks.js'
 import { decided } from './card/decisions.js'
 import { urgent } from './card/first.js'
 import { listing } from './card/pieces.js'
+import { specified } from './card/spec.js'
 import { standing } from './card/status.js'
 import { working } from './card/team.js'
 import { TITLES, button, icon, ring, tile } from './card/tile.js'
@@ -54,6 +55,7 @@ export function card(place, acts, says, close, turned, step) {
   const status = tile('status', step.open)
   const needs = tile('needs', step.open)
   const decisions = tile('decisions', step.open)
+  const features = tile('spec', step.open)
   const pieces = tile('parts', step.open)
   const team = tile('team', step.open)
   const mark = el('span', 'mark')
@@ -75,7 +77,7 @@ export function card(place, acts, says, close, turned, step) {
   drop.ariaExpanded = 'false'
   const chat = button('bubble glass', 'Chat', () => step.open('chat'), icon('chat'), mark)
   const unread = el('p', 'tile glass unread', 'What waits for you can’t be read right now.')
-  const home = el('div', 'home', top, ...[status, needs, decisions, pieces, team].map((one) => one.place), unread)
+  const home = el('div', 'home', top, ...[status, needs, decisions, pieces, team, features].map((one) => one.place), unread)
   const first = urgent(needs, home, acts, says, turned, () => at === 'chat')
 
   const back = button('round glass', 'Back', step.shut, icon('back'))
@@ -83,18 +85,24 @@ export function card(place, acts, says, close, turned, step) {
   const asked = asks(acts, says, back)
   const stands = standing(status, says, back)
   const taken = decided(decisions)
+  const goals = specified(features)
   const list = listing(pieces)
   const crew = working(team)
   const words = (spoken ??= talk(says.send, says.goes, async (task, place) => (await import('./send.js')).seen(task, place)))
-  const takes = held(plan, ({ rows }) => {
+  const takes = held(plan, ({ rows, spec }) => {
+    goals.read(spec)
     crew.read(rows)
     list.read(rows)
-  }, list.lost)
+  }, () => {
+    list.lost()
+    goals.lost()
+  })
   /** What each page holds. @type {Record<Name, HTMLElement[]>} */
   const inside = {
     status: stands.page,
     needs: [asking.place],
     decisions: taken.page,
+    spec: goals.page,
     parts: list.page,
     team: crew.page,
     chat: [words.place],
@@ -121,7 +129,7 @@ export function card(place, acts, says, close, turned, step) {
   /** @param {Name} which @param {boolean} [anew] whether it stood open until the card was read anew, so the chat stays where he read */
   function open(which, anew) {
     at = which
-    const from = which === 'chat' ? chat : { status, needs, decisions, parts: pieces, team }[which].place
+    const from = which === 'chat' ? chat : { status, needs, decisions, spec: features, parts: pieces, team }[which].place
     const [box, whole] = [from.getBoundingClientRect(), home.getBoundingClientRect()]
     page.style.transformOrigin = `${box.x + box.width / 2 - whole.x}px ${box.y + box.height / 2 - whole.y}px`
     page.className = `page glass ${which}`
@@ -142,7 +150,7 @@ export function card(place, acts, says, close, turned, step) {
   function shut() {
     page.style.animation = ''
     if (!at) return
-    const from = at === 'chat' ? chat : { status, needs, decisions, parts: pieces, team }[at].opener
+    const from = at === 'chat' ? chat : { status, needs, decisions, spec: features, parts: pieces, team }[at].opener
     const talked = at === 'chat'
     at = undefined
     page.hidden = true
@@ -186,12 +194,14 @@ export function card(place, acts, says, close, turned, step) {
 
     // Another plan may have pieces of the same names.
     if (takes.show(task.id)) {
+      goals.another()
       crew.another()
       list.another()
     }
     crew.show(task, parts, on.length)
     list.show(task)
     taken.show(task)
+    goals.show(task)
     words.show(task.id, (before, signal) => said(task.id, before, signal), (text) => ({ says: 'about', task: task.id, text }), asked.show(own, parts))
   }
 

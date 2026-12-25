@@ -2,10 +2,11 @@
 // under no other card and no bar.
 
 import type { Page } from '@playwright/test'
-import { type Company, drawNothing, expect, test } from './open.js'
+import { type Company, drawNothing, expect as soon, test } from './open.js'
 
 test.use({ deep: true, viewport: { width: 1440, height: 790 } })
 test.beforeEach(() => test.setTimeout(300_000))
+const expect = soon.configure({ timeout: 30_000 })
 
 /** The page's seconds for one round of the whole pattern. */
 const LAP_S = 600
@@ -75,37 +76,94 @@ const faults = (page: Page) =>
     return { cards, reds, marks: marks.length }
   }, OVER)
 
+/** Opens the space with `many` planets, none of them drawn, whose pictures go by the page's clock. */
+async function enter(page: Page, company: Company, many: number) {
+  await page.clock.install()
+  await company.open()
+  await page.evaluate(drawNothing)
+  await page.evaluate((ms) => {
+    window.requestAnimationFrame = (draw) => window.setTimeout(() => draw(performance.now()), ms)
+    window.cancelAnimationFrame = (frame) => clearTimeout(frame)
+  }, PICTURE_MS)
+  await expect(page.locator(`.space-title[data-task]`)).toHaveCount(many)
+  // Names and signs come with the space's first picture, which may take longer than the clock that runs on below.
+  await expect(page.locator('.space-sun:not(.space-unseen)')).toHaveCount(1)
+  await page.clock.runFor(3000)
+}
+
+/** Lets the whole pattern go round once, with a look at each step. */
+async function round(page: Page, company: Company, look?: (at: number) => Promise<void>) {
+  for (let at = 0; at < LAP_S; at += STEP_S) {
+    // A hand on the space keeps the full pace. No planet comes to this corner: one under the pointer opens its card over others.
+    await page.mouse.move(40 + (at % 2), 100)
+    // The server ends each wait for news in time, else the page says that it has no connection.
+    company.move()
+    await page.clock.runFor(STEP_S * 1000)
+    await look?.(at)
+  }
+}
+
 for (const many of [39, 60])
   /** Breaks: give the outer ring no room for the bar or the red number; or let two neighbours stand closer than the least distance. */
   test(`with ${many} tasks every red sign and every card stands, over a whole round`, async ({ company, page }) => {
     tasks(company, many)
-    await page.clock.install()
-    await company.open()
-    await page.evaluate(drawNothing)
-    await page.evaluate((ms) => {
-      window.requestAnimationFrame = (draw) => window.setTimeout(() => draw(performance.now()), ms)
-      window.cancelAnimationFrame = (frame) => clearTimeout(frame)
-    }, PICTURE_MS)
-    await expect(page.locator(`.space-title[data-task]`)).toHaveCount(many)
-    await page.clock.runFor(3000)
+    await enter(page, company, many)
     await page.keyboard.down('v')
     const reds: string[] = []
     const cards: string[] = []
     let marks = 0
-    for (let at = 0; at < LAP_S; at += STEP_S) {
-      // A hand on the space keeps the full pace. No planet comes to this corner: one under the pointer opens its card over others.
-      await page.mouse.move(40 + (at % 2), 100)
-      // The server ends each wait for news in time, else the page says that it has no connection.
-      company.move()
-      await page.clock.runFor(STEP_S * 1000)
+    await round(page, company, async (at) => {
       await expect(page.locator('.space-all')).toHaveCount(0)
       const now = await faults(page)
       marks = Math.max(marks, now.marks)
       reds.push(...now.reds.map((one) => `${one} at ${at} s`))
       cards.push(...now.cards.map(({ card, why }) => `${card} ${why} at ${at} s`))
-    }
+    })
     await page.keyboard.up('v')
     expect(marks, 'the blocked tasks have red signs').toBe(Math.ceil(many / 5))
     expect.soft(reds).toEqual([])
     expect(cards).toEqual([])
+  })
+
+/** The signs that stand beside the planets, and the number at the sun. */
+const SIGNS = '.space-mark, .space-mail, .space-sun'
+
+/** Opens one card after the other, a picture each, and notes each sign that lies under an open one. */
+const turn = (page: Page) =>
+  page.evaluate((signs) => {
+    const box = (one: Element) => one.getBoundingClientRect()
+    const meet = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+    const cards = [...document.querySelectorAll<HTMLElement>('.space-title[data-task]')]
+    const seen = { cards: 0, signs: 0, under: [] as string[] }
+    Object.assign(window, { seen })
+    const next = window.requestAnimationFrame
+    window.requestAnimationFrame = (draw) => next((now) => {
+      draw(now)
+      const open = document.querySelector('.space-all:not(.space-unseen)')
+      if (open) {
+        const there = [...document.querySelectorAll(signs)].filter((one) => !one.classList.contains('space-unseen') && box(one).width)
+        seen.signs = Math.max(seen.signs, there.length)
+        seen.under.push(...there.filter((one) => meet(box(open), box(one))).map((one) => `${one.className} under ${open.firstChild?.textContent}, card ${seen.cards}`))
+      }
+      cards[seen.cards++ % cards.length]!.focus()
+    })
+  }, SIGNS)
+
+for (const [many, names] of [[40, false], [60, true]] as const)
+  /**
+   * Breaks: place the sun's number after the open card in `write` of cards.js; or measure a card with `offsetWidth` in
+   * titles.js, which cuts its last part of a pixel.
+   */
+  test(`with ${many} tasks ${names ? 'and their names ' : ''}an open card hides no sign, over a whole round`, async ({ company, page }) => {
+    tasks(company, many)
+    const { tasks: all } = company.answers['page.tasks']!
+    company.answers['page.mail']!.tasks = all.filter((_, i) => i % 5 === 2).map(({ id }) => ({ task: id, unread: 2 }))
+    await enter(page, company, many)
+    if (names) await page.keyboard.down('v')
+    await turn(page)
+    await round(page, company)
+    const seen = await page.evaluate(() => (window as unknown as { seen: { cards: number; signs: number; under: string[] } }).seen)
+    expect(seen.cards).toBeGreaterThan((0.9 * LAP_S * 1000) / PICTURE_MS)
+    expect(seen.signs, 'blocked tasks, letters and the sun').toBe((2 * many) / 5 + 1)
+    expect(seen.under).toEqual([])
   })

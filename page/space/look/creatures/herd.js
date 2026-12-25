@@ -79,6 +79,7 @@ const STATES = {
   work: { beats: 2.3, fold: 0, haste: 0, glow: 1, ask: 0 },
   wait: { beats: 0.42, fold: 0.06, haste: 0, glow: 0.5, ask: 0 },
   rest: { beats: 0.1, fold: 1, haste: 0, glow: 0.13, ask: 0 },
+  unable: { beats: 0, fold: 1, haste: 0, glow: 0.02, ask: 0 },
   way: { beats: 3, fold: 0, haste: 1, glow: 1, ask: 0 },
   ask: { beats: 1.25, fold: 0, haste: 0, glow: 0.85, ask: 1 },
 }
