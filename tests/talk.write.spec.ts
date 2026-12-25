@@ -98,7 +98,7 @@ test('the Enter key sends at a computer and makes a new line on a phone', async 
   expect(about(company)).toMatchObject([{ word: { text: 'One\ntwo' } }])
 })
 
-// Break: in talk.js, let `went` go on where another talk stands.
+// Break: in `wrote` of talk.js, go on where another talk stands.
 test('a late answer moves only the chat it was sent from', async ({ company, page: tab }) => {
   const { text, send } = await writing(company, tab)
   const answer = Promise.withResolvers<void>()
