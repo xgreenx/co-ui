@@ -258,7 +258,10 @@ function urgent(one, home, acts, says, turned, talks) {
   const what = el('p', 'say')
   const why = el('p', 'why')
   const act = el('div', 'acts')
-  one.body.replaceChildren(what, why, act)
+  const read = el('button', 'button read', 'Read it all')
+  read.type = 'button'
+  read.addEventListener('click', () => one.opener.click())
+  one.body.replaceChildren(what, why, act, read)
   /** @type {Wait[]} */
   let own = []
   const settle = still([act, one.aside])
@@ -318,12 +321,17 @@ function urgent(one, home, acts, says, turned, talks) {
     fit()
   }
 
-  /** Until the question and its answers have room, the steps give way, then the decisions, and last its own words. */
+  /**
+   * Until the whole question and its answers have room, the steps give way, then the decisions, then why it is asked.
+   * Then a question of more than a few lines stands without its answers: they are where one reads it whole. Beside a
+   * shorter one they scroll.
+   */
   const fit = () => {
-    for (const tight of ['', 'steps', 'decisions', 'words']) {
+    for (const tight of ['', 'steps', 'decisions', 'words', 'answers']) {
       home.dataset.tight = tight
       if (one.body.scrollHeight <= one.body.clientHeight) break
     }
+    if (home.dataset.tight === 'answers' && what.scrollHeight <= what.clientHeight + 1) home.dataset.tight = 'words'
     settle()
   }
   const sizes = new ResizeObserver(fit)

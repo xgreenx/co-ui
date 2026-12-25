@@ -30,7 +30,7 @@ async function enter(page: Page, company: Company) {
 }
 
 // Breaks: leave the window's edge out of what `write` covers in space.js: names reach past the right edge. Let
-// `CARD.least` in seats.js be 28: some show one letter.
+// `CARD.narrow` in seats.js be 28: some show one letter.
 test('a held eye names the planets in sight, cuts none at the edge and counts the others', async ({ company, page }) => {
   const { tasks } = company.answers['page.tasks']!
   const few = tasks.length
@@ -91,4 +91,12 @@ test('no title is seen before the space has given it a place', async ({ company,
   await company.open()
   await expect.poll(() => page.locator('.space-title[data-task]').count()).toBeGreaterThan(1)
   await expect(page.locator('.space-title:not(.space-unseen)')).toHaveCount(0)
+})
+
+// Break: give `.space` in space.css a height of its own, `min-height: 26rem`.
+test('on its side the phone shows the whole space, with both buttons', async ({ company, page }) => {
+  await page.setViewportSize({ width: 734, height: 343 })
+  await enter(page, company)
+  for (const name of ['Names, while held', 'The whole']) await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0)
 })

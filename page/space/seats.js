@@ -121,8 +121,13 @@ export const past = (px) => Math.max(12, px * 1.3 + 5)
 /** The sun's radius, and half of the number in it, px. */
 export const SUN = 210
 const NUMBER = 22
-/** How wide a card is at most and at least, px. One with less room is `crowded` wide, and left out while others stand there. */
-export const CARD = { most: 170, least: 60, crowded: 90 }
+/**
+ * How wide a card is at most and at least, px. In a `narrow` window it is wider at least: a finger has no pointer that shows
+ * the whole name. One with less room is `crowded` wide, and left out while others stand there.
+ */
+export const CARD = { most: 170, least: 28, narrow: 60, crowded: 90 }
+/** Up to this width a window is narrow, px: the 37.5rem of the page's own rules. */
+const NARROW = 600
 /** What stays free at the window's edge, px. */
 export const EDGE = 8
 /** What a card without room costs a view, against the root of the px that another one has more. */
@@ -146,6 +151,7 @@ const MEET = 2 * Math.max(...DOWNS) + HIGH
  * @param {Seats} placed @param {(id: string) => { radius: number, mark: { hidden: unknown }, mail: unknown }} planet its red mark and its letter count where they stand @param {{ w: number, h: number, top: number, foot: number, right: number }} size of the space and what lies over it, px
  */
 export function measure({ at }, planet, { w: all, h, top, foot, right: end }) {
+  const least = all <= NARROW ? CARD.narrow : CARD.least
   const w = all - end
   const spots = [...at].map(([id, { angle, distance, height }]) => ({ id, r: distance, a: angle, y: height, planet: planet(id) }))
   const outer = Math.max(NEAREST * UNIT, ...spots.map(({ r }) => r))
@@ -222,7 +228,7 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end }) {
       }
       // A little more for a card that has little counts for more than the same for a wide one. Where no name fits, as on a
       // phone, the view with the most room for the planets wins.
-      const score = rooms(view, round).reduce((sum, one) => sum + (one < CARD.least ? -NONE : Math.sqrt(one - CARD.least)), 0) + (wide * (down - up)) / (w * free)
+      const score = rooms(view, round).reduce((sum, one) => sum + (one < least ? -NONE : Math.sqrt(one - least)), 0) + (wide * (down - up)) / (w * free)
       if (score > best.score) best = { ...view, score }
     }
   }
@@ -264,7 +270,7 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end }) {
       /** What a card's width is worth: the first letters most of all. @param {number} n */
       const worth = (n) => {
         const wide = room(n)
-        return (wide < CARD.least ? wide / 10 - 30 : Math.sqrt(wide - CARD.least)) - Math.abs(downs[n]) / 20
+        return (wide < least ? wide / 10 - 30 : Math.sqrt(wide - least)) - Math.abs(downs[n]) / 20
       }
       for (let pass = 0; pass < 4; pass++) {
         let changed = false
@@ -284,7 +290,7 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end }) {
       stood = new Map(spots.map(({ id }, n) => [id, downs[n]]))
       return new Map(spots.map(({ id }, n) => {
         const wide = room(n)
-        return [id, { wide: wide < CARD.least ? CARD.crowded : Math.floor(wide), down: downs[n] }]
+        return [id, { wide: wide < least ? CARD.crowded : Math.floor(wide), down: downs[n] }]
       }))
     },
   }

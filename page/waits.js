@@ -1,4 +1,4 @@
-// The page of all that waits on the owner: a line each, with yes and no on it, which unfolds where it stands.
+// The page of all that waits on the owner: a line each, with its whole words and yes and no, which unfolds where it stands.
 
 import { called, el, moment, once, style, swap } from './dom.js'
 import { single } from './links.js'
@@ -89,11 +89,11 @@ export function waits(view, acts, above, says) {
         const made = drawn.get(wait.key) ?? make(wait.key)
         const { item, line, quick, what, task, body } = made
         made.n = wait.n
-        what.textContent = wait.what
+        what.textContent = says.said(wait) + wait.what
         const its = parts.tasks?.tasks.find((one) => one.id === wait.task)
         task.textContent = [...(its ? [called(its)] : []), ...(wait.answered ? ['answered'] : [])].join(' · ')
         item.classList.toggle('answered', says.answered(wait))
-        swap(quick, el('div', '', ...says.quick(wait, wait.n === undefined ? undefined : acts.quick(wait.n))), item.querySelector('summary'))
+        swap(quick, el('div', '', ...says.quick(wait, wait.n === undefined ? undefined : acts.quick(wait.n), () => { item.open = true })), item.querySelector('summary'))
         const fresh = single(el('div', '', ...answer(wait), ...whole(wait, parts, wait.n === undefined ? undefined : acts.of(wait.n, item.open)), ...says.wait(wait)))
         swap(body, fresh, item.querySelector('summary'))
         if (place.children[i] !== line) place.insertBefore(line, place.children[i] ?? null)
