@@ -1041,8 +1041,8 @@ export interface Shape {
    * else it goes with the middle of the rest.
    */
   cover?(covers: { left: number; right: number }, held: boolean): void
-  /** The card of a task came, or without one, went. */
-  card?(task?: string): void
+  /** The card of a task came, or without one, went; whether he is flown to its planet. */
+  card?(task?: string): boolean
   /** Whether he stands anywhere but where all of the company is in sight. */
   away?(): boolean
   /** Shows all of the company again. */

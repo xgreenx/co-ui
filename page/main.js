@@ -275,6 +275,8 @@ async function enter() {
   }
   enlisted = false
   drawView()
+  // It opens with the whole in sight, or at the planet of the card that stands.
+  if (!history.state?.card) returned()
   shape.update(now())
   // The space has not heard of the card that stands.
   stood = ''
@@ -589,9 +591,8 @@ async function drawCard() {
   if (stood === location.hash) return
   stood = location.hash
   if (task) {
-    // The space flies to its planet. A link that opened the page has nothing under it to go back to.
-    if (history.state?.card) went()
-    shape.card?.(task.id)
+    // A link that opened the page has nothing under its card to go back to.
+    if (shape.card?.(task.id) && history.state?.card) went()
   }
   if (stood.endsWith('/needs')) shown?.needs()
 }

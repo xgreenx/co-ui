@@ -311,6 +311,17 @@ test('Z and Escape take the step of the way closer away', async ({ company, page
   await expect(sun(page)).toBeVisible()
 })
 
+// Break: leave `returned()` out of `enter`.
+test('a page loaded anew begins with the whole, and no step is left', async ({ company, page }) => {
+  await steps(company, page)
+  await expect(sun(page)).toBeVisible()
+  await page.keyboard.press('Tab')
+  expect(await state(page)).toEqual({ inside: true })
+  await page.reload()
+  await expect(sun(page)).toBeVisible()
+  await expect.poll(() => state(page)).toBeNull()
+})
+
 // Break: leave `went()` out of `drawCard`.
 test('"back" closes a card that was opened from the whole, and then shows the whole again', async ({ company, page }) => {
   await steps(company, page)

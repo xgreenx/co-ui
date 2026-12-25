@@ -714,6 +714,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
       carded = id
       const one = begun && order.find((one) => one.id === id)
       if (one) fly(one)
+      return !!one
     },
     tell(beat) {
       const first = told === undefined
