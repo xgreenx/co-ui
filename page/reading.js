@@ -83,6 +83,17 @@ export function reader(page) {
       old = began
     })
 
+  /** The members' names when the messages held were read, once they are known. @type {string | undefined} */
+  let called
+
+  /** Reads the messages after those held; all of them once a member has another name. @param {AbortSignal} signal */
+  async function messages(signal) {
+    const names = parts.members ? JSON.stringify(parts.members.members.map(({ name }) => name).sort()) : called
+    const answer = await lately(signal, called && names !== called ? null : parts.traffic)
+    called = names
+    return answer
+  }
+
   /** Settles once the page knows what the roles are called: no other part is drawn before. */
   let naming = Promise.resolve()
 
@@ -96,7 +107,7 @@ export function reader(page) {
    */
   async function take(part, route, signal, fields) {
     const mine = ++began
-    const answer = await (part === 'traffic' ? lately(signal) : read(route, signal, fields)).catch(() => null)
+    const answer = await (part === 'traffic' ? messages(signal) : read(route, signal, fields)).catch(() => null)
     if (part !== 'look') await naming
     signal.throwIfAborted()
     if (part === 'waits') {
