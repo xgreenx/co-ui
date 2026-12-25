@@ -143,7 +143,34 @@ test('a switch of the card turns the task that is open', async ({ company, page 
   expect(words(company)[0].word).toEqual({ says: 'free', task: 'T-0002', on: false })
 })
 
-/** Breaks: send it as an answer; show the item as answered; keep what was typed for the next answer. */
+/** Breaks: count whatever is typed as an answer, here or from the list; leave out what was typed; ask for a capital and a stop as they stand. */
+test('typed words that are none of its answers stand under the item, which stays open', async ({ company, page }) => {
+  writes(company, 'Item 1: Is it due in June?')
+  await company.open('/#waits/1')
+  const item = page.locator('#waits details[open]')
+  const [yes, own] = [item.getByRole('button', { name: 'Answer: yes' }), item.getByRole('button', { name: 'Another answer' })]
+  const type = async (words: string) => {
+    await own.click()
+    await dialog(page).getByRole('textbox').fill(words)
+    await press(page, 'Send')
+    await press(page, 'Close')
+  }
+  await type('Is it due in June?')
+  await expect(item).toContainText('You wrote: Is it due in June?')
+  await expect(yes).toBeVisible()
+
+  company.answers['page.waits']!.items[0]!.wrote = { at: '2026-05-04T10:00:00Z', words: 'And in July?' }
+  await page.reload()
+  await expect(item).toContainText('You wrote: And in July?')
+  await expect(yes).toBeVisible()
+
+  await type('Yes. ')
+  await expect(item).toContainText('You answered: Yes.')
+  await expect(item).not.toContainText('You wrote')
+  await expect(yes).toHaveCount(0)
+})
+
+/** Breaks: send it as an answer; show the item as answered; leave out what was asked; keep what was typed for the next answer. */
 test('a question back goes to who asked, and the item still waits', async ({ company, page }) => {
   writes(company, 'Item 1, asks back: When is it due?')
   await company.open('/#waits/1')
@@ -155,6 +182,7 @@ test('a question back goes to who asked, and the item still waits', async ({ com
   await expect(dialog(page)).toContainText('Written down as W-0001.')
   expect(words(company).map(({ word }) => word)).toMatchObject([{ says: 'ask_back', item: 1, text: 'When is it due?' }])
   await press(page, 'Close')
+  await expect(item).toContainText('You wrote: When is it due?')
   await expect(item.getByRole('button', { name: 'Answer: yes' })).toBeVisible()
   await item.getByRole('button', { name: 'Another answer' }).click()
   await expect(dialog(page).getByRole('textbox')).toHaveValue('')
@@ -395,11 +423,15 @@ test('the red tile takes one answer after the other, and asks none again', async
   await tile.getByRole('button', { name: 'Another answer' }).click()
   await dialog(page).getByRole('textbox').fill('only tulips')
   await press(page, 'Send')
-  await expect(tile).toContainText('You answered: only tulips')
+  await expect(tile).toContainText('You wrote: only tulips')
+  await expect(tile).toContainText('Needs you')
+  await tile.getByRole('button', { name: /^no/ }).press('Enter')
+  await expect(tile).toContainText('You answered: no')
   await expect(page.getByRole('button', { name: 'Chat', exact: true })).toBeVisible()
   expect(words(company).map(({ word }) => word)).toEqual([
     { says: 'answer', item: 1, mark: first.mark, text: 'yes' },
     { says: 'answer', item: 8, mark: '8'.repeat(64), text: 'only tulips' },
+    { says: 'answer', item: 8, mark: '8'.repeat(64), text: 'no' },
   ])
   second.mark = '9'.repeat(64)
   company.move('waits')
