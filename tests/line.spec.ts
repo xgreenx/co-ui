@@ -111,6 +111,10 @@ for (const [gap, ms] of [
 
 // Break: drop `made = undefined` in say.js's `fetched`, and the form stays "did not load" for the whole visit.
 test('the forms that failed to load as the card was drawn load at the next press', async ({ company, page }) => {
+  // The clock holds the loads that follow the card's drawing until the two files fail; a route set after the page's own
+  // is asked first.
+  await page.clock.install()
+  await writing(company, page)
   let down = true
   const failed = new Set<string>()
   await page.route((url) => /\/say\/(fields|sending)\.js$/.test(url.pathname), (route) => {
@@ -118,7 +122,7 @@ test('the forms that failed to load as the card was drawn load at the next press
     failed.add(new URL(route.request().url()).pathname)
     return route.abort('internetdisconnected')
   })
-  await writing(company, page)
+  await page.clock.runFor(1)
   await expect.poll(() => failed.size).toBe(2)
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
