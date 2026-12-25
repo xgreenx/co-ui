@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
-import { expect, test, type Company } from './open.js'
+import type { Said } from '../page/answers.js'
+import { expect, rest, test, type Company } from './open.js'
 
 const edge = (page: Page) => page.locator('#needs')
 const card = (page: Page) => page.locator('#card')
@@ -142,4 +143,96 @@ test('the walk shows all answers of a question at once, and its button covers no
     // Over a list it stands in the head.
     await expect(edge(page)).toHaveCSS('position', 'static')
   }
+})
+
+/** Two questions of one task that sound the same, with sentences between and after them. */
+function alike(company: Company) {
+  const waits = company.answers['page.waits']!
+  const [first] = waits.items
+  const second = structuredClone(first!)
+  Object.assign(second, { n: 9, mark: 'e9', what: 'Offer delivery on Mondays?', since: '2026-05-04T10:00:00Z' })
+  waits.items = [first!, second]
+  waits.blockers = []
+  waits.hidden = 0
+  const at = (n: number) => {
+    const time = `${n > 40 ? '11' : n > 20 ? '09' : '08'}:${`${n % 60}`.padStart(2, '0')}:00`
+    return { place: `2026-05-04T${time}/${n}`, day: '2026-05-04', at: `2026-05-04T${time}Z`, kind: 'answer', id: `A-${n}`, by: 'lead-1', text: `Sentence ${n}` } as unknown as Said
+  }
+  company.answers['page.talk'] = { entries: Array.from({ length: 60 }, (_, i) => at(60 - i)), next: null, hidden: 0 }
+  company.press = (sent) => {
+    if (sent.send === 'ask') return { ask: { sentence: 'An answer', mark: 'c4' } }
+    if (sent.send === 'word') return { said: { id: 'W-0001', sentence: 'An answer', undoable: false } }
+  }
+}
+const MONDAYS = 'Offer delivery on Mondays?'
+const SUNDAYS = 'Offer delivery on Sundays?'
+/** How far below the top of what scrolls round it one of the questions stands. */
+const below = (page: Page, what: string) =>
+  card(page).locator('.page .ask').filter({ has: page.getByRole('heading', { name: what }) }).evaluate((one) => {
+    const round = one.closest('.log') ?? one.closest('.inside')!
+    return Math.abs(one.getBoundingClientRect().top - round.getBoundingClientRect().top)
+  })
+
+/** Breaks: open the chat at what waits longest; leave the chat where it is at "›"; turn the card under the chat; or stay at the answered one once the chat is closed. */
+test('the chat opens at the question that stands on the card, and goes with it to the next', async ({ company, page }, info) => {
+  alike(company)
+  await company.open()
+  await edge(page).click()
+  await expect(bar(page)).toContainText('1 of 2')
+  await next(page).click()
+  await expect(bar(page)).toContainText('2 of 2')
+  await expect(card(page).locator('.needs .say')).toHaveText(MONDAYS)
+  await card(page).getByRole('button', { name: /^Chat/ }).click()
+  await expect(card(page).locator('.log').getByText('Sentence 60', { exact: true })).toBeAttached()
+  await expect.poll(() => below(page, MONDAYS)).toBeLessThan(20)
+  await expect(bar(page)).toContainText('2 of 2')
+  await page.screenshot({ path: info.outputPath('second.png') })
+  await next(page).click()
+  await expect(bar(page)).toContainText('1 of 2')
+  await expect.poll(() => below(page, SUNDAYS)).toBeLessThan(20)
+  await next(page).click()
+  await expect(bar(page)).toContainText('2 of 2')
+  await expect.poll(() => below(page, MONDAYS)).toBeLessThan(20)
+  await rest(page)
+  await card(page).locator('.log .ask').filter({ hasText: MONDAYS }).getByRole('button', { name: /^yes/ }).click()
+  await expect.poll(() => company.sent.flatMap((sent) => (sent.send === 'word' ? [sent.word] : []))).toMatchObject([{ says: 'answer', item: 9, mark: 'e9', text: 'yes' }])
+  await expect(bar(page)).toContainText('Done')
+  // Longer than an answered one stays on the card.
+  await page.waitForTimeout(3_000)
+  await expect(bar(page)).toContainText('Done')
+  expect(await below(page, MONDAYS)).toBeLessThan(20)
+  await card(page).getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(card(page).locator('.needs .say')).toHaveText(SUNDAYS)
+  await expect(bar(page)).toContainText('1 of 1')
+})
+
+/** Break: open the page at its top. */
+test('the page of all questions of a task opens at the one that stands on the card', async ({ company, page }) => {
+  await page.setViewportSize({ width: 390, height: 600 })
+  alike(company)
+  await company.open()
+  await edge(page).click()
+  await next(page).click()
+  await expect(card(page).locator('.needs .say')).toHaveText(MONDAYS)
+  await rest(page)
+  await card(page).locator('.needs').getByRole('button', { name: 'Open Needs you' }).click({ position: { x: 20, y: 12 } })
+  await expect(card(page).locator('.page .ask')).toHaveCount(2)
+  await expect(card(page).locator('.page').getByRole('heading', { name: MONDAYS })).toBeInViewport({ ratio: 1 })
+  await expect(card(page).locator('.page').getByRole('heading', { name: SUNDAYS })).not.toBeInViewport()
+})
+
+/** Break: leave out which question stood when the card was cleared. */
+test('a chat that is read anew stands at the same question, on the bar too', async ({ company, page }) => {
+  alike(company)
+  await company.open()
+  await edge(page).click()
+  await next(page).click()
+  await card(page).getByRole('button', { name: /^Chat/ }).click()
+  await expect.poll(() => below(page, MONDAYS)).toBeLessThan(20)
+  const old = await page.$('#card .page')
+  company.move('unnamed')
+  await expect.poll(() => old!.evaluate((one) => one.isConnected)).toBe(false)
+  await expect(card(page).locator('.log .ask')).toHaveCount(2)
+  await expect(bar(page)).toContainText('2 of 2')
+  await expect.poll(() => below(page, MONDAYS)).toBeLessThan(20)
 })
