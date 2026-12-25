@@ -518,13 +518,17 @@ test('no mark stands over the number that waits', async ({ company, page }) => {
 })
 
 test('what happened to the tasks and what was decided is read in 3D alone, and only as it moved', async ({ company, page }) => {
+  company.missing = { file: 'space/space.js', told: true }
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
   const before = company.reads()
   for (const read of ['page.day', 'page.decisions', 'page.mail']) expect(before).not.toContain(read)
+  company.missing = null
+  await page.reload()
   await enter(page)
   const all: string[] = []
-  await expect.poll(() => (all.push(...company.reads()), [...new Set(all)].toSorted())).toEqual(['page.day', 'page.decisions', 'page.mail'])
+  const past = () => (all.push(...company.reads()), [...new Set(all)].filter((read) => !before.includes(read)).toSorted())
+  await expect.poll(past).toEqual(['page.day', 'page.decisions', 'page.mail'])
   // The only form of a moment that the server reads.
   expect(company.queries['page.day']).toMatch(/^\?since=\d{4}-\d\d-\d\dT\d\d%3A\d\d%3A\d\d%2B00%3A00$/)
   company.move('mail')
@@ -1010,7 +1014,7 @@ test('colours change by themselves only once asked, and never where less motion 
     }
     one.step(500, false)
     const unasked = now()
-    ;[...document.querySelectorAll('button')].find((button) => button.textContent === 'Change by itself')!.click()
+    ;[...bar.querySelectorAll('button')].find((button) => button.textContent === 'Change by itself')!.click()
     one.step(500, true)
     const calm = now()
     one.step(1, false)
@@ -1026,8 +1030,10 @@ test('a space closed while its colours change keeps the ones chosen', async ({ c
   const { closed, chosen } = await page.evaluate(async () => {
     const files = ['chooser', 'tint', 'colours'].map((name) => import(`/space/look/${name}.js`))
     const [{ chooser }, { tint }, { SUNS }] = await Promise.all(files)
-    const one = chooser(document.body.appendChild(document.createElement('div')), () => {}, () => {})
-    document.querySelector<HTMLElement>('[aria-label=Sun] button:nth-of-type(2)')!.click()
+    const place = document.body.appendChild(document.createElement('div'))
+    const one = chooser(place, () => {}, () => {})
+    // The page's own space has such a button too.
+    place.querySelector<HTMLElement>('[aria-label=Sun] button:nth-of-type(2)')!.click()
     one.step(0.4, false)
     one.close()
     const { sun } = JSON.parse(localStorage.getItem('space-colours')!)
