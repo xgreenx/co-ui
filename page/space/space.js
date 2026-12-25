@@ -1,6 +1,7 @@
 // The tasks as planets in a wide space round what waits on the owner: far away small lights, close by each with its
 // inside moving. A picture is drawn only while something moves.
 
+import { settle } from '../planets.js'
 import { called, el, style } from '../dom.js'
 import { turnTo, within } from '../map/camera.js'
 import { awake, spoken } from '../map/planet.js'
@@ -467,6 +468,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
   function lay({ tasks, waits }) {
     const shown = tasks?.tasks ?? []
     const all = waiting(waits)
+    settle(shown.map(({ id }) => id))
     for (const one of [...bodies.values()]) {
       const task = shown.find(({ id }) => id === one.id)
       // With its second piece a planet becomes a system.

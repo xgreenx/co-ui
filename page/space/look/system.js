@@ -2,7 +2,8 @@
 // they read well. As many of them shine as the share of its pieces that is open; the outer ones step back first.
 
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, PlaneGeometry, Points, ShaderMaterial } from '../../three/three.js'
-import { COLOURS, kind as kindOf } from '../../planets.js'
+import { kind as kindOf } from '../../planets.js'
+import { COLOURS } from '../../planets/colours.js'
 import { NOISE } from './grounds.js'
 import { colour, facing, MIXED, square } from './square.js'
 
