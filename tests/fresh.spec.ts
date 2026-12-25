@@ -160,6 +160,8 @@ test('what he gave up holds nothing back: a line whose question is answered, and
   await expect(old(page)).toHaveCount(1)
   company.press = (sent) => (sent.send === 'ask' ? { ask: { sentence: 'Item 1: yes', mark: 'c4' } } : undefined)
   const answers = item.getByRole('button', { name: 'Answer: yes' })
+  // A read that was on its way as the clock went on has ended without an answer, and the list is gone until the next one.
+  await answers.waitFor()
   await rest(page)
   await answers.click()
   await expect(page.locator('dialog.say')).toContainText('No answer came.')
@@ -173,6 +175,7 @@ test('what he gave up holds nothing back: a line whose question is answered, and
   // The word alone, with nothing typed.
   await mark(page)
   company.press = (sent) => (sent.send === 'ask' ? { ask: { sentence: 'Item 1: yes', mark: 'c4' } } : undefined)
+  await answers.waitFor()
   await rest(page)
   await answers.click()
   await expect(page.locator('dialog.say')).toContainText('No answer came.')
