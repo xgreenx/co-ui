@@ -115,7 +115,8 @@ export function over(ends, ending) {
 /** Why it is the owner's to decide, as a sentence. @param {Owned} his */
 export function owned(his) {
   if (his === 'earlier') return numbered('An earlier decision keeps this for you.')
-  if ('act' in his) return numbered(`This is yours to do: ${his.act}`)
+  // A merge brings its reason as a whole sentence.
+  if ('act' in his) return numbered(his.act.endsWith('.') ? his.act : `This is yours to do: ${his.act}`)
   return 'topic' in his ? numbered(`You decide on ${his.topic}.`) : numbered(`A decision of yours keeps this for you: ${his.decision.keeps}`, his.decision.id)
 }
 
