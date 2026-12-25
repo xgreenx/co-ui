@@ -23,6 +23,29 @@ const STRETCH = 12
 /** So far up or down the card of the one he points at goes, where a sign stands in its way, px. */
 const ASIDE = [0, ...Array.from({ length: 10 }, (_, i) => [-4 * (i + 1), 4 * (i + 1)]).flat()]
 
+/** So many of these the card of another one tries at each side, where its room is too small for its first words. */
+const STEPS = 7
+/** What stands beside the words in a card, and the mark that the rest is cut, px. */
+const [SIDES, CUT] = [10, 12]
+/** How wide the card of each name is with its first two words, by the name. @type {Map<string, number>} */
+const needed = new Map()
+
+/** How wide a card must be to say anything: its first two words stand whole. @param {HTMLElement} title */
+function least({ children: [name] }) {
+  const said = name.textContent ?? ''
+  const known = needed.get(said)
+  if (known) return known
+  const text = name.firstChild
+  const words = /^\s*\S+(\s+\S+)?/.exec(said)?.[0].length ?? 0
+  if (!text || !words) return 0
+  const range = document.createRange()
+  range.setStart(text, 0)
+  range.setEnd(text, words)
+  const { width } = range.getBoundingClientRect()
+  if (width) needed.set(said, Math.ceil(width) + SIDES + (words < said.trimEnd().length ? CUT : 0))
+  return needed.get(said) ?? 0
+}
+
 /**
  * @param {ReturnType<typeof view>} V
  * @param {{
@@ -30,9 +53,9 @@ const ASIDE = [0, ...Array.from({ length: 10 }, (_, i) => [-4 * (i + 1), 4 * (i 
  *   beside: HTMLElement[], crewNames: ReturnType<typeof names>, ask: () => void, lap: number, near: number,
  * }} space lap: seconds for a whole round; near: from this radius on the screen a planet is large, px
  * @param {() => {
- *   named: boolean, turned: number, pointed: Body | undefined, told: string | undefined, came: string | undefined, chain: Chain | undefined, order: Body[],
+ *   inside: boolean, named: boolean, turned: number, pointed: Body | undefined, told: string | undefined, came: string | undefined, chain: Chain | undefined, order: Body[],
  *   spread: ReturnType<typeof seated> | undefined, begun: boolean, drawn: boolean, thumbs: ReturnType<typeof thumb>, decided: ReturnType<typeof said>, coming: { task: string | undefined, sign: HTMLElement },
- * }} now what of the space changes, or comes after the cards; drawn: whether its first picture stands, or never will
+ * }} now what of the space changes, or comes after the cards; inside: whether a big task's pieces are shown; drawn: whether its first picture stands, or never will
  */
 export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, ask, lap, near }, now) {
   const covers = (all = over) => all.filter((one) => one.offsetWidth).map(box)
@@ -92,7 +115,9 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
       // Beside a large one there is no room left: its card stands over its edge.
       const x = one.px > near ? Math.min(one.x + past(one.px), w - V.room.right - aside - CARD.most - EDGE) : one.x + past(one.px)
       const y = one.y + (named ? one.down : 0)
-      const spots = (whole ? ASIDE : [0]).map((by) => ({ x, y: y + by, up: 0.5, side: 1 }))
+      /** @type {Title['spots']} */
+      const spots = (whole ? ASIDE : one.tight ? ASIDE.slice(0, STEPS) : [0]).map((by) => ({ x, y: y + by, up: 0.5, side: 1 }))
+      if (!whole && one.tight) spots.push(...ASIDE.slice(0, STEPS).map((by) => ({ x: one.x - past(one.px), y: y + by, up: 0.5, side: -1 })))
       // Its whole words may be wider than what the window has at its right: then left of it, else under it.
       if (whole) spots.push(...ASIDE.map((by) => ({ x: one.x - past(one.px), y: y + by, up: 0.5, side: -1 })), { x: w - V.room.right - aside - EDGE, y: one.y + past(one.px), up: 0, side: -1 })
       // Where no place is free with its second line, it stands without it: its name counts more than how it stands.
@@ -107,7 +132,7 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
       ...letters(byDepth, inside, coming),
       { element: sunTitle, spots: inside(sun) ? [{ x: sun.x - brim, y: sun.y - brim, up: 0.5, side: 0 }] : [], always: true },
       ...byDepth.filter(first).map(card),
-      ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks).map(card),
+      ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks || Number(a.task.step === 'done') - Number(b.task.step === 'done')).map(card),
       ...crewNames(fliers.filter(({ place }) => named || (place !== null && place === pointed?.id)), V),
     ]
     const covered = [...head, ...covers([...beside, thumbs.element])]
@@ -165,12 +190,17 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
   function give() {
     due = false
     if (!seenWhole.cards) return
-    const { turned, order } = now()
+    const { turned, order, inside } = now()
     const cards = seenWhole.cards(turned, ((STRETCH + 3) / lap) * 2 * Math.PI)
-    for (const one of order) {
+    // All are read before the first is written, so the page is laid out once.
+    // Every card of the company's own view has a place, so there a narrow one stands. Of a big task's many pieces some find none.
+    const words = order.map(({ title }) => (inside ? least(title) : 0))
+    for (const [i, one] of order.entries()) {
       const { wide, down, tall } = cards.get(one.id) ?? { wide: CARD.most, down: 0, tall: false }
-      one.title.style.setProperty('--card', `${wide}px`)
+      // Where its room is too small for that, it stands while nothing is beside it, or not at all.
+      one.title.style.setProperty('--card', `${Math.max(wide, words[i])}px`)
       one.down = down
+      one.tight = words[i] > wide
       one.tall = tall
     }
     widened = turned

@@ -2,7 +2,7 @@
 // under no other card and no bar.
 
 import type { Page } from '@playwright/test'
-import { type Company, drawNothing, expect, test } from './open.js'
+import { type Company, drawNothing, expect, names, rest, test } from './open.js'
 
 test.use({ deep: true, viewport: { width: 1440, height: 790 } })
 test.beforeEach(() => test.setTimeout(300_000))
@@ -166,3 +166,38 @@ for (const [many, names] of [[40, false], [60, true]] as const)
     expect(seen.signs, 'blocked tasks, letters and the sun').toBe((2 * many) / 5 + 1)
     expect(seen.under).toEqual([])
   })
+
+/** Breaks: leave `least` out of the width in `give` of cards.js: names stand as "T…"; or put no open piece before a finished one in `write`. */
+test('inside a task of 259 pieces a name stands with its first two words or not at all, open pieces first', async ({ company, page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const words = 'each member reads why a run waits and what comes after it when the server answers no more'.split(' ')
+  const label = (i: number) => Array.from({ length: 6 }, (_, k) => words[(i * 7 + k * 5) % words.length]).join(' ')
+  company.answers['page.tasks']!.tasks[0]!.filled = { done: 194, all: 259 }
+  company.answers['page.rows'] = {
+    rows: Array.from({ length: 259 }, (_, i) => ({ id: `P${i}`, label: label(i), text: label(i), owners: [], taken: null, state: i < 194 ? 'done' : 'held', after: [], elsewhere: [], words: [] })),
+  }
+  await company.open()
+  await page.evaluate(drawNothing)
+  const big = page.locator('.space-title[data-task="T-0001"]')
+  await expect(page.locator('.space-sun:not(.space-unseen)')).toHaveCount(1)
+  await big.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.space-title[data-task^="T-0001/"]')).toHaveCount(259)
+  await rest(page)
+  await names(page)
+  const seen = () => page.evaluate(() => {
+    const shown = [...document.querySelectorAll<HTMLElement>('.space-title[data-task]:not(.space-unseen)')]
+    const cut = shown.map(({ children: [name] }) => {
+      const two = document.createRange()
+      two.setStart(name!.firstChild!, 0)
+      two.setEnd(name!.firstChild!, /^\S+ \S+/.exec(name!.textContent!)![0].length)
+      return two.getBoundingClientRect().right > name!.getBoundingClientRect().right
+    })
+    return { shown: shown.length, open: shown.filter((one) => !one.classList.contains('space-done')).length, cut: cut.filter(Boolean).length }
+  })
+  await expect.poll(async () => (await seen()).shown).toBeGreaterThan(100)
+  const { shown, open, cut } = await seen()
+  expect(cut).toBe(0)
+  expect(open).toBeGreaterThan(30)
+  expect(shown).toBeLessThan(259)
+})
