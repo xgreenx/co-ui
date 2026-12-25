@@ -92,7 +92,8 @@ const SLOW_PICTURE_MS = 20
  * It throws where the browser has no 3D.
  * @param {HTMLElement} place
  * @param {(task: string, page?: 'needs') => void} open
- * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, move?: Move, out?: () => boolean, press?: (id: string) => boolean, letGo?: () => boolean, went?: () => void }} head the window of what changes the view, what lies
+ * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, move?: Move, out?: () => boolean,
+ *   press?: (id: string) => boolean, letGo?: () => boolean, went?: () => void }} head the window of what changes the view, what lies
  *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; put puts a member on a task, move a task on another orbit;
  *   out leads from the inside of a task back to the company, and says whether there was a way; press hears of a press on
  *   the planet itself, and says whether that did all there is to do; letGo lets a lit chain go, and says whether one was

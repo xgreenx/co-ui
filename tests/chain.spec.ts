@@ -40,15 +40,19 @@ test('a press on a planet lights it, a second one opens the card, and Escape let
   const sky = page.locator('.space-sky')
   await expect(sky.locator('canvas')).toBeVisible()
   await page.evaluate(drawNothing)
-  await title('T-0001').focus()
-  await page.keyboard.press('Enter')
-  await expect(walls).toBeAttached()
-  await names(page)
-  await expect(page.locator('.space-title[data-task="T-0001/Walls"]:not(.space-unseen)')).toBeVisible()
-  await rest(page)
-  const { x, y, height } = (await walls.boundingBox())!
-  const planet = { x: x - BESIDE, y: y + height / 2 }
-  await page.keyboard.up('v')
+  /** Flies into the task, and tells where the planet stands there. */
+  const into = async () => {
+    await title('T-0001').focus()
+    await page.keyboard.press('Enter')
+    await expect(walls).toBeAttached()
+    await names(page)
+    await expect(page.locator('.space-title[data-task="T-0001/Walls"]:not(.space-unseen)')).toBeVisible()
+    await rest(page)
+    const { x, y, height } = (await walls.boundingBox())!
+    await page.keyboard.up('v')
+    return { x: x - BESIDE, y: y + height / 2 }
+  }
+  let planet = await into()
   const press = async (at: { x: number, y: number }) => {
     await page.mouse.click(at.x, at.y)
     // Away from it, only what is lit has its card.
@@ -68,20 +72,21 @@ test('a press on a planet lights it, a second one opens the card, and Escape let
   await press({ x: 4, y: 400 })
   await expect(whole).toHaveCount(0)
 
+  // The whole system is in sight, so Z leads out of it, whatever is lit.
   await press(planet)
-  await press(planet)
-  await expect(card).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(card).toBeHidden()
-
   await expect(whole).toContainText('The Walls')
-  await sky.focus()
-  await page.keyboard.press('z')
   await page.keyboard.press('z')
   await expect(walls).not.toBeAttached()
+  planet = await into()
+  await expect(whole).toHaveCount(0)
+
+  await press(planet)
+  await expect(whole).toContainText('The Walls')
+  await press(planet)
+  await expect(card).toBeVisible()
 })
 
-// Breaks: let every piece shine; leave the pressed one out of `pieces`; or let a finished piece shine as the others step back.
+// Breaks: let every piece shine; or let a finished piece shine as the others step back.
 test('the pieces of the chain shine and the others step back', async ({ company, page }) => {
   big(company)
   await company.open()

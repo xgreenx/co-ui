@@ -90,7 +90,8 @@ test('a chain holds all a piece waits for and all it holds up, the whole way', (
   expect(chain('A', [row('A', 'waiting', 'B'), row('B', 'waiting', 'A')])?.steps).toHaveLength(2)
 })
 
-// Breaks: keep the chain as it was when the plan changes; keep it on the way out; or make the planets anew for a chain.
+// Breaks: keep the chain as it was when the plan changes; keep it on the way out; leave the pressed one out of
+// `pieces`; or make the planets anew for a chain.
 test('a lit chain follows the plan, and ends with its piece and on each way out', async () => {
   const tasks = company()
   const task = large(tasks.tasks[0]!)
@@ -108,7 +109,8 @@ test('a lit chain follows the plan, and ends with its piece and on each way out'
   await all.update({ tasks } as Parts)
   await all.press(task.id)
   expect([all.light(`${task.id}/Old`), all.letGo(), all.light(second), all.light(second)]).toEqual([false, false, true, false])
-  expect(seen.at(-1)!.chain!.steps).toEqual([[`${task.id}/First`, second]])
+  const { pieces, steps } = seen.at(-1)!.chain!
+  expect([[...pieces].sort(), steps]).toEqual([[`${task.id}/First`, second], [[`${task.id}/First`, second]]])
   // The same planets, so nothing is read again for them.
   expect(seen.at(-1)!.tasks).toBe(seen.at(-2)!.tasks)
 
@@ -120,7 +122,7 @@ test('a lit chain follows the plan, and ends with its piece and on each way out'
   await anew(first)
   expect([all.light(second), all.letGo(), lit()]).toEqual([true, true, undefined])
   all.light(second)
-  expect([all.out(), seen.at(-1)!.system, lit()]).toEqual([true, undefined, undefined])
+  expect([all.out(), seen.at(-1)!.system, lit(), all.letGo()]).toEqual([true, undefined, undefined, false])
   await all.press(task.id)
   expect(lit()).toBeUndefined()
 })
