@@ -502,7 +502,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       // Beside a large one there is no room left: its card stands over its edge.
       const x = one.px > NEAR ? Math.min(one.x + past(one.px), w - V.room.right - aside - CARD.most - EDGE) : one.x + past(one.px)
       const y = one.y + (named ? one.down : 0)
-      return { element: one.title, spots: shown ? (first(one) ? ASIDE : [0]).map((by) => ({ x, y: y + by, up: 0.5, side: 1 })) : [], always: shown && first(one), whole: first(one) }
+      return { element: one.title, spots: shown ? (first(one) ? ASIDE : [0]).map((by) => ({ x, y: y + by, up: 0.5, side: 1 })) : [], always: shown && first(one), whole: first(one), gives: first(one) }
     }
     const head = covers()
     const { top } = edges(head)
