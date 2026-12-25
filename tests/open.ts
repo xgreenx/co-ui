@@ -25,6 +25,10 @@ export class Company {
   queries: Record<string, string> = {}
   /** What the page sent. */
   sent: Sent[] = []
+  /** How far the page said that he has seen each talk, in the order it said so. */
+  seen: Extract<Sent, { send: 'seen' }>[] = []
+  /** Hears of it; nobody does where this is false. */
+  hears = true
   /** What came with each press as the word of the passkey. */
   signed: unknown[] = []
   /** What the page asked for before a press. */
@@ -97,6 +101,10 @@ export class Company {
       if (url.pathname === '/press') {
         if (route.request().headers()['press-pass'] !== this.pass) return route.fulfill({ status: 403 })
         const sent: Sent = route.request().postDataJSON()
+        if (sent.send === 'seen') {
+          this.seen.push(sent)
+          return (this.hears ? route.fulfill({ json: { seen: sent.task } }) : route.fulfill({ status: 503 })).catch(() => {})
+        }
         this.sent.push(sent)
         const signed = route.request().headers()['press-signed']
         this.signed.push(signed && JSON.parse(Buffer.from(signed, 'base64url').toString()))

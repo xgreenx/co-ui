@@ -91,6 +91,12 @@ export const askWord = (word, files = []) => send({ send: 'ask', word, ...(files
 /** The owner's word, with the mark of its sentence. @param {WordSent} sent @returns {Promise<SaidWord>} */
 export const say = (sent) => send({ send: 'word', ...sent })
 
+/**
+ * How far he has seen the talk of a task: `place` is that of its newest entry.
+ * @param {string} task @param {string} place @returns {Promise<{ seen: string } | Refused>}
+ */
+export const seen = (task, place) => send({ send: 'seen', task, place })
+
 /** A file may take minutes over a phone; the server waits ten. */
 const FILE_MS = 600_000
 /** Why the server keeps none, by its answer. @type {Record<number, string>} */

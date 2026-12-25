@@ -3,7 +3,7 @@ import type { Said, Stands, Talk } from '../page/answers.js'
 import { joined } from '../page/talk.js'
 import { type Company, expect, stopAt, test } from './open.js'
 
-const said = (n: number): Said => ({ place: `p${n}`, day: '2026-05-01', at: null, kind: 'said', text: `Sentence ${n}`, settled: [] })
+const said = (n: number): Extract<Said, { kind: 'said' }> => ({ place: `p${n}`, day: '2026-05-01', at: null, kind: 'said', text: `Sentence ${n}`, settled: [] })
 /** The sentences from the newest number down to the oldest. */
 const page = (newest: number, oldest: number, next: string | null = null): Talk => ({
   entries: Array.from({ length: newest - oldest + 1 }, (_, i) => said(newest - i)),
@@ -76,6 +76,56 @@ test('an entry of a kind that the page does not know is left out, and all others
   const talk = await opened(company, page)
   await expect(talk.locator('li:is(.yours, .theirs)')).toHaveCount(5)
   await expect(talk).toContainText('Print the day on the bill too.')
+})
+
+// Breaks: tell of the newest entry that is drawn, and one that the page does not know stays new for good; tell without a look at how far he scrolled; or tell of each look.
+test('the talk is read once its end was seen, down to its newest entry, and once', async ({ company, page: tab }) => {
+  const { place, log, says } = await read(company, tab, 40)
+  const end = () => log.evaluate((log) => log.scrollTo(0, log.scrollHeight))
+  // It opens at the question that waits longest, above its end.
+  await tab.waitForTimeout(300)
+  expect(company.seen).toEqual([])
+  await end()
+  await expect.poll(() => company.seen).toEqual([{ send: 'seen', task: 'T-0001', place: 'p40' }])
+  await log.hover()
+  await tab.mouse.wheel(0, -600)
+  await expect.poll(() => log.evaluate((log) => log.scrollHeight - log.scrollTop - log.clientHeight)).toBeGreaterThan(50)
+  const unknown = { ...later(51), place: 'p52', kind: 'later' } as unknown as Said
+  says(unknown, { ...later(50), place: 'p51' })
+  await expect(log.getByText('Sentence 50')).toBeAttached()
+  await tab.waitForTimeout(300)
+  expect(company.seen).toHaveLength(1)
+  await expect(place.getByRole('button', { name: '1 new below' })).toBeVisible()
+  await end()
+  await expect.poll(() => company.seen.map(({ place }) => place)).toEqual([expect.any(String), 'p52'])
+})
+
+// Break: take one that nobody heard of for told.
+test('how far he read is told again where nobody heard of it', async ({ company, page }) => {
+  company.hears = false
+  company.answers['page.waits']!.items = []
+  await opened(company, page)
+  await expect.poll(() => company.seen).toHaveLength(1)
+  company.hears = true
+  company.move('store')
+  await expect.poll(() => company.seen).toHaveLength(2)
+  company.move('store')
+  await page.waitForTimeout(300)
+  expect(company.seen).toHaveLength(2)
+})
+
+// Break: leave a kind out of `KINDS`, or draw the question, and it stands there twice.
+test('what a member tells him and what was merged stand in the talk, a question only with its buttons', async ({ company, page }) => {
+  const at = { day: '2026-05-04', at: '2026-05-04T09:30:00+00:00' }
+  company.answers['page.talk']!.entries.unshift(
+    { ...at, place: '2026-05-04T09:30:00/4', kind: 'note', by: 'dev-1', text: null },
+    { ...at, place: '2026-05-04T09:30:00/3', kind: 'note', by: 'dev-1', text: 'The bill prints twice as fast.' },
+    { ...at, place: '2026-05-04T09:30:00/2', kind: 'merged', prs: ['https://github.com/acme/site/pull/12', 'https://github.com/acme/site/pull/14'] },
+    { ...at, place: '2026-05-04T09:30:00/1', kind: 'question', n: 5, by: 'lead-1', text: 'Offer delivery on Sundays?' },
+  )
+  const talk = await opened(company, page)
+  await expect(talk.locator('.theirs')).toContainText([/The calendar is ready/, /^acme\/site\/pull\/12 acme\/site\/pull\/14Merged · /, /^The bill prints twice as fast\.dev-1 · /, /^A note that is not shown here/])
+  await expect(talk.getByText('Offer delivery on Sundays?')).toHaveCount(1)
 })
 
 test('a new sentence comes in by itself, and markup in it shows as text', async ({ company, page }) => {

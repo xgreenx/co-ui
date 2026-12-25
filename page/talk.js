@@ -16,8 +16,14 @@ const SENDING = 'Sent. Waiting for the answer\u2026'
 /** A member reads a word within seconds, or at the end of the step it is in. */
 const LATE_MS = 2 * 60_000
 
-const KINDS = ['word', 'said', 'answer']
-/** Whether this page can draw an entry: a later `co` may tell of kinds that it does not know. @param {Said} entry */
+/** A `question` is none of them: it stands here with its buttons, as one that waits on him. */
+const KINDS = ['word', 'said', 'answer', 'note', 'merged']
+/** An entry that this page draws. @typedef {Exclude<Said, { kind: 'question' }>} Drawn */
+/**
+ * Whether it is one: a later `co` may tell of kinds that it does not know.
+ * @param {Said} entry
+ * @returns {entry is Drawn}
+ */
 const known = ({ kind }) => KINDS.includes(kind)
 
 /** How long until a word that nobody has read is late, in ms; none for any other. @param {Said} entry */
@@ -57,13 +63,14 @@ const sent = (stands, late) => {
   return to ? `Sent to ${to}` : 'Sent'
 }
 
-/** @param {Said} entry */
+/** @param {Drawn} entry */
 function line(entry) {
   const time = entry.at ? clock(new Date(entry.at)) : ''
   /** @param {...string} words */
   const foot = (...words) => el('small', 'quiet', [...words, time].filter(Boolean).join(' · '))
-  if (entry.kind === 'answer') {
-    return el('li', 'theirs', el('p', '', ...(entry.text === null ? ['An answer that is not shown here'] : linked(entry.text))), ...attached(entry.files ?? []), foot(entry.by ? nameOf(entry.by) : 'A member'))
+  if (entry.kind === 'merged') return el('li', 'theirs', el('p', '', ...linked(entry.prs.join(' '))), foot('Merged'))
+  if (entry.kind === 'answer' || entry.kind === 'note') {
+    return el('li', 'theirs', el('p', '', ...(entry.text === null ? [`${entry.kind === 'note' ? 'A note' : 'An answer'} that is not shown here`] : linked(entry.text))), ...attached(entry.files ?? []), foot(entry.by ? nameOf(entry.by) : 'A member'))
   }
   const words = entry.kind === 'word' && !entry.stands ? foot(reading(entry.readers)) : foot()
   if (entry.kind === 'word' && entry.stands) {
@@ -99,8 +106,11 @@ function fill(parent, children) {
   })
 }
 
-/** @param {ReturnType<typeof sending>} send */
-export function talk(send) {
+/**
+ * @param {ReturnType<typeof sending>} send
+ * @param {(name: string, place: string) => Promise<unknown>} seen hears how far he has seen a talk
+ */
+export function talk(send, seen) {
   const log = el('div', 'log')
   log.tabIndex = 0
   log.role = 'region'
@@ -112,6 +122,10 @@ export function talk(send) {
   sign.hidden = true
   sign.addEventListener('click', below)
   const place = el('section', 'talk', log, el('div', 'fresh', sign), foot)
+  /** How far he has seen each talk, as last told. @type {Map<string, string>} */
+  const told = new Map()
+  /** The talks where nobody heard of it: told once more when they are read again. @type {Set<string>} */
+  const unheard = new Set()
   /** What was typed or picked in each talk and not sent, until the page is loaded again. @type {Map<string, HTMLElement[]>} */
   const drafts = new Map()
 
@@ -244,6 +258,7 @@ export function talk(send) {
     const [from, to] = [log.scrollTop, log.scrollTop + log.clientHeight]
     if (from !== stood) hand = undefined
     stood = from
+    if (id && held && !opens && log.scrollHeight - to < 24) tell(id, held.entries[0]?.place)
     // What a jump went past is not below any more.
     for (const [key, begins] of tops) if (begins < to) unseen.delete(key)
     sign.hidden = !unseen.size
@@ -259,6 +274,16 @@ export function talk(send) {
       last: held.entries.find(known)?.place,
       unseen: [...unseen],
     })
+  }
+
+  /**
+   * Tells that all of a talk down to its newest entry was seen. One that this page cannot draw counts too: else it stays new for good.
+   * @param {string} name @param {string | undefined} last
+   */
+  function tell(name, last) {
+    if (!last || document.hidden || last <= (told.get(name) ?? '')) return
+    told.set(name, last)
+    seen(name, last).catch(() => unheard.add(name))
   }
 
   /** The innermost part of `one` that the edge at `from` cuts, or else the first one below it. @param {HTMLElement | undefined} one @param {number} from @returns {[HTMLElement, number] | undefined} */
@@ -323,6 +348,7 @@ export function talk(send) {
       sentence = undefined
     }, { passive: true })
   }
+  document.addEventListener('visibilitychange', look)
   // What he presses stays under his hand, also where it unfolds.
   log.addEventListener('click', ({ target }) => {
     look()
@@ -359,7 +385,7 @@ export function talk(send) {
     /** @type {typeof days} */
     const dated = new Map()
     // The day beside a time is the reader's own, as the time is.
-    /** All that stands here in the order of its time: each question before the first sentence that is newer. @type {(Said | Asked)[]} */
+    /** All that stands here in the order of its time: each question before the first sentence that is newer. @type {(Drawn | Asked)[]} */
     const all = entries.toReversed()
     for (const one of asks) {
       const at = all.findIndex((other) => !('since' in other) && after(other, one.since))
@@ -490,7 +516,14 @@ export function talk(send) {
       stand()
     },
     /** Reads what was said since. */
-    again: () => void (id && newest.again()),
+    again() {
+      if (!id) return
+      if (unheard.delete(id)) {
+        told.delete(id)
+        look()
+      }
+      newest.again()
+    },
     /** A member began or ended a turn, which only changes what stands at a word without an answer. */
     turned: () => void (id && held?.entries.some((one) => one.kind === 'word' && one.stands) && newest.again()),
     /** No text of a talk that may no longer be shown stays in the page. */
