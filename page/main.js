@@ -3,6 +3,7 @@
 import { byId, called, clock, el } from './dom.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
+import { finger } from './finger.js'
 import { back, fresh, keeps } from './fresh.js'
 import { underWay } from './orbits.js'
 import { reader } from './reading.js'
@@ -21,8 +22,6 @@ const NAMES = {
 }
 /** The button at the edge, with how many things wait. */
 const needs = byId('needs')
-/** Its text changes and is never put in anew: Safari sends no click where that happens before he lets go. */
-const number = needs.appendChild(new Text())
 /** What stands before the space is there, and in its place. @type {Shape} */
 const NOTHING = { update() {}, close() {} }
 let shape = NOTHING
@@ -110,7 +109,7 @@ function draw() {
   )
   byId('count').hidden = !!waits && !many
   needs.hidden = !many
-  number.data = `${many}`
+  needs.textContent = `${many}`
   needs.ariaLabel = `${many} ${many === 1 ? 'thing waits' : 'things wait'} for you: open`
   const stopped = !!parts.switches?.stopped
   document.body.classList.toggle('stopped', stopped)
@@ -320,6 +319,7 @@ function cardOf(task) {
 document.addEventListener('visibilitychange', reading.visible)
 // A tab behind another one shows him no place in the space that a load could take.
 keeps(() => !!playing || (!document.hidden && !!shape.away?.()))
+finger()
 onOtherFiles(fresh())
 back()
 draw()

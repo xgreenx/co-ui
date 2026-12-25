@@ -1,5 +1,7 @@
 // The only file that asks for data, but for the microphone's sound, which `say/speak.js` sends once a form opens.
 
+import { lifted } from './finger.js'
+
 /** The server gives an answer 10 s; a longer wait hangs on a network that is gone. */
 const ANSWER_MS = 15_000
 /** The wait before a read that got no answer goes out again: nothing announces when one can come. */
@@ -24,7 +26,8 @@ export const onOtherFiles = (hears) => { changed = hears }
 const held = new Map()
 
 /**
- * The answer of a route; it throws when there is none in time. Each read gives an object of its own, also where nothing
+ * The answer of a route; it throws when there is none in time. One that comes while he presses something waits until he
+ * lets go. Each read gives an object of its own, also where nothing
  * changed: another one tells its callers that they read again. A browser whose sign-in ended loads the page anew, which
  * then shows the door.
  * @template {keyof Routes} R
@@ -52,10 +55,10 @@ export async function read(route, signal, fields = {}, within = ANSWER_MS) {
   const sum = answer.headers.get('page-sum')
   first ??= sum
   if (sum !== null && sum !== first) changed()
-  if (unchanged) return JSON.parse(same.text)
   const tag = answer.headers.get('etag')
-  const text = await answer.text()
-  if (tag) held.set(route, { address, tag, text })
+  const text = unchanged ? same.text : await answer.text()
+  if (tag && !unchanged) held.set(route, { address, tag, text })
+  await lifted()
   return JSON.parse(text)
 }
 

@@ -58,12 +58,7 @@ export function reader(page) {
 
   /** Reads anew what waits. An old list shows no press, so without an answer none stays. */
   const look = () =>
-    take('waits', 'page.waits', AbortSignal.timeout(LOOK_MS)).then(() => {}, () => {
-      old = began
-      parts = { ...parts, waits: null }
-      page.draw()
-      awaitNext(null)
-    })
+    take('waits', 'page.waits', new AbortController().signal, {}, LOOK_MS).then(() => {})
   /** When the next thing put off comes back, which moves no mark. @type {ReturnType<typeof setTimeout> | undefined} */
   let returns
   /** @param {Parts['waits']} waits */
@@ -109,15 +104,16 @@ export function reader(page) {
    * @param {keyof Routes} route
    * @param {AbortSignal} signal
    * @param {Record<string, string>} [fields] of its ask
+   * @param {number} [within] how long the ask may take
    * @returns {Promise<boolean>} whether an answer came
    */
-  async function take(part, route, signal, fields) {
+  async function take(part, route, signal, fields, within) {
     const mine = ++began
-    const answer = await (part === 'traffic' ? messages(signal) : read(route, signal, fields)).catch(() => null)
+    const answer = await (part === 'traffic' ? messages(signal) : read(route, signal, fields, within)).catch(() => null)
     if (part !== 'look') await naming
     signal.throwIfAborted()
     if (part === 'waits') {
-      if (mine <= old) return take(part, route, signal, fields)
+      if (mine <= old) return take(part, route, signal, fields, within)
       old = mine
       awaitNext(/** @type {Parts['waits']} */ (answer))
     }

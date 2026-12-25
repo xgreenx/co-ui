@@ -1,5 +1,7 @@
 // Loads the page anew once the server has other files, at a moment that disturbs nothing, and finds the place again.
 
+import { lifted } from './finger.js'
+
 /** So long after the last touch nothing is being done. */
 const QUIET_MS = 20_000
 /** How long the lists have to come before the place is given up. */
@@ -16,25 +18,18 @@ export const keeps = (keeper) => void keepers.push(keeper)
 
 /** @returns {() => void} hears that the server has other files */
 export function fresh() {
-  let old = false, held = false, touched = -Infinity
+  let old = false, touched = -Infinity
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer
-  /** @param {Event} event */
-  const touch = ({ type }) => {
-    touched = performance.now()
-    if (type === 'pointerdown') held = true
-    else if (type === 'pointerup' || type === 'pointercancel') held = false
-  }
+  const touch = () => { touched = performance.now() }
   for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'pointermove', 'keydown', 'wheel', 'scroll'])
     addEventListener(type, touch, { capture: true, passive: true })
   // Nobody looks at a tab behind another one, or has touched it yet as it comes back.
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) return
-    touched = -Infinity
-    held = false
+    if (document.hidden) touched = -Infinity
   })
   const quiet = () =>
-    !held && performance.now() - touched >= QUIET_MS && !writes() && !document.querySelector('dialog[open], :popover-open') && getSelection()?.isCollapsed !== false && !keepers.some((keeps) => keeps())
+    !lifted() && performance.now() - touched >= QUIET_MS && !writes() && !document.querySelector('dialog[open], :popover-open') && getSelection()?.isCollapsed !== false && !keepers.some((keeps) => keeps())
   function look() {
     if (!quiet()) {
       timer = setTimeout(look, QUIET_MS)
