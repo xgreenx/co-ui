@@ -32,6 +32,9 @@ function tasks(company: Company, many: number) {
   }))
 }
 
+/** The page's time from one picture to the next, ms: the longest step that the space takes at once, so it comes to the same places as with sixty a second. */
+const PICTURE_MS = 100
+
 /** What stands over the space: what the head holds, the bar at the bottom and the red number of what waits. */
 const OVER = 'header > *, .rest, .needs-me'
 
@@ -79,6 +82,10 @@ for (const many of [39, 60])
     await page.clock.install()
     await company.open()
     await page.evaluate(drawNothing)
+    await page.evaluate((ms) => {
+      window.requestAnimationFrame = (draw) => window.setTimeout(() => draw(performance.now()), ms)
+      window.cancelAnimationFrame = (frame) => clearTimeout(frame)
+    }, PICTURE_MS)
     await expect(page.locator(`.space-title[data-task]`)).toHaveCount(many)
     await page.clock.runFor(3000)
     await page.keyboard.down('v')
