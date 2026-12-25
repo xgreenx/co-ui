@@ -309,3 +309,26 @@ test('a merge that comes into an open item, or back into it, takes no tap in its
   await tap()
   await expect.poll(presses).toHaveLength(1)
 })
+
+/** Breaks: take the safe area out of `main` in frame.css; take the low window out of the rule there that puts the red number in the head. */
+test("on a phone's side no list lies under the camera, and the red number covers no answer", async ({ company, page, browserName }) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  // Only Chromium can be told of a camera at the edge.
+  const camera = browserName === 'chromium' ? 59 : 0
+  if (camera) await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { left: camera, right: camera, bottom: 21 } })
+  await company.open('/#waits')
+  for (const view of ['waits', 'missed', 'priorities', 'merges', 'runs', 'ring', 'roles', 'disk']) {
+    await page.evaluate((to) => (location.hash = to), view)
+    const list = page.locator(`main > #${view}`)
+    await expect(list).toBeVisible()
+    const { x, width } = (await list.boundingBox())!
+    expect(x, view).toBeGreaterThanOrEqual(camera)
+    expect(x + width, view).toBeLessThanOrEqual(844 - camera)
+  }
+  await page.evaluate(() => (location.hash = 'waits'))
+  const number = page.locator('#needs')
+  await expect(number).toBeVisible()
+  const [red, list] = [(await number.boundingBox())!, (await page.locator('#waits').boundingBox())!]
+  expect(red.x + red.width).toBeLessThanOrEqual(844 - camera)
+  expect(red.y + red.height).toBeLessThanOrEqual(list.y)
+})
