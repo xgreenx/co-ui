@@ -263,9 +263,10 @@ test.describe('on a phone', () => {
       for (const x of [140, 180]) await finger('pointermove', x)
       waits.items = waits.items.filter((one) => one.details!.task !== ends)
       company.move('waits')
-      await expect(page.locator('#needs')).toHaveText('1')
       await finger('pointermove', 260)
       await finger('pointerup', 260)
+      // Nothing is drawn anew under a finger: the list comes once it is up.
+      await expect(page.locator('#needs')).toHaveText('1')
       // The first still waits: it comes. Gone, the second stays.
       await expect(page.locator('#card').getByRole('heading', { name: ends === 'T-0002' ? 'Garden shop' : 'Bus times' })).toBeVisible()
       await expect.poll(async () => (await box(page, '#card .stage')).x).toBe(0)
