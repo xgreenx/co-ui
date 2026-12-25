@@ -19,7 +19,7 @@ import { talk } from './talk.js'
 import { listed, numbered } from './waiting.js'
 
 /** @import { Parts, Row, Task } from './answers.js' */
-/** @import { Name } from './card/tile.js' */
+/** @typedef {import('./card/tile.js').Name} Name */
 /** @import { buttons } from './press.js' */
 /** @import { ways } from './say/ways.js' */
 
