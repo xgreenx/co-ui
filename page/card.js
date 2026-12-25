@@ -5,6 +5,7 @@ import { behind, dress } from './behind.js'
 import { COUNTS, deployments } from './deploys.js'
 import { slider } from './glass.js'
 import { held } from './held.js'
+import { STEPS } from './map/planet.js'
 import { nameOf } from './named.js'
 import { crew, everyone, mates } from './team.js'
 import { SETTLES, another, called, day, el, ending, linked, moment, prLink, style, swap } from './dom.js'
@@ -19,7 +20,7 @@ import { talk } from './talk.js'
 import { answer, listed, missing, whole } from './waiting.js'
 import { walk } from './walk.js'
 
-/** @import { Parts, Row, Step, Task } from './answers.js' */
+/** @import { Parts, Row, Task } from './answers.js' */
 /** @import { buttons } from './press.js' */
 /** @import { ways } from './say/ways.js' */
 /** @import { Wait } from './waiting.js' */
@@ -34,19 +35,6 @@ await Promise.all([style('ask.css'), style('card.css'), style('say/field.css')])
 /** Who has a piece, or what it waits for. @param {Row} row */
 const state = ({ owners, free_for, on_hold }) =>
   [...owners.map(nameOf), ...(on_hold ? [`on hold: ${on_hold}`] : []), ...(free_for ? [`free for a ${nameOf(free_for)}`] : [])].join(', ') || 'nobody'
-
-/** Where a task stands, in words. @type {Record<Step, string>} */
-const STEPS = {
-  intake: 'Just came in',
-  triage: 'Being sorted',
-  discovery: 'Being looked into',
-  clarification: 'Its questions come first',
-  planning: 'Being planned',
-  execution: 'Being built',
-  knowledge: 'Being written up',
-  learning: 'Being learned from',
-  done: 'Done',
-}
 
 /** Who moves next on a pull request, in words. */
 const MOVES = { author: 'its author goes on', reviewers: 'waits for its reviewers', merge: 'ready to merge' }

@@ -40,7 +40,7 @@ test('the space shows every task and counts what waits', async ({ company, page 
   await expect(page.locator('#needs')).toHaveText('5')
   await expect(page.locator('#count')).toBeHidden()
   for (const id of ['T-0001', 'T-0002', 'T-0003', 'T-0004', 'T-0005']) await expect(seen(page, id)).toBeVisible()
-  await expect(title(page, 'T-0001')).toHaveText('Garden shop')
+  await expect(title(page, 'T-0001')).toContainText('Garden shop')
   await page.screenshot({ path: info.outputPath('space.png') })
 })
 
@@ -306,6 +306,32 @@ test('Tab goes to the next one that waits, Enter opens it, and Z shows the whole
   await expect(cards).toHaveCount(5)
   await page.keyboard.up('v')
   await expect(cards).toHaveCount(0)
+})
+
+// Breaks, each in turn: in seats.js let every card be tall; in space.js leave `first(one) ||` out of what a card says.
+test('a card says how its task stands where that has room, and the one under the pointer always does', async ({ company, page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const { tasks } = company.answers['page.tasks']!
+  const [one] = tasks
+  // Short names, so that each finds room for its card, whatever the letters of the machine.
+  tasks.push(...Array.from({ length: 35 }, (_, i) => ({ ...one!, id: `T-${1000 + i}`, title: `${i}`, orbit: (['now', 'next', 'later'] as const)[i % 3]! })))
+  await company.open()
+  await enter(page)
+  const cards = page.locator('.space-title[data-task]:not(.space-unseen)')
+  // No second line takes another card's place.
+  await expect(cards).toHaveCount(40)
+  const boxes = await cards.evaluateAll((all) => all.map((card) => ({ ...(card.getBoundingClientRect().toJSON() as DOMRect), says: card.lastElementChild!.textContent })))
+  const said = boxes.filter(({ says }) => says)
+  expect(said.length).toBeGreaterThan(18)
+  expect(Math.max(...boxes.map(({ height }) => height))).toBeLessThan(36)
+  expect(boxes.filter((a) => boxes.some((b) => a !== b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom))).toEqual([])
+  await page.screenshot({ path: info.outputPath('facts.png') })
+  const short = cards.filter({ has: page.locator('small:empty') })
+  const id = await short.first().getAttribute('data-task')
+  const { x, y, height } = (await title(page, id!).boundingBox())!
+  await page.mouse.move(x - BESIDE, y + height / 2)
+  await expect(title(page, id!)).toContainText('\u00b7')
 })
 
 test('a drag and a held key fly, and the space is seen from below', async ({ company, page }) => {
@@ -1260,7 +1286,8 @@ const member = (page: Page) => page.locator('.space-sky').evaluate((sky) => {
   const to = document.querySelector('.space-title[data-task="T-0004"]')!.getBoundingClientRect()
   const found: { x: number, y: number }[] = []
   for (let y = top + 90; y < bottom - 90; y += 14) for (let x = left + 20; x < right - 80; x += 14) {
-    if (document.elementFromPoint(x, y) !== canvas) continue
+    // The drag begins with 20 px each way: a card there would get the member as the hand lets go.
+    if ([0, 20].some((by) => document.elementFromPoint(x + by, y + by) !== canvas)) continue
     canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true, pointerId: 1, pointerType: 'mouse' }))
     if (sky.classList.contains('space-take')) found.push({ x, y })
   }

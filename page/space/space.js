@@ -4,7 +4,7 @@
 import { called, el, style } from '../dom.js'
 import { numbered, settle as assign } from '../planets.js'
 import { turnTo, within } from '../map/camera.js'
-import { awake, spoken } from '../map/planet.js'
+import { awake, spoken, standing } from '../map/planet.js'
 import { ORBITS } from '../orbits.js'
 import { Scene, Vector3, WebGLRenderer } from '../three/three.js'
 import { waiting } from '../waiting.js'
@@ -45,12 +45,12 @@ await style('space.css')
  */
 /**
  * @typedef {Thing & {
- *   id: string, task: Task, asks: number, share: number, awake: boolean, title: HTMLButtonElement, mark: HTMLElement, mail: HTMLElement | null, deep: number, down: number,
+ *   id: string, task: Task, asks: number, share: number, awake: boolean, title: HTMLButtonElement, mark: HTMLElement, mail: HTMLElement | null, deep: number, down: number, tall: boolean,
  *   angle: number, distance: number, height: number, orbit: number, goal: { angle: number, distance: number, height: number },
  *   planet: Planet, pieces: number, touch: ReturnType<typeof touch>, moves: { to: Orbit, goal: Body['goal'], said?: Tasks | null } | null,
  *   painted: boolean,
  *   ready: boolean,
- * }} Body pieces: how many its system is drawn with, none for a planet; down: how far under its planet's middle its card stands, px; angle: without what the orbit has turned; orbit: its number from the sun; moves: he let it go on another orbit, where it stays until the tasks tell; said: those it was written down after; painted: or being painted; ready: drawn itself, before that as its light from far
+ * }} Body pieces: how many its system is drawn with, none for a planet; down: how far under its planet's middle its card stands, px; tall: whether that has room for a second line; angle: without what the orbit has turned; orbit: its number from the sun; moves: he let it go on another orbit, where it stays until the tasks tell; said: those it was written down after; painted: or being painted; ready: drawn itself, before that as its light from far
  */
 
 /** A number of a task's own, the same each time. @param {string} id */
@@ -155,6 +155,8 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   let pointed
   /** From where the whole is seen, and how wide a card may be there. */
   let measured = ''
+  /** What the number at the right edge covers there, px. */
+  let aside = 0
   /** @type {Omit<ReturnType<typeof measure>, 'cards'> & Partial<ReturnType<typeof measure>>} */
   let seenWhole = { far: 0, slant: 0, x: 0, z: 0 }
   /** The whole as he last flew to it: new tasks measure another one, and leave the view where it is. */
@@ -501,13 +503,16 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       const whole = first(one)
       const shown = inside(one) && (named || whole)
       one.title.classList.toggle('space-all', whole)
+      const [, line] = one.title.children
+      const says = whole || one.tall ? standing(one.task, one.asks) : ''
+      if (line.textContent !== says) line.textContent = says
       // Beside a large one there is no room left: its card stands over its edge.
-      const x = one.px > NEAR ? Math.min(one.x + past(one.px), w - V.room.right - CARD.most - EDGE) : one.x + past(one.px)
+      const x = one.px > NEAR ? Math.min(one.x + past(one.px), w - V.room.right - aside - CARD.most - EDGE) : one.x + past(one.px)
       const y = one.y + (named ? one.down : 0)
       const spots = (whole ? ASIDE : [0]).map((by) => ({ x, y: y + by, up: 0.5, side: 1 }))
       // Its whole words may be wider than what the window has at its right: then left of it, else under it.
-      if (whole) spots.push(...ASIDE.map((by) => ({ x: one.x - past(one.px), y: y + by, up: 0.5, side: -1 })), { x: w - V.room.right - EDGE, y: one.y + past(one.px), up: 0, side: -1 })
-      return { element: one.title, spots: shown ? spots : [], always: shown && whole, whole }
+      if (whole) spots.push(...ASIDE.map((by) => ({ x: one.x - past(one.px), y: y + by, up: 0.5, side: -1 })), { x: w - V.room.right - aside - EDGE, y: one.y + past(one.px), up: 0, side: -1 })
+      return { element: one.title, spots: shown ? spots : [], always: shown && whole, whole, gives: whole }
     }
     const head = covers()
     const { top } = edges(head)
@@ -548,6 +553,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     // Not seen before it has its place.
     const title = el('button', 'space-title space-unseen')
     title.type = 'button'
+    title.append(el('span', ''), el('small', ''))
     title.dataset.task = task.id
     title.addEventListener('click', ({ target }) => open(task.id, target instanceof Element && target.closest('em') ? 'needs' : undefined))
     const sign = mark()
@@ -556,7 +562,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     if (known) scene.add(planet.group)
     /** @type {Body} */
     const one = {
-      id: task.id, task, asks: 0, share: 0, awake: false, title, mark: sign, mail: null, deep: 0, down: 0, angle: 0, distance: 0, height: 0, orbit: 0,
+      id: task.id, task, asks: 0, share: 0, awake: false, title, mark: sign, mail: null, deep: 0, down: 0, tall: false, angle: 0, distance: 0, height: 0, orbit: 0,
       goal: { angle: 0, distance: 0, height: 0 }, planet, pieces, touch: known?.touch ?? touch({ radius: planet.radius, seed: seed % 97 }), moves: null,
       at: new Vector3(), seenAt: new Vector3(), radius: planet.radius, reach: Math.max(1.24, planet.reach), px: 0, x: 0, y: 0, seen: false, painted: !!known, ready: !!known,
     }
@@ -621,7 +627,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       one.awake = awake(task, one.asks)
       one.planet.part(one.share)
       one.planet.wake(light(one))
-      one.title.replaceChildren(called(task))
+      one.title.children[0].textContent = called(task)
       one.mail?.remove()
       // Where something waits on him, the red sign says enough.
       const unread = one.asks ? 0 : (mail?.tasks.find((of) => of.task === task.id)?.unread ?? 0)
@@ -668,6 +674,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     const from = JSON.stringify([room, ...spread.at])
     if (from === measured) return
     measured = from
+    aside = room.right
     seenWhole = measure(spread, (id) => /** @type {Body} */ (bodies.get(id)), room)
     widen()
     V.limit.far = seenWhole.far * 1.3
@@ -678,9 +685,10 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     if (!seenWhole.cards) return
     const cards = seenWhole.cards(turned, ((STRETCH + 3) / LAP) * 2 * Math.PI)
     for (const one of order) {
-      const { wide, down } = cards.get(one.id) ?? { wide: CARD.most, down: 0 }
+      const { wide, down, tall } = cards.get(one.id) ?? { wide: CARD.most, down: 0, tall: false }
       one.title.style.setProperty('--card', `${wide}px`)
       one.down = down
+      one.tall = tall
     }
     widened = turned
     setTitles = titles()

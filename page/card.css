@@ -181,9 +181,10 @@
 .page .ask details section { margin-bottom: 0.9rem; }
 /* Who works on it */
 .deck .sigil { flex: none; stroke: none; }
-.kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; }
-.kinds > span { display: flex; align-items: center; gap: 0.3rem; font-size: 1.125rem; font-weight: 650; }
-.kinds .sigil { width: 1.75rem; height: 1.75rem; }
+.kinds { --row: 1.75rem; --gap: 0.3rem; display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap) 0.8rem; }
+.kinds > span { display: flex; align-items: center; gap: 0.3rem; min-width: 0; max-width: 100%; height: var(--row); font-size: 1.125rem; font-weight: 650; }
+.kinds .sigil { width: var(--row); height: var(--row); }
+.kinds small { overflow: hidden; font-size: 0.8125rem; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 :is(.waits, .rests) > .sigil { opacity: 0.55; }
 
 .mates .sigil { width: 2.5rem; height: 2.5rem; }
@@ -281,16 +282,20 @@
 }
 /* Many kinds stand smaller, more than five in two rows. */
 @container deck (max-width: 35rem) {
+  /* A row of them that has no room is left out whole. */
+  .team > .body { container: team / size; }
+  .kinds { align-content: flex-start; max-height: calc(round(down, 100cqh + var(--gap), var(--row) + var(--gap)) - var(--gap)); overflow: hidden; }
+  .kinds:has(small) { --row: 1.125rem; --gap: 0.2rem; }
+  .kinds:has(small) > span { font-size: 0.9375rem; }
   .home:has(.kinds > :nth-child(3)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr); }
-  .kinds:has(> :nth-child(3)) { gap: 0.2rem 0.6rem; }
-  .kinds:has(> :nth-child(3)) .sigil { width: 1.25rem; height: 1.25rem; }
+  .kinds:has(> :nth-child(3)) { --row: 1.125rem; --gap: 0.2rem; column-gap: 0.6rem; }
   .kinds:has(> :nth-child(3)) > span { gap: 0.2rem; font-size: 0.9375rem; }
   .home:has(.kinds > :nth-child(5)) { grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); }
-  .kinds:has(> :nth-child(5)) { gap: 0.25rem clamp(0.25rem, 10cqw - 2rem, 0.6rem); }
-  .kinds:has(> :nth-child(5)) .sigil { width: 1.0625rem; height: 1.0625rem; }
+  .kinds:has(> :nth-child(5)) { --row: 1.0625rem; --gap: 0.25rem; column-gap: clamp(0.25rem, 10cqw - 2rem, 0.6rem); }
   .kinds:has(> :nth-child(5)) > span { gap: 0.1rem; font-size: 0.875rem; line-height: 1.1; }
 }
 @container deck (max-height: 40rem) and (max-width: 35rem) {
+  .kinds:not(:has(small, > :nth-child(3))) { --row: 1.375rem; }
   .home:has(.kinds > :nth-child(6)) { grid-template-rows: minmax(3.25rem, auto) minmax(var(--status, 4.5rem), 1fr) minmax(0, max-content) minmax(var(--decided, 4rem), 0.8fr) 5.25rem; }
 }
 /* Half a laptop's screen */
