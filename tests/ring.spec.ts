@@ -14,7 +14,7 @@ test('the ring shows who waits for whom, and a member tells what it waits for', 
   await expect(ring.locator('.legend')).toContainText('1 question waits')
   await expect(ring.locator('.legend')).toContainText('1 review waits')
   await expect(ring.locator('.legend')).toContainText('4 messages')
-  await expect(ring.locator('.legend')).toContainText('1 older or parked question is not drawn')
+  await expect(ring.locator('.legend')).toContainText('1 older or postponed question is not shown')
   for (const [kind, count] of [['you', 1], ['asks', 1], ['review', 1], ['wrote', 1]] as const) {
     await expect(page.locator(line(kind))).toHaveCount(count)
   }
@@ -83,7 +83,7 @@ test('no name stays once what may be shown has changed', async ({ company, page 
   await page.getByRole('button', { name: 'rev-1' }).click()
   company.answers = {}
   company.move('unnamed')
-  await expect(page.getByText('The members have no answer now.')).toBeVisible()
+  await expect(page.getByText('The members can’t be read right now.')).toBeVisible()
   await expect(page.getByText('rev-1')).toHaveCount(0)
 })
 

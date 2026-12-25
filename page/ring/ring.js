@@ -104,7 +104,7 @@ export function ring(place, open) {
     return [
       el('h3', '', nameOf(name), ...(role ? [el('small', 'quiet', ` ${nameOf(role)}`)] : [])),
       doing(name, parts),
-      all.length ? el('ul', '', ...all) : el('p', 'quiet', 'Nothing with anybody now'),
+      all.length ? el('ul', '', ...all) : el('p', 'quiet', 'Waits for nobody, nobody waits for it'),
     ]
   }
 
@@ -212,7 +212,7 @@ export function ring(place, open) {
       key('asks', some(questions, 'question waits', 'questions wait'), 'from who asked to who owes the answer'),
       key('review', some(reviews, 'review waits', 'reviews wait'), 'from the author to the reviewer'),
       key('wrote', `${links.more ? 'More than ' : ''}${some(links.written, 'message', 'messages')}`, `sent since ${moment(parts.traffic?.since ?? '')}`),
-      ...(links.resting ? [el('li', 'quiet', `${some(links.resting, 'older or parked question is', 'older or parked questions are')} not drawn`)] : []),
+      ...(links.resting ? [el('li', 'quiet', `${some(links.resting, 'older or postponed question is', 'older or postponed questions are')} not shown`)] : []),
     )
     point()
   }
@@ -237,9 +237,9 @@ export function ring(place, open) {
       none.textContent = shown
         ? ''
         : parts.members === null
-          ? 'The members have no answer now.'
+          ? 'The members can’t be read right now.'
           : parts.traffic === null
-            ? 'The messages have no answer now.'
+            ? 'The messages can’t be read right now.'
             : ''
       if (!shown) {
         // No name that may no longer be shown stays in the page.

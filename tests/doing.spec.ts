@@ -31,12 +31,12 @@ test('a member in the list says which piece they hold, of several the latest, an
   await ring.getByRole('button', { name: 'dev-2' }).click()
   await expect(does).toHaveText(/^Calendar: days without deliveryOld maps for 45 minAt rest since/)
   await ring.getByRole('button', { name: 'rev-1' }).click()
-  await expect(does).toContainText('On no piece shown here')
+  await expect(does).toContainText('Works on something hidden here')
   // Without any moment nobody says which is the latest.
   for (const row of [...shop.rows, ...bus.rows]) row.written = null
   company.move('store')
   await ring.getByRole('button', { name: 'dev-1' }).click()
-  await expect(does).toContainText('Holds 3 pieces')
+  await expect(does).toContainText('Has 3 pieces')
 })
 
 // Break: leave the state out of the words.
@@ -46,6 +46,6 @@ test('a member whom a question in their window holds up says so in the list', as
   await company.open('/#ring')
   const ring = page.getByRole('region', { name: 'Interactions' })
   await ring.getByRole('button', { name: 'dev-2' }).click()
-  await expect(ring.locator('.told .doing')).toContainText('Needs an answer in their window since')
+  await expect(ring.locator('.told .doing')).toContainText('Waits for an answer in its own window since')
   await page.screenshot({ path: info.outputPath('stuck.png') })
 })

@@ -714,7 +714,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
       sunTitle.ariaLabel = middle ? middle.says : !waits ? 'What waits for you' : asksAll ? `${asksAll} ${asksAll === 1 ? 'waits' : 'wait'} for you` : 'Nothing waits for you'
       sunTitle.classList.toggle('space-asks', asksAll > 0)
       none.hidden = !!tasks?.tasks.length
-      none.textContent = tasks ? 'No open task.' : tasks === null ? 'The tasks have no answer now.' : 'Reading the tasks…'
+      none.textContent = tasks ? 'No open task.' : tasks === null ? 'The tasks can’t be read right now.' : 'Reading the tasks…'
       laid = parts
       lay(parts)
       // What it still holds ended while he was away, or is drawn anew.

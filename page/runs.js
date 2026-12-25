@@ -29,7 +29,7 @@ function lasted(ms) {
 const ENDS = {
   passed: { says: 'Passed', sign: '✓' },
   failed: { says: 'Failed', sign: '✕' },
-  answered: { says: 'GitHub had the answer', sign: '↗' },
+  answered: { says: 'Not needed, GitHub ran it already', sign: '↗' },
   not_run: { says: 'Didn’t run', sign: '–' },
 }
 
@@ -174,8 +174,8 @@ export function runs(place, open) {
 
   /** What a run is for. @param {QueuedRun} run */
   function work({ what }) {
-    if (!what) return el('span', 'quiet', 'for a task that is kept off this page')
-    const does = what.command ? el('code', '', what.command) : what.holds ? 'holds the queue' : 'a command kept off this page'
+    if (!what) return el('span', 'quiet', 'for a task that is hidden on this page')
+    const does = what.command ? el('code', '', what.command) : what.holds ? 'keeps the queue waiting' : 'a command hidden on this page'
     return el('span', 'quiet', does, what.repo ? ` in ${what.repo}` : '', ...task(what.task))
   }
 
@@ -192,7 +192,7 @@ export function runs(place, open) {
       run.started ? 'run-goes' : '',
       el('p', 'pair', who(run), says),
       el('p', '', work(run)),
-      ...(front ? [el('p', '', `Goes first: ${front}`)] : []),
+      ...(front ? [el('p', '', `Goes first because: ${front}`)] : []),
       bar(span, added, began, span.now),
     )
   }
@@ -235,7 +235,7 @@ export function runs(place, open) {
       ...queue.map(({ added }) => added),
     ].map((at) => Date.parse(at))
     const span = { from: Math.max(Date.parse(since), Math.min(now - SHOWN_MS, ...starts)), now }
-    const said = going ? `${going} test ${going === 1 ? 'run is' : 'runs are'} going` : 'No test is running'
+    const said = going ? `${going} ${going === 1 ? 'test is' : 'tests are'} running` : 'No test is running'
     const lines = [...requests.flatMap(through), ...(here ?? []).flatMap(over)]
     const free = requests.filter((one) => one.through && one.checks.some(isOpen))
     return [
@@ -248,17 +248,17 @@ export function runs(place, open) {
             el('ol', '', ...run.map((one) => queued(one, 0, span)), ...wait.map((one, n) => queued(one, n, span))),
           ]
         : []),
-      ...(here ? [] : [el('p', 'quiet', 'This Mac’s own queue has no answer now.')]),
+      ...(here ? [] : [el('p', 'quiet', 'This Mac’s own queue can’t be read right now.')]),
       ...ends(lines.toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at)).map(({ line }) => line)),
       ...(free.length
-        ? [el('h3', '', 'Holds nothing up'), el('ol', 'ended', ...free.map((one) => aside(one, now)))]
+        ? [el('h3', '', 'Needed checks passed, the rest still runs'), el('ol', 'ended', ...free.map((one) => aside(one, now)))]
         : []),
     ]
   }
 
   function says() {
     if (parts.runs) return drawn(parts.runs)
-    const none = parts.runs === undefined ? 'Reading the test runs…' : 'The test runs have no answer now.'
+    const none = parts.runs === undefined ? 'Reading the test runs…' : 'The test runs can’t be read right now.'
     return [el('p', 'none quiet', none)]
   }
 
