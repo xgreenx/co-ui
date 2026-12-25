@@ -39,7 +39,7 @@ const DAY_MS = 86_400_000
 const FLASH = 3.5
 /** From this many px a pointer means a crystal, and the drag threshold of a press. */
 const MOUSE = 18
-const FINGER = 38
+const FINGER = 20
 const PRESS = 6
 
 /** Cool crystalline hues, strictly free of red. @type {readonly (readonly [number, number, number])[]} */
@@ -277,11 +277,14 @@ void main() {
     return best
   }
 
-  /** @type {{ x: number, y: number, hit: boolean } | undefined} */
+  /** @type {{ id: number, x: number, y: number, hit: boolean } | undefined} */
   let down
+  /** Active pointers that began on the canvas, so a two-finger gesture never counts as a press. @type {Set<number>} */
+  const pointers = new Set()
   sky.addEventListener('pointerdown', (event) => {
-    const { target, clientX: x, clientY: y, button } = event
-    down = target instanceof HTMLCanvasElement && !button ? { x, y, hit: under(event) >= 0 } : undefined
+    const { pointerId: id, target, clientX: x, clientY: y, button } = event
+    if (target instanceof HTMLCanvasElement && !button) pointers.add(id)
+    down = pointers.size === 1 && target instanceof HTMLCanvasElement && !button ? { id, x, y, hit: under(event) >= 0 } : undefined
   }, { signal, capture: true })
   sky.addEventListener('pointermove', (event) => {
     const next = event.pointerType !== 'touch' && !event.buttons ? under(event) : -1
@@ -291,10 +294,14 @@ void main() {
     sky.classList.toggle('space-crystal', next >= 0)
     moved()
   }, { signal })
-  sky.addEventListener('pointerup', ({ clientX, clientY }) => {
-    if (!down?.hit || Math.hypot(clientX - down.x, clientY - down.y) >= PRESS) return
-    open()
-  }, { signal })
+  for (const end of /** @type {const} */ (['pointerup', 'pointercancel'])) {
+    sky.addEventListener(end, ({ pointerId, clientX, clientY }) => {
+      pointers.delete(pointerId)
+      const tap = end === 'pointerup' && shown && down?.id === pointerId && down.hit && Math.hypot(clientX - down.x, clientY - down.y) < PRESS
+      if (down?.id === pointerId) down = undefined
+      if (tap) open()
+    }, { signal })
+  }
 
   return {
     object,
@@ -310,6 +317,8 @@ void main() {
       list = []
       first = true
       over = -1
+      down = undefined
+      pointers.clear()
       uniforms.hoverId.value = -1
       geometry.instanceCount = 0
       object.visible = false
@@ -322,6 +331,8 @@ void main() {
       object.visible = on && list.length > 0
       if (!on) {
         over = -1
+        down = undefined
+        pointers.clear()
         uniforms.hoverId.value = -1
         sky.classList.remove('space-crystal')
       }
@@ -341,6 +352,8 @@ void main() {
     close() {
       off.abort()
       asked.stop()
+      down = undefined
+      pointers.clear()
       sky.classList.remove('space-crystal')
       one.dispose()
       geometry.dispose()

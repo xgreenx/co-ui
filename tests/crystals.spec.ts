@@ -2,13 +2,10 @@
 
 import type { Page } from '@playwright/test'
 import type { LiveNote } from '../page/answers.js'
-import { drawNothing, expect as soon, names, test } from './open.js'
+import { type Company, drawNothing, expect as soon, names, test } from './open.js'
 
-test.use({ deep: true, viewport: { width: 900, height: 600 } })
-test.beforeEach(({}, info) => {
-  test.skip(info.project.name === 'android', 'a phone has no space')
-  test.slow()
-})
+test.use({ deep: true })
+test.beforeEach(() => test.slow())
 const expect = soon.configure({ timeout: 30_000 })
 
 const note = (id: number, more: Partial<LiveNote> = {}): LiveNote => ({
@@ -51,6 +48,12 @@ const crystal = (page: Page) => page.locator('.space-sky').evaluate((sky) => {
   }
   return null
 })
+
+test.describe('with a pointer', () => {
+  test.use({ viewport: { width: 900, height: 600 } })
+  test.beforeEach(({ isMobile }) => {
+    test.skip(isMobile, 'a finger points at nothing')
+  })
 
 // Break: omit freshness decay, omit flare on use, or tint crystals red.
 test('a recently used note glows brighter than one long unused, lights up when used again, and is never red', async ({ company, page }) => {
@@ -280,4 +283,117 @@ test('the look has a switch for them, and it is kept', async ({ company, page })
   await page.reload()
   await page.locator('#eye').click()
   await expect(pressed).toHaveAttribute('aria-pressed', 'false')
+})
+})
+
+/** Opens the space on a phone with movement off so crystals hold their places. */
+async function enterPhone(page: Page, company: Company) {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await company.open()
+  await page.evaluate(drawNothing)
+  await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
+  await expect(page.locator('.space-thumb')).toBeVisible()
+}
+
+/** Finds a point on a crystal (within 14 px) and a point in empty sky 24–30 px from the nearest crystal. */
+const crystalAndSky = (page: Page) => page.locator('.space-sky').evaluate((sky) => {
+  const canvas = sky.querySelector('canvas')!
+  const { left, top, right, bottom } = canvas.getBoundingClientRect()
+  const probe = (x: number, y: number) => {
+    if (x <= left + 8 || x >= right - 8 || y <= top + 60 || y >= bottom - 80) return null
+    if (document.elementFromPoint(x, y) !== canvas) return null
+    canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true, pointerType: 'mouse' }))
+    return {
+      crystal: sky.classList.contains('space-crystal'),
+      other: sky.classList.contains('space-over') || sky.classList.contains('space-star'),
+    }
+  }
+  const clear = (x: number, y: number) => {
+    for (const [ox, oy] of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6], [4, 4], [-4, 4], [4, -4], [-4, -4]]) {
+      const hit = probe(x + ox, y + oy)
+      if (!hit || hit.crystal || hit.other) return false
+    }
+    return true
+  }
+  const deepOn = (x: number, y: number) => {
+    for (const [ox, oy] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]]) {
+      const hit = probe(x + ox, y + oy)
+      if (!hit?.crystal || hit.other) return false
+    }
+    return true
+  }
+  const reset = () => canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: 0, clientY: 0, bubbles: true, pointerType: 'touch' }))
+  for (let y = top + 70; y < bottom - 90; y += 10) for (let x = left + 16; x < right - 16; x += 10) {
+    const start = probe(x, y)
+    if (!start?.crystal || start.other) continue
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      let [bx, by] = [x, y]
+      for (let step = 0; step < 60; step++) {
+        const next = probe(bx + dx, by + dy)
+        if (!next?.crystal) break
+        bx += dx
+        by += dy
+      }
+      const edge = probe(bx + dx, by + dy)
+      if (!edge || edge.other) continue
+      const [ex, ey] = [bx + dx * 12, by + dy * 12]
+      const [cx, cy] = [bx - dx * 10, by - dy * 10]
+      if (deepOn(cx, cy) && clear(ex, ey)) {
+        reset()
+        return { on: { x: cx, y: cy }, sky: { x: ex, y: ey } }
+      }
+    }
+  }
+  reset()
+  return null
+})
+
+test.describe('on a phone', () => {
+  test.use({ deviceScaleFactor: 1 })
+  test.beforeEach(({ isMobile }) => {
+    test.skip(!isMobile, 'a mouse has its own tests')
+  })
+
+  // Break: let `FINGER` stay at 38 px (empty sky nearby opens notes) or ignore touch presses.
+  test('a finger tap on a crystal opens What we know, and a tap in empty sky nearby does not', async ({ company, page }) => {
+    company.answers['page.notes'] = { notes: belt, waiting: 0, unread: 0 }
+    company.answers['page.decisions'] = { decisions: [], next: null, unread: 0 }
+    await enterPhone(page, company)
+    await expect.poll(() => crystalAndSky(page)).not.toBeNull()
+    const spot = (await crystalAndSky(page))!
+    const notes = page.getByRole('region', { name: 'What we know' })
+    await page.touchscreen.tap(spot.sky.x, spot.sky.y)
+    await expect(notes).toBeHidden()
+    await expect(page.locator('.space-sky')).toBeVisible()
+    await page.touchscreen.tap(spot.on.x, spot.on.y)
+    await expect(notes).toBeVisible()
+    await expect(page.locator('.space-said')).toBeHidden()
+  })
+
+  // Break: omit multi-touch tracking or drag distance check on touch presses.
+  test('a finger drag or pinch from a crystal leaves the space open', async ({ company, page }) => {
+    company.answers['page.notes'] = { notes: belt, waiting: 0, unread: 0 }
+    company.answers['page.decisions'] = { decisions: [], next: null, unread: 0 }
+    await enterPhone(page, company)
+    await expect.poll(() => crystalAndSky(page)).not.toBeNull()
+    const spot = (await crystalAndSky(page))!
+    const notes = page.getByRole('region', { name: 'What we know' })
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: spot.sky.x, y: spot.sky.y, id: 1 }] })
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: spot.sky.x, y: spot.sky.y, id: 1 }, { x: spot.on.x, y: spot.on.y, id: 2 }],
+    })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x: spot.sky.x, y: spot.sky.y, id: 1 }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(notes).toBeHidden()
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: spot.on.x, y: spot.on.y, id: 3 }] })
+    for (let i = 1; i <= 5; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: spot.on.x + i * 8, y: spot.on.y, id: 3 }] })
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(notes).toBeHidden()
+    await expect(page.locator('.space-sky')).toBeVisible()
+  })
 })
