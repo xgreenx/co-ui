@@ -50,6 +50,25 @@ test('a held eye names the planets in sight, cuts none at the edge and counts th
   await expect(page.locator('.space-thumb b')).toBeEmpty()
 })
 
+// Break: say it after every hold in thumb.js: it stands over names that he has read.
+test('a short tap on the eye says to hold it, and a hold does not', async ({ company, page }, info) => {
+  await enter(page, company)
+  const told = page.locator('.space-thumb').getByRole('status')
+  const eye = page.getByRole('button', { name: 'Names, while held', exact: true })
+  await eye.tap()
+  await expect(told).toHaveText('Hold to see the names')
+  await page.screenshot({ path: info.outputPath('told.png') })
+  await expect(told).toBeEmpty()
+  await eye.tap()
+  await expect(told).toHaveText('Hold to see the names')
+  const lift = await hold(page, 'Names, while held')
+  await expect(told).toBeEmpty()
+  await page.waitForTimeout(700)
+  await lift()
+  await expect(named(page)).toHaveCount(0)
+  await expect(told).toBeEmpty()
+})
+
 // Breaks: leave `pressed.next()` out of space.js: the sun's number leads to the list. Leave out the listener on the
 // numbers beside the space: the one in the corner opens a card.
 test('the red numbers lead from one planet that waits to the next, and "The whole" leads back', async ({ company, page }) => {
