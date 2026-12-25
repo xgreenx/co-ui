@@ -439,14 +439,14 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       // Beside a large one there is no room left: its card stands over its edge.
       const x = one.px > NEAR ? Math.min(one.x + past(one.px), w - V.room.right - CARD.most - EDGE) : one.x + past(one.px)
       const y = one.y + (named ? one.down : 0)
-      return { element: one.title, spots: shown ? (first(one) ? ASIDE : [0]).map((by) => ({ x, y: y + by, up: 0.5, side: 1 })) : [], always: shown && first(one) }
+      return { element: one.title, spots: shown ? (first(one) ? ASIDE : [0]).map((by) => ({ x, y: y + by, up: 0.5, side: 1 })) : [], always: shown && first(one), whole: first(one) }
     }
     const head = covers()
     const { top } = edges(head)
     const shown = [
       ...spots(byDepth, inside, { right: w - V.room.right, top }),
-      ...byDepth.filter(first).map(card),
       ...letters(byDepth, inside),
+      ...byDepth.filter(first).map(card),
       { element: sunTitle, spots: inside(sun) ? [{ x: sun.x, y: sun.y, up: 0.5, side: 0 }] : [], always: true },
       ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks).map(card),
       ...crewNames(fliers.filter(({ place }) => named || (place !== null && place === pointed?.id)), V),
