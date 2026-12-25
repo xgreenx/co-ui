@@ -48,8 +48,8 @@ export function buttons(sends, look, draw, sending) {
     const told = await what().catch(() => null)
     const refused = told && 'refused' in told ? told.refused : ''
     const answer = told && 'is' in told ? told : null
-    // It may have started all the same, which the list says, as it says what can be pressed after one that was taken back.
-    if (!answer || back) await look()
+    // It may have started all the same, which the list says.
+    if (!answer) await look()
     sending.delete(n)
     const at = items.get(n)?.stand
     // A list that knows of the press says more than its answer. Why nothing was taken back, no list says.

@@ -59,14 +59,15 @@ test('a press that waits is taken back with one click, and can be pressed again'
   }
   await company.open('/#waits/2')
   await expect(back(page)).toHaveCount(1)
+  // The picture of the whole page lays it out anew.
   await page.screenshot({ path: info.outputPath('waits.png'), fullPage: true })
+  await rest(page)
   await back(page).dblclick()
   await expect(open(page)).toContainText('It was taken back.')
   await expect(back(page)).toHaveCount(0)
   await expect(button(page)).toHaveText('Merge')
   expect(company.sent).toEqual([{ send: 'take_back', item: 2 }])
-  await page.screenshot({ path: info.outputPath('taken.png'), fullPage: true })
-  await page.waitForTimeout(500)
+  await rest(page)
   company.press = () => waiting
   await button(page).click()
   await expect(back(page)).toHaveCount(1)
