@@ -3,6 +3,7 @@
 
 import { byId, el, SETTLES } from './dom.js'
 import { nextCard, REST, stops } from './needs.js'
+import './sight.js'
 
 /** @import { Parts, Shape } from './answers.js' */
 /** @typedef {{ acts: ReturnType<typeof import('./press.js').buttons>, says: ReturnType<typeof import('./say/ways.js').ways> }} Hand */
