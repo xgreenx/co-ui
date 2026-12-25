@@ -1,7 +1,10 @@
 // The card beside the space: at its right or its left, as wide as its edge was dragged. Both are kept in this browser.
-// In a narrow window the card takes the whole window, and a swipe to the right closes it.
+// In a narrow window the card takes the whole window. A swipe leads to the next card that needs him or to the one before;
+// where there is none before, a swipe to the right closes the card.
 
 import { el } from './dom.js'
+
+/** @import { Stop } from './needs.js' */
 
 const KEPT = 'beside'
 /** The parts of the window's width that the card may take. */
@@ -9,7 +12,7 @@ const LEAST = 0.3
 const MOST = 0.7
 /** What a press of an arrow key gives or takes. */
 const STEP = 0.02
-/** A finger closes the card once it went so far, px. */
+/** A finger closes or turns the card once it went so far, px. */
 const FAR = 90
 /** From here on a finger that moves means a swipe, px. */
 const MEANT = 12
@@ -35,9 +38,16 @@ const within = (share) => Math.min(MOST, Math.max(LEAST, Number(share) || 0.5))
  * @param {HTMLElement} head what the card stands under
  * @param {(covers: { left: number, right: number }, held: boolean) => void} cover hears what the card covers of the view
  * @param {() => void} close
+ * @param {object} walk the cards that need him, one beside the other
+ * @param {HTMLElement} walk.stage what moves when he goes to another one
+ * @param {(way: 1 | -1) => Stop | undefined} walk.step what the next one asks, or the one before
+ * @param {(to: Stop, way: 1 | -1, from: number) => void} walk.go the card leaves from so many px beside its place
+ * @param {() => void} walk.held a finger moves the card
+ * @param {() => void} walk.free it was let go, and stays
  */
-export function beside(dialog, head, cover, close) {
+export function beside(dialog, head, cover, close, { stage, step, go, held, free }) {
   const wide = matchMedia('(min-width: 60rem)')
+  const still = matchMedia('(prefers-reduced-motion: reduce)')
   const root = document.documentElement
   const edge = el('div', 'edge-grip')
   edge.role = 'separator'
@@ -102,17 +112,45 @@ export function beside(dialog, head, cover, close) {
   dialog.addEventListener('pointermove', ({ pointerId, clientX, clientY }) => {
     if (down?.id !== pointerId) return
     const right = clientX - down.x
-    down.swipes ||= right > MEANT && right > 1.5 * Math.abs(clientY - down.y)
-    if (down.swipes) dialog.style.translate = `${Math.max(0, right)}px`
+    const to = step(right < 0 ? 1 : -1)
+    if (!down.swipes) {
+      if (Math.abs(right) <= MEANT || Math.abs(right) <= 1.5 * Math.abs(clientY - down.y) || (right < 0 && !to)) return
+      down.swipes = true
+      held()
+    }
+    // To another card this one alone moves, and the bar under it stays; the whole window leaves as it closes.
+    stage.style.translate = to ? `${right}px` : ''
+    dialog.style.translate = !to && right > 0 ? `${right}px` : ''
   })
   for (const end of /** @type {const} */ (['pointerup', 'pointercancel']))
     dialog.addEventListener(end, ({ pointerId, clientX }) => {
       if (down?.id !== pointerId) return
-      const goes = end === 'pointerup' && down.swipes && clientX - down.x > FAR
+      const { swipes, x } = down
       down = undefined
-      dialog.style.translate = ''
-      if (goes) close()
+      if (!swipes) return
+      const right = clientX - x
+      const way = right < 0 ? 1 : -1
+      const to = step(way)
+      const goes = end === 'pointerup' && Math.abs(right) > FAR
+      for (const one of [dialog, stage]) {
+        const { translate } = one.style
+        one.style.translate = ''
+        if (translate && !goes && !still.matches) one.animate([{ translate }, {}], { duration: 200, easing: 'ease-out' })
+      }
+      if (goes && to) go(to, way, right)
+      else if (goes && right > 0) close()
+      else free()
     })
+  dialog.addEventListener('keydown', (event) => {
+    const way = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+    const { target, repeat, altKey, ctrlKey, metaKey, shiftKey } = event
+    // One press is one step, however long it is held. A field moves its mark with them.
+    if (!way || repeat || altKey || ctrlKey || metaKey || shiftKey || (target instanceof Element && target.closest('input, textarea, select'))) return
+    const to = step(way)
+    if (!to) return
+    event.preventDefault()
+    go(to, way, 0)
+  })
 
   return {
     /** Whether the card stands beside. */
