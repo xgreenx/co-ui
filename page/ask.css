@@ -33,8 +33,7 @@ details.ask:is(:not([open]), .answered) { border-color: var(--line); background:
 /* What can still be done with one that was answered: never where its answers stood */
 .again:not(:empty) { margin: 0.4rem 0; }
 .ask .again .buttons { margin-top: 0; }
-.waits-line > .again { grid-column: 1 / -1; order: 1; justify-self: start; }
-.waits-line:has(> [open]) > .again { order: 0; }
+.waits-line > .again { grid-column: 1 / -1; justify-self: start; }
 .waits-line > [open] ~ :is(.quick, .became) { display: none; }
 .became { grid-column: 1 / -1; }
 .became p { margin: 0.35rem 0; padding-inline: 0.9rem; }

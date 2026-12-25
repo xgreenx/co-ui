@@ -121,7 +121,7 @@ for (const opened of [false, true])
     waits.items = [first!, more(7), more(8)]
     await company.open(opened ? '/#waits/1' : '/#waits')
     const its = line(page, 'Offer delivery on Sundays?')
-    const no = its.getByRole('button', { name: 'no', exact: !opened }).last()
+    const no = its.getByRole('button', { name: opened ? /^Answer: no|^no/ : 'no', exact: true }).first()
     await expect(no).toBeVisible()
     await page.clock.runFor(1_000)
     await no.scrollIntoViewIfNeeded()
@@ -218,10 +218,16 @@ test('a tap on a line that has just moved away sends nothing for the one that to
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
   waits.items = waits.items.slice(1)
   company.move('waits')
+  const top = () => page.locator('#waits .waits-line').first()
   await expect.poll(async () => {
     await page.clock.runFor(20)
-    return page.locator('#waits .waits-line').first().textContent()
-  }, { intervals: [20] }).toContain('Paint the door blue?')
+    return top().textContent()
+  }, { intervals: [20] }).toContain('It no longer waits for you.')
+  // The lines move up only while he is away.
+  await page.evaluate(() => { location.hash = 'priorities' })
+  await expect(top()).toContainText('Paint the door blue?')
+  await page.evaluate(() => { location.hash = 'waits' })
+  await expect(top()).toBeVisible()
   const point = [box.x + box.width / 2, box.y + box.height / 2] as const
   expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent, point)).toBe('no')
   await page.mouse.click(...point)

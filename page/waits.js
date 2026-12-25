@@ -95,13 +95,16 @@ export function waits(view, acts, above, says) {
     const told = el('div', 'became')
     told.setAttribute('role', 'status')
     const again = el('div', 'again')
-    const line = el('div', 'waits-line', again, item, quick, told)
+    const line = el('div', 'waits-line', item, quick, told, again)
     item.id = `waits-${key}`
     line.id = `line-${key}`
     const made = { item, line, quick, told, what, task, body, again, wait: /** @type {Wait | undefined} */ (undefined) }
     item.addEventListener('toggle', () => {
       name()
       holds(line, false)
+      // What can still be done stands under the title, or under the closed line.
+      if (item.open) title.after(again)
+      else line.append(again)
       if (item.open && made.wait?.n !== undefined) acts.opened(made.wait.n)
     })
     // One whose answers don't stand on its line is answered anew where they do.
