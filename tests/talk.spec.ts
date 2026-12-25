@@ -369,7 +369,8 @@ test('the reader keeps his place while the question above grows and sentences co
   await sign.click()
   await expect(log.getByText('Sentence 62', { exact: true })).toBeInViewport()
   await expect(sign).toBeHidden()
-  await expect.poll(() => log.evaluate((one) => one.scrollHeight - one.clientHeight - one.scrollTop)).toBeLessThan(2)
+  // The scroll to the end is over: its last two pixels would count as a move below.
+  await expect.poll(() => log.evaluate((one) => one.scrollHeight - one.clientHeight - one.scrollTop)).toBeLessThan(1)
   // At the end nothing moves by itself either.
   const last = await top('Sentence 62')
   says(63)
