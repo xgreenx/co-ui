@@ -193,6 +193,8 @@ test.describe('in the space', () => {
   // Break: measure the hand's way from the planet's own place, over the plane or under it, and let 0 px on the screen do.
   for (const more of [0, 35]) {
     test(`a nudge means no orbit, however high its planet stands, with ${more} tasks more`, async ({ company, page }) => {
+      // Each planet stays where it was measured until the hand presses there.
+      await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.setViewportSize({ width: 1440, height: 900 })
       const { tasks } = company.answers['page.tasks']!
       // Short names, so that each of the 40 finds room for its card, whatever the letters of the machine.
