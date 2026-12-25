@@ -364,7 +364,7 @@ export const samples: Routes & Record<string, unknown> = {
   "tasks": [
     {
       "task": "T-0001",
-      "unread": 3
+      "unread": 4
     }
   ]
 },
@@ -374,25 +374,39 @@ export const samples: Routes & Record<string, unknown> = {
       "name": "dev-1",
       "role": "developer",
       "state": "working",
-      "since": "2026-05-04T10:00:00+00:00"
+      "since": "2026-05-04T10:00:00+00:00",
+      "stands": null
     },
     {
       "name": "dev-2",
       "role": "developer",
       "state": "idle",
-      "since": "2026-05-02T09:00:00+00:00"
+      "since": "2026-05-02T09:00:00+00:00",
+      "stands": null
     },
     {
       "name": "dev-3",
       "role": null,
       "state": "off",
-      "since": null
+      "since": null,
+      "stands": {
+        "is": "unable",
+        "why": "off"
+      }
     },
     {
       "name": "rev-1",
       "role": "reviewer",
       "state": "headless",
-      "since": null
+      "since": null,
+      "stands": {
+        "is": "waits",
+        "for": "run",
+        "task": "T-0002",
+        "row": null,
+        "whom": [],
+        "since": "2026-05-04T10:08:00+00:00"
+      }
     }
   ]
 },
@@ -738,6 +752,7 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -751,6 +766,7 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -764,6 +780,7 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -777,6 +794,7 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -790,6 +808,7 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -803,6 +822,7 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -816,6 +836,7 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -829,6 +850,7 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -842,6 +864,7 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -855,6 +878,7 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -868,6 +892,7 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -881,6 +906,7 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -894,6 +920,7 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -907,6 +934,7 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -920,6 +948,7 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -933,6 +962,7 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -946,6 +976,7 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -959,33 +990,36 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
     },
     {
       "id": "Calendar",
-      "label": "Calendar: days without delivery",
+      "label": "Days without delivery",
       "text": "Calendar: days without delivery",
       "owners": [
         "dev-1"
       ],
       "taken": "2026-05-04T09:35:00+00:00",
       "state": "held",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
     },
     {
       "id": "Basket",
-      "label": "Basket: seeds by weight",
+      "label": "Seeds by weight",
       "text": "Basket: seeds by weight",
       "owners": [
         "dev-2",
         "rev-1"
       ],
       "taken": null,
-      "state": "held",
+      "state": "waiting",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -997,6 +1031,7 @@ export const samples: Routes & Record<string, unknown> = {
       "owners": [],
       "taken": null,
       "state": "waiting",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -1008,6 +1043,7 @@ export const samples: Routes & Record<string, unknown> = {
       "owners": [],
       "taken": null,
       "state": "waiting",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -1019,6 +1055,7 @@ export const samples: Routes & Record<string, unknown> = {
       "owners": [],
       "taken": null,
       "state": "waiting",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -1030,6 +1067,7 @@ export const samples: Routes & Record<string, unknown> = {
       "owners": [],
       "taken": null,
       "state": "waiting",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -1041,6 +1079,7 @@ export const samples: Routes & Record<string, unknown> = {
       "owners": [],
       "taken": null,
       "state": "waiting",
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -1406,6 +1445,22 @@ export const samples: Routes & Record<string, unknown> = {
       "settled": []
     },
     {
+      "place": "2026-05-04T08:40:00/note-10",
+      "day": "2026-05-04",
+      "at": "2026-05-04T08:40:00+00:00",
+      "kind": "note",
+      "by": "lead-1",
+      "text": "The calendar shows each open day. The shop's hours come from one list now.",
+      "files": [
+        {
+          "sum": "0707070707070707070707070707070707070707070707070707070707070707",
+          "name": "calendar.png",
+          "kind": "png",
+          "size": 48200
+        }
+      ]
+    },
+    {
       "place": "2026-05-04T08:30:00/https://github.com/acme/site/pull/12",
       "day": "2026-05-04",
       "at": "2026-05-04T08:30:00+00:00",
@@ -1459,7 +1514,7 @@ export const samples: Routes & Record<string, unknown> = {
       "rows": [
         {
           "id": "Calendar",
-          "label": "Calendar: days without delivery",
+          "label": "Days without delivery",
           "says": null,
           "owners": [
             "dev-1"
@@ -1471,7 +1526,7 @@ export const samples: Routes & Record<string, unknown> = {
         },
         {
           "id": "Basket",
-          "label": "Basket: seeds by weight",
+          "label": "Seeds by weight",
           "says": null,
           "owners": [
             "dev-2",
@@ -1574,7 +1629,7 @@ export const samples: Routes & Record<string, unknown> = {
       "rows": [
         {
           "id": "Stops",
-          "label": "Stops: the next three buses",
+          "label": "The next three buses",
           "says": null,
           "owners": [
             "rev-1"
@@ -1742,7 +1797,7 @@ export const samples: Routes & Record<string, unknown> = {
       "rows": [
         {
           "id": "Scans",
-          "label": "Scans: sorted by year",
+          "label": "Sorted by year",
           "says": null,
           "owners": [],
           "taken": null,
@@ -1797,7 +1852,10 @@ export const samples: Routes & Record<string, unknown> = {
       "last": "2026-05-01T07:00:00+00:00"
     }
   ],
-  "unread": 1
+  "unread": 1,
+  "unread_in": [
+    "T-0006"
+  ]
 },
 'page.waits': {
   "items": [
@@ -1894,8 +1952,8 @@ export const samples: Routes & Record<string, unknown> = {
               "text": "squash"
             },
             {
-              "name": "Approval",
-              "text": "yours, given first"
+              "name": "Your approval",
+              "text": "this press gives it, then merges"
             },
             {
               "name": "Title",
