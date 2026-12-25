@@ -3,6 +3,9 @@
 import { el, swap } from '../dom.js'
 import { svg } from '../svg.js'
 
+/** So many lines a tile holds at most; a small one shows fewer. */
+export const SHOWN = 6
+
 const ICONS = {
   drop: 'M12 3.5s6.2 6.6 6.2 10.8a6.2 6.2 0 0 1-12.4 0C5.8 10.1 12 3.5 12 3.5zM12 17.2a3 3 0 0 0 3-3',
   back: 'M15 5l-7 7 7 7',
