@@ -356,8 +356,8 @@ test('a chat stands at the same question where what waits is read last', async (
   await expect.poll(() => below(page, MONDAYS)).toBeLessThan(20)
 })
 
-/** Break: stay at the answered one once the chat is closed. */
-test('a card that was opened by its name goes on once the chat is closed', async ({ company, page }) => {
+/** Break: go on to the next one once the chat is closed. */
+test('a card that was opened by its name stays at the answered one once the chat is closed', async ({ company, page }) => {
   alike(company)
   await company.open('/#task/T-0001')
   await card(page).getByRole('button', { name: /^Chat/ }).click()
@@ -366,5 +366,6 @@ test('a card that was opened by its name goes on once the chat is closed', async
   await card(page).locator('.log .ask').filter({ hasText: SUNDAYS }).getByRole('button', { name: /^yes/ }).click()
   await expect(card(page).locator('.log .ask.landed')).toHaveCount(1)
   await card(page).getByRole('button', { name: 'Back', exact: true }).click()
-  await expect(card(page).locator('.needs .say')).toHaveText(MONDAYS)
+  await expect(card(page).locator('.needs .say')).toHaveText(SUNDAYS)
+  await expect(card(page).locator('.needs')).toContainText('You answered: yes')
 })

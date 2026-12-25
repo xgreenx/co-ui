@@ -65,6 +65,13 @@ test('an answer given on the card stands in the list that is opened after it', a
   await expect(page.locator('#waits details[open]')).toContainText('You answered: yes')
 })
 
+/** Closes the card of T-0001 and opens it again: it begins with the first that is still open. */
+async function openAnew(page: Page) {
+  await page.locator('#card').getByRole('button', { name: 'Close' }).click()
+  await expect(page.locator('#card')).toBeHidden()
+  await page.evaluate(() => { location.hash = 'task/T-0001' })
+}
+
 /** Break: leave the mark off the buttons of an answer. */
 test('an answer goes to the question that the card shows, though its buttons have the same words', async ({ company, page }) => {
   writes(company, 'Item 8: yes')
@@ -78,8 +85,11 @@ test('an answer goes to the question that the card shows, though its buttons hav
   await expect(tile).toContainText(first.what)
   waits.items = [second]
   company.move('waits')
+  await expect(tile).toContainText('It no longer waits for you.')
+  await openAnew(page)
   await expect(tile).toContainText('Sell bulbs too?')
   await expect(tile).not.toContainText(first.what)
+  await rest(page)
   await tile.getByRole('button', { name: /^yes/ }).click()
   await expect.poll(() => words(company).map(({ word }) => word)).toEqual([{ says: 'answer', item: 8, mark: '8'.repeat(64), text: 'yes' }])
 })
@@ -418,8 +428,7 @@ test('the red tile takes one answer after the other, and asks none again', async
   await expect(tile).toContainText('You answered: yes')
   await expect(dialog(page)).toBeHidden()
   await expect(tile.getByRole('button', { name: 'Open Waits for you' })).toBeFocused()
-  await page.locator('#card').getByRole('button', { name: 'Close' }).click()
-  await page.goto('/#task/T-0001')
+  await openAnew(page)
   await expect(tile).toContainText('Sell bulbs too?')
   await page.clock.runFor(500)
   // The list still holds both when it is read again.
@@ -609,7 +618,7 @@ test('a long advice stands whole on the button that sends it', async ({ company,
   await expect(page.locator('#card .needs').getByRole('button', { name: 'Another answer' })).toBeInViewport({ ratio: 0.95 })
 })
 
-// Breaks: go on to the next while an answer is changed; or keep it open once the second one is sent.
+// Break: keep it open once the second one is sent.
 test('an answer can be changed, and the last one counts', async ({ company, page }) => {
   writes(company, 'Item 1: no')
   const waits = company.answers['page.waits']!
@@ -634,8 +643,6 @@ test('an answer can be changed, and the last one counts', async ({ company, page
   await tile.getByRole('button', { name: /^no / }).click()
   await expect(tile).toContainText('You answered: no')
   await expect(tile.getByRole('button', { name: 'Change it' })).toBeVisible()
-  await page.clock.runFor(2_000)
-  await expect(tile).toContainText('Sell bulbs too?')
   expect(words(company).map(({ word }) => word)).toEqual(['yes', 'no'].map((text) => ({ says: 'answer', item: 1, mark: first.mark, text })))
 })
 
