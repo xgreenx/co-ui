@@ -4,7 +4,7 @@
 // came to, and C lights what a planet waits for.
 
 import { el } from '../dom.js'
-import { keeps } from '../fresh.js'
+import { looks } from '../fresh.js'
 import { hasKeys } from './hands.js'
 
 /** @import { crystals } from './crystals.js' */
@@ -138,7 +138,7 @@ export function keys(sky, calls, signal) {
   // V let go anywhere hides the cards, as does a window that loses the keys while it is held. Held on, it only repeats.
   addEventListener('keyup', ({ code }) => { if (code === 'KeyV') cards(false) }, { signal })
   addEventListener('blur', () => cards(false), { signal })
-  keeps(() => shown)
+  looks(() => shown)
 
   return {
     /** Goes to the next one that waits, as Tab does; whether there is any. */
