@@ -3,7 +3,7 @@
 import type { Page } from '@playwright/test'
 import { meant, pull, reached } from '../page/space/pull.js'
 import { sample } from './answers.js'
-import { drawNothing, expect as soon, names, test, type Company } from './open.js'
+import { drawNothing, expect as soon, names, rest, test, type Company } from './open.js'
 
 /** A card begins so far right of its planet's middle, px. */
 const BESIDE = 22
@@ -288,11 +288,14 @@ test.describe('in the space', () => {
     await expect(page.locator('#priorities aside')).toContainText('Moved.')
     await page.evaluate(() => (location.hash = ''))
     await expect.poll(() => off(from)).toBeGreaterThan(20)
+    // A card that was hidden has its height, and so its place, only with the next picture.
+    await rest(page)
     const { from: there } = await ends(page)
     company.answers['page.tasks']!.tasks[0]!.orbit = 'next'
     company.answers['page.tasks']!.tasks[0]!.title = 'Garden shop, read anew'
     company.move('store')
     await expect(page.locator('.space-title[data-task="T-0001"]')).toContainText('read anew')
+    await rest(page)
     expect(await off(there)).toBeLessThan(12)
   })
 

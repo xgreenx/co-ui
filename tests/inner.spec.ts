@@ -3,7 +3,7 @@
 import { expect, test } from '@playwright/test'
 import type { Parts, PlanRow, Task } from '../page/answers.js'
 import { kind, numbered, settle } from '../page/planets.js'
-import { inner, systems } from '../page/space/inner.js'
+import { chain, inner, systems } from '../page/space/inner.js'
 import { sample } from './answers.js'
 
 const row = (id: string, state: PlanRow['state'], ...after: string[]): PlanRow =>
@@ -71,4 +71,138 @@ test('a press flies into a big task and opens a small one, and the way out leads
   answer(ROWS)
   await left
   expect(seen.at(-1)).toBe('company: 2')
+})
+
+// Breaks: go one step only; keep a finished piece in the chain; or walk back out from what the pressed one holds up.
+test('a chain holds all a piece waits for and all it holds up, the whole way', () => {
+  const rows = [
+    row('Old', 'done'), row('First', 'held', 'Old'), row('Second', 'waiting', 'First'), row('Beside', 'waiting', 'First'), row('Third', 'waiting', 'Second'),
+    row('Other', 'waiting'), row('Last', 'waiting', 'Third', 'Other'), row('Alone', 'waiting', 'Old'),
+  ]
+  const steps = (of: string) => chain(of, rows)?.steps.map((step) => step.join(' > ')).sort()
+  expect(steps('Second')).toEqual(['First > Second', 'Second > Third', 'Third > Last'])
+  expect(steps('Last')).toEqual(['First > Second', 'Other > Last', 'Second > Third', 'Third > Last'])
+  expect([...chain('Second', rows)!.pieces].sort()).toEqual(['First', 'Last', 'Second', 'Third'])
+  expect([steps('Old'), steps('Alone')]).toEqual([undefined, undefined])
+  // A finished piece in between has ended the wait before it.
+  expect(chain('C', [row('A', 'held'), row('B', 'done', 'A'), row('C', 'waiting', 'B')])).toBeUndefined()
+  // A plan can go round in a ring.
+  expect(chain('A', [row('A', 'waiting', 'B'), row('B', 'waiting', 'A')])?.steps).toHaveLength(2)
+})
+
+// Breaks: keep the chain as it was when the plan changes; keep it on the way out; leave the pressed one out of
+// `pieces`; or make the planets anew for a chain.
+test('a lit chain follows the plan, and ends with its piece and on each way out', async () => {
+  const tasks = company()
+  const task = large(tasks.tasks[0]!)
+  tasks.tasks = [task]
+  const first = [row('First', 'held'), row('Second', 'waiting', 'First'), row('Old', 'done')]
+  let rows = first
+  const seen: Parts[] = []
+  const all = systems({ show: (parts) => seen.push(parts), read: async () => rows, open: () => {} })
+  const lit = () => seen.at(-1)!.chain?.steps.length
+  const second = `${task.id}/Second`
+  const anew = (now: PlanRow[]) => {
+    rows = now
+    return all.update({ tasks: { ...tasks } } as Parts)
+  }
+  await all.update({ tasks } as Parts)
+  await all.press(task.id)
+  expect([all.light(`${task.id}/Old`), all.letGo(), all.light(second), all.light(second)]).toEqual([false, false, true, false])
+  const { pieces, steps } = seen.at(-1)!.chain!
+  expect([[...pieces].sort(), steps]).toEqual([[`${task.id}/First`, second], [[`${task.id}/First`, second]]])
+  // The same planets, so nothing is read again for them.
+  expect(seen.at(-1)!.tasks).toBe(seen.at(-2)!.tasks)
+
+  await anew([...first, row('Third', 'waiting', 'Second')])
+  expect(lit()).toBe(2)
+  await anew([row('First', 'held'), row('Second', 'done'), row('Third', 'waiting', 'Second')])
+  expect([lit(), all.letGo()]).toEqual([undefined, false])
+
+  await anew(first)
+  expect([all.light(second), all.letGo(), lit()]).toEqual([true, true, undefined])
+  all.light(second)
+  expect([all.out(), seen.at(-1)!.system, lit(), all.letGo()]).toEqual([true, undefined, undefined, false])
+  await all.press(task.id)
+  expect(lit()).toBeUndefined()
+})
+
+// Breaks: tell of no pieces on their way; or read them again for a second press; or leave the sign when he goes or none come.
+test('a big task tells that its pieces are on their way until they stand, he leaves or none come', async () => {
+  const tasks = company()
+  const [first, second] = [large(tasks.tasks[0]!), large(tasks.tasks[1]!)]
+  tasks.tasks = [first, second]
+  const answers: ((rows: PlanRow[] | null) => void)[] = []
+  const seen: string[] = []
+  let sign: string | undefined
+  const all = systems({
+    show: ({ system }) => seen.push(`${system ?? 'company'}, sign ${sign ?? 'gone'}`),
+    read: () => new Promise((resolve) => answers.push(resolve)),
+    open: (task) => seen.push(`card ${task}, sign ${sign ?? 'gone'}`),
+    comes: (task) => { sign = task },
+  })
+  await all.update({ tasks } as Parts)
+  const entered = all.press(first.id)
+  expect(sign).toBe(first.id)
+  await all.press(first.id)
+  expect(answers).toHaveLength(1)
+  await all.update({ tasks } as Parts)
+  expect(sign).toBe(first.id)
+  answers[0]!(ROWS)
+  await entered
+  expect(seen.at(-1)).toBe(`${first.id}, sign gone`)
+
+  all.out()
+  const left = all.press(first.id)
+  all.out()
+  expect(sign).toBeUndefined()
+  answers[1]!(ROWS)
+  await left
+
+  void all.press(first.id)
+  const other = all.press(second.id)
+  expect(sign).toBe(second.id)
+  answers[3]!(null)
+  await other
+  expect(seen.at(-1)).toBe(`card ${second.id}, sign gone`)
+})
+
+// Breaks: forget `into`; or open the card where no pieces come; or go in again with every answer; or after he went out.
+test('a page loaded anew goes into the task he was in, and gives the way up where it is gone', async () => {
+  const tasks = company()
+  const task = large(tasks.tasks[0]!)
+  tasks.tasks = [task]
+  const again = (rows: PlanRow[] | null, into = task.id) => {
+    const seen: string[] = []
+    const all = systems({
+      show: ({ system }) => seen.push(system ?? 'company'),
+      read: () => Promise.resolve(rows),
+      open: (id) => seen.push(`card ${id}`),
+      went: (id) => seen.push(`into ${id}`),
+      returned: () => seen.push('returned'),
+      into,
+    })
+    return { all, seen }
+  }
+  const back = again(ROWS)
+  await back.all.update({} as Parts)
+  await back.all.update({ tasks } as Parts)
+  expect(back.seen).toEqual(['company', 'company', `into ${task.id}`, task.id])
+  await back.all.update({ tasks: { ...tasks } } as Parts)
+  back.all.out()
+  await back.all.update({ tasks: { ...tasks } } as Parts)
+  expect(back.seen.slice(4)).toEqual([task.id, 'company', 'company'])
+
+  const none = again(null)
+  await none.all.update({ tasks } as Parts)
+  expect(none.seen).toEqual(['company', 'returned'])
+  const gone = again(ROWS, 'T-0009')
+  await gone.all.update({ tasks } as Parts)
+  expect(gone.seen).toEqual(['company', 'returned'])
+
+  const left = again(ROWS)
+  await left.all.update({} as Parts)
+  left.all.out()
+  await left.all.update({ tasks } as Parts)
+  expect(left.seen).toEqual(['company', 'company'])
 })

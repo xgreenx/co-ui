@@ -176,12 +176,9 @@ void main() {
     if (said.replaced_by) words.append(el('span', 'quiet', 'A later one holds instead.'))
   }
 
-  /** The star that a pointer on the picture itself means. @param {PointerEvent} event */
-  function under({ clientX, clientY, pointerType, target }) {
-    const finger = pointerType === 'touch'
-    const { x: left, y: top } = sky.getBoundingClientRect()
-    const q = { x: clientX - left, y: clientY - top }
-    if (!shown || !(target instanceof HTMLCanvasElement) || taken(q, finger)) return
+  /** The nearest visible star to a place on the sky. @param {{ x: number, y: number }} q @param {boolean} finger */
+  function near(q, finger) {
+    if (!shown) return
     let best = /** @type {Star | undefined} */ (undefined)
     let reach = finger ? FINGER : MOUSE
     for (const one of stars) {
@@ -192,6 +189,15 @@ void main() {
       }
     }
     return best
+  }
+
+  /** The star that a pointer on the picture itself means. @param {PointerEvent} event */
+  function under({ clientX, clientY, pointerType, target }) {
+    const finger = pointerType === 'touch'
+    const { x: left, y: top } = sky.getBoundingClientRect()
+    const q = { x: clientX - left, y: clientY - top }
+    if (!shown || !(target instanceof HTMLCanvasElement) || taken(q, finger)) return
+    return near(q, finger)
   }
   /** Where a press on the picture began, and the star there. @type {{ x: number, y: number, star: Star | undefined } | undefined} */
   let down
@@ -229,6 +235,8 @@ void main() {
 
   return {
     object,
+    /** Whether a star is open or stands under this pointer place. @param {{ x: number, y: number }} q @param {boolean} finger */
+    has: (q, finger) => !!open || !!near(q, finger),
     /** Puts the words of the open star beside it, where nothing else stands. @param {Box[]} over @param {{ top: number, foot: number }} edges how far what stays over the space reaches in */
     write(over, { top, foot }) {
       if (!open) return

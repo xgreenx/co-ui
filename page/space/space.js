@@ -10,7 +10,9 @@ import { Scene, Vector3, WebGLRenderer } from '../three/three.js'
 import { all, asksOf } from '../waiting.js'
 import { cards } from './cards.js'
 import { carry } from './carry.js'
+import { chained } from './chain.js'
 import { crowd } from './crowd.js'
+import { crystals } from './crystals.js'
 import { ground } from './ground.js'
 import { hands } from './hands.js'
 import { big } from './inner.js'
@@ -18,7 +20,7 @@ import { keys } from './keys.js'
 import { FULL, GONE } from './look.js'
 import { chipless } from './look/chip.js'
 import { plain } from './look/plain.js'
-import { beat, letter, mark, marked } from './marks.js'
+import { beat, dots, letter, mark, marked } from './marks.js'
 import { names } from './names.js'
 import { painting } from './painting.js'
 import { pull } from './pull.js'
@@ -33,7 +35,7 @@ import { view } from './view.js'
 await style('space.css')
 
 /** @import { Object3D } from 'three' */
-/** @import { Orbit, Parts, Shape, Task, Tasks } from '../answers.js' */
+/** @import { Chain, Orbit, Parts, Shape, Task, Tasks } from '../answers.js' */
 /** @import { Moving } from '../orbits.js' */
 /** @import { Put } from './carry.js' */
 /** @import { Thing } from './hands.js' */
@@ -72,8 +74,6 @@ const STEP_OUT = 34
 const NEARLY = 90
 /** The radius of a planet: a task without pieces. */
 const PLANET = 40
-/** A pointer this close to its middle means a planet, however small it is, px. */
-const LEAST = 20
 /** Dots a point, each way: at most, and where a processor draws. */
 const SHARPEST = 1.35
 const COARSE = 0.5
@@ -90,15 +90,18 @@ const SLOW_PICTURE_MS = 20
  * It throws where the browser has no 3D.
  * @param {HTMLElement} place
  * @param {(task: string, page?: 'needs') => void} open
- * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, move?: Move, moves?: ReturnType<typeof underWay>, out?: () => boolean, went?: () => void, returned?: () => void }} head the window of what changes the view, what lies
+ * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, move?: Move, moves?: ReturnType<typeof underWay>,
+ *   out?: () => boolean, press?: (id: string) => boolean, letGo?: () => boolean, went?: (task?: string) => void, returned?: (still?: boolean) => void, into?: string }} head the window of what changes the view, what lies
  *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; put puts a member on a task, move a task on another orbit; moves are those under way;
- *   out leads from the inside of a task back to the company, and says whether there was a way; went hears that he goes
- *   closer to something, returned that the whole is in sight again
+ *   out leads from the inside of a task back to the company, and says whether there was a way; press hears of a press on
+ *   the planet itself, and says whether that did all there is to do; letGo lets a lit chain go, and says whether one was
+ *   lit; went hears that he goes closer to something, or into a task, returned that the whole is in sight again, or still
+ *   not, but he is in no task; into is the task he was in before the page loaded anew
  * @param {(canvas: HTMLCanvasElement) => void} lost the browser took its 3D away; the canvas hears when it is back
  * @param {Look} [look]
  * @returns {Shape}
  */
-export function space(place, open, { sight, over, beside = [], put, move, moves = underWay(), out, went, returned }, lost, look = plain) {
+export function space(place, open, { sight, over, beside = [], put, move, moves = underWay(), out, press, letGo, went, returned }, lost, look = plain) {
   const renderer = new WebGLRenderer({ powerPreference: 'low-power' })
   const off = new AbortController()
   const { signal } = off
@@ -109,7 +112,8 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
   const small = look.far()
   const floor = ground()
   const crew = crowd(look.flock(), look.pods(), (task) => (task === null ? sun : bodies.get(task)))
-  scene.add(heaven.behind, heaven.sun, floor.group, small.object, crew.object)
+  const lines = chained()
+  scene.add(heaven.behind, heaven.sun, floor.group, lines.object, small.object, crew.object)
   renderer.setClearColor('#05070c')
 
   const count = el('b', '')
@@ -123,11 +127,16 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     if (middle) middle.press()
     else pressed.next()
   })
-  const layer = el('div', 'space-titles', sunTitle)
+  const coming = { task: /** @type {string | undefined} */ (undefined), sign: dots() }
+  const layer = el('div', 'space-titles', sunTitle, coming.sign)
   /** The task that a playback tells of: its planet alone shines. An ended one is told at the sun. @type {string | undefined} */
   let told
+  /** The pieces that shine while the others step back. @type {Chain | undefined} */
+  let chain
   /** @param {Body} one */
-  const light = (one) => (told === undefined ? (one.task.step === 'done' ? DONE : 1) : one.id === told ? 1 : BACK)
+  const shines = ({ id }) => (told !== undefined ? id === told : !chain || chain.pieces.has(id))
+  /** @param {Body} one */
+  const light = (one) => Math.min(shines(one) ? 1 : BACK, told === undefined && one.task.step === 'done' ? DONE : 1)
   const none = el('p', 'none quiet')
   const sky = el('div', 'space-sky', renderer.domElement, layer)
   sky.tabIndex = -1
@@ -135,6 +144,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
   place.append(sky, none)
   const chooser = look.chooser?.(sight, () => whole(), () => {
     decided.show(chooser?.decisions() ?? true)
+    learned.show(chooser?.crystals?.() ?? true)
     moved()
   })
   // It covers words, which are drawn again where it stood.
@@ -203,7 +213,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     moved()
   }
   const deck = cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, ask, lap: LAP, near: NEAR }, () => ({
-    named, turned, pointed, told, came, order, spread, begun, thumbs, decided,
+    named, turned, pointed, told, came, chain, order, spread, begun, thumbs, decided, coming,
   }))
   /** The whole as he last flew to it: new tasks measure another one, and leave the view where it is. */
   let flown = deck.whole()
@@ -264,10 +274,20 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     V,
     {
       things: () => [sun, ...order],
+      // Pointed at, a planet has its card, with the whole name.
+      point(thing) {
+        const next = thing === sun ? undefined : /** @type {Body | null} */ (thing) ?? undefined
+        if (next === pointed) return
+        pointed = next
+        moved()
+      },
       press(thing) {
         if (thing === sun && middle) middle.press()
         else if (thing === sun && thing.px > NEAR) location.hash = '#waits'
-        else if ('task' in thing) open(/** @type {Body} */ (thing).id)
+        else if ('task' in thing) {
+          const { id } = /** @type {Body} */ (thing)
+          if (!press?.(id)) open(id)
+        }
         else {
           went?.()
           fly(thing)
@@ -279,7 +299,9 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
         V.fly(null, { x, y, z, far: Math.max(V.at.far / 3, 260), still: still.matches })
       },
       home: whole,
+      none: () => void letGo?.(),
       back() {
+        if (letGo?.()) return
         const one = near()
         if (one) fly(one, V.from(one.radius, STEP_OUT))
         else if (!out?.()) whole()
@@ -335,10 +357,12 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
   }
 
   /** Whether a planet or a member is meant at a place of the screen. @param {{ x: number, y: number }} q @param {boolean} finger */
-  const meant = (q, finger) => !!carried.under(q, finger) || [sun, ...order].some((one) => one.seen && Math.hypot(one.x - q.x, one.y - q.y) < Math.max(LEAST, one.px))
+  const meant = (q, finger) => !!carried.under(q, finger) || !!hand.at(q)
   const decided = said(sky, layer, V, (task) => bodies.get(task), (task) => called(/** @type {Body} */ (bodies.get(task)).task), meant, moved)
   decided.show(chooser?.decisions() ?? true)
-  scene.add(decided.object)
+  const learned = crystals(sky, V, (q, finger) => meant(q, finger) || decided.has(q, finger), () => { location.hash = '#notes' }, moved)
+  learned.show(chooser?.crystals?.() ?? true)
+  scene.add(decided.object, learned.object)
   /** The answer of the tasks with which the decisions were asked last. @type {Tasks | null | undefined} */
   let askedWith
   /** What is shown. @type {Parts | undefined} */
@@ -440,8 +464,10 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     const members = crew.frame(travels() ? dt : 0, still.matches, balls, V.eye, V.size.h, clock)
     deck.write(members.drawn)
     signed(members.drawn, V, deck.written())
+    lines.frame(told === undefined ? (chain?.steps ?? []) : [], bodies, V.eye, V.size.h, still.matches ? undefined : clock)
     carried.frame()
     if (decided.frame(clock, renderer.getPixelRatio(), sun, deck.written())) lively = true
+    if (learned.frame(clock)) lively = true
     if (paint.ready()) renderer.render(scene, V.eye)
     if (lively) {
       watch(gap)
@@ -571,6 +597,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     settled = shown.length ? own : undefined
     floor.orbits(now.lines)
     heaven.belt?.(now.belt)
+    learned.belt(now.belt)
     outer = Math.max(0, ...[...now.at.values()].map(({ distance }) => distance))
     V.limit.outer = outer || 1
     deck.limits()
@@ -658,15 +685,6 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     },
     { signal },
   )
-  // Pointed at, a planet has its card, with the whole name.
-  sky.addEventListener('pointermove', (event) => {
-    const { x, y } = sky.getBoundingClientRect()
-    const on = event.pointerType === 'mouse' && !event.buttons ? order.filter((one) => one.seen && Math.hypot(one.x + x - event.clientX, one.y + y - event.clientY) < Math.max(LEAST, one.px)) : []
-    const next = on.sort((a, b) => a.deep - b.deep)[0]
-    if (next === pointed) return
-    pointed = next
-    moved()
-  }, { signal })
   renderer.domElement.addEventListener('webglcontextlost', () => lost(renderer.domElement), { signal })
 
   return {
@@ -681,6 +699,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
         deck.anew()
       }
       middle = parts.sun
+      chain = parts.chain
       if (other) centre()
       asksAll = middle ? middle.asks : all(waits)
       count.textContent = asksAll ? `${asksAll}` : ''
@@ -698,8 +717,13 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
       // tasks the page has put away all it read: what may be shown has changed.
       if (tasks !== askedWith) {
         askedWith = tasks
-        if (tasks) decided.ask()
-        else decided.clear()
+        if (tasks) {
+          decided.ask()
+          learned.ask()
+        } else {
+          decided.clear()
+          learned.clear()
+        }
       }
       ask()
     },
@@ -713,6 +737,11 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
       V.cover(covers, held)
       deck.settle()
       moved()
+    },
+    comes(task) {
+      coming.task = task
+      coming.sign.hidden = !task
+      ask()
     },
     away: () => begun && !at(flown),
     whole,
@@ -750,9 +779,11 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
       star?.close()
       small.close()
       decided.close()
+      learned.close()
       carried.close()
       crew.close()
       floor.close()
+      lines.close()
       renderer.dispose()
       if (!renderer.getContext().isContextLost()) renderer.forceContextLoss()
       place.classList.remove('space')
