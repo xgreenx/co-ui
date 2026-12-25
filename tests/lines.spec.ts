@@ -75,15 +75,11 @@ test('a tap on a line that has just moved away sends nothing for the one that to
   const waits = company.answers['page.waits']!
   const [first] = waits.items
   waits.items = [first!, { ...structuredClone(first!), n: 7, mark: 'e7', what: 'Paint the door blue?' }]
-  // Told as the page sends: what the server has heard by then says less.
+  // The first answer loads its form, so what was sent by then says less than whether the tap got through.
   await page.addInitScript(() => {
-    const sent: string[] = []
-    const fetch = window.fetch
-    window.fetch = (to, how) => {
-      if (how?.method === 'POST') sent.push(`${how.body}`)
-      return fetch(to, how)
-    }
-    Object.assign(window, { sent })
+    const taps: (string | null)[] = []
+    document.addEventListener('click', ({ target }) => taps.push((target as Element).textContent))
+    Object.assign(window, { taps })
   })
   await company.open('/#waits')
   const no = quick(page, 'Offer delivery').getByRole('button', { name: 'no' })
@@ -100,7 +96,7 @@ test('a tap on a line that has just moved away sends nothing for the one that to
   expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent, point)).toBe('no')
   await page.mouse.click(...point)
   await page.clock.runFor(200)
-  expect(await page.evaluate(() => (window as unknown as { sent: string[] }).sent)).toEqual([])
+  expect(await page.evaluate(() => (window as unknown as { taps: string[] }).taps)).toEqual([])
   await page.clock.runFor(600)
   await page.mouse.click(...point)
   await expect.poll(() => words(company)).toMatchObject([{ item: 7, text: 'no' }])
