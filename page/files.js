@@ -46,14 +46,20 @@ function one(file) {
   const { sum, name, kind, size: length } = file
   const link = el('a', '')
   link.href = `/files/${sum}`
-  link.target = '_blank'
   link.rel = 'noreferrer'
   const named = [el('span', 'name', ...inSight(name)), el('small', 'quiet', size(length))]
   if (!PICTURES.includes(kind)) {
     link.append(...named)
-    if (kind === 'other') link.download = name
-    // The browser shows a text and a PDF, each in a tab of its own.
-    return kind === 'other' ? el('li', '', link) : el('li', '', link, save(sum, name))
+    // The browser shows a text and a PDF, each in a tab of its own; Chrome on Android only saves a PDF.
+    if (kind === 'text' || (kind === 'pdf' && navigator.pdfViewerEnabled)) {
+      link.target = '_blank'
+      return el('li', '', link, save(sum, name))
+    }
+    link.download = name
+    const told = el('small', 'quiet')
+    told.setAttribute('role', 'status')
+    link.addEventListener('click', () => (told.textContent = 'In your downloads'))
+    return el('li', '', link, told)
   }
   /** Its bytes, read once for the line and the viewer; again where they did not come. @type {Promise<Blob> | undefined} */
   let read
@@ -61,6 +67,7 @@ function one(file) {
     read = undefined
     throw error
   }))
+  link.target = '_blank'
   link.className = 'picture'
   link.ariaLabel = name
   link.addEventListener('click', (event) => {

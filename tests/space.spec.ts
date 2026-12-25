@@ -601,6 +601,33 @@ test('one finger turns the space, two shift it and come closer', async ({ browse
   await expect.poll(() => page.locator('.space-title[data-task]:not(.space-unseen)').count()).toBeLessThan(5)
 })
 
+// Breaks, in hands.js: leave a finger on a button out of `fingers`; or don't capture the first one.
+test('two fingers zoom also where the first lies on the sun\'s number, and one alone still presses it', async ({ company, page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium takes fingers over its protocol')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await company.open()
+  await enter(page)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 })
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...at: [number, number][]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) })
+  const planet = page.locator('.space-title[data-task="T-0002"]')
+  const away = async () => {
+    const [sun, other] = [await middle(page, '.space-sun'), (await planet.boundingBox())!]
+    return Math.hypot(other.x - sun.x, other.y - sun.y)
+  }
+  const [before, { x, y }] = [await away(), await middle(page, '.space-sun')]
+  await touch('touchStart', [x, y])
+  await touch('touchStart', [x, y], [x + 60, y])
+  for (let i = 1; i <= 8; i++) await touch('touchMove', [x - i * 4, y], [x + 60 + i * 4, y])
+  await touch('touchEnd')
+  await expect.poll(async () => (await away()) / before).toBeGreaterThan(1.5)
+  const at = await middle(page, '.space-sun')
+  await touch('touchStart', [at.x, at.y])
+  await touch('touchEnd')
+  await expect(page.locator('#card')).toBeVisible()
+})
+
 test('with nothing that waits Tab reaches every task, and Enter opens it', async ({ company, page }) => {
   plain(company)
   company.answers['page.waits']!.items = []

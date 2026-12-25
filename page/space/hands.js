@@ -238,18 +238,25 @@ export function hands(sky, V, does, close, signal) {
   sky.addEventListener(
     'pointerdown',
     (event) => {
-      if (event.button === 1 || (event.target instanceof Element && event.target.closest('a, button'))) return
+      // The first finger on the screen: one that was lost on a button that went away is none.
+      if (event.isPrimary) fingers.clear()
+      const button = event.target instanceof Element && event.target.closest('a, button')
+      if (event.button === 1 || (button && event.pointerType !== 'touch')) return
       const q = inSky(event)
+      fingers.set(event.pointerId, q)
+      // One finger on a sign presses it. With a second one anywhere the two hold the space.
+      if (button && fingers.size === 1) return
       const thing = at(q, event.target)
       V.stop()
-      sky.setPointerCapture(event.pointerId)
-      fingers.set(event.pointerId, q)
+      for (const id of fingers.keys()) sky.setPointerCapture(id)
       if (fingers.size > 1) {
         clearTimeout(resting)
         // The second finger takes the space, so the first lets its planet go.
         free(false)
         void does.carry.end(false)
-        if (down) down.moved = true
+        // The finger that stays goes on alone, also where the first one lay on a sign.
+        down ??= { q, last: q, thing: null, member: undefined, turn: true, moved: true, pulled: true }
+        down.moved = true
         return
       }
       const other = event.button === 2 || event.shiftKey || event.altKey

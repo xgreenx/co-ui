@@ -65,9 +65,9 @@ dialog.card::backdrop { background: color-mix(in srgb, var(--ground) 70%, transp
 
 dialog.card { touch-action: pan-y; }
 
-/* On a phone the card rises from the thumb's side. */
+/* On a phone the card rises from the thumb's side. It ends above the keyboard, with its head in sight: sight.js. */
 @media (max-width: 37.5rem) {
-  dialog.card { width: 100%; height: 100dvh; margin: 0; border-radius: 0; }
+  dialog.card { top: var(--from, 0); width: 100%; height: var(--high, 100dvh); margin: 0; border-radius: 0; }
 }
 
 /* The button at the edge: how many tasks wait for the owner. */
