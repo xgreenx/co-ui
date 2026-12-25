@@ -324,6 +324,7 @@ test('when the program starts anew a chat that holds questions alone stands wher
   // The page grows into its place for a moment.
   await tab.locator('#card .page').evaluate((one) => Promise.all(one.getAnimations().map(({ finished }) => finished)))
   await sixth.evaluate((one) => one.scrollIntoView({ block: 'start' }))
+  // The chat takes a scroll for ended once it has rested for 300 ms, `RESTS_MS` in place.js.
   await tab.waitForTimeout(400)
   const before = await top()
   await sixth.evaluate((one) => one.setAttribute('data-old', ''))
