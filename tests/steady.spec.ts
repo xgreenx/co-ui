@@ -29,6 +29,8 @@ async function reads(page: Page, item: Locator) {
   await rest(page)
   await item.evaluate((it) => it.scrollIntoView({ block: 'center' }))
   await page.waitForTimeout(500)
+  // A browser under load opens the card late, and it moves its lines while it grows.
+  await page.evaluate(() => Promise.all([...document.querySelectorAll('#card .page')].flatMap((one) => one.getAnimations()).map(({ finished }) => finished)))
   const top = () => item.evaluate((it) => it.getBoundingClientRect().top)
   const was = await top()
   return async () => {
@@ -121,9 +123,9 @@ test('news that comes while he scrolls waits until he rests', async ({ company, 
     return hand
   })
   company.answers['page.waits']!.items.splice(5, 5)
-  company.reads()
+  const heard = page.waitForResponse((answer) => answer.url().includes('page.follow'))
   company.move('waits')
-  await expect.poll(() => company.reads()).toContain('page.waits')
+  await heard
   await rest(page)
   const gone = page.locator('#waits .waits-line').filter({ hasText: 'Question 6:' })
   await expect(gone).toHaveCount(1)
