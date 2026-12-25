@@ -622,10 +622,12 @@ test('two fingers zoom also where the first lies on the sun\'s number, and one a
   for (let i = 1; i <= 8; i++) await touch('touchMove', [x - i * 4, y], [x + 60 + i * 4, y])
   await touch('touchEnd')
   await expect.poll(async () => (await away()) / before).toBeGreaterThan(1.5)
+  await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
   const at = await middle(page, '.space-sun')
   await touch('touchStart', [at.x, at.y])
   await touch('touchEnd')
-  await expect(page).toHaveURL(/#(waits|task)/)
+  // The press flies to the planet that waits, away from the sun.
+  await expect(page.locator('.space-sun:not(.space-unseen)')).toHaveCount(0)
 })
 
 test('with nothing that waits Tab reaches every task, and Enter opens it', async ({ company, page }) => {
