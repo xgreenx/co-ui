@@ -311,28 +311,24 @@ test('a chat that is opened again stands where he left it, and says what is new'
   expect(Math.abs((await stands(20)) - before)).toBeLessThan(2)
 })
 
-/** Break: name a question by its element where he left the chat; each card that opens draws the questions anew. */
-test('a chat that holds questions alone stands where he left it after another card', async ({ company, page: tab }) => {
+/** Break: name a question by its element where he left the chat; a card that is read anew draws its questions anew. */
+test('when the program starts anew a chat that holds questions alone stands where it stood', async ({ company, page: tab }) => {
   company.answers['page.talk'] = { entries: [], next: null, hidden: 0 }
   const waits = company.answers['page.waits']!
   const [first] = waits.items
   waits.items = Array.from({ length: 9 }, (_, i) => ({ ...structuredClone(first!), n: 70 + i, what: `Question ${i}? ${'It has many words. '.repeat(12)}` }))
-  const place = await opened(company, tab)
-  const log = place.locator('.log')
-  const top = () => log.locator('.asked', { hasText: 'Question 5?' }).evaluate((one) => one.getBoundingClientRect().top)
-  await expect(log.locator('.asked', { hasText: 'Question 8?' })).toBeAttached()
-  await log.evaluate((log) => (log.scrollTop = 0))
-  await log.locator('.asked', { hasText: 'Question 5?' }).evaluate((one) => one.scrollIntoView({ block: 'start' }))
+  const log = (await opened(company, tab)).locator('.log')
+  const sixth = log.locator('.asked', { hasText: 'Question 5?' })
+  const top = () => sixth.evaluate((one) => one.getBoundingClientRect().top)
+  await expect(sixth).toBeAttached()
+  await sixth.evaluate((one) => one.scrollIntoView({ block: 'start' }))
   await tab.waitForTimeout(400)
   const before = await top()
-  await tab.evaluate(() => (location.hash = '#task/T-0002'))
-  await expect(tab.locator('#card').getByRole('heading', { name: 'Garden shop' })).toBeHidden()
-  await tab.evaluate(() => (location.hash = '#task/T-0001'))
-  await expect(tab.locator('#card').getByRole('heading', { name: 'Garden shop' })).toBeVisible()
-  if (!(await place.isVisible())) await tab.getByRole('button', { name: /^Chat/ }).click()
-  await expect(log.locator('.asked', { hasText: 'Question 5?' })).toBeInViewport()
-  await tab.waitForTimeout(400)
-  expect(Math.abs((await top()) - before)).toBeLessThan(2)
+  await sixth.evaluate((one) => one.setAttribute('data-old', ''))
+  company.move('unnamed')
+  await expect(log.locator('[data-old]')).toHaveCount(0)
+  await expect(sixth).toBeInViewport()
+  await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThan(2)
 })
 
 /** Break: leave out what the card stood at when it was cleared. */
