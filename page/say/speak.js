@@ -17,6 +17,8 @@ const MIC = 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5.5 11a6.5 6.5
 const SPEECH_MS = 75_000
 /** Where the pass stays that goes with each press, as `source.js` keeps it. */
 const PRESS = 'press'
+/** What a recording whose text never came tells: what was said is gone, and the button listens again. */
+const LOST = 'The text did not come, so what you said is lost: press Speak to say it again.'
 
 /** A recording the server listens to, or why it does not. @typedef {{ recording: string } | Refused} Listening */
 /** The text the server heard, empty where it heard no speech. @typedef {{ text: string } | Refused} Heard */
@@ -135,7 +137,7 @@ export function speak(text, told) {
       stop.abort()
       void started.then((listening) => 'recording' in listening && unheard(listening.recording), () => {})
       const denied = error instanceof DOMException && error.name === 'NotAllowedError'
-      told.textContent = denied ? 'The microphone is not allowed on this page.' : 'The text did not come.'
+      told.textContent = denied ? 'The microphone is not allowed on this page.' : LOST
     } finally {
       for (const track of stream?.getTracks() ?? []) track.stop()
       void context.close()

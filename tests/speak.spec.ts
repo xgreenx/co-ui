@@ -6,6 +6,7 @@ import { type Page, expect, test } from '@playwright/test'
 import { test as inCompany } from './open.js'
 
 const PASS = 'b'.repeat(64)
+const LOST = 'The text did not come, so what you said is lost: press Speak to say it again.'
 const TYPES: Record<string, string> = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css' }
 
 /**
@@ -129,15 +130,26 @@ test('a refused recording tells that the text did not come, and drops it at the 
   const heard = await speaking(page, { refused: 'The program did not answer.' })
   await page.getByRole('button', { name: 'Speak' }).click()
   await page.getByRole('button', { name: 'Stop and write' }).click()
-  await expect(page.locator('.told')).toHaveText('The text did not come.')
+  await expect(page.locator('.told')).toHaveText(LOST)
   await expect.poll(() => heard.stopped).toBe(1)
+  await expect(page.getByRole('button', { name: 'Speak' })).toBeEnabled()
+})
+
+// Break: leave the catch out of `record`, and a line that breaks leaves the button writing and the words unsaid.
+test('a line that breaks as the recording ends says the words are lost, and the microphone listens again', async ({ page }) => {
+  await speaking(page, { text: 'unused' })
+  await page.route(`${SITE}/speech/r1/end`, (route) => route.abort('internetdisconnected'))
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await page.getByRole('button', { name: 'Stop and write' }).click()
+  await expect(page.locator('.told')).toHaveText(LOST)
+  await expect(page.getByRole('textbox')).toHaveValue('')
   await expect(page.getByRole('button', { name: 'Speak' })).toBeEnabled()
 })
 
 test('a server that will not listen ends the recording at once', async ({ page }) => {
   const heard = await speaking(page, { text: 'unused' }, { refused: 'Another recording is on its way.' })
   await page.getByRole('button', { name: 'Speak' }).click()
-  await expect(page.locator('.told')).toHaveText('The text did not come.')
+  await expect(page.locator('.told')).toHaveText(LOST)
   await expect(page.getByRole('button', { name: 'Speak' })).toHaveAttribute('aria-pressed', 'false')
   expect(heard).toMatchObject({ started: 1, ended: 0 })
 })
