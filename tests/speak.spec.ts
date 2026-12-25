@@ -323,6 +323,20 @@ test('while the browser asks for the microphone the page says so, and the next p
   expect(heard).toMatchObject({ ended: 0, pieces: [] })
 })
 
+// Break: turn off the microphone the browser gives before the press, and the pieces are silence.
+test('the microphone the browser gives stays on while it records, and its sound is sent', async ({ page }) => {
+  const heard = await speaking(page, { text: 'Merge it.' })
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(1)
+  const tracks = await page.evaluate(() =>
+    (Reflect.get(window, 'streams') as MediaStream[]).flatMap((stream) => stream.getTracks().map((track) => track.readyState)),
+  )
+  expect(tracks).toEqual(['live'])
+  expect(heard.pieces.slice(0, -1).every((piece) => piece.some((byte) => byte !== 0))).toBe(true)
+  await page.getByRole('button', { name: 'Stop and write' }).click()
+  await expect(page.getByRole('textbox')).toHaveValue('Merge it.')
+})
+
 // Break: tell of the browser's question whatever came first, and a recording already ended says it waits.
 test('a question the browser tells of after the press that ended the wait goes unsaid', async ({ page }) => {
   const heard = await speaking(page, { text: 'Merge it.' })

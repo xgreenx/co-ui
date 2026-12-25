@@ -212,8 +212,10 @@ export function speak(text, told, counts = () => true) {
       let pieces
       if (context) {
         const asking = navigator.mediaDevices.getUserMedia({ audio: SOUND })
-        // A microphone given after the press that ended the wait goes off at once.
-        void asking.then((late) => late === stream || hushed(late, undefined), () => {})
+        // A microphone given after the press that ended the wait goes off at once. The press decides: this runs before
+        // the race below hands the microphone over.
+        let unasked = false
+        void asking.then((late) => unasked && hushed(late, undefined), () => {})
         // The browser's state may come after the wait ended, which it then leaves unsaid.
         let waits = true
         void navigator.permissions?.query({ name: /** @type {PermissionName} */ ('microphone') }).then(
@@ -223,6 +225,7 @@ export function speak(text, told, counts = () => true) {
         stream = await Promise.race([
           asking,
           pressed.then(() => {
+            unasked = true
             throw new Unasked()
           }),
         ]).finally(() => (waits = false))
