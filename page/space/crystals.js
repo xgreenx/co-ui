@@ -1,6 +1,7 @@
 // The notes that members learned, as a loose belt of small crystals behind the orbits. One lights up when a member uses
 // its note; one long unused grows dull. A press opens "What we know".
 
+import { gentle } from '../gentle.js'
 import { within } from '../map/camera.js'
 import { read, reading } from '../source.js'
 import {
@@ -112,7 +113,6 @@ const spot = new Vector3()
 export function crystals(sky, V, taken, open, moved) {
   const off = new AbortController()
   const { signal } = off
-  const still = matchMedia('(prefers-reduced-motion: reduce)')
 
   const one = shape()
   const geometry = new InstancedBufferGeometry()
@@ -228,7 +228,7 @@ void main() {
       const glow = freshness(note, now)
       const used = !first && !!before && (note.shown.times > before.times || (!!note.shown.last && note.shown.last !== before.last))
       let lit = before ? before.lit : -1
-      if (used) lit = still.matches ? -1 : clock
+      if (used) lit = gentle.matches ? -1 : clock
 
       places.setXYZW(i, angle, radial, y, size)
       spins.setXYZW(i, ax / len, ay / len, az / len, spinSpeed)
@@ -261,7 +261,7 @@ void main() {
     const q = onSky(sky, event)
     if (taken(q, finger)) return -1
     const ring = uniforms.ring.value
-    const t = still.matches ? 0 : clock
+    const t = gentle.matches ? 0 : clock
     let best = -1
     let reach = finger ? FINGER : MOUSE
     for (let i = 0; i < list.length; i++) {
@@ -370,8 +370,8 @@ void main() {
     frame(seconds) {
       const dt = Math.max(0, seconds - clock)
       clock = seconds
-      uniforms.time.value = still.matches ? 0 : seconds
-      if (!shown || !list.length || still.matches) return false
+      uniforms.time.value = gentle.matches ? 0 : seconds
+      if (!shown || !list.length || gentle.matches) return false
       return dt > 0 && list.some(({ lit }) => lit >= 0 && seconds - lit < FLASH)
     },
     close() {

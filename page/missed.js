@@ -111,7 +111,7 @@ export function missed(place, open, since, again, play) {
    * @param {boolean} opens whether the task is open, and so has a card
    */
   function row({ task: id, at, waits, words }, title, opens) {
-    const name = el(opens ? 'button' : 'strong', 'name', title)
+    const name = el(opens ? 'button' : 'strong', 'name plain', title)
     if (opens) name.addEventListener('click', () => open(id))
     return el('li', waits ? 'you' : '', name, el('small', 'quiet', moment(at)), el('small', '', words.join(', ')))
   }
