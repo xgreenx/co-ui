@@ -462,6 +462,8 @@ for (const walks of [false, true])
     const tile = page.locator('#card .needs')
     await expect(tile).toContainText('Offer delivery on Sundays?')
     await page.clock.runFor(1_000)
+    // The card has come up by then; the page's clock leaves that alone.
+    await rest(page)
     const box = (await tile.locator('.advise').boundingBox())!
     const again = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     await again()
