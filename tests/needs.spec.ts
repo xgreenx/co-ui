@@ -27,7 +27,7 @@ test('an answer on the card brings the next one, until nothing waits', async ({ 
   waits.items = waits.items.filter(({ n }) => n !== 2)
   await company.open()
   await expect(edge(page)).toHaveText('3')
-  await expect(page.locator('#count')).toContainText('3things wait on you')
+  await expect(page.locator('#count')).toContainText('3things wait for you')
   await page.screenshot({ path: info.outputPath('edge.png') })
   await edge(page).click()
   await expect(card(page).getByRole('heading', { name: 'Garden shop' })).toBeVisible()
@@ -40,7 +40,7 @@ test('an answer on the card brings the next one, until nothing waits', async ({ 
   await expect(bar(page)).toContainText('1 of 2')
   // The list has not heard of his answer yet.
   await expect(edge(page)).toHaveText('2')
-  await expect(page.locator('#count')).toContainText('2things wait on you')
+  await expect(page.locator('#count')).toContainText('2things wait for you')
   settle(company, 'Offer delivery on Sundays?', 'Which town comes second?')
   await expect(card(page).getByRole('heading', { name: 'Without a task' })).toBeVisible()
   await expect(card(page).locator('.ask')).toHaveText([/Order new paper/])

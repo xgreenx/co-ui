@@ -183,7 +183,7 @@ test('a role stands below the head on a phone while the count has no answer', as
   // Lower than the role, whose begin is then what the page scrolls to.
   await page.setViewportSize({ width: 393, height: 240 })
   await company.open('/#roles')
-  await expect(page.locator('#count')).toHaveText('What waits on you has no answer now')
+  await expect(page.locator('#count')).toHaveText('What waits for you can’t be read right now')
   await page.getByRole('navigation', { name: 'Roles' }).getByRole('link').last().click()
   await expect(page).toHaveURL(/#roles\/.+/)
   expect((await page.locator('header .switch').boundingBox())!.width).toBeGreaterThan(200)

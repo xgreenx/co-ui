@@ -65,6 +65,6 @@ export function spoken(task, asks) {
     STEPS[task.step].toLowerCase(),
     orbit ? `on ${orbit}` : 'not placed yet',
     ...(names.length ? [`on it: ${names.map(nameOf).join(', ')}`] : []),
-    ...(asks ? [`${asks} ${asks === 1 ? 'waits' : 'wait'} on you`] : []),
+    ...(asks ? [`${asks} ${asks === 1 ? 'waits' : 'wait'} for you`] : []),
   ].join(', ')
 }

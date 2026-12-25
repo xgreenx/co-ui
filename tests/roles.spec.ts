@@ -32,7 +32,7 @@ test('the roles are read once, when their view opens', async ({ company, page })
   await page.goBack()
   company.answers['page.waits']!.hidden = 2
   company.move('waits')
-  await expect(page.locator('#count')).toContainText('6things wait on you')
+  await expect(page.locator('#count')).toContainText('6things wait for you')
   expect(company.reads().filter((name) => name === 'page.roles')).toHaveLength(1)
 })
 
@@ -43,7 +43,7 @@ test('a new answer elsewhere leaves the prompt that is being read', async ({ com
   const node = (await text.elementHandle())!
   company.answers['page.waits']!.hidden = 2
   company.move('waits')
-  await expect(page.locator('#count')).toContainText('6things wait on you')
+  await expect(page.locator('#count')).toContainText('6things wait for you')
   expect(await node.evaluate((one) => one.isConnected)).toBe(true)
 })
 
@@ -103,7 +103,7 @@ test('a slow answer comes though the company moves on, and is asked again where 
   company.answers['page.waits']!.hidden = 2
   company.move('staff')
   company.move('waits')
-  await expect(page.locator('#count')).toContainText('6things wait on you')
+  await expect(page.locator('#count')).toContainText('6things wait for you')
   expect(company.reads().filter((name) => name === 'page.roles')).toHaveLength(0)
   slow.resolve()
   await expect(page.locator('#roles article')).toContainText('dev-9')

@@ -6,8 +6,8 @@ const garden = /^Garden shop/
 // Breaks: load the lists only by their own tabs; or offer the window of the space without one.
 test('without 3D the first view has what waits and every task as lists', async ({ company, page }, info) => {
   await company.open()
-  await expect(page.locator('#count')).toHaveText('5things wait on you')
-  await expect(page.locator('#shape')).toHaveText('This browser draws no 3D, so what waits on you and the tasks stand here as lists; a task’s card has its chat.')
+  await expect(page.locator('#count')).toHaveText('5things wait for you')
+  await expect(page.locator('#shape')).toHaveText('This browser draws no 3D, so what waits for you and the tasks stand here as lists; a task’s card has its chat.')
   await expect(page.locator('#waits').getByText('Offer delivery on Sundays?').first()).toBeVisible()
   await expect(page.locator('#priorities .name')).toHaveText(['Garden shop', 'Bus times', 'Recipe book', 'Old maps', 'Choir plan'])
   await expect(page.locator('#eye')).toBeHidden()
@@ -91,7 +91,7 @@ test('a part without an answer says so and leaves the others', async ({ company,
   delete company.answers['page.waits']
   await company.open()
   await expect(page.locator('#needs')).toBeHidden()
-  await expect(page.locator('#count')).toHaveText('What waits on you has no answer now')
+  await expect(page.locator('#count')).toHaveText('What waits for you can’t be read right now')
   await expect(page.getByRole('button', { name: garden })).toBeVisible()
 })
 
