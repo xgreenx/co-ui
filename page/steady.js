@@ -5,10 +5,13 @@ const RUNS_MS = 150
 let scrolled = -Infinity
 /** Where a place was put here, whose own scroll is not his. @type {WeakMap<Element, number>} */
 const put = new WeakMap()
-addEventListener('scroll', ({ target }) => {
+/** @param {Event} event */
+function hears({ target }) {
   const box = target instanceof Element ? target : document.documentElement
   if (!(Math.abs(box.scrollTop - (put.get(box) ?? NaN)) < 1)) scrolled = performance.now()
-}, { capture: true, passive: true })
+}
+// A test takes the names of the views where there is no window.
+if (typeof window !== 'undefined') addEventListener('scroll', hears, { capture: true, passive: true })
 
 /** @param {Element} one */
 const drawn = (one) => one.getClientRects().length > 0
