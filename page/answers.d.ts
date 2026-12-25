@@ -438,7 +438,23 @@ export interface Member {
   state: 'working' | 'idle' | 'stuck' | 'headless' | 'down' | 'off'
   /** Since when it works, idles or is held up. */
   since: string | null
+  /** What holds it; `null` where nothing does: it works or is free. An older daemon leaves it out. */
+  stands?: Still | null
 }
+
+/** What holds a member: it waits, or can't work. */
+export type Still =
+  | {
+      is: 'waits'
+      /** `null`, and nothing else told, where nothing says what for or this page may not show it. */
+      for: 'run' | 'review' | 'answer' | 'merge' | null
+      task: string | null
+      row: string | null
+      /** The members it waits for; none for a run, a merge, or an answer of the owner. */
+      whom: string[]
+      since: string | null
+    }
+  | { is: 'unable'; why: 'off' | 'limit' | 'question' | 'down'; until: string | null }
 
 /** `page.switches`: what the owner turned off for the whole company. */
 export interface Switches {
@@ -652,9 +668,12 @@ export interface Moved {
 export interface Standing {
   name: string
   role: string | null
-  state: 'work' | 'wait' | 'rest'
+  state: 'work' | 'wait' | 'rest' | 'unable'
   task: string | null
-  to: string | null
+  /** Whom it waits for: a member, `null` for the owner; `undefined` where it waits for no answer. */
+  to: string | null | undefined
+  /** It waits at its task's planet: the daemon says that it waits. */
+  stays?: boolean
   /** The other of the two while one waits for the other's answer; `hosts` for the one who asked. */
   meets: { whom: string, hosts: boolean } | null
 }

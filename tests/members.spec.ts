@@ -86,6 +86,25 @@ test('who stops working stays for a short rest, and then flies to the sun', () =
   expect(wide(at)).toBeCloseTo(SUNS, 3)
 })
 
+// Breaks: send who waits to the sun; let its question to the owner draw it there; seat who can't work on the sun's ring; or
+// let that row go round.
+test('who waits stays at its planet, who is free is by the sun, and who can’t work stands still over it', () => {
+  const waits = stands('Ada', 'T-0001', { state: 'wait', to: null, stays: true })
+  const all = crowd(waits, stands('Bo', null, { state: 'rest' }), stands('Cy', 'T-0002'), stands('Di', null, { state: 'unable' }))
+  all.stand([waits, stands('Bo', null, { state: 'rest' }), stands('Cy', null, { state: 'unable' }), stands('Di', null, { state: 'unable' })])
+  const { Ada, Bo, Cy, Di } = after(all, 200)
+  expect([Ada!.place, Ada!.close]).toEqual(['T-0001', 0])
+  expect(far(Ada!, 'T-0001')).toBeLessThan(30)
+  expect(wide(Bo!.at)).toBeCloseTo(SUNS, 3)
+  for (const one of [Cy!, Di!]) expect(one.at.y).toBeGreaterThan(200)
+  expect(Math.hypot(Cy!.at.x - Di!.at.x, Cy!.at.z - Di!.at.z)).toBeGreaterThan(30)
+  const later = after(all, 5)
+  expect(later.Cy!.at).toEqual(Cy!.at)
+  expect(later.Bo!.at).not.toEqual(Bo!.at)
+  all.stand([stands('Cy', 'T-0002')])
+  expect(far(after(all, LANDED).Cy!, 'T-0002')).toBeLessThan(30)
+})
+
 test('six fly at once, and the others follow', () => {
   const names = Array.from({ length: 9 }, (_, i) => `M${i}`)
   const all = crowd(...names.map((name) => stands(name, 'T-0001')))

@@ -4,10 +4,24 @@ import { lasted } from './deploys.js'
 import { called, el, moment } from './dom.js'
 import { nameOf } from './named.js'
 
-/** @import { Member, Parts, Row } from './answers.js' */
+/** @import { Member, Parts, Row, Still } from './answers.js' */
 
-/** How a member stands, in words. */
-export const STANDS = { working: 'At work', idle: 'At rest', stuck: 'Waits for an answer in its own window', headless: 'Asleep until a message comes', down: 'Not running', off: 'Out of usage for now' }
+/** How a member stands, in words, where nothing says why. */
+const STANDS = { working: 'At work', idle: 'At rest', stuck: 'Waits for an answer in its own window', headless: 'Asleep until a message comes', down: 'Not running', off: 'Out of usage for now' }
+
+const WAITS = { run: 'Waits for a test run', review: 'Waits for a review', answer: 'Waits for your answer', merge: 'Waits for a merge' }
+const UNABLE = { off: 'Switched off', limit: 'Out of usage', question: STANDS.stuck, down: STANDS.down }
+
+/** What holds one, in words. @param {Still} stands */
+function why(stands) {
+  if (stands.is === 'unable') return `${UNABLE[stands.why]}${stands.until ? ` until ${moment(stands.until)}` : ''}`
+  const whom = stands.whom.map(nameOf).join(' and ')
+  if (!whom) return stands.for ? WAITS[stands.for] : 'Waits'
+  return stands.for === 'review' ? `Waits for a review by ${whom}` : `Waits for ${whom}`
+}
+
+/** How a member stands, in words. @param {Member} member */
+export const standing = ({ state, stands }) => (state === 'working' || stands === undefined ? STANDS[state] : stands ? why(stands) : 'Free')
 
 /**
  * The pieces a member holds, the one written last first. One on hold is none of them; one that the plan has after
@@ -26,7 +40,11 @@ const pieces = (name, { tasks }) => {
 const long = ({ taken }) => (taken ? `for ${lasted(Math.max(60_000, Date.now() - Date.parse(taken)))}` : '')
 
 /** @param {Member | undefined} member */
-const stands = (member) => (member ? `${STANDS[member.state]}${member.since ? ` since ${moment(member.since)}` : ''}` : '')
+const stands = (member) => {
+  if (!member) return ''
+  const since = member.stands?.is === 'waits' ? member.stands.since : member.since
+  return [standing(member), since && `since ${moment(since)}`].filter(Boolean).join(member.stands?.is === 'unable' && member.stands.until ? ', ' : ' ')
+}
 
 /** A piece's short name; nothing where its title opens with it. @param {Row} row */
 export const short = ({ id, label }) => {

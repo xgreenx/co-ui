@@ -121,7 +121,7 @@ export function crowd(flock, pods, spot) {
         return ball && { at: ball.at, far: far(place, ball) }
       }
       // Who rests lays none, so each trail tells of work.
-      lines.frame((still ? [] : fliers).map((one) => ({ ...one, rests: one.state === 'rest', colour: SIGILS[sign(one) ?? '']?.colour ?? PLAIN })), about, eye, height, seconds)
+      lines.frame((still ? [] : fliers).map((one) => ({ ...one, rests: one.state === 'rest' || one.state === 'unable', colour: SIGILS[sign(one) ?? '']?.colour ?? PLAIN })), about, eye, height, seconds)
       flights = still ? [] : flights.filter(({ task, since }) => seconds - since < pods.lasts && spot(task))
       const round = flights.flatMap(({ task, since, seed }) => {
         const planet = spot(task)
@@ -129,7 +129,7 @@ export function crowd(flock, pods, spot) {
       })
       pods.frame(round, POD, height, seconds)
       const flies = flights.length > 0 || fliers.some(({ state }) => state === 'way')
-      return { drawn: drawn.map((one, i) => ({ name: one.name, at: one.at, reach: reaches[i] ?? 0, sign: sign(one), place: one.place, close: one.close, rests: one.state === 'rest' || (one.state === 'wait' && !one.close) })), flies }
+      return { drawn: drawn.map((one, i) => ({ name: one.name, at: one.at, reach: reaches[i] ?? 0, sign: sign(one), place: one.place, close: one.close, rests: one.state === 'rest' || one.state === 'unable' || (one.state === 'wait' && !one.close) })), flies }
     },
     close() {
       flock.close()

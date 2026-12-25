@@ -33,6 +33,31 @@ test('a member is at work, waits for the last it asked, or rests', () => {
   ])
 })
 
+/** Breaks, each in turn: take the last ask of one whom nothing holds; send who waits to its first task in place of the one
+ * it waits with; tell a wait for a run from one for the owner by nothing; let one that waits or can't work meet another. */
+test('what holds a member is what the daemon says, not its last ask', () => {
+  const { tasks } = sample()['page.tasks']
+  const [task] = tasks
+  const all = { tasks: [{ ...task, id: 'T-0004', rows: [{ ...task.rows[0], owners: ['ana', 'bo', 'cy', 'di', 'eve'] }] }], unread: 0 }
+  const waits = { is: 'waits' as const, for: 'run' as const, task: null, row: null, whom: [], since: at(0) }
+  const members = Object.entries({
+    ana: null,
+    bo: waits,
+    cy: { ...waits, for: 'review' as const, task: 'T-0001', whom: ['ana'] },
+    di: { ...waits, for: 'answer' as const },
+    eve: { is: 'unable' as const, why: 'limit' as const, until: at(9) },
+  }).map(([name, stands]): Member => ({ name, role: null, state: 'idle', since: at(0), stands }))
+  const asks = ['ana', 'eve'].flatMap((from) => [ask(1, from, 'bo'), ask(2, 'di', from)])
+  const now = standings({ members }, all, { asks, messages: [], more: false }, Date.parse(at(9)))
+  expect(now.map(({ name, state, task, to, stays, meets }) => [name, state, task, to, !!stays, meets?.whom])).toEqual([
+    ['ana', 'rest', 'T-0004', undefined, false, 'di'],
+    ['bo', 'wait', 'T-0004', undefined, true, undefined],
+    ['cy', 'wait', 'T-0001', 'ana', true, undefined],
+    ['di', 'wait', 'T-0004', null, true, 'ana'],
+    ['eve', 'unable', null, undefined, false, undefined],
+  ])
+})
+
 /** Breaks, each in turn: let a review, a parked ask or one of the last minute bring two together; pair the newest ask
  * first; or let one be in two meetings. */
 test('who asks and who is asked meet at the task of the first', () => {
