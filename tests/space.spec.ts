@@ -288,6 +288,7 @@ test('Tab goes to the next one that waits, Enter opens it, and Z shows the whole
   await page.keyboard.press('Enter')
   await expect.poll(() => new URL(page.url()).hash).toContain(second!)
   await page.keyboard.press('Escape')
+  await expect(page.locator('dialog.card')).toBeHidden()
   await page.locator('.space-sky').focus()
   const away = page.url()
   for (const home of ['z', 'Home']) {
