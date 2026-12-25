@@ -35,3 +35,7 @@ export async function writing(company: Company, page: Page, stands = false) {
   const talk = await opened(company, page, 'T-0001', stands)
   return { talk, text: talk.getByRole('textbox', { name: 'Write here' }), send: talk.getByRole('button', { name: 'Send', exact: true }) }
 }
+
+/** Waits until the chat has grown into its place: until then its buttons move away from under a press. */
+export const grown = (page: Page) =>
+  page.locator('#card .page').evaluate(async (one) => void (await Promise.all(one.getAnimations().map(({ finished }) => finished))))
