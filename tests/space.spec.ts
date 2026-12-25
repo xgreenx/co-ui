@@ -290,9 +290,13 @@ test('a key that is let go under Cmd stops', async ({ company, page }) => {
     key('KeyD', { key: 'd' })
     while (x() > before - 20) await new Promise(requestAnimationFrame)
     key('MetaLeft', { key: 'Meta', metaKey: true })
+    // Flying on, he stands still only at the end of the space, with the sun far out of the picture.
+    for (let last = x(), still = 0; still < 10;) {
+      await new Promise(requestAnimationFrame)
+      still = x() === last ? still + 1 : 0
+      last = x()
+    }
   })
-  // Else the sun would be out of the picture by then.
-  await page.waitForTimeout(1500)
   await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
 })
 
