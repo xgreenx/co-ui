@@ -224,6 +224,7 @@ test.describe('in the space', () => {
     await page.mouse.up()
     const dialog = page.locator('dialog.say')
     await expect(dialog).toContainText('Not now.')
+    await expect.poll(off).toBeGreaterThan(20)
     await page.waitForTimeout(1500)
     expect(await off()).toBeGreaterThan(20)
     await dialog.getByRole('button', { name: 'Close' }).click()
