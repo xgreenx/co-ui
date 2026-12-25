@@ -140,7 +140,8 @@ test('what he gave up holds nothing back: a line whose question is answered, and
   await loads(page)
 })
 
-// Breaks: leave `counts()` out of field.js; hold a draft in fields.js for as long as the list has the question.
+// Breaks: leave `counts()` out of field.js; hold a draft in fields.js for as long as the list has the question, or drop it
+// while no list comes.
 for (const [how, elsewhere] of [
   ['answered on another device', (waits) => { waits.items[0]!.answered = { at: '2026-05-04T08:20:00Z', words: 'yes' } }],
   ['gone from the list', (waits) => { waits.items.shift() }],
@@ -156,7 +157,15 @@ for (const [how, elsewhere] of [
     installs(company)
     await leaves(page, 3)
     await expect(old(page)).toHaveCount(1)
-    elsewhere(company.answers['page.waits']!)
+    // A list that has no answer says nothing of his question.
+    const waits = company.answers['page.waits']!
+    delete company.answers['page.waits']
+    company.move('waits')
+    await expect(page.locator('#waits')).not.toContainText(waits.items[0]!.what)
+    await leaves(page, 3)
+    await expect(old(page)).toHaveCount(1)
+    elsewhere(waits)
+    company.answers['page.waits'] = waits
     company.move('waits')
     await loads(page)
   })
