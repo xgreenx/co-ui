@@ -117,10 +117,13 @@ export function hands(sky, V, does, close, signal) {
   }
 
   /**
-   * What the pointer means: the thing under it or close to it whose middle is nearest, in its own size. Hover, press,
-   * drag and the wheel all ask this, so what lights up is what opens. @param {{ x: number, y: number }} q
+   * What the pointer means: the thing whose words it is on, else the thing under it or close to it whose middle is
+   * nearest, in its own size. Hover, press, drag and the wheel all ask this, so what lights up is what opens.
+   * @param {{ x: number, y: number }} q @param {EventTarget | null} [on] what the pointer is over
    */
-  function at({ x, y }) {
+  function at({ x, y }, on) {
+    const named = on instanceof Node && does.things().find(({ title }) => title?.contains(on))
+    if (named) return named
     /** @type {Thing | null} */
     let best = null
     let least = 1
@@ -151,9 +154,7 @@ export function hands(sky, V, does, close, signal) {
 
   /** The thing at the pointer or whose words are there, for the wheel. @param {{ x: number, y: number }} q @param {EventTarget | null} [on] */
   function around(q, on) {
-    const named = on instanceof Node && does.things().find(({ title }) => title?.contains(on))
-    if (named) return named
-    const under = at(q)
+    const under = at(q, on)
     if (under) return under
     /** @type {Thing | null} */
     let to = null
@@ -309,7 +310,7 @@ export function hands(sky, V, does, close, signal) {
         down.last = q
       }
       feel(q)
-      const over = at(q)
+      const over = at(q, event.target)
       sky.classList.toggle('space-over', !!(held ?? over))
       if (event.pointerType === 'touch') return
       if (event.pointerType === 'mouse') does.point(event.buttons ? null : over)
