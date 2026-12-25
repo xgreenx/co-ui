@@ -235,8 +235,6 @@ export function talk(send, seen) {
   let asks = []
   /** The one of them to go to, by its key. @type {string | undefined} */
   let sought
-  /** The question that stood on the card when each talk was opened last. @type {Map<string, string>} */
-  const came = new Map()
   /** Whether it was just opened, so that its first answer still says where it stands. */
   let opens = false
   const earlier = el('button', 'button')
@@ -515,11 +513,10 @@ export function talk(send, seen) {
       draw()
       newest.again()
     },
-    /** Stands at the question of the card, where it is another than when he opened this talk last; else where `stand` says. @param {string} [key] */
+    /** Stands at the question of the card, else where `stand` says. @param {string} [key] */
     opened(key) {
       opens = true
-      sought = id !== undefined && came.get(id) !== key ? key : undefined
-      if (id !== undefined && key !== undefined) came.set(id, key)
+      sought = key
       stand()
     },
     /** Reads what was said since. */

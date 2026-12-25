@@ -575,8 +575,8 @@ export function card(place, acts, says, close, turned) {
   /** @type {string | undefined} */
   let id
 
-  /** @param {Name} which */
-  function open(which) {
+  /** @param {Name} which @param {boolean} [anew] whether it stood open until the card was read anew, so the chat stays where he read */
+  function open(which, anew) {
     at = which
     const from = which === 'chat' ? chat : { status, needs, decisions, parts: pieces, team }[which].place
     const [box, whole] = [from.getBoundingClientRect(), home.getBoundingClientRect()]
@@ -589,9 +589,8 @@ export function card(place, acts, says, close, turned) {
     fold()
     chat.hidden = which === 'chat'
     body.scrollTop = 0
-    const asks = first.left() ? first.asks() : undefined
-    if (which === 'chat') words.opened(asks)
-    if (which === 'needs') asking.to(asks)
+    if (which === 'chat') words.opened(first.left() && !anew ? first.asks() : undefined)
+    if (which === 'needs') asking.to(first.asks())
     if (which === 'status' && id) before.show(id)
     back.focus({ preventScroll: true })
   }
@@ -720,7 +719,7 @@ export function card(place, acts, says, close, turned) {
     stay({ page: which, key, had }) {
       if (key !== undefined) first.ask(key)
       page.style.animation = 'none'
-      open(which)
+      open(which, true)
       if (had instanceof HTMLElement && page.contains(had)) had.focus({ preventScroll: true })
     },
     /** Reads what was said since. */

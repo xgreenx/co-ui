@@ -588,8 +588,10 @@ test('a key that scrolls while the first answer is on its way: the answer moves 
   expect(Math.abs((await top()) - before)).toBeLessThan(2)
 })
 
-/** Break: go to the question, or to the end, each time the chat is opened. */
+/** Break: go to the end each time the chat is opened. */
 test('a chat that is opened again stands where he left it, and says what is new', async ({ company, page: tab }) => {
+  // Where a question waits the chat opens at that.
+  Object.assign(company.answers['page.waits']!, { items: [], blockers: [] })
   const { place, still, stands, go, says } = await read(company, tab, 60)
   await go(20)
   const before = await stands(20)

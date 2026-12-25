@@ -249,3 +249,21 @@ test('a card that was opened by its name goes on once the chat is closed', async
   await card(page).getByRole('button', { name: 'Back', exact: true }).click()
   await expect(card(page).locator('.needs .say')).toHaveText(MONDAYS)
 })
+
+/** Break: go back to where the chat was left while a question stands on the card. */
+test('a chat that was left at another question opens again at the one on the card', async ({ company, page }) => {
+  alike(company)
+  await company.open()
+  await edge(page).click()
+  await next(page).click()
+  await card(page).getByRole('button', { name: /^Chat/ }).click()
+  await expect.poll(() => below(page, MONDAYS)).toBeLessThan(20)
+  await card(page).locator('.log').hover()
+  await card(page).locator('.log .ask').filter({ hasText: SUNDAYS }).evaluate((one) => one.scrollIntoView({ block: 'start' }))
+  await expect.poll(() => below(page, SUNDAYS)).toBeLessThan(20)
+  await rest(page)
+  await card(page).getByRole('button', { name: 'Back', exact: true }).click()
+  await card(page).getByRole('button', { name: /^Chat/ }).click()
+  await expect(bar(page)).toContainText('2 of 2')
+  await expect.poll(() => below(page, MONDAYS)).toBeLessThan(20)
+})
