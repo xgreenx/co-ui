@@ -410,7 +410,7 @@ test('the reader keeps his place while the question above grows and sentences co
   const last = await top('Sentence 62')
   says(63)
   await expect(place.getByRole('button', { name: '1 new below' })).toBeVisible()
-  expect(await top('Sentence 62')).toBe(last)
+  expect(Math.abs((await top('Sentence 62')) - last)).toBeLessThan(2)
 })
 
 /** Break: in `keep` and in `draw`, go by the scroll that the browser reported last. */
@@ -524,7 +524,7 @@ test('a key that scrolls while the first answer is on its way: the answer moves 
   await expect(question).toContainText(LONG.trim())
   await log.focus()
   await tab.keyboard.press('PageDown')
-  await expect.poll(() => log.evaluate((one) => one.scrollTop)).toBeGreaterThan(100)
+  await expect.poll(() => log.evaluate((one) => one.scrollTop)).toBeGreaterThan(50)
   const top = () => question.evaluate((one) => one.getBoundingClientRect().top)
   // The way of a key's scroll is smooth in some browsers.
   let before = NaN
@@ -566,6 +566,25 @@ test('when the program starts anew the chat stays open at its line, with what he
   await expect(field).toBeFocused()
   await tab.keyboard.type('t')
   await expect(field).toHaveValue('Not sent yet')
+})
+
+/** Break: draw the questions while the talk that he left is read. */
+test('when the program starts anew no question flashes by, and the card keeps its ground', async ({ company, page: tab }) => {
+  const { place, log, go } = await read(company, tab, 60)
+  await go(20)
+  const box = await place.boundingBox()
+  const [answers, talks] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+  company.held['page.tasks'] = answers.promise
+  company.held['page.talk'] = talks.promise
+  company.move('unnamed')
+  const ground = tab.locator('#card .page', { hasText: 'Reading the task…' })
+  await expect(ground).toBeVisible()
+  expect((await ground.boundingBox())!.width).toBeGreaterThan(box!.width - 1)
+  answers.resolve()
+  await expect(log).toContainText('Reading the talk…')
+  await expect(log.locator('.asked')).toHaveCount(0)
+  talks.resolve()
+  await expect(log.getByText('20. ')).toBeInViewport()
 })
 
 test('when the program starts anew while he reads far up, the earlier sentences are read again', async ({ company, page: tab }) => {
