@@ -31,6 +31,8 @@ const PLACES: Record<string, (company: Company, page: Page) => Promise<Locator>>
 /** What a press on the page may send. */
 const sent = (company: Company) => company.sent.filter((one) => one.send !== 'seen')
 const middle = async (one: Locator) => {
+  await one.scrollIntoViewIfNeeded()
+  await rest(one.page())
   const { x, y, width, height } = (await one.boundingBox())!
   return { x: x + width / 2, y: y + height / 2 }
 }
@@ -123,14 +125,15 @@ test('the next question in the place of the one he answered takes no second clic
 test('a merge that came in the place of another takes no press before the pointer moves', async ({ company, page, isMobile }) => {
   test.skip(isMobile, 'A finger rests nowhere before it presses.')
   company.press = () => ({ is: 'pressed', at: '2026-05-04T11:00:00Z', link: null })
-  await company.open('/#waits/2')
-  const merge = page.locator('#waits details[open] .press')
+  await company.open('/#waits')
+  const merge = page.locator('#waits .quick .press').first()
   await expect(merge).toBeVisible()
-  await rest(page)
   const at = await middle(merge)
   await page.mouse.move(at.x, at.y)
-  const item = company.answers['page.waits']!.items[1]!
-  item.stand = { ...(item.stand as Ready), is: 'ready', mark: 'other' }
+  const { items } = company.answers['page.waits']!
+  const [first, asked, ...others] = items
+  const stand = { ...(asked!.stand as Ready), is: 'ready' as const, mark: 'other' }
+  company.answers['page.waits']!.items = [first!, { ...asked!, n: 92, what: 'Merge the prices', link: 'https://github.com/acme/site/pull/13', mark: 'm92', stand }, ...others]
   company.move('waits')
   await expect.poll(() => markUnder(page, at)).toBe('other')
   await page.waitForTimeout(1_000)
@@ -143,7 +146,7 @@ test('a merge that came in the place of another takes no press before the pointe
   await page.mouse.move(at.x, at.y, { steps: 4 })
   await rest(page)
   await page.mouse.click(at.x, at.y)
-  await expect.poll(() => sent(company)).toEqual([{ send: 'press', item: 2, mark: 'other' }])
+  await expect.poll(() => sent(company)).toEqual([{ send: 'press', item: 92, mark: 'other' }])
 })
 
 /** Break: compare nothing at the click. */
@@ -163,24 +166,46 @@ test('a press that began on one question and ends on another sends nothing', asy
   expect(sent(company)).toEqual([])
 })
 
-/** Break: leave the wheel out. */
-test('a question that he scrolled under the pointer takes his press', async ({ company, page, isMobile }) => {
-  test.skip(isMobile, 'A phone has no wheel.')
+/** Thirty questions, with the pointer on a "yes" that he scrolled there. */
+async function scrolled(company: Company, page: Page) {
   answering(company)
   await company.open('/#waits')
-  const [asked] = company.answers['page.waits']!.items
-  company.answers['page.waits']!.items = Array.from({ length: 30 }, (_, i) => ({ ...asked!, n: 100 + i, mark: `m${i}`, what: `Question ${i}?` }))
+  const waits = company.answers['page.waits']!
+  const [asked] = waits.items
+  const alike = (n: number) => ({ ...asked!, n, mark: `m${n}`, what: `Question ${n}?` })
+  waits.items = Array.from({ length: 30 }, (_, i) => alike(100 + i))
   company.move('waits')
   const yes = page.locator('#waits .quick .button')
   await expect(yes).toHaveCount(60)
   const at = await middle(yes.first())
   await page.mouse.move(at.x, at.y)
-  const { y } = (await yes.nth(10).boundingBox())!
-  await page.mouse.wheel(0, y + 10 - at.y)
-  await expect.poll(() => markUnder(page, at)).toBe('m5')
+  const to = (await yes.nth(10).boundingBox())!
+  await page.mouse.wheel(0, to.y + to.height / 2 - at.y)
+  await expect.poll(() => markUnder(page, at)).toBe('m105')
+  return { at, waits, alike }
+}
+
+/** Break: leave the wheel out. */
+test('a question that he scrolled under the pointer takes his press', async ({ company, page, isMobile }) => {
+  test.skip(isMobile, 'A phone has no wheel.')
+  const { at } = await scrolled(company, page)
   await rest(page)
   await page.mouse.click(at.x, at.y)
   await expect.poll(() => sent(company).map(({ send }) => send)).toEqual(['ask', 'word'])
+})
+
+/** Break: take what stands under the pointer a moment after the wheel for his. */
+test('a question that the page puts under the pointer just after he scrolled takes no press', async ({ company, page, isMobile }) => {
+  test.skip(isMobile, 'A phone has no wheel.')
+  const { at, waits, alike } = await scrolled(company, page)
+  await page.waitForTimeout(150)
+  waits.items = waits.items.map((item) => (item.n === 105 ? { ...alike(105), mark: 'other' } : item))
+  company.move('waits')
+  await expect.poll(() => markUnder(page, at), { intervals: [10] }).toBe('other')
+  await page.waitForTimeout(600)
+  await page.mouse.click(at.x, at.y)
+  await expect(page.getByText(WHY)).toBeVisible()
+  expect(sent(company)).toEqual([])
 })
 
 /** Breaks, each in turn: hold in `keep` what stands at the upper edge alone; leave out `marginTop`. */

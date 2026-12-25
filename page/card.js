@@ -76,6 +76,7 @@ export function card(place, acts, says, close, turned, step) {
   }, icon('drop'))
   drop.ariaExpanded = 'false'
   const chat = button('bubble glass', 'Chat', () => step.open('chat'), icon('chat'), mark)
+  chat.dataset.opens = ''
   const unread = el('p', 'tile glass unread', 'What waits for you can’t be read right now.')
   const home = el('div', 'home', top, ...[status, needs, decisions, pieces, team, features].map((one) => one.place), unread)
   const first = urgent(needs, home, acts, says, turned, () => at === 'chat')
