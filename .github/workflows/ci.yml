@@ -70,11 +70,13 @@ jobs:
             id: chromium-2
             browser: --only-shell chromium
             tests: --project=laptop --project=android --shard=2/2
-          - name: WebKit, 1 of 2
+          - &webkit-1
+            name: WebKit, 1 of 2
             id: webkit-1
             browser: webkit
             tests: --project=safari --shard=1/2
-          - name: WebKit, 2 of 2
+          - &webkit-2
+            name: WebKit, 2 of 2
             id: webkit-2
             browser: webkit
             tests: --project=safari --shard=2/2
@@ -101,7 +103,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # A pull request sees early whether the page works in Chromium. `ci` does not wait for it.
+  # A pull request sees early whether the page works, in each browser that `browsers` runs. `ci` does not wait for it.
   early:
     name: ${{ matrix.name }}
     if: github.event_name == 'pull_request'
@@ -113,6 +115,8 @@ jobs:
         include:
           - *chromium-1
           - *chromium-2
+          - *webkit-1
+          - *webkit-2
     steps: *browser
 
   # The one check that `main` requires. It runs whatever became of the others: GitHub counts a skipped check as passed.
