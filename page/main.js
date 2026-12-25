@@ -155,7 +155,7 @@ async function enter() {
 /** Puts a member on a task, as the form of the task's card does. @type {import('./space/carry.js').Put} */
 const put = (member, task) => says.reach((form) => form.put(task, member))
 
-/** Puts a task on another orbit, as the buttons of its card do. @type {import('./space/space.js').Move} */
+/** Puts a task on another orbit, as the buttons of its card do. @type {import('./space/steer.js').Move} */
 const move = (task, to, then) => says.reach((form) => form.move(task, to, then))
 
 /** The lists stand in for the space, under one sentence. @param {string} why @param {...HTMLElement} way */

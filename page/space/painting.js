@@ -6,7 +6,7 @@ import { rested } from './look/chip.js'
 /** @import { Object3D, Scene, WebGLRenderer } from 'three' */
 /** @import { Look } from './look.js' */
 /** @import { crowd } from './crowd.js' */
-/** @import { Body } from './space.js' */
+/** @import { Body } from './bodies.js' */
 /** @import { view } from './view.js' */
 
 /**
