@@ -8,7 +8,7 @@ import { forms } from './say/say.js'
 import { back, fresh, keeps } from './fresh.js'
 import { AGAIN_MS, follow, lately, read, reading, onOtherFiles } from './source.js'
 import { arrive, leave, readTo } from './visit.js'
-import { waiting } from './waiting.js'
+import { listed, waiting } from './waiting.js'
 
 /** @import { DockerWish, Life, Marks, Parts, Routes, Shape, Switching } from './answers.js' */
 
@@ -82,7 +82,7 @@ const sends = () => import('./send.js')
 const says = forms(async () => {
   const [{ sending }, { askWord, say }] = await Promise.all([import('./say/sending.js'), sends()])
   return sending(askWord, (sent) => answered(say(sent)))
-})
+}, (key) => (parts.waits ? listed(parts.waits).find((wait) => wait.key === key) : null))
 /** The buttons about the whole company. */
 const whole = company(byId('say'), says)
 /** @typedef {{ acts: ReturnType<typeof import('./press.js').buttons>, says: ReturnType<typeof import('./say/ways.js').ways> }} Hand */

@@ -58,8 +58,9 @@ let last = Promise.resolve()
 /**
  * Its place tells of each change with an `input` event, as its text does.
  * @param {string} words what it is for
+ * @param {() => boolean} [counts] whether what stands in it can still be sent
  */
-export function field(words) {
+export function field(words, counts = () => true) {
   // The same listener is added once, however many fields there are.
   document.addEventListener('dragover', drop)
   document.addEventListener('drop', drop)
@@ -191,7 +192,7 @@ export function field(words) {
   })
   list.hidden = true
   // What was not sent stays in it once its card is closed.
-  keeps(() => held.length > 0 || text.value !== '')
+  keeps(() => (held.length > 0 || text.value !== '') && counts())
 
   return {
     place,
