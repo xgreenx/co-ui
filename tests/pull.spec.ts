@@ -343,11 +343,17 @@ test.describe('in the space', () => {
       const [asks, cancels] = [requestAnimationFrame.bind(window), cancelAnimationFrame.bind(window)]
       /** The pictures on their way, each with what draws it. */
       const waits = new Map<number, FrameRequestCallback>()
+      /** How often each has drawn. */
+      const drawn = new Map<FrameRequestCallback, number>()
       let most = 0
+      let goes = () => {}
+      const going = new Promise<void>((done) => (goes = done))
       window.requestAnimationFrame = (draws) => {
         const id = asks((now) => {
           waits.delete(id)
           draws(now)
+          drawn.set(draws, (drawn.get(draws) ?? 0) + 1)
+          if (drawn.get(draws) === 5) goes()
         })
         waits.set(id, draws)
         most = Math.max(most, [...waits.values()].filter((one) => one === draws).length)
@@ -358,7 +364,8 @@ test.describe('in the space', () => {
         cancels(id)
       }
       one.style.display = ''
-      await new Promise((done) => setTimeout(done, 1500))
+      // However slow the machine, the space has drawn again and again by then.
+      await going
       return most
     })
     expect(most).toBe(1)
