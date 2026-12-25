@@ -112,9 +112,10 @@ function fill(parent, children) {
 
 /**
  * @param {ReturnType<typeof sending>} send
+ * @param {(name: string) => boolean} goes whether the talk of this name can still be opened
  * @param {(name: string, place: string) => Promise<unknown>} seen hears how far he has seen a talk
  */
-export function talk(send, seen) {
+export function talk(send, goes, seen) {
   const log = el('div', 'log')
   log.tabIndex = 0
   log.role = 'region'
@@ -141,7 +142,7 @@ export function talk(send, seen) {
     look()
     newest.again()
   }
-  const write = writing(send, wrote)
+  const write = writing(send, goes, wrote)
 
   /** Which talk stands here. @type {string | undefined} */
   let id

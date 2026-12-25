@@ -514,7 +514,7 @@ export function card(place, acts, says, close, turned) {
   rows.place.querySelector('h3')?.append(reading)
   const done = finished()
   const people = el('ul', 'mates')
-  const words = (spoken ??= talk(says.send, async (task, place) => (await import('./send.js')).seen(task, place)))
+  const words = (spoken ??= talk(says.send, says.goes, async (task, place) => (await import('./send.js')).seen(task, place)))
   let drawTeam = () => {}
   /** Counts the team's minutes on while the card is open. @type {ReturnType<typeof setInterval> | undefined} */
   let minutes
