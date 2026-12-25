@@ -281,7 +281,6 @@ function draw() {
       : waits === null
         ? ['What waits on you has no answer now']
         : []),
-    ...(waits?.hidden ? [el('small', 'quiet', `${waits.hidden} of them kept off this page; ask in the chat`)] : []),
   )
   byId('count').hidden = !!waits && !all
   needs.hidden = !all
