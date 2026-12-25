@@ -1,16 +1,16 @@
 // A picture of a talk, large: as wide as the window lets it be, and one scrolls through what is longer.
 
 import { el, style } from './dom.js'
+import { picture as drawn } from './files.js'
 import { inSight } from './say/words.js'
-import { bytes } from './send.js'
 
 /** @import { Attached } from './answers.js' */
 
 // The style comes with the script: a picture is never shown without it.
 await style('viewer.css')
 
-/** Opens the picture over the page. @param {Attached} file */
-export function view({ sum, name }) {
+/** Opens the picture over the page. @param {Attached} file @param {() => Promise<Blob>} load reads its bytes */
+export function view({ sum, name }, load) {
   const place = el('dialog', 'viewer')
   place.ariaLabel = name
   const save = el('a', 'button', 'Save')
@@ -31,13 +31,5 @@ export function view({ sum, name }) {
   place.showModal()
   picture.focus()
   const none = () => picture.replaceChildren(el('p', 'quiet', 'It can\u2019t be shown now.'))
-  void bytes(sum).then((found) => {
-    const shown = el('img', '')
-    shown.alt = name
-    const free = () => URL.revokeObjectURL(shown.src)
-    shown.addEventListener('load', free)
-    shown.addEventListener('error', () => (free(), none()))
-    shown.src = URL.createObjectURL(found)
-    picture.replaceChildren(shown)
-  }, none)
+  void load().then((found) => picture.replaceChildren(drawn(found, name, none)), none)
 }

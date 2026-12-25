@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import type { Said, Stands, Talk } from '../page/answers.js'
+import type { Said, Sent, Stands, Talk } from '../page/answers.js'
 import { joined } from '../page/talk.js'
 import { type Company, expect, stopAt, test } from './open.js'
 
@@ -64,6 +64,7 @@ test('the card of another task shows its own talk alone', async ({ company, page
   company.answers['page.talk'] = { entries: [{ ...said(1), text: 'Where do the buses stop?' }], next: null, hidden: 0 }
   await page.evaluate(() => { location.hash = 'task/T-0002' })
   await expect(page.getByRole('dialog', { name: 'Bus times' })).toBeVisible()
+  await page.getByRole('button', { name: /^Chat/ }).click()
   await expect(talk.locator('li > p:first-child')).toHaveText(['Where do the buses stop?'])
   expect(company.queries['page.talk']).toBe('?task=T-0002')
 })
@@ -796,3 +797,149 @@ for (const [stands, first, late] of [
     await tab.clock.runFor(100_000)
     await expect(place.locator('.yours small strong')).toHaveText(late)
   })
+
+// Break: in talk.js, let `went` go on where another talk stands.
+test('a late answer moves only the chat it was sent from', async ({ company, page: tab }) => {
+  const { text, send } = await writing(company, tab)
+  const answer = Promise.withResolvers<void>()
+  const written = company.press
+  company.press = (async (sent: Sent) => (await answer.promise, written(sent))) as never
+  await text.fill('A line')
+  const typed = (await text.elementHandle())!
+  await send.click()
+  const other = page(60, 1)
+  company.answers['page.talk'] = other
+  await tab.evaluate(() => (location.hash = '#task/T-0002'))
+  await tab.getByRole('button', { name: /^Chat/ }).click()
+  const log = tab.locator('#card .talk .log')
+  const read = log.getByText('Sentence 20', { exact: true })
+  await read.evaluate((one) => one.scrollIntoView({ block: 'center' }))
+  other.entries.unshift({ ...said(61), day: '2026-06-01' })
+  company.move('mail')
+  await expect(tab.getByRole('button', { name: '1 new below' })).toBeVisible()
+  answer.resolve()
+  await expect.poll(() => typed.evaluate((one) => (one as HTMLTextAreaElement).value)).toBe('')
+  await tab.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  await expect(read).toBeInViewport()
+  await expect(tab.getByRole('button', { name: '1 new below' })).toBeVisible()
+  expect(company.seen).not.toContainEqual(expect.objectContaining({ place: 'p61' }))
+})
+
+// Breaks, each in turn: leave `long` out of `check` in talk.js; count `text.length` in words.js.
+test('a text that is too long says so while he types, and does not go', async ({ company, page }) => {
+  const { talk, text, send } = await writing(company, page)
+  await text.fill('🍊'.repeat(4_001))
+  await expect(talk.getByText('4001 characters are too many: 4000 at most.')).toBeVisible()
+  await expect(send).toBeDisabled()
+  await text.press('Enter')
+  expect(company.sent).toEqual([])
+  await text.fill('🍊'.repeat(4_000))
+  await expect(talk.getByText('too many')).toHaveCount(0)
+  await expect(send).toBeEnabled()
+})
+
+// Breaks, each in turn: read in `show` of talk.js; leave `begun` out of `again`.
+test('a card reads its chat once the chat opens', async ({ company, page }) => {
+  await company.open('/#task/T-0001')
+  const chat = page.getByRole('button', { name: /^Chat/ })
+  await expect(chat).toBeVisible()
+  const reads = company.reads()
+  company.move('store')
+  await expect.poll(() => (reads.push(...company.reads()), reads.filter((name) => name === 'page.tasks').length)).toBeGreaterThan(1)
+  expect(reads).not.toContain('page.talk')
+  await chat.click()
+  await expect(page.locator('#card .talk')).toContainText('Print the day')
+})
+
+// Break: leave `visibilitychange` out of talk.js.
+test('what comes just as another window covers the page counts as seen once he is back', async ({ company, page: tab }) => {
+  const talk = page(3, 1)
+  company.answers['page.talk'] = talk
+  company.answers['page.waits']!.items = []
+  const place = await opened(company, tab)
+  await expect.poll(() => company.seen.at(-1)?.place).toBe('p3')
+  const covered = (hidden: boolean) =>
+    tab.evaluate((hidden) => {
+      Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, hidden)
+  const answer = Promise.withResolvers<void>()
+  company.held['page.talk'] = answer.promise
+  talk.entries.unshift(said(4))
+  company.reads()
+  company.move('mail')
+  await expect.poll(() => company.reads()).toContain('page.talk')
+  await covered(true)
+  answer.resolve()
+  await expect(place.getByText('Sentence 4', { exact: true })).toBeInViewport()
+  expect(company.seen.at(-1)?.place).toBe('p3')
+  await covered(false)
+  await expect.poll(() => company.seen.at(-1)?.place).toBe('p4')
+})
+
+// Breaks, each in turn, in `clear` of talk.js: leave out `digs?.abort()`; leave `digs` as it is.
+test('earlier sentences of one chat that are still on their way hold up no other', async ({ company, page: tab }) => {
+  company.answers['page.talk'] = page(60, 41, 'p41')
+  const place = await opened(company, tab)
+  const answer = Promise.withResolvers<void>()
+  await expect(place.getByText('Sentence 60', { exact: true })).toBeVisible()
+  company.held['page.talk'] = answer.promise
+  await place.getByRole('button', { name: 'Earlier' }).click()
+  await expect(place.getByRole('button', { name: 'Reading…' })).toBeVisible()
+  delete company.held['page.talk']
+  const ended = tab.waitForEvent('requestfailed', (one) => one.url().includes('before=p41'))
+  await tab.evaluate(() => (location.hash = '#task/T-0002'))
+  await ended
+  await tab.getByRole('button', { name: /^Chat/ }).click()
+  await expect(place.getByText('Sentence 60', { exact: true })).toBeAttached()
+  const earlier = place.getByRole('button', { name: 'Earlier' })
+  company.answers['page.talk'] = page(40, 21)
+  await earlier.click()
+  await expect(place.getByText('Sentence 21', { exact: true })).toBeAttached()
+  answer.resolve()
+})
+
+/** How far up and down a finger still meets `one`, in px. */
+const reach = (one: Locator) =>
+  one.evaluate((button) => {
+    button.scrollIntoView({ block: 'center' })
+    const { left, top, width, height } = button.getBoundingClientRect()
+    const meets = (y: number) => button.contains(document.elementFromPoint(left + width / 2, y))
+    let [from, to] = [top + height / 2, top + height / 2]
+    while (meets(from - 1)) from--
+    while (meets(to + 1)) to++
+    return Math.round(to - from + 1)
+  })
+
+// Breaks, each in turn: leave `(pointer: coarse)` or `.gone::after` out of field.css, or `.aside .button::before` out of card.css.
+test('a thumb meets what stands small in the chat', async ({ company, page, isMobile }) => {
+  test.skip(!isMobile, 'a mouse needs less')
+  company.file = () => 500
+  await company.open('/#task/T-0001')
+  expect.soft(await reach(page.locator('#card .aside').getByRole('button', { name: 'Later' }).first()), 'Later').toBeGreaterThanOrEqual(44)
+  await page.getByRole('button', { name: /^Chat/ }).click()
+  const talk = page.locator('#card .talk')
+  const picker = page.waitForEvent('filechooser')
+  await talk.getByRole('button', { name: 'Add files' }).click()
+  await (await picker).setFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('a line') })
+  await expect(talk.locator('.field li')).toContainText('It did not arrive.')
+  for (const name of ['Try again', 'Take out notes.txt']) expect.soft(await reach(talk.getByRole('button', { name, exact: true }).first()), name).toBeGreaterThanOrEqual(44)
+  await page.screenshot({ path: test.info().outputPath('small.png') })
+})
+
+// Break: take `white-space` from `.log .files .name` in card.css.
+test('a long file name is cut short beside its Save', async ({ company, page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  const said = company.answers['page.talk']!.entries[0]!
+  if (said.kind !== 'word') throw new Error('no word')
+  said.files = [{ sum: 's2', name: `${'a-plan-of-the-new-garden-'.repeat(5)}.pdf`, kind: 'pdf', size: 1_234_567 }]
+  const talk = await opened(company, page)
+  const line = talk.locator('.files li')
+  await line.scrollIntoViewIfNeeded()
+  const save = line.getByRole('link', { name: /^Save/ })
+  expect(await save.evaluate((one) => one.getClientRects().length)).toBe(1)
+  expect(await save.evaluate((one) => { const words = document.createRange(); words.selectNodeContents(one); return words.getClientRects().length })).toBe(1)
+  expect(await line.locator('.name').evaluate((one) => one.getClientRects().length && one.clientHeight / Number.parseFloat(getComputedStyle(one).lineHeight))).toBeLessThan(1.5)
+  await expect(line).toBeInViewport({ ratio: 1 })
+  await page.screenshot({ path: test.info().outputPath('long.png') })
+})
