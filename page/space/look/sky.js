@@ -4,6 +4,7 @@ import { Group } from '../../three/three.js'
 import { beyond } from './beyond.js'
 import { chipless } from './chip.js'
 import { clouds } from './clouds.js'
+import { comet } from './comet.js'
 import { stars } from './stars.js'
 import { stones } from './stones.js'
 import { sun } from './sun.js'
@@ -26,18 +27,20 @@ export function sky({ radius }) {
   const fire = sun({ radius, time })
   const others = beyond({ time, tile: gas.tile })
   const belt = stones({ time })
+  const guest = comet({ time })
   /** @param {WebGLRenderer} renderer */
   async function paint(renderer) {
     // Clouds fill the whole picture each time, which a processor can't do in time: it draws the stars and the sun alone.
     const alone = chipless(renderer)
     gas.object.visible = !alone
     others.object.visible = !alone
+    guest.object.visible = !alone
     await fire.paint(renderer, alone ? COARSE_FIRE : FIRE)
     if (!alone) await gas.paint(renderer, CLOUDS)
   }
   return {
     sun: fire.object,
-    behind: new Group().add(gas.object, others.object, dots.object, belt.object),
+    behind: new Group().add(gas.object, others.object, dots.object, guest.object, belt.object),
     time(seconds) {
       time.value = seconds
     },
@@ -51,6 +54,7 @@ export function sky({ radius }) {
       gas.close()
       others.close()
       belt.close()
+      guest.close()
       dots.close()
       fire.close()
     },
