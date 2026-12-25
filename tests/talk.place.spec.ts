@@ -333,6 +333,32 @@ test('when the program starts anew a chat that holds questions alone stands wher
   await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThan(2)
 })
 
+/** Break: use a line again by the question's key alone, and it holds the old question. */
+test('a question that goes and comes back while he scrolls stands as it is now', async ({ company, page: tab }) => {
+  const { log } = await read(company, tab, 60)
+  const waits = company.answers['page.waits']!
+  const { items } = waits
+  const first = items.find(({ details }) => details?.task === 'T-0001')!
+  await expect(log.locator('.asked', { hasText: first.what })).toBeAttached()
+  const count = tab.locator('#needs')
+  const all = Number(await count.textContent())
+  // The chat draws nothing anew until the scroll has ended.
+  await log.evaluate((one) => {
+    let by = 1
+    const timer = setInterval(() => (one.scrollTop += by = -by), 20)
+    Object.assign(window, { rest: () => clearInterval(timer) })
+  })
+  await expect.poll(() => log.evaluate((one) => new Promise((now) => one.addEventListener('scroll', () => now(true), { once: true })))).toBe(true)
+  waits.items = items.filter((one) => one !== first)
+  company.move('waits')
+  await expect(count).toHaveText(`${all - 1}`)
+  waits.items = items.map((one) => (one === first ? { ...first, what: 'Asked in other words?' } : one))
+  company.move('waits')
+  await expect(count).toHaveText(`${all}`)
+  await tab.evaluate(() => (window as unknown as { rest(): void }).rest())
+  await expect(log.locator('.asked', { hasText: 'Asked in other words?' })).toBeAttached()
+})
+
 /** Break: leave out what the card stood at when it was cleared. */
 test('when the program starts anew the chat stays open at its line, with what he types', async ({ company, page: tab }) => {
   const { place, still, stands, go, says } = await read(company, tab, 60)
