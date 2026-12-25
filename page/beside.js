@@ -104,6 +104,8 @@ export function beside(dialog, head, cover, close, { stage, step, go, held, free
 
   /** Where a finger came down on the card. @type {{ id: number, x: number, y: number, swipes: boolean } | undefined} */
   let down
+  /** What glides back to its place after a swipe that led nowhere. @type {Animation[]} */
+  let glides = []
   dialog.addEventListener('pointerdown', ({ target, pointerType, pointerId: id, clientX: x, clientY: y }) => {
     // A field takes the finger's way itself: a slider its value, a text its marks.
     const field = target instanceof Element && target.closest('input, textarea')
@@ -116,6 +118,8 @@ export function beside(dialog, head, cover, close, { stage, step, go, held, free
     if (!down.swipes) {
       if (Math.abs(right) <= MEANT || Math.abs(right) <= 1.5 * Math.abs(clientY - down.y) || (right < 0 && !to)) return
       down.swipes = true
+      // The next finger takes the card from the glide.
+      for (const glide of glides) glide.cancel()
       held()
     }
     // To another card this one alone moves, and the bar under it stays; the whole window leaves as it closes.
@@ -132,11 +136,11 @@ export function beside(dialog, head, cover, close, { stage, step, go, held, free
       const way = right < 0 ? 1 : -1
       const to = step(way)
       const goes = end === 'pointerup' && Math.abs(right) > FAR
-      for (const one of [dialog, stage]) {
+      glides = [dialog, stage].flatMap((one) => {
         const { translate } = one.style
         one.style.translate = ''
-        if (translate && !goes && !still.matches) one.animate([{ translate }, {}], { duration: 200, easing: 'ease-out' })
-      }
+        return translate && !goes && !still.matches ? [one.animate([{ translate }, {}], { duration: 200, easing: 'ease-out' })] : []
+      })
       if (goes && to) go(to, way, right)
       else if (goes && right > 0) close()
       else free()

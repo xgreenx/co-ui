@@ -166,12 +166,13 @@ test.describe('on a phone', () => {
     await swipe(100, 300)
     await page.waitForTimeout(300)
     await expect(card(page)).toBeVisible()
-    expect((await box(page, '#card')).x).toBe(0)
+    // It glides back.
+    await expect.poll(async () => (await box(page, '#card')).x).toBe(0)
     await swipe(200, 20)
     await expect(page.locator('#card')).toBeHidden()
   })
 
-  /** Breaks: let `nextCard` end at the next question of the same card; move the whole window in place of the stage; lead on only from a card that the number opened. */
+  /** Breaks: let `nextCard` end at the next question of the same card; move the whole window in place of the stage; let the glide back end by itself under the next finger; lead on only from a card that the number opened. */
   test('a swipe on a card that waits leads to the next one and back, and on the first one to the right it closes', async ({ company, page }) => {
     const waits = company.answers['page.waits']!
     const [first] = waits.items
@@ -201,7 +202,7 @@ test.describe('on a phone', () => {
       }, [right, lifts] as const)
     await stands('Garden shop')
     expect(await swipe(-60)).toEqual([-60, 0])
-    await stands('Garden shop')
+    // The next finger has it at once, though it still glides back.
     expect(await swipe(-150, false)).toEqual([-150, 0])
     await stands('Garden shop')
     await swipe(-150)
