@@ -9,8 +9,9 @@ import { dots } from './marks.js'
 
 /** @param {(event: Event) => void} press he presses the number at the sun */
 export function above(press) {
-  const count = el('b', '')
-  const sunTitle = el('a', 'space-title space-sun space-unseen', count)
+  // Its text changes and is never put in anew: Safari sends no click where that happens before he lets go.
+  const number = new Text()
+  const sunTitle = el('a', 'space-title space-sun space-unseen', el('b', '', number))
   sunTitle.href = '#waits'
   sunTitle.draggable = false
   sunTitle.addEventListener('click', press)
@@ -24,7 +25,7 @@ export function above(press) {
     /** @param {Parts} parts */
     says({ tasks, waits, sun: middle }) {
       const asksAll = middle ? middle.asks : all(waits)
-      count.textContent = asksAll ? `${asksAll}` : ''
+      number.data = asksAll ? `${asksAll}` : ''
       sunTitle.ariaLabel = middle ? middle.says : !waits ? 'What waits for you' : asksAll ? `${asksAll} ${asksAll === 1 ? 'waits' : 'wait'} for you` : 'Nothing waits for you'
       sunTitle.classList.toggle('space-asks', asksAll > 0)
       none.hidden = !!tasks?.tasks.length

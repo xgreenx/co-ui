@@ -181,7 +181,7 @@ async function enter() {
   if (!script) return enlist('The space did not load', again())
   byId('shape').replaceChildren()
   try {
-    shape = script.space(byId('shape'), card.open, { sight, over: head, beside: [needs], put, move, moves, went, returned, into: within }, stand)
+    shape = script.space(byId('shape'), card.open, { sight, over: head, beside: [needs], asks: card.asks, put, move, moves, went, returned, into: within }, stand)
   } catch {
     return enlist(NO_DEPTH)
   }

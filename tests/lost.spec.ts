@@ -90,3 +90,19 @@ test.describe('in the space', () => {
     await expect(page).toHaveURL(/#waits$/)
   })
 })
+
+test.describe('in the space', () => {
+  test.use({ deep: true })
+
+  // Break: put the number in anew with `replaceChildren` in above.js.
+  test('a press on the number at the sun counts where it changes before he lets go', async ({ company, page }) => {
+    test.slow()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await company.open()
+    const sun = page.locator('.space-sun:not(.space-unseen)')
+    await expect(sun).toBeVisible({ timeout: 30_000 })
+    await pressed(company, page, sun)
+    await expect(page.locator('#card')).toBeVisible()
+    expect(page.url()).toContain('#task/')
+  })
+})

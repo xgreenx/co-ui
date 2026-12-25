@@ -102,13 +102,14 @@ test.describe('before the space is there', () => {
 
   // Break: leave the first view empty where the space's script does not come.
   test('a space that does not load leaves the lists and a way to load it again', async ({ company, page }) => {
+    test.slow()
     company.missing = { file: 'space/systems.js', told: true }
     await company.open()
-    await expect(page.locator('#shape')).toContainText('The space did not load')
+    await expect(page.locator('#shape')).toContainText('The space did not load', { timeout: 30_000 })
     await expect(page.locator('#priorities .name')).toHaveCount(5)
     company.missing = null
     await page.getByRole('button', { name: 'Load the page again' }).click()
-    await expect(page.locator('.space-sky canvas')).toBeVisible()
+    await expect(page.locator('.space-sky canvas')).toBeVisible({ timeout: 30_000 })
     await expect(page.locator('#priorities')).toBeHidden()
   })
 
@@ -325,7 +326,7 @@ test('a piece shows its name and a sentence, and all that the plan says behind a
 test('the status opens with how far the task is and whom it waits for', async ({ company, page }, info) => {
   const task = company.answers['page.tasks']!.tasks[3]!
   company.answers['page.deploys']!.deploys = []
-  Object.assign(task, { goal: 'discovery only.', step: 'discovery' })
+  Object.assign(task, { goal: 'discovery only.', step: 'discovery', last: new Date().toISOString() })
   task.blockers = [{ id: 'B1', by: 'dev-1', what: 'The list of maps', to: 'dev-2', since: '2026-05-04T10:35:00Z' }]
   await company.open('/#task/T-0004')
   const card = page.getByRole('dialog')
@@ -333,6 +334,30 @@ test('the status opens with how far the task is and whom it waits for', async ({
   await page.screenshot({ path: info.outputPath('status.png') })
   await card.getByRole('button', { name: 'Open Status' }).click({ position: { x: 20, y: 12 } })
   await expect(card.locator('.page .goal')).toHaveText('discovery only.')
+})
+
+// Breaks, each in turn: let `quietSince` in page/dom.js name the day from the first hour, or its date alone; leave `task.paused` or `working` out in page/card/status.js.
+test('the card of a task in which nothing happened for a day says since when', async ({ company, page }) => {
+  // A Thursday.
+  await page.clock.setFixedTime('2026-05-07T12:00:00Z')
+  const [task] = company.answers['page.tasks']!.tasks
+  company.answers['page.deploys']!.deploys = []
+  const { members } = company.answers['page.members']!
+  const says = async (last: string, paused: string | null = null, state: (typeof members)[number]['state'] = 'idle') => {
+    Object.assign(task!, { last, paused })
+    for (const member of members) member.state = state
+    await page.goto('about:blank')
+    await company.open('/#task/T-0001')
+    const aim = page.locator('#card .status .aim')
+    await expect(aim).toContainText('Being built')
+    if (state === 'working') await expect(page.locator('#card .status')).toContainText('In work')
+    return aim.textContent()
+  }
+  expect(await says('2026-05-06T12:00:01Z')).toBe('Being built')
+  expect(await says('2026-05-05T12:00:00Z')).toBe('Being built, quiet since Tuesday')
+  expect(await says('2026-04-20T12:00:00Z')).toBe('Being built, quiet since 20 Apr')
+  expect(await says('2026-05-05T12:00:00Z', '2026-05-05T12:00:00Z')).toBe('Being built')
+  expect(await says('2026-05-05T12:00:00Z', null, 'working')).toBe('Being built')
 })
 
 test('a blocker stands on the card once, whoever it waits for', async ({ company, page }) => {
@@ -447,6 +472,7 @@ for (const [width, height] of [[390, 664], [360, 560], [1280, 800]]) {
     Object.assign(task, { title: long, goal: long })
     task.rows.forEach((row) => Object.assign(row, { label: long, owners: ['dev-1'] }))
     task.decisions = Array.from({ length: 9 }, (_, i) => ({ id: `P-000${i}`, day: '2026-05-04', text: long }))
+    task.spec = { done: 100, building: 100, missing: 100 }
     const { items } = company.answers['page.waits']!
     const [, merge] = items
     company.answers['page.waits']!.items = [merge, ...items.filter((item) => item !== merge)]

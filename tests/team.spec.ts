@@ -62,6 +62,24 @@ test('a member whom a question in their window holds up says so on the task, who
   await page.screenshot({ path: info.outputPath('stuck.png') })
 })
 
+// Breaks: sort who can't work before who is free; or draw the two alike.
+test('on a task who waits, who is free and who can’t work are told apart, with what for and why', async ({ company, page }, info) => {
+  three(company)
+  const [ann, bo, rev] = company.answers['page.members']!.members
+  Object.assign(ann!, { state: 'idle', stands: { is: 'unable', why: 'off' } })
+  Object.assign(bo!, { state: 'idle', stands: null })
+  Object.assign(rev!, { state: 'idle', stands: { is: 'waits', for: 'merge', task: 'T-0001', row: null, whom: [], since: rev!.since } })
+  await company.open('/#task/T-0001')
+  await page.locator('#card .team').getByRole('button', { name: 'Open Team' }).click({ position: { x: 20, y: 12 } })
+  const all = page.locator('#card .mates li')
+  await expect(all.locator('b')).toHaveText(['Waits for a merge', 'Free', 'Switched off'])
+  expect(await all.evaluateAll((some) => some.map((one) => one.className))).toEqual(['waits', 'rests', 'unable'])
+  const [, free, unable] = await all.locator('.sigil').evaluateAll((some) => some.map((one) => Number(getComputedStyle(one).opacity)))
+  expect(unable).toBeLessThan(free!)
+  await page.locator('#card .page').evaluate((one) => Promise.all(one.getAnimations().map((each) => each.finished)))
+  await page.screenshot({ path: info.outputPath('apart.png') })
+})
+
 // Breaks: draw a part before the names are due, keep the keys where the names come later, look an emblem up by a role's
 // name, or send that name back.
 test('a role reads as the company calls it, and what is sent keeps its key', async ({ company, page }) => {
