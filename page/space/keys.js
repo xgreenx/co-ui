@@ -2,6 +2,7 @@
 // system and, pressed again, the system around it, Tab and Shift+Tab go round the planets that wait on the owner, and
 // Enter opens the one that is marked.
 
+import { keeps } from '../fresh.js'
 import { hasKeys } from './hands.js'
 
 /**
@@ -47,6 +48,8 @@ export function keys(sky, calls, signal) {
   document.addEventListener(
     'keydown',
     (event) => {
+      // While Cmd is down, a Mac tells of no key that is let go.
+      if (event.key === 'Meta') cards(false)
       if (!hasKeys(event, sky)) return
       if (event.code === 'KeyV') {
         if (!event.repeat) cards(true)
@@ -64,9 +67,10 @@ export function keys(sky, calls, signal) {
     },
     { signal },
   )
-  // V let go anywhere hides the cards, as does a window that loses the keys while it is held.
+  // V let go anywhere hides the cards, as does a window that loses the keys while it is held. Held on, it only repeats.
   addEventListener('keyup', ({ code }) => { if (code === 'KeyV') cards(false) }, { signal })
   addEventListener('blur', () => cards(false), { signal })
+  keeps(() => shown)
 
   return {
     /** Goes to the next one that waits, as Tab does; whether there is any. */
