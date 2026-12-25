@@ -875,7 +875,7 @@ test('what comes just as another window covers the page counts as seen once he i
   await expect.poll(() => company.seen.at(-1)?.place).toBe('p4')
 })
 
-// Break: leave `digs?.abort()` or `digs` out of `clear` in talk.js.
+// Breaks, each in turn, in `clear` of talk.js: leave out `digs?.abort()`; leave `digs` as it is.
 test('earlier sentences of one chat that are still on their way hold up no other', async ({ company, page: tab }) => {
   company.answers['page.talk'] = page(60, 41, 'p41')
   const place = await opened(company, tab)
@@ -885,7 +885,9 @@ test('earlier sentences of one chat that are still on their way hold up no other
   await place.getByRole('button', { name: 'Earlier' }).click()
   await expect(place.getByRole('button', { name: 'Reading…' })).toBeVisible()
   delete company.held['page.talk']
+  const ended = tab.waitForEvent('requestfailed', (one) => one.url().includes('before=p41'))
   await tab.evaluate(() => (location.hash = '#task/T-0002'))
+  await ended
   await tab.getByRole('button', { name: /^Chat/ }).click()
   await expect(place.getByText('Sentence 60', { exact: true })).toBeAttached()
   const earlier = place.getByRole('button', { name: 'Earlier' })
