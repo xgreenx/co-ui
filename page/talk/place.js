@@ -23,8 +23,8 @@ export function stays(log, ended) {
   let now = { name: undefined, lines: new Map(), entries: [], asks: [], read: false, more: false }
   /** What came below him, and he has not seen. @type {Set<string>} */
   const unseen = new Set()
-  /** The innermost part at the upper edge, the line it is in, and how far down the log's content it began. @type {{ part: HTMLElement, key: string, at: number } | undefined} */
-  let mark
+  /** What he sees, each with how far down the log's content it began: the innermost part at the upper edge, then its line, then the lines below. The first of them that is still there holds his place. @type {{ one: HTMLElement, key: string, at: number }[]} */
+  let marks = []
   /** How far down he was then, and how high all of it. */
   let [stood, tall] = [0, 0]
   /** Where his press leads once the talk is read: to its end, to a question, or back to where he stood in it. @type {'end' | 'back' | { key: string } | undefined} */
@@ -33,6 +33,8 @@ export function stays(log, ended) {
   let left
   /** His own sentence that is on its way into the log. @type {string | undefined} */
   let sentence
+  /** Where a press of his is rolling the log to. @type {number | undefined} */
+  let rolls
 
   const fresh = button('', () => goes([...now.lines].find(([key]) => unseen.has(key))?.[1].line))
   const asks = button('', () => goes(out()[0]?.place))
@@ -70,25 +72,32 @@ export function stays(log, ended) {
     const above = !!hides[0] && top(hides[0].place) < stood
     const same = hides.filter(({ place }) => top(place) < stood === above).length
     says(asks, same, `${same === 1 ? 'A question' : `${same} questions`} ${above ? 'above' : 'below'}`)
-    const [key, first] = [...now.lines].find(([, { line }]) => top(line) + line.offsetHeight > stood) ?? []
-    if (key === undefined || !first) return void (mark = undefined)
-    let part = first.line
+    marks = [...now.lines].flatMap(([key, { line }]) => {
+      const at = top(line)
+      return at < to && at + line.offsetHeight > stood ? { one: line, key, at } : []
+    })
+    const [first] = marks
+    if (!first) return
+    let part = first.one
     for (let inner; top(part) < stood; part = inner) {
       inner = [...part.children].find((one) => one instanceof HTMLElement && one.offsetHeight && top(one) + one.offsetHeight > stood)
       if (!(inner instanceof HTMLElement)) break
     }
-    mark = { part, key, at: top(part) }
+    if (part !== first.one) marks.unshift({ one: part, key: '', at: top(part) })
   }
 
   /** Keeps under his eyes what he sees, however much changed above it. */
   function keep() {
     if (!log.clientHeight || !now.read) return
-    const part = mark && (log.contains(mark.part) ? mark.part : now.lines.get(mark.key)?.line)
-    if (mark && part) {
+    const [held] = marks.flatMap(({ one, key, at }) => {
+      const stands = log.contains(one) ? one : now.lines.get(key)?.line
+      return stands ? { stands, at } : []
+    })
+    if (held) {
       const { scrollTop, scrollHeight, clientHeight } = log
       // The browser has cut a log that shrank under him to its new end already.
       const from = scrollHeight < tall && scrollHeight - clientHeight - scrollTop < 1 ? Math.max(scrollTop, stood) : scrollTop
-      const moved = top(part) - mark.at
+      const moved = top(held.stands) - held.at
       // Less is what rounding leaves, and Safari ends a scroll that goes on at any write.
       if (Math.abs(moved) >= 2) log.scrollTop = from + moved
     }
@@ -98,6 +107,7 @@ export function stays(log, ended) {
 
   /** Brings the log to `at` by his press. @param {number} at */
   function put(at) {
+    rolls = undefined
     log.scrollTop = at
     look()
     settle.anew()
@@ -107,12 +117,24 @@ export function stays(log, ended) {
   function goes(one) {
     // The sign that he pressed goes.
     log.focus({ preventScroll: true })
-    if (one) log.scrollTo({ top: top(one) - 12, behavior: gentle.matches ? 'instant' : 'smooth' })
+    if (one) {
+      rolls = Math.max(0, Math.min(top(one) - 12, log.scrollHeight - log.clientHeight))
+      log.scrollTo({ top: rolls, behavior: gentle.matches ? 'instant' : 'smooth' })
+    }
     settle.anew()
   }
 
   // The browser tells of the cut of a log that shrank as of a scroll.
-  log.addEventListener('scroll', () => (log.scrollHeight === tall ? look() : keep()), { passive: true })
+  log.addEventListener('scroll', () => {
+    if (log.scrollHeight === tall) look()
+    else keep()
+    if (rolls === undefined) return
+    // What rolls into sight takes no tap before it has stood for a moment.
+    settle.anew()
+    if (Math.abs(log.scrollTop - rolls) < 2) rolls = undefined
+  }, { passive: true })
+  // He may stop it on its way.
+  log.addEventListener('scrollend', () => { rolls = undefined })
   document.addEventListener('visibilitychange', look)
   const grows = new ResizeObserver(keep)
   grows.observe(log)
@@ -158,10 +180,12 @@ export function stays(log, ended) {
     },
     /** Another talk comes, or none. */
     clear() {
-      const line = mark && now.lines.get(mark.key)?.line
-      if (now.name !== undefined && mark && line && log.clientHeight) left = { name: now.name, key: mark.key, below: top(line) - log.scrollTop }
+      const seen = marks.find(({ key }) => now.lines.has(key))
+      const line = seen && now.lines.get(seen.key)?.line
+      if (now.name !== undefined && line && log.clientHeight) left = { name: now.name, key: seen.key, below: top(line) - log.scrollTop }
       now = { name: undefined, lines: new Map(), entries: [], asks: [], read: false, more: false }
-      mark = goal = sentence = undefined
+      marks = []
+      goal = sentence = rolls = undefined
       unseen.clear()
       fresh.hidden = asks.hidden = true
     },

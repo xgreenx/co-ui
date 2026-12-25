@@ -59,36 +59,44 @@ test('the chat opens at its end, each time, and a sign leads to the question tha
   await expect(sign).toBeVisible()
 })
 
-/** Break: `settle()` for `settle.anew()` in `below`, and none in what hears the log scroll. */
-test('a yes that a jump to what is new brings under the finger takes no tap in that moment', async ({ company, page }) => {
-  const at = (n: number, hour: string): Said => ({ ...said(n), day: '2026-05-04', at: `2026-05-04T${hour}:00Z` })
-  company.answers['page.talk'] = { entries: Array.from({ length: 60 }, (_, i) => at(60 - i, i < 30 ? '11:00' : '08:00')), next: null, hidden: 0 }
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.clock.install({ time: '2026-05-04T12:00:00Z' })
-  const { talk } = await writing(company, page)
-  await expect(talk.getByText('Sentence 60', { exact: true })).toBeInViewport()
-  // Above the end, where what comes stands out of sight.
-  await talk.locator('.asked').first().evaluate((one) => one.scrollIntoView({ block: 'start' }))
-  const waits = company.answers['page.waits']!
-  const late = { ...structuredClone(waits.items[0]!), n: 77, what: 'Open on Mondays too?', since: '2026-05-04T11:30:00+00:00' }
-  company.answers['page.waits'] = { ...waits, items: [...waits.items, late] }
-  company.move('waits')
-  const more = talk.getByRole('button', { name: '1 new below' })
-  await expect(more).toBeVisible()
-  // Long after it came he goes down to it.
-  await page.clock.runFor(2_000)
-  await page.clock.pauseAt('2026-05-04T12:01:00Z')
-  await more.click()
-  const yes = talk.locator('.asked', { hasText: 'Open on Mondays too?' }).getByRole('button', { name: /^yes/ })
-  await expect(yes).toBeInViewport({ ratio: 1 })
-  const went = () => company.sent.map(({ send }) => send).filter((send) => send === 'ask' || send === 'word')
-  await yes.click()
-  await expect(page.locator('dialog.say')).toBeHidden()
-  expect(went()).toEqual([])
-  await page.clock.runFor(600)
-  await yes.click()
-  await expect.poll(went).toEqual(['ask', 'word'])
-})
+/** Breaks: `settle()` for `settle.anew()` in `goes`; begin the rest as the log starts to roll alone, and the yes that rolls in late takes the tap. */
+for (const [how, reducedMotion] of [['at once', 'reduce'], ['rolling', 'no-preference']] as const)
+  test(`a yes that a jump to what is new brings under the finger ${how} takes no tap in that moment`, async ({ company, page }) => {
+    const at = (n: number, hour: string): Said => ({ ...said(n), day: '2026-05-04', at: `2026-05-04T${hour}:00Z` })
+    company.answers['page.talk'] = { entries: Array.from({ length: 60 }, (_, i) => at(60 - i, i < 30 ? '11:00' : '08:00')), next: null, hidden: 0 }
+    await page.emulateMedia({ reducedMotion })
+    await page.clock.setFixedTime('2026-05-04T12:00:00Z')
+    const { talk } = await writing(company, page)
+    await expect(talk.getByText('Sentence 60', { exact: true })).toBeInViewport()
+    // Above the end, where what comes stands out of sight.
+    await talk.locator('.asked').first().evaluate((one) => one.scrollIntoView({ block: 'start' }))
+    const waits = company.answers['page.waits']!
+    const late = { ...structuredClone(waits.items[0]!), n: 77, what: 'Open on Mondays too?', since: '2026-05-04T11:30:00+00:00' }
+    company.answers['page.waits'] = { ...waits, items: [...waits.items, late] }
+    company.move('waits')
+    const more = talk.getByRole('button', { name: '1 new below' })
+    await expect(more).toBeVisible()
+    const yes = talk.locator('.asked', { hasText: 'Open on Mondays too?' }).getByRole('button', { name: /^yes/ })
+    const went = () => company.sent.map(({ send }) => send).filter((send) => send === 'ask' || send === 'word')
+    // Long after it came he goes down to it, and his finger is on it as it comes into sight.
+    await page.waitForTimeout(700)
+    await more.click()
+    await yes.evaluate((one) => new Promise<void>((done) => {
+      const log = one.closest('.log')!
+      const tap = () => {
+        if (one.getBoundingClientRect().bottom > log.getBoundingClientRect().bottom) return void requestAnimationFrame(tap)
+        one.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))
+        done()
+      }
+      tap()
+    }))
+    await page.waitForTimeout(100)
+    await expect(page.locator('dialog.say')).toBeHidden()
+    expect(went()).toEqual([])
+    await page.waitForTimeout(1_500)
+    await yes.click()
+    await expect.poll(went).toEqual(['ask', 'word'])
+  })
 
 /** A chat of many sentences with a question in the middle, and how far each stands from the top of the log. */
 async function long(company: Company, tab: Page) {
@@ -272,6 +280,33 @@ test('a long message that is cut above stays under his eyes when something comes
   company.move('mail')
   await expect(log.getByText('Decision')).toBeVisible()
   expect(Math.abs((await stands(24)) - before)).toBeLessThan(2)
+})
+
+/** Breaks: hold the whole line at the place of the part that is gone; or keep no line below for the one that goes. */
+test('what is cut above and drawn anew, or goes, leaves the rest under his eyes', async ({ company, page: tab }) => {
+  const { log, talk, stands } = await read(company, tab, 30)
+  const decided = (...texts: string[]) => {
+    const settled = texts.map((text, i) => ({ id: `P-000${i}`, text, replaced_by: null }))
+    talk.entries = talk.entries.map((one) => (one.place === 'p24' && one.kind !== 'answer' ? { ...one, settled } : one))
+    company.move('mail')
+  }
+  decided(LONG.repeat(12))
+  await expect(log.getByText('Decision')).toBeVisible()
+  await log.locator('.settled').evaluate(async (one) => {
+    const log = one.closest('.log')!
+    log.scrollTop += one.getBoundingClientRect().top - log.getBoundingClientRect().top + 60
+    for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame)
+  })
+  const [cut, below] = [await stands(24), await stands(25)]
+  decided(LONG.repeat(12), 'Short.')
+  await expect(log.getByText('Short.')).toBeAttached()
+  expect(Math.abs((await stands(24)) - cut)).toBeLessThan(2)
+  const lower = await stands(25)
+  expect(lower).toBeGreaterThan(below)
+  talk.entries = talk.entries.filter((one) => one.place !== 'p24')
+  company.move('mail')
+  await expect(log.getByText('Short.')).toHaveCount(0)
+  expect(Math.abs((await stands(25)) - lower)).toBeLessThan(2)
 })
 
 /** Breaks: name a question by its element where he left the chat, since a card that is read anew draws its questions anew; or clear the chat without a last look, as WebKit tells late of a scroll. */
