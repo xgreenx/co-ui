@@ -2,7 +2,7 @@
 // inside moving. A picture is drawn only while something moves.
 
 import { called, el, style } from '../dom.js'
-import { settle as assign } from '../planets.js'
+import { numbered, settle as assign } from '../planets.js'
 import { turnTo, within } from '../map/camera.js'
 import { awake, spoken } from '../map/planet.js'
 import { ORBITS } from '../orbits.js'
@@ -47,10 +47,10 @@ await style('space.css')
  * @typedef {Thing & {
  *   id: string, task: Task, asks: number, share: number, awake: boolean, title: HTMLButtonElement, mark: HTMLElement, mail: HTMLElement | null, deep: number, down: number,
  *   angle: number, distance: number, height: number, orbit: number, goal: { angle: number, distance: number, height: number },
- *   planet: Planet, touch: ReturnType<typeof touch>, moves: { to: Orbit, goal: Body['goal'], said?: Tasks | null } | null,
+ *   planet: Planet, pieces: number, touch: ReturnType<typeof touch>, moves: { to: Orbit, goal: Body['goal'], said?: Tasks | null } | null,
  *   painted: boolean,
  *   ready: boolean,
- * }} Body down: how far under its planet's middle its card stands, px; angle: without what the orbit has turned; orbit: its number from the sun; moves: he let it go on another orbit, where it stays until the tasks tell; said: those it was written down after; painted: or being painted; ready: drawn itself, before that as its light from far
+ * }} Body pieces: how many its system is drawn with, none for a planet; down: how far under its planet's middle its card stands, px; angle: without what the orbit has turned; orbit: its number from the sun; moves: he let it go on another orbit, where it stays until the tasks tell; said: those it was written down after; painted: or being painted; ready: drawn itself, before that as its light from far
  */
 
 /** A number of a task's own, the same each time. @param {string} id */
@@ -69,6 +69,8 @@ const BACK = 0.4
 const SETTLES_MS = 150
 /** For so many seconds a card keeps its width. */
 const STRETCH = 12
+/** So far up or down the card of the one he points at goes, where a sign stands in its way, px. */
+const ASIDE = [0, ...Array.from({ length: 10 }, (_, i) => [-4 * (i + 1), 4 * (i + 1)]).flat()]
 /** From this one he travels with it: more than any planet has with the whole in sight. */
 const COMPANY = 60
 const STEP_OUT = 34
@@ -175,6 +177,12 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   let spread
   /** @type {Map<string | undefined, ReturnType<typeof seated>>} */
   const kept = new Map()
+  /**
+   * The planets of the company and of the system he left last, painted and compiled, by the system and the task: the way
+   * back finds them as they were.
+   * @type {Map<string | undefined, Map<string, Pick<Body, 'planet' | 'touch' | 'pieces'>>>}
+   */
+  const left = new Map()
   /** Which system it is; none for the company's own. @type {string | undefined} */
   let system
   /** The star of the system that is shown; none for the company's own. @type {Star | undefined} */
@@ -220,8 +228,11 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     const low = boxes.filter((one) => !high.includes(one))
     return { top: Math.max(0, ...high.map(({ bottom }) => bottom)), foot: Math.max(0, ...low.map(({ y }) => V.size.h - y)) }
   }
+  /** The task that the keys came to: its planet has its card. @type {string | undefined} */
+  let came
   function whole(quick = false) {
     fresh()
+    came = undefined
     flown = seenWhole
     const { far, slant, x, z } = flown
     V.fly(null, { far, slant, x, z, still: quick || still.matches })
@@ -306,8 +317,6 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   )
 
   /** What the keys do, and a phone's buttons. */
-  /** The task that the keys came to: its planet has its card. @type {string | undefined} */
-  let came
   const steer = {
     /** Shows a card beside each planet, or none. @param {boolean} shown */
     cards(shown) {
@@ -323,7 +332,6 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     whole() {
       fresh()
       const was = at(seenWhole)
-      came = undefined
       whole()
       return was
     },
@@ -494,16 +502,17 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       one.title.classList.toggle('space-all', first(one))
       // Beside a large one there is no room left: its card stands over its edge.
       const x = one.px > NEAR ? Math.min(one.x + past(one.px), w - V.room.right - CARD.most - EDGE) : one.x + past(one.px)
-      return { element: one.title, spots: shown ? [{ x, y: one.y + (named ? one.down : 0), up: 0.5, side: 1 }] : [], always: shown && first(one) }
+      const y = one.y + (named ? one.down : 0)
+      return { element: one.title, spots: shown ? (first(one) ? ASIDE : [0]).map((by) => ({ x, y: y + by, up: 0.5, side: 1 })) : [], always: shown && first(one), whole: first(one) }
     }
     const head = covers()
     const { top } = edges(head)
     // On the sun's edge at its upper left, where a planet has its sign: in its middle it would hide a small star.
     const brim = sun.px * Math.SQRT1_2
     const shown = [
-      ...byDepth.filter(first).map(card),
       ...spots(byDepth, inside, { right: w - V.room.right, top }),
       ...letters(byDepth, inside),
+      ...byDepth.filter(first).map(card),
       { element: sunTitle, spots: inside(sun) ? [{ x: sun.x - brim, y: sun.y - brim, up: 0.5, side: 0 }] : [], always: true },
       ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks).map(card),
       ...crewNames(fliers.filter(({ place }) => named || (place !== null && place === pointed?.id)), V),
@@ -525,7 +534,13 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   /** @param {Task} task */
   function body(task) {
     const seed = seedOf(task.id)
-    const planet = look.system && big(task) ? look.system({ id: task.id, seed, pieces: task.filled?.all ?? 0 }) : look.planet({ id: task.id, seed, radius: PLANET })
+    const its = left.get(system)
+    const before = its?.get(task.id)
+    // Its size and its bodies tell how many pieces it has.
+    const pieces = big(task) ? (task.filled?.all ?? 0) : 0
+    const known = before?.pieces === pieces ? before : undefined
+    if (known) its?.delete(task.id)
+    const planet = known?.planet ?? (look.system && pieces ? look.system({ id: task.id, seed, pieces }) : look.planet({ id: task.id, seed, radius: PLANET }))
     const title = el('button', 'space-title')
     title.type = 'button'
     title.dataset.task = task.id
@@ -533,17 +548,32 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     const sign = mark()
     layer.append(title, sign)
     planet.group.visible = false
+    if (known) scene.add(planet.group)
     /** @type {Body} */
     const one = {
       id: task.id, task, asks: 0, share: 0, awake: false, title, mark: sign, mail: null, deep: 0, down: 0, angle: 0, distance: 0, height: 0, orbit: 0,
-      goal: { angle: 0, distance: 0, height: 0 }, planet, touch: touch({ radius: planet.radius, seed: seed % 97 }), moves: null,
-      at: new Vector3(), seenAt: new Vector3(), radius: planet.radius, reach: Math.max(1.24, planet.reach), px: 0, x: 0, y: 0, seen: false, painted: false, ready: false,
+      goal: { angle: 0, distance: 0, height: 0 }, planet, pieces, touch: known?.touch ?? touch({ radius: planet.radius, seed: seed % 97 }), moves: null,
+      at: new Vector3(), seenAt: new Vector3(), radius: planet.radius, reach: Math.max(1.24, planet.reach), px: 0, x: 0, y: 0, seen: false, painted: !!known, ready: !!known,
     }
     return one
   }
 
-  /** @param {Body} one */
-  function drop(one) {
+  /** Keeps the planets that stand for the way back into the system `from`, and lets go of what no way back is left to. @param {string | undefined} from @param {string | undefined} to */
+  function leave(from, to) {
+    const stand = [...bodies.values()].filter(({ ready }) => ready)
+    left.set(from, new Map([...(left.get(from) ?? []), ...stand.map(({ id, planet, touch, pieces }) => /** @type {const} */ ([id, { planet, touch, pieces }]))]))
+    for (const one of [...bodies.values()]) drop(one, one.ready)
+    for (const one of left.keys()) if (one !== undefined && one !== from && one !== to) forget(one)
+  }
+
+  /** Closes what was kept of a system. @param {string | undefined} one */
+  function forget(one) {
+    for (const { planet } of left.get(one)?.values() ?? []) planet.close()
+    left.delete(one)
+  }
+
+  /** @param {Body} one @param {boolean} [stays] whether its planet is kept for the way back */
+  function drop(one, stays = false) {
     if (company === one) company = undefined
     hand.drop(one)
     V.follow(company?.at ?? null)
@@ -552,7 +582,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     one.mail?.remove()
     if (pointed === one) pointed = undefined
     scene.remove(one.planet.group)
-    one.planet.close()
+    if (!stays) one.planet.close()
     bodies.delete(one.id)
   }
 
@@ -560,6 +590,8 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   function lay({ tasks, waits, mail }) {
     const shown = tasks?.tasks ?? []
     const all = waiting(waits)
+    // Inside a big task the pieces have no number, and the company's stay: its star among them.
+    if (!system) numbered(shown)
     assign(shown.map(({ id }) => id))
     for (const one of [...bodies.values()]) {
       const task = shown.find(({ id }) => id === one.id)
@@ -655,13 +687,24 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     if (one) fly(one)
   }
 
-  /** Puts the star of the system that is shown into the middle, or the company's own sun. */
-  function centre() {
+  /** Puts the star of the system that is shown into the middle, or the company's own sun, which stays until the star is compiled. */
+  async function centre() {
     star?.object.removeFromParent()
     star?.close()
-    star = system && middle ? look.star?.({ id: system, seed: seedOf(system), pieces: middle.pieces, radius: SUN }) : undefined
-    if (star) scene.add(star.object)
-    heaven.sun.visible = !star
+    heaven.sun.visible = true
+    const next = system && middle ? look.star?.({ id: system, seed: seedOf(system), pieces: middle.pieces, radius: SUN }) : undefined
+    star = next
+    if (!next) return
+    const live = !!opening
+    if (live) {
+      await opening
+      if (signal.aborted || star !== next) return
+      await renderer.compileAsync(next.object, V.eye, scene)
+      if (signal.aborted || star !== next) return
+    }
+    scene.add(next.object)
+    heaven.sun.visible = false
+    if (live) await warm(next.object)
   }
 
   /** The space without its planets, painted and compiled once. @type {Promise<void> | undefined} */
@@ -799,6 +842,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       const other = system !== parts.system
       if (other) {
         if (spread) kept.set(system, spread)
+        leave(system, parts.system)
         system = parts.system
         spread = kept.get(system)
         measured = ''
@@ -812,6 +856,8 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       none.hidden = !!tasks?.tasks.length
       none.textContent = tasks ? 'No open task.' : tasks === null ? 'The tasks have no answer now.' : 'Reading the tasks…'
       lay(parts)
+      // What it still holds ended while he was away, or is drawn anew.
+      if (tasks) forget(system)
       if (other && begun) whole()
       crew.update(parts)
       // One mark tells of tasks and decisions, and the page reads the tasks anew when it moves, not too often. With no
@@ -863,6 +909,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       clearTimeout(behind)
       clearTimeout(settling)
       for (const one of [...bodies.values()]) drop(one)
+      for (const one of [...left.keys()]) forget(one)
       heaven.close()
       star?.close()
       small.close()
