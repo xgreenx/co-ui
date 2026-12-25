@@ -124,7 +124,7 @@ export const past = (px) => Math.max(12, px * 1.3 + 5)
 export const SUN = 210
 const NUMBER = 22
 /** How wide a card is at most and at least, px. One with less room is `crowded` wide, and left out while others stand there. */
-export const CARD = { most: 170, least: 28, crowded: 90 }
+export const CARD = { most: 170, least: 60, crowded: 90 }
 /** What stays free at the window's edge, px. */
 export const EDGE = 8
 /** What a card without room costs a view, against the root of the px that another one has more. */

@@ -136,7 +136,7 @@ test.describe('over the space', () => {
 
   // Breaks: leave out what puts the window under its button in main.js; or let the name of an open one's button stand.
   test('the window of the view opens under its button, and an icon has its name under a pointer', async ({ company, page }, info) => {
-    test.skip(info.project.name === 'android', 'a phone has no space')
+    test.skip(info.project.name === 'android', 'a finger points at nothing')
     await company.open()
     const eye = page.locator('#eye')
     const name = eye.locator('span')

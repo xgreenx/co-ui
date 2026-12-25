@@ -87,15 +87,15 @@ export function carry(sky, V, crew, planets, put, pulls = () => false) {
     covered = now
   }
 
-  /** @param {string} text @param {{ x: number, y: number }} q @param {boolean} touch */
-  function say(text, { x, y }, touch) {
+  /** @param {string} text @param {{ x: number, y: number }} q @param {boolean} touch @param {string} [name] a line below */
+  function say(text, { x, y }, touch, name) {
     clearTimeout(telling)
     telling = 0
-    words.textContent = text
+    words.replaceChildren(text, ...(name ? [' ', el('small', '', name)] : []))
     words.hidden = false
     const half = words.offsetWidth / 2 + 8
     const at = Math.min(Math.max(x, half), Math.max(V.size.w - half, half))
-    words.style.transform = `translate(${at}px, ${Math.max(y - OVER[touch ? 'touch' : 'mouse'], 24)}px) translate(-50%, -50%)`
+    words.style.transform = `translate(${at}px, ${Math.max(y - OVER[touch ? 'touch' : 'mouse'], words.offsetHeight / 2 + 6)}px) translate(-50%, -50%)`
   }
 
   /** Tells for a moment that nothing went out. @param {{ x: number, y: number }} q @param {boolean} touch */
@@ -198,10 +198,10 @@ export function carry(sky, V, crew, planets, put, pulls = () => false) {
     busy: () => !!held,
     /** The line at the hand, for a planet in it. */
     line: {
-      /** @param {string} text @param {{ x: number, y: number }} q @param {boolean} touch */
-      say(text, q, touch) {
+      /** @param {string} text @param {string} name @param {{ x: number, y: number }} q @param {boolean} touch */
+      say(text, name, q, touch) {
         lent = true
-        say(text, q, touch)
+        say(text, q, touch, name)
       },
       hush() {
         lent = false
