@@ -136,9 +136,10 @@ for (const [where, deep, opens] of [
     await company.open()
     await expect(page.locator('.space-sky canvas')).toBeVisible()
   }],
-  ['the lists in its place', false, async (company, page) => {
-    await company.open()
-    await expect(page.locator('#priorities .name')).toHaveCount(5)
+  // The lists in the space's place bring the forms along; no other view does.
+  ['another view without 3D', false, async (company, page) => {
+    await company.open('/#disk')
+    await expect(page.locator('#disk')).toBeVisible()
   }],
   ['a card before the space came', true, async (company, page) => {
     company.missing = { file: 'space/systems.js', told: false }
