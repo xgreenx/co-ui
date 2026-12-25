@@ -17,8 +17,10 @@ import { FULL, GONE } from './look.js'
 import { chipless, rested } from './look/chip.js'
 import { plain } from './look/plain.js'
 import { beat, letter, letters, mark, marked, spots } from './marks.js'
+import { names } from './names.js'
 import { said } from './said.js'
 import { CARD, EDGE, measure, past, seated, SUN } from './seats.js'
+import { signs } from './signs.js'
 import { thumb } from './thumb.js'
 import { titles } from './titles.js'
 import { touch } from './touch.js'
@@ -32,6 +34,7 @@ await style('space.css')
 /** @import { Put } from './carry.js' */
 /** @import { Thing } from './hands.js' */
 /** @import { Look, Planet } from './look.js' */
+/** @import { Named } from './names.js' */
 /** @import { Title } from './titles.js' */
 
 /**
@@ -129,6 +132,8 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
   })
   // It covers words, which are drawn again where it stood.
   sight.addEventListener('toggle', () => ask(), { signal })
+  const crewNames = names(layer)
+  const signed = signs(layer)
   let setTitles = titles()
   /** Whether each planet has its card, and the one that the pointer is on. */
   let named = false
@@ -370,7 +375,8 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     small.frame(lights, V.eye, V.size.h, clock)
     const balls = [sun, ...order.filter((one) => one.seen && one.px >= FULL)]
     const members = crew.frame(travels() ? dt : 0, still.matches, balls, V.eye, V.size.h, clock)
-    write()
+    write(members.drawn)
+    signed(members.drawn, V, written)
     carried.frame()
     if (decided.frame(clock, renderer.getPixelRatio(), sun, written)) lively = true
     if (ready) renderer.render(scene, V.eye)
@@ -398,8 +404,9 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     }
   }
 
-  /** The signs, and the cards where they are asked for: always at the right, and those that find no room are left out. */
-  function write() {
+  /** The signs, and the cards where they are asked for: always at the right, and those that find no room are left out. With a
+   * card come the names of those at its planet. @param {(Named & { place: string | null })[]} fliers the members in the picture */
+  function write(fliers) {
     if (named && Math.abs(turned - widened) > (STRETCH / LAP) * 2 * Math.PI) widen()
     const { w, h } = V.size
     /** @param {Thing} thing */
@@ -424,6 +431,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       ...letters(byDepth, inside),
       { element: sunTitle, spots: inside(sun) ? [{ x: sun.x, y: sun.y, up: 0.5, side: 0 }] : [], always: true },
       ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks).map(card),
+      ...crewNames(fliers.filter(({ place }) => named || (place !== null && place === pointed?.id)), V),
     ]
     const covered = [...head, ...covers([...beside, thumbs.element])]
     // No card is cut by the window's edge; the eye tells how many found no room.

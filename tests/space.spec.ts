@@ -424,6 +424,80 @@ test('what happened to the tasks and what was decided is read in 3D alone, and o
   await expect.poll(() => company.reads()).toEqual(['msg.traffic'])
 })
 
+// Break: put the name at a share of `MEMBER`.
+test('a name stands below the lowest part of its member', async ({ company, page }) => {
+  await company.open()
+  const below = await page.evaluate(async () => {
+    const names = '/space/names.js'
+    const { names: named }: typeof import('../page/space/names.js') = await import(names)
+    const V = { eye: { near: 0.1 }, size: { w: 900, h: 900 }, room: { left: 0, right: 0 }, seen: () => ({ x: 450, y: 450, deep: 50, unit: 20 }) }
+    const at = { x: 0, y: 0, z: 0 }
+    const [title] = named(document.body)([{ name: 'dev-1', at, reach: 3 }], V as never)
+    return title!.spots.find(({ up }) => up === 0)!.y
+  })
+  expect(below).toBeGreaterThanOrEqual(450 + 3 * 20)
+})
+
+// Break: round the emblem's place, or leave out `zIndex`.
+test('an emblem moves as its member does, behind the emblem of a nearer one', async ({ company, page }) => {
+  await company.open()
+  const [steps, order, gone] = await page.evaluate(async () => {
+    const file = '/space/signs.js'
+    const { signs }: typeof import('../page/space/signs.js') = await import(file)
+    const V = { eye: { near: 0.1 }, size: { w: 900, h: 900 }, seen: ({ x, y, z }: { x: number, y: number, z: number }) => ({ x, y, deep: z, unit: 20 }) }
+    const layer = document.body.appendChild(document.createElement('div'))
+    const draw = signs(layer)
+    const one = (name: string, x: number, z: number) => ({ name, at: { x, y: 400, z }, sign: 'crown', rests: false, close: 0 })
+    draw([one('a', 400, 50)], V as never, [])
+    const moves = layer.firstElementChild as HTMLElement
+    const left = () => Number(/translate\(([-\d.]+)px/.exec(moves.style.transform)![1])
+    const places = [400, 400.3, 400.6, 401.1].map((x) => {
+      draw([one('a', x, 50), one('b', 410, 40)], V as never, [])
+      return left() - x
+    })
+    const order = [...layer.children].map((sign) => Number((sign as HTMLElement).style.zIndex))
+    draw([one('b', 410, 40)], V as never, [])
+    return [places.map((place) => place - places[0]!), order, layer.childElementCount]
+  })
+  for (const step of steps) expect(Math.abs(step)).toBeLessThan(0.01)
+  expect(new Set(order)).toEqual(new Set([-1, -2]))
+  expect(gone).toBe(1)
+})
+
+// Breaks: give every emblem one size, or leave `lies` out.
+test('an emblem is small from far, and gives way to a sign or a word', async ({ company, page }) => {
+  await company.open()
+  await page.addStyleTag({ url: '/space.css' })
+  const [far, close, free, covered] = await page.evaluate(async () => {
+    const file = '/space/signs.js'
+    const { signs }: typeof import('../page/space/signs.js') = await import(file)
+    const layer = document.body.appendChild(document.createElement('div'))
+    const draw = signs(layer)
+    const member = { name: 'a', at: { x: 0, y: 0, z: 0 }, sign: 'crown', rests: false, close: 0 }
+    /** Its side where a length of 1 is `unit` px. */
+    const at = (unit: number, written: { x: number, y: number, right: number, bottom: number }[] = []) => {
+      draw([member], { eye: { near: 0.1 }, size: { w: 900, h: 900 }, seen: () => ({ x: 450, y: 450, deep: 50, unit }) } as never, written)
+      const sign = layer.firstElementChild!
+      return { wide: sign.getBoundingClientRect().width, unseen: sign.classList.contains('space-unseen') }
+    }
+    return [at(0.3), at(5), at(0.3, [{ x: 460, y: 440, right: 480, bottom: 460 }]), at(0.3, [{ x: 454, y: 440, right: 480, bottom: 460 }])]
+  })
+  expect(far!.wide).toBeCloseTo(12)
+  expect(close!.wide).toBeCloseTo(16)
+  expect([free!.unseen, covered!.unseen]).toEqual([false, true])
+})
+
+// Break: write the names at all times, or never.
+test('the members have their names while the cards are asked for', async ({ company, page }) => {
+  await company.open()
+  await enter(page)
+  const names = page.locator('.space-name')
+  await expect(page.locator('.space-name:not(.space-unseen)').first()).toBeVisible()
+  await expect(page.locator('.space-sign').first()).toBeAttached()
+  await page.keyboard.up('v')
+  await expect(names).toHaveCount(0)
+})
+
 test('a member flies to the task whose row it takes', async ({ company, page }) => {
   await company.open()
   const { 'page.tasks': tasks, 'page.members': members } = company.answers
