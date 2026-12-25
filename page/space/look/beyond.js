@@ -11,7 +11,7 @@ import { numbers } from '../numbers.js'
 const EACH = 8
 const HUES = [[0.55, 0.75, 1.2], [1.15, 0.55, 0.95], [0.45, 1.05, 0.95], [1.2, 0.8, 0.45], [0.8, 0.6, 1.25]]
 /** How high above or below the orbits they stand, by turns. */
-const RISES = [-0.46, -0.8, -0.36, 0.3]
+const RISES = [0.02, 0.3, -0.08, 0.16]
 
 const SPIRAL = `
 vec3 spiral(float r, float a, float round_) {
@@ -50,7 +50,7 @@ export function beyond({ time, tile }) {
     const round = ((spot + system * 0.5 + (number() - 0.5) * 0.3) / EACH) * 2 * Math.PI
     const rise = RISES[(spot + system * 2) % RISES.length] + (number() - 0.5) * 0.14
     const far = 7400 + 1800 * number()
-    const wide = system ? 330 + 170 * number() : 650 + 750 * number()
+    const wide = system ? 120 + 60 * number() : 220 + 250 * number()
     const z = new Vector3(Math.cos(round) * Math.cos(rise), Math.sin(rise), Math.sin(round) * Math.cos(rise))
     const x = new Vector3(0, 1, 0).cross(z).normalize()
     const y = new Vector3().crossVectors(z, x)
@@ -63,7 +63,7 @@ export function beyond({ time, tile }) {
     each.at.push(...z.multiplyScalar(far).toArray())
     each.one.push(...one.multiplyScalar(wide).toArray())
     each.two.push(...two.multiplyScalar(wide).toArray())
-    each.look.push(system, number(), number() < 0.5 ? -1 : 1, 0.75 + 0.5 * number())
+    each.look.push(system, number(), number() < 0.5 ? -1 : 1, 0.45 + 0.3 * number())
     each.hue.push(...HUES[Math.floor(number() * HUES.length)])
   }
   const geometry = new InstancedBufferGeometry()

@@ -3,23 +3,23 @@
 
 import { called, el, style } from '../dom.js'
 import { turnTo, within } from '../map/camera.js'
-import { places } from '../map/places.js'
 import { awake, spoken } from '../map/planet.js'
 import { ORBITS } from '../orbits.js'
 import { Scene, Vector3, WebGLRenderer } from '../three/three.js'
 import { waiting } from '../waiting.js'
-import { arrows } from './arrows.js'
 import { carry } from './carry.js'
-import { crowd, RING } from './crowd.js'
+import { crowd } from './crowd.js'
 import { ground } from './ground.js'
 import { hands } from './hands.js'
+import { big } from './inner.js'
+import { keys } from './keys.js'
 import { FULL, GONE } from './look.js'
 import { chipless, rested } from './look/chip.js'
 import { plain } from './look/plain.js'
-import { beat, mark, marked, past, spots } from './marks.js'
-import { names } from './names.js'
+import { beat, letter, letters, mark, marked, spots } from './marks.js'
 import { said } from './said.js'
-import { signs } from './signs.js'
+import { CARD, EDGE, measure, past, seated, SUN } from './seats.js'
+import { thumb } from './thumb.js'
 import { titles } from './titles.js'
 import { touch } from './touch.js'
 import { view } from './view.js'
@@ -29,30 +29,40 @@ await style('space.css')
 
 /** @import { Object3D } from 'three' */
 /** @import { Parts, Shape, Task, Tasks } from '../answers.js' */
-/** @import { Places } from '../map/places.js' */
 /** @import { Put } from './carry.js' */
 /** @import { Thing } from './hands.js' */
 /** @import { Look, Planet } from './look.js' */
-/** @import { Named } from './names.js' */
 /** @import { Title } from './titles.js' */
 
 /**
  * @typedef {Thing & {
- *   id: string, task: Task, asks: number, share: number, awake: boolean, title: HTMLButtonElement, mark: HTMLElement, deep: number,
- *   angle: number, distance: number, orbit: number, goal: { angle: number, distance: number },
+ *   id: string, task: Task, asks: number, share: number, awake: boolean, title: HTMLButtonElement, mark: HTMLElement, mail: HTMLElement | null, deep: number, down: number,
+ *   angle: number, distance: number, height: number, orbit: number, goal: { angle: number, distance: number, height: number },
  *   planet: Planet, touch: ReturnType<typeof touch>,
  *   painted: boolean,
- * }} Body angle: without what the orbit has turned; orbit: its number from the sun; painted: or being painted
+ * }} Body down: how far under its planet's middle its card stands, px; angle: without what the orbit has turned; orbit: its number from the sun; painted: or being painted
  */
 
-const SUN = 90
-/** Seconds for a whole round on the innermost orbit; an outer one takes longer, as round a real sun. */
-const LAP = 75
+/** Seconds for a whole round, on every ring. */
+const LAP = 600
 /** From this radius on the screen a press opens the task; a smaller one is flown to. */
 const NEAR = 120
-/** From this one he travels with it. */
-const COMPANY = 12
+/** A planet that a key leads to stands so much further off than one he flies to: its neighbours stay in sight. */
+const BY_KEY = 4
+/** How much the planet of a finished piece shines, and one that a playback doesn't tell of. */
+const DONE = 0.15
+const BACK = 0.4
+/** So long the room must hold still before the whole is measured anew. */
+const SETTLES_MS = 150
+/** For so many seconds a card keeps its width. */
+const STRETCH = 12
+/** From this one he travels with it: more than any planet has with the whole in sight. */
+const COMPANY = 60
 const STEP_OUT = 34
+/** So close to the place from where the whole is seen, he is there. */
+const NEARLY = 90
+/** The radius of a planet: a task without pieces. */
+const PLANET = 40
 /** What a planet from far takes up at least, px of radius. */
 const LIGHT = 5
 /** A pointer this close to its middle means a planet, however small it is, px. */
@@ -73,13 +83,14 @@ const SLOW_PICTURE_MS = 20
  * It throws where the browser has no 3D.
  * @param {HTMLElement} place
  * @param {(task: string, page?: 'needs') => void} open
- * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put }} head the window of what changes the view, what lies over
- *   it at its top and its foot, and what stands in it anywhere: words and arrows keep clear of both; put puts a member on a task
+ * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, out?: () => boolean }} head the window of what changes the view, what lies
+ *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; put puts a member on a task;
+ *   out leads from the inside of a task back to the company, and says whether there was a way
  * @param {(canvas: HTMLCanvasElement) => void} lost the browser took its 3D away; the canvas hears when it is back
  * @param {Look} [look]
  * @returns {Shape}
  */
-export function space(place, open, { sight, over, beside = [], put }, lost, look = plain) {
+export function space(place, open, { sight, over, beside = [], put, out }, lost, look = plain) {
   const renderer = new WebGLRenderer({ powerPreference: 'low-power' })
   const off = new AbortController()
   const { signal } = off
@@ -94,30 +105,46 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
   renderer.setClearColor('#05070c')
 
   const count = el('b', '')
-  const words = el('span', '')
-  const sunTitle = el('a', 'space-title space-sun', count, words)
+  const sunTitle = el('a', 'space-title space-sun', count)
   sunTitle.href = '#waits'
   sunTitle.draggable = false
+  sunTitle.addEventListener('click', (event) => {
+    // Under a thumb the number leads to the next one that waits.
+    if (!middle && !matchMedia('(hover: none)').matches) return
+    event.preventDefault()
+    if (middle) middle.press()
+    else pressed.next()
+  })
   const layer = el('div', 'space-titles', sunTitle)
   /** The task that a playback tells of: its planet alone shines. An ended one is told at the sun. @type {string | undefined} */
   let told
   /** @param {Body} one */
-  const shines = (one) => (told === undefined || one.id === told)
-  const outside = arrows()
+  const light = (one) => (told === undefined ? (one.task.step === 'done' ? DONE : 1) : one.id === told ? 1 : BACK)
   const none = el('p', 'none quiet')
   const sky = el('div', 'space-sky', renderer.domElement, layer)
   sky.tabIndex = -1
   place.classList.add('space')
-  place.append(sky, outside.layer, none)
+  place.append(sky, none)
   const chooser = look.chooser?.(sight, () => whole(), () => {
     decided.show(chooser?.decisions() ?? true)
     moved()
   })
   // It covers words, which are drawn again where it stood.
   sight.addEventListener('toggle', () => ask(), { signal })
-  const setTitles = titles()
-  const named = names(layer)
-  const signed = signs(layer)
+  let setTitles = titles()
+  /** Whether each planet has its card, and the one that the pointer is on. */
+  let named = false
+  /** @type {Body | undefined} */
+  let pointed
+  /** From where the whole is seen, and how wide a card may be there. */
+  let measured = ''
+  /** @type {Omit<ReturnType<typeof measure>, 'cards'> & Partial<ReturnType<typeof measure>>} */
+  let seenWhole = { far: 0, slant: 0, x: 0, z: 0 }
+  /** The timer of a room that changes, and whether it has settled since the last measure. */
+  let settling = 0
+  let settled = false
+  /** How far all had turned when the cards got their widths. */
+  let widened = 0
 
   /** @type {Thing} */
   const sun = { title: sunTitle, at: new Vector3(), seenAt: new Vector3(), radius: SUN, reach: 1.8, px: 0, x: 0, y: 0, seen: false }
@@ -125,8 +152,14 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
   const bodies = new Map()
   /** The bodies as the tasks come. @type {Body[]} */
   let order = []
-  /** @type {Places | undefined} */
+  /** The seats of the system that is shown, and of those he came from. @type {ReturnType<typeof seated> | undefined} */
   let spread
+  /** @type {Map<string | undefined, ReturnType<typeof seated>>} */
+  const kept = new Map()
+  /** Which system it is; none for the company's own. @type {string | undefined} */
+  let system
+  /** What stands in the middle in place of what waits on him. @type {Parts['sun']} */
+  let middle
   let outer = 0
   let asksAll = 0
 
@@ -134,9 +167,8 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
   let timer = 0
   let last = 0
   let clock = 0
-  /** By orbit: the seconds of a round, and how far it has turned. */
-  let laps = [LAP, LAP, LAP, LAP]
-  const turned = [0, 0, 0, 0]
+  /** How far all of it has turned. */
+  let turned = 0
   let calm = 1
   let touched = performance.now()
   let front = true
@@ -166,7 +198,9 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
     return { top: Math.max(0, ...high.map(({ bottom }) => bottom)), foot: Math.max(0, ...low.map(({ y }) => V.size.h - y)) }
   }
   function whole(quick = false) {
-    V.fly(null, { ...V.whole(outer, edges()), usual: true, still: quick || still.matches })
+    fresh()
+    const { far, slant, x, z } = seenWhole
+    V.fly(null, { far, slant, x, z, still: quick || still.matches })
     moved()
   }
   /** Whether a thing stands in the last picture with room for its words. @param {Thing} thing */
@@ -186,7 +220,8 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
     {
       things: () => [sun, ...order],
       press(thing) {
-        if (thing === sun && thing.px > NEAR) location.hash = '#waits'
+        if (thing === sun && middle) middle.press()
+        else if (thing === sun && thing.px > NEAR) location.hash = '#waits'
         else if ('task' in thing) open(/** @type {Body} */ (thing).id)
         else fly(thing)
       },
@@ -198,7 +233,7 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
       back() {
         const one = near()
         if (one) fly(one, V.from(one.radius, STEP_OUT))
-        else whole()
+        else if (!out?.()) whole()
       },
       moved,
       carry: carried,
@@ -206,6 +241,50 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
     close,
     signal,
   )
+
+  /** What the keys do, and a phone's buttons. */
+  /** The task that the keys came to: its planet has its card. @type {string | undefined} */
+  let came
+  const steer = {
+    /** Shows a card beside each planet, or none. @param {boolean} shown */
+    cards(shown) {
+      if (named === shown) return
+      named = shown
+      if (shown) {
+        fresh()
+        widen()
+      }
+      moved()
+    },
+    /** Goes to where the whole system is in sight; answers whether it was so already. */
+    whole() {
+      fresh()
+      const { far, slant, x, z } = seenWhole
+      const was = Math.abs(V.at.far / far - 1) < 0.02 && Math.abs(V.at.slant - slant) < 0.02 && Math.hypot(V.at.x - x, V.at.z - z) < NEARLY
+      came = undefined
+      whole()
+      return was
+    },
+    /** Goes to a task's planet. @param {string} task */
+    go(task) {
+      const one = bodies.get(task)
+      if (!one) return
+      came = task
+      fly(one, close(one) * BY_KEY)
+    },
+    /** The tasks in which something waits on him, from the sun outwards and round it. */
+    asking: () => order.filter((one) => one.asks).sort((a, b) => a.goal.distance - b.goal.distance || a.goal.angle - b.goal.angle).map(({ id }) => id),
+    open,
+  }
+  const pressed = keys(sky, { ...steer, out: () => void out?.() }, signal)
+  const thumbs = thumb({ cards: steer.cards, whole: () => { if (steer.whole()) out?.() } })
+  place.append(thumbs.element)
+  // Under a thumb the number beside the space leads on as well, for the sun may be out of sight by then.
+  for (const number of beside) {
+    number.addEventListener('click', (event) => {
+      if (!place.hidden && matchMedia('(hover: none)').matches && pressed.next()) event.stopImmediatePropagation()
+    }, { capture: true, signal })
+  }
 
   /** Whether a planet or a member is meant at a place of the screen. @param {{ x: number, y: number }} q @param {boolean} finger */
   const meant = (q, finger) => !!carried.under(q, finger) || [sun, ...order].some((one) => one.seen && Math.hypot(one.x - q.x, one.y - q.y) < Math.max(LEAST, one.px))
@@ -236,8 +315,9 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
     for (const one of order) {
       one.angle += (one.goal.angle - one.angle) * glide
       one.distance += (one.goal.distance - one.distance) * glide
-      const angle = one.angle + turned[one.orbit]
-      one.at.set(Math.cos(angle) * one.distance, 0, Math.sin(angle) * one.distance)
+      const at = one.angle + turned
+      one.height += (one.goal.height - one.height) * glide
+      one.at.set(Math.cos(at) * one.distance, one.height, Math.sin(at) * one.distance)
     }
   }
   /** @type {Body | undefined} */
@@ -271,12 +351,13 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
       const away = alone > AWAY_MS
       calm += ((away ? 0.25 : 1) - calm) * Math.min(1, dt * (away ? 0.3 : 4))
       clock += dt * calm
-      laps.forEach((lap, i) => (turned[i] += ((dt * calm) / lap) * 2 * Math.PI))
+      turned += ((dt * calm) / LAP) * 2 * Math.PI
       heaven.time(clock)
       beat(order, clock)
     }
     travel(travels() ? dt : 0)
     const flies = V.step(now, dt)
+    if (settled && !flies && !hand.busy()) limits()
     const recolours = chooser?.step(dt, still.matches)
     let lively = flies || hand.busy() || !!recolours
     look2d(sun)
@@ -296,11 +377,11 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
     }
     if (!lively) join()
     floor.frame(V.at, renderer.getPixelRatio(), company && { x: company.at.x, z: company.at.z, wide: company.radius * company.reach })
-    const lights = order.filter((one) => one.seen).map((one) => ({ at: one.seenAt, px: one.px, tone: one.planet.tone, awake: shines(one) }))
+    const lights = order.filter((one) => one.seen).map((one) => ({ at: one.seenAt, px: one.px, tone: one.planet.tone, light: light(one) }))
     small.frame(lights, V.eye, V.size.h, clock)
     const balls = [sun, ...order.filter((one) => one.seen && one.px >= FULL)]
     const members = crew.frame(travels() ? dt : 0, still.matches, balls, V.eye, V.size.h, clock)
-    const fastest = write(members.drawn)
+    write()
     carried.frame()
     if (decided.frame(clock, renderer.getPixelRatio(), sun, written)) lively = true
     if (ready) renderer.render(scene, V.eye)
@@ -312,10 +393,8 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
     if (!travels() || alone > GONE_MS) return
     const close = order.some((one) => one.seen && one.px > NEAR)
     const quick = alone < TOUCHED_MS || members.flies
-    const [least, most] = quick ? [PICTURES.touched, PICTURES.most] : [close ? PICTURES.close : PICTURES.rest, PICTURES.close]
-    // A member goes about one px from one picture to the next.
-    const goes = dt > 0 ? fastest / dt : 0
-    const pictures = calm > 0.4 || alone < TOUCHED_MS ? within(goes, least, most) : PICTURES.away
+    const least = members.flies ? PICTURES.most : quick ? PICTURES.touched : close ? PICTURES.close : PICTURES.rest
+    const pictures = calm > 0.4 || alone < TOUCHED_MS ? least : PICTURES.away
     timer = window.setTimeout(ask, Math.max(0, 1000 / pictures - 10))
   }
 
@@ -330,76 +409,38 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
     }
   }
 
-  /** Answers how far the fastest member went since the last picture, px. @param {(Named & { sign?: string, place: string | null, rests: boolean, close: number })[]} fliers the members in the picture */
-  function write(fliers) {
+  /** The signs, and the cards where they are asked for: always at the right, and those that find no room are left out. */
+  function write() {
+    if (named && Math.abs(turned - widened) > (STRETCH / LAP) * 2 * Math.PI) widen()
     const { w, h } = V.size
     /** @param {Thing} thing */
     const inside = ({ seen, x, y }) => seen && x > 0 && x < w && y > 0 && y < h
-    const close = near()
     const focused = document.activeElement
-    const discs = order.filter((one) => one.seen).map((one) => ({ one, x: one.x, y: one.y, r: Math.max(one.px, LIGHT) }))
-    const worked = new Set(fliers.map(({ place }) => place))
     const byDepth = order.toSorted((a, b) => a.deep - b.deep)
+    /** @param {Body} one */
+    const first = (one) => one === pointed || one.id === told || one.id === came || one.title === focused
     /** @param {Body} one @returns {Title} */
-    const title = (one) => {
-      // Outside the ring of those who work on it.
-      const round = Math.max(11 * 1.28 + 2, one.px * 1.28 + 2, worked.has(one.id) ? RING.px * 0.85 + 10 : 0)
-      // Under the planet that he is near, or over its lower edge where the view ends.
-      if (one === close) {
-        const y = one.y + round
-        const spots = [y + 72 > h ? { x: one.x, y: h - 8, up: 1, side: 0 } : { x: one.x, y, up: 0, side: 0 }]
-        return { element: one.title, spots, always: true }
-      }
-      const seen = inside(one)
-      const spots = [
-        { x: one.x, y: one.y + round, up: 0, side: 0 },
-        { x: one.x, y: one.y - Math.max(round, past(one)), up: 1, side: 0 },
-        { x: one.x + Math.max(round, past(one)), y: one.y, up: 0.5, side: 1 },
-        { x: one.x - round, y: one.y, up: 0.5, side: -1 },
-      ]
-      const others = discs.filter((disc) => disc.one !== one)
-      return { element: one.title, spots: seen ? spots : [], discs: others, always: seen && one.title === focused }
+    const card = (one) => {
+      const shown = inside(one) && (named || first(one))
+      one.title.classList.toggle('space-all', first(one))
+      // Beside a large one there is no room left: its card stands over its edge.
+      const x = one.px > NEAR ? Math.min(one.x + past(one.px), w - V.room.right - CARD.most - EDGE) : one.x + past(one.px)
+      return { element: one.title, spots: shown ? [{ x, y: one.y + (named ? one.down : 0), up: 0.5, side: 1 }] : [], always: shown && first(one) }
     }
-    /** The near one's words come first, then the one the keyboard is on, then what waits. @param {Body} one */
-    const rank = (one) => (one.id === told ? 8 : 0) + (one === close ? 4 : 0) + (one.title === focused ? 2 : 0) + (one.asks ? 1 : 0)
-    const under = Math.min(sun.px, h * 0.3) * 1.12 + 6
-    const sunSpots = [
-      { x: sun.x, y: sun.y + under, up: 0, side: 0 },
-      { x: sun.x, y: sun.y - under, up: 1, side: 0 },
-      { x: sun.x + under, y: sun.y, up: 0.5, side: 1 },
-      { x: sun.x - under, y: sun.y, up: 0.5, side: -1 },
-    ]
     const head = covers()
     const { top } = edges(head)
     const shown = [
+      ...byDepth.filter(first).map(card),
       ...spots(byDepth, inside, { right: w - V.room.right, top }),
-      { element: sunTitle, spots: inside(sun) ? sunSpots : [], discs, always: true },
-      ...byDepth.toSorted((a, b) => rank(b) - rank(a)).map(title),
-      ...named(fliers, V),
+      ...letters(byDepth, inside),
+      { element: sunTitle, spots: inside(sun) ? [{ x: sun.x, y: sun.y, up: 0.5, side: 0 }] : [], always: true },
+      ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks).map(card),
     ]
-    const covered = [...head, ...covers(beside)]
-    written = setTitles(shown, covered)
+    const covered = [...head, ...covers([...beside, thumbs.element])]
+    // No card is cut by the window's edge; the eye tells how many found no room.
+    written = setTitles(shown, [...covered, { x: w, y: 0, right: Infinity, bottom: h }])
+    if (named) thumbs.left(order.filter((one) => inside(one) && one.title.classList.contains('space-unseen')).length)
     decided.write(covered, edges(head))
-    const fastest = signed(fliers, V)
-
-    const turn = { cos: Math.cos(V.at.turn), sin: Math.sin(V.at.turn), slant: Math.sin(V.at.slant), flat: Math.cos(V.at.slant) }
-    /** @param {Thing} thing */
-    const way = ({ at }) => {
-      const x = at.x - V.at.x
-      const z = at.z - V.at.z
-      return { x: x * turn.cos - z * turn.sin, y: (x * turn.sin + z * turn.cos) * turn.slant + V.at.y * turn.flat }
-    }
-    const out = order
-      .filter((one) => !inside(one))
-      .map((one) => ({ one, ...way(one) }))
-      .sort((a, b) => Number(!!b.one.asks) - Number(!!a.one.asks) || Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))
-      .map(({ one, x, y }) => ({ words: one.asks ? `${called(one.task)} · ${one.asks}` : called(one.task), asks: !!one.asks, x, y, go: () => fly(one) }))
-    if (!inside(sun)) out.unshift({ words: `${count.textContent} ${words.textContent}`.trim() || 'Sun', asks: asksAll > 0, ...way(sun), go: () => fly(sun) })
-    // The arrows stand in what the card leaves.
-    const { left } = V.room
-    const taken = [...covered, ...written].map((one) => ({ ...one, x: one.x - left, right: one.right - left }))
-    outside.draw(out, { w: V.wide(), h, ...edges(head) }, taken)
-    return fastest
   }
 
   /** The room that one over the space takes. @param {HTMLElement} one */
@@ -412,7 +453,7 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
   /** @param {Task} task */
   function body(task) {
     const seed = [...task.id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 7)
-    const planet = look.planet({ id: task.id, seed })
+    const planet = look.system && big(task) ? look.system({ id: task.id, seed, pieces: task.filled?.all ?? 0 }) : look.planet({ id: task.id, seed, radius: PLANET })
     const title = el('button', 'space-title')
     title.type = 'button'
     title.dataset.task = task.id
@@ -422,8 +463,8 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
     scene.add(planet.group)
     /** @type {Body} */
     const one = {
-      id: task.id, task, asks: 0, share: 0, awake: false, title, mark: sign, deep: 0, angle: 0, distance: 0, orbit: 0,
-      goal: { angle: 0, distance: 0 }, planet, touch: touch({ radius: planet.radius, seed: seed % 97 }),
+      id: task.id, task, asks: 0, share: 0, awake: false, title, mark: sign, mail: null, deep: 0, down: 0, angle: 0, distance: 0, height: 0, orbit: 0,
+      goal: { angle: 0, distance: 0, height: 0 }, planet, touch: touch({ radius: planet.radius, seed: seed % 97 }),
       at: new Vector3(), seenAt: new Vector3(), radius: planet.radius, reach: Math.max(1.24, planet.reach), px: 0, x: 0, y: 0, seen: false, painted: false,
     }
     return one
@@ -436,6 +477,8 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
     V.follow(company?.at ?? null)
     one.title.remove()
     one.mark.remove()
+    one.mail?.remove()
+    if (pointed === one) pointed = undefined
     scene.remove(one.planet.group)
     one.planet.close()
     bodies.delete(one.id)
@@ -445,41 +488,40 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
   function lay({ tasks, waits }) {
     const shown = tasks?.tasks ?? []
     const all = waiting(waits)
-    const now = places(shown.map(({ id, orbit }) => ({ id, orbit, radius: 84, room: 64 })), 1, spread)
-    for (const one of [...bodies.values()]) if (!now.at.has(one.id)) drop(one)
+    for (const one of [...bodies.values()]) {
+      const task = shown.find(({ id }) => id === one.id)
+      // With its second piece a planet becomes a system.
+      if (!task || big(task) !== big(one.task)) drop(one)
+    }
+    const fresh = new Set(shown.filter(({ id }) => !bodies.has(id)))
+    for (const task of fresh) bodies.set(task.id, body(task))
+    const now = seated(shown, (id) => bodies.get(id)?.radius ?? 0, spread)
     order = shown.flatMap((task) => {
       const at = now.at.get(task.id)
-      if (!at) return []
-      const fresh = !bodies.has(task.id)
-      const one = bodies.get(task.id) ?? body(task)
-      bodies.set(task.id, one)
+      const one = bodies.get(task.id)
+      if (!at || !one) return []
       const orbit = ORBITS.findIndex(([name]) => name === task.orbit)
-      const before = turned[one.orbit]
       one.orbit = orbit < 0 ? ORBITS.length : orbit
-      // On another orbit it starts from where it is now.
-      if (!fresh) one.angle += before - turned[one.orbit]
-      one.goal = { angle: one.angle + turnTo(one.angle, at.angle), distance: now.rings.get(task.orbit) ?? 0 }
-      if (fresh) Object.assign(one, { angle: at.angle, distance: one.goal.distance, goal: { ...one.goal, angle: at.angle } })
+      one.goal = { ...at, angle: one.angle + turnTo(one.angle, at.angle) }
+      if (fresh.has(task)) Object.assign(one, at, { goal: at })
       one.task = task
       one.asks = all.filter((wait) => wait.task === task.id).length
       one.share = task.filled ? task.filled.done / task.filled.all : 0
       one.awake = awake(task, one.asks)
       one.planet.part(one.share)
-      one.planet.wake(shines(one))
-      const share = task.filled ? `${Math.floor(one.share * 100)}%` : 'no plan to count'
-      const waits = one.asks ? [el('em', '', `${one.asks} ${one.asks === 1 ? 'waits' : 'wait'} on you`)] : []
-      one.title.replaceChildren(el('strong', '', called(task)), el('span', '', share), ...waits)
+      one.planet.wake(light(one))
+      one.title.replaceChildren(called(task))
+      one.mail?.remove()
+      one.mail = task.unread ? letter(task.unread) : null
+      if (one.mail) layer.append(one.mail)
       one.title.ariaLabel = spoken(task, one.asks)
       marked(one)
       return [one]
     })
     spread = shown.length ? now : undefined
-    const radii = [...ORBITS.map(([name]) => name), null].map((name) => now.rings.get(name) ?? 0)
-    floor.orbits(radii)
-    heaven.orbits?.(radii)
-    const inner = Math.min(...radii.filter((radius) => radius > 0))
-    laps = radii.map((radius) => (radius > 0 ? LAP * (radius / inner) ** 1.5 : LAP))
-    outer = shown.some((task) => !task.orbit) ? radii[3] : radii[2]
+    floor.orbits(now.lines)
+    heaven.belt?.(now.belt)
+    outer = Math.max(0, ...[...now.at.values()].map(({ distance }) => distance))
     V.limit.outer = outer || 1
     limits()
     if (shown.length && !begun && V.size.w > 1) begin()
@@ -487,8 +529,48 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
     prepare()
   }
 
+  /** Measures once the room has held still and no flight is on: it takes longer than a picture. */
+  function settle() {
+    if (!seenWhole.cards) return limits()
+    clearTimeout(settling)
+    settled = false
+    settling = window.setTimeout(() => {
+      settling = 0
+      settled = true
+      ask()
+    }, SETTLES_MS)
+  }
+  /** Measures now what waits to be measured. */
+  function fresh() {
+    if (settling || settled) limits()
+  }
   function limits() {
-    V.limit.far = Math.max(V.whole(outer || 1, edges()).far * 1.2, outer * 4.5)
+    clearTimeout(settling)
+    settling = 0
+    settled = false
+    if (!spread || V.size.w < 2) return
+    const { top, foot } = edges()
+    const right = V.size.w - V.room.right
+    const room = { w: V.wide(), h: V.size.h, top, foot, right: Math.max(0, ...covers(beside).filter((one) => one.right >= right && one.y < V.size.h * 0.7).map((one) => right - one.x)) }
+    const from = JSON.stringify([room, ...spread.at])
+    if (from === measured) return
+    measured = from
+    seenWhole = measure(spread, (id) => /** @type {Body} */ (bodies.get(id)), room)
+    widen()
+    V.limit.far = seenWhole.far * 1.3
+  }
+
+  /** Gives each card the room that it has for the next moments. */
+  function widen() {
+    if (!seenWhole.cards) return
+    const cards = seenWhole.cards(turned, ((STRETCH + 3) / LAP) * 2 * Math.PI)
+    for (const one of order) {
+      const { wide, down } = cards.get(one.id) ?? { wide: CARD.most, down: 0 }
+      one.title.style.setProperty('--card', `${wide}px`)
+      one.down = down
+    }
+    widened = turned
+    setTitles = titles()
   }
   function begin() {
     begun = true
@@ -548,7 +630,7 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
     V.resize(w, h)
     renderer.setPixelRatio(Math.min(devicePixelRatio, sharp))
     renderer.setSize(w, h)
-    limits()
+    settle()
   }
   // Another view hides the space, which then draws nothing.
   const sized = new ResizeObserver(() => {
@@ -592,19 +674,36 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
     },
     { signal },
   )
+  // Pointed at, a planet has its card, with the whole name.
+  sky.addEventListener('pointermove', (event) => {
+    const { x, y } = sky.getBoundingClientRect()
+    const on = event.pointerType === 'mouse' && !event.buttons ? order.filter((one) => one.seen && Math.hypot(one.x + x - event.clientX, one.y + y - event.clientY) < Math.max(LEAST, one.px)) : []
+    const next = on.sort((a, b) => a.deep - b.deep)[0]
+    if (next === pointed) return
+    pointed = next
+    moved()
+  }, { signal })
   renderer.domElement.addEventListener('webglcontextlost', () => lost(renderer.domElement), { signal })
 
   return {
     update(parts) {
       const { tasks, waits } = parts
-      asksAll = waiting(waits).length + (waits?.hidden ?? 0)
+      const other = system !== parts.system
+      if (other) {
+        if (spread) kept.set(system, spread)
+        system = parts.system
+        spread = kept.get(system)
+        measured = ''
+      }
+      middle = parts.sun
+      asksAll = middle ? middle.asks : waiting(waits).length + (waits?.hidden ?? 0)
       count.textContent = asksAll ? `${asksAll}` : ''
-      const wait = asksAll === 1 ? 'waits on you' : 'wait on you'
-      words.textContent = !waits ? '' : asksAll ? wait : 'nothing waits on you'
+      sunTitle.ariaLabel = middle ? middle.says : !waits ? 'What waits on you' : asksAll ? `${asksAll} ${asksAll === 1 ? 'waits' : 'wait'} on you` : 'Nothing waits on you'
       sunTitle.classList.toggle('space-asks', asksAll > 0)
       none.hidden = !!tasks?.tasks.length
       none.textContent = tasks ? 'No open task.' : tasks === null ? 'The tasks have no answer now.' : 'Reading the tasks…'
       lay(parts)
+      if (other && begun) whole()
       crew.update(parts)
       // One mark tells of tasks and decisions, and the page reads the tasks anew when it moves, not too often. With no
       // tasks the page has put away all it read: what may be shown has changed.
@@ -623,8 +722,7 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
     cover(covers, held) {
       if (held) V.stop()
       V.cover(covers, held)
-      Object.assign(outside.layer.style, { left: `${covers.left}px`, right: `${covers.right}px` })
-      limits()
+      settle()
       moved()
     },
     card(id) {
@@ -638,7 +736,7 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
       sky.classList.toggle('space-telling', !!beat)
       for (const one of order) {
         one.title.toggleAttribute('data-told', one.id === told)
-        one.planet.wake(shines(one))
+        one.planet.wake(light(one))
       }
       const planet = order.find(({ id }) => id === told)
       sunTitle.toggleAttribute('data-told', !!beat && !planet)
@@ -653,6 +751,7 @@ export function space(place, open, { sight, over, beside = [], put }, lost, look
       cancelAnimationFrame(frame)
       clearTimeout(timer)
       clearTimeout(behind)
+      clearTimeout(settling)
       for (const one of [...bodies.values()]) drop(one)
       heaven.close()
       small.close()

@@ -331,7 +331,7 @@ const roomy = !matchMedia('(pointer: coarse)').matches
 /** Opens the space over the lists or in the empty view. */
 async function enter() {
   taken = undefined
-  const script = await import('./space/space.js').catch(() => null)
+  const script = await import('./space/systems.js').catch(() => null)
   if (!script) return enlist('The space did not load', again())
   byId('shape').replaceChildren()
   try {

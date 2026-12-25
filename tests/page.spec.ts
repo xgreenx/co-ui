@@ -101,7 +101,7 @@ test.describe('before the space is there', () => {
   // Break: leave the first view empty where the space's script does not come.
   test('a space that does not load leaves the lists and a way to load it again', async ({ company, page, isMobile }) => {
     test.skip(isMobile, 'a phone asks for no space')
-    company.missing = { file: 'space/space.js', told: true }
+    company.missing = { file: 'space/systems.js', told: true }
     await company.open()
     await expect(page.locator('#shape')).toContainText('The space did not load')
     await expect(page.locator('#priorities .name')).toHaveCount(5)
@@ -128,7 +128,7 @@ test.describe('before the space is there', () => {
 
   test('the page is small', async ({ company, page, isMobile }) => {
     test.skip(isMobile, 'a phone goes on with the lists at once')
-    company.missing = { file: 'space/space.js', told: false }
+    company.missing = { file: 'space/systems.js', told: false }
     await company.open()
     await expect(page.locator('#read')).toContainText('Read at')
     expect(company.bytes).toBeLessThan(MOST)

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { Happened } from '../page/answers.js'
 import { schedule } from '../page/playback.js'
-import { drawNothing, expect as soon, test } from './open.js'
+import { drawNothing, expect as soon, names, plain, test } from './open.js'
 
 test.use({ deep: true })
 
@@ -48,6 +48,7 @@ async function play(page: Page) {
 
 // Breaks: go on under an open card; wait only for a card that the words opened; or leave the space dim at the end.
 test('a playback tells task after task, and waits while a card is open', async ({ company, page }) => {
+  plain(company)
   await away(page, () => company.open())
   await play(page)
   const panel = page.locator('.playback')
@@ -62,6 +63,8 @@ test('a playback tells task after task, and waits while a card is open', async (
   await expect(page.locator('dialog.card')).toBeHidden()
   await expect(panel).toContainText('2 of 5')
   await expect(page.locator('[data-told]')).toHaveAttribute('data-task', 'T-0002')
+  // Its card stands there from the next picture on.
+  await page.clock.runFor(500)
   await page.locator('[data-told]').click()
   await expect(page.locator('dialog.card')).toBeVisible()
   await page.clock.fastForward(30_000)
@@ -107,6 +110,7 @@ test('whoever stands near one planet sees each told one all the same', async ({ 
   test.skip(project.name !== 'laptop', 'One browser is enough.')
   await page.setViewportSize({ width: 900, height: 600 })
   await away(page, () => company.open())
+  await names(page)
   const seen = page.locator('.space-title[data-task]:not(.space-unseen)')
   await page.clock.runFor(1000)
   await expect(seen).toHaveCount(5)

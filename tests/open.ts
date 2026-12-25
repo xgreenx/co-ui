@@ -144,6 +144,11 @@ export class Company {
     if (this.inside) await this.page.addInitScript((pass) => localStorage.setItem('press', pass), this.pass)
     // Safari's page is not loaded while a script it asked for is on its way.
     await this.page.goto(`http://page.test${path}`, { waitUntil: this.missing ? 'commit' : 'load' })
+    // An open item moves its buttons while the page still loads.
+    if (/#waits\/\d/.test(path) && this.answers['page.waits']?.items.length) {
+      await this.page.locator('#waits .button').first().waitFor({ timeout: 3_000 }).catch(() => {})
+      await rest(this.page)
+    }
   }
 
   /** Moves marks as a write in the company does. */
@@ -175,11 +180,27 @@ export const test = base.extend<{ company: Company; deep: boolean }>({
   },
 })
 
+/** Lets the buttons stand where they are for long enough to take a press. */
+export const rest = (page: Page) => page.waitForTimeout(600)
+
 /** Presses a button in the window of what changes the view, and leaves the window open. */
 export async function look(page: Page, name: string) {
   const sight = page.locator('#sight')
   if (!(await sight.isVisible())) await page.getByRole('button', { name: 'View', exact: true }).click()
   await sight.getByRole('button', { name, exact: true }).click()
+}
+
+/** Holds V, which shows a card with the name beside each planet of the space. */
+export async function names(page: Page) {
+  await page.locator('.space-sky').focus()
+  // One held since before the page loaded anew only repeats.
+  await page.keyboard.up('v')
+  await page.keyboard.down('v')
+}
+
+/** Turns each task into a planet, which a press opens: one with pieces is a system, and a press goes in. */
+export function plain(company: Company) {
+  for (const task of company.answers['page.tasks']!.tasks) task.filled = null
 }
 
 /** Goes on to the next link or button. Safari on a Mac passes them over unless Option is down. */
