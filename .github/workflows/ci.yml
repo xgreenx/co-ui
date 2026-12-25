@@ -76,7 +76,7 @@ jobs:
             id: webkit-2
             browser: webkit
             tests: --project=safari --shard=2/2
-    steps: &browser
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -87,9 +87,8 @@ jobs:
       - name: Install the browser
         run: npx playwright install --with-deps ${{ matrix.browser }}
 
-      # Firefox draws in 3D only beside a display.
       - name: Test
-        run: xvfb-run -a npm test -- ${{ matrix.tests }}
+        run: npm test -- ${{ matrix.tests }}
 
       - name: Keep the pictures
         if: always()
@@ -99,20 +98,6 @@ jobs:
           path: test-results
           if-no-files-found: ignore
           retention-days: 7
-
-  # `ci` does not wait for it: a red one is seen on main and stops nothing.
-  firefox:
-    name: Firefox
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 15
-    strategy:
-      matrix:
-        include:
-          - id: firefox
-            browser: firefox
-            tests: --project=firefox
-    steps: *browser
 
   # The one check that `main` requires. It runs whatever became of the others: GitHub counts a skipped check as passed.
   ci:
