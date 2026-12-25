@@ -31,14 +31,15 @@ export function keys(sky, calls, signal) {
     calls.cards(on)
   }
 
-  /** The next or the last task that waits, round and round. @param {1 | -1} by */
+  /** The next or the last task that waits, round and round; whether there is any. @param {1 | -1} by */
   const round = (by) => {
     const asking = calls.asking()
-    if (!asking.length) return
+    if (!asking.length) return false
     const now = at === undefined ? -1 : asking.indexOf(at)
     const next = now === -1 ? (by === 1 ? 0 : asking.length - 1) : (now + by + asking.length) % asking.length
     at = asking[next]
     calls.go(at)
+    return true
   }
 
   document.addEventListener(
@@ -49,8 +50,10 @@ export function keys(sky, calls, signal) {
         if (!event.repeat) cards(true)
       } else if (event.code === 'KeyZ') {
         if (!event.repeat && calls.whole()) calls.out()
-      } else if (event.key === 'Tab') round(event.shiftKey ? -1 : 1)
-      else if (event.key === 'Enter' && at !== undefined && calls.asking().includes(at)) calls.open(at)
+      } else if (event.key === 'Tab') {
+        // With nothing that waits, Tab leads on through the page.
+        if (!round(event.shiftKey ? -1 : 1)) return
+      } else if (event.key === 'Enter' && !(event.target instanceof Element && event.target.closest('button, a')) && at !== undefined && calls.asking().includes(at)) calls.open(at)
       else return
       event.preventDefault()
     },
@@ -62,10 +65,7 @@ export function keys(sky, calls, signal) {
 
   return {
     /** Goes to the next one that waits, as Tab does; whether there is any. */
-    next() {
-      round(1)
-      return calls.asking().length > 0
-    },
+    next: () => round(1),
     /** The task that Tab came to, while it still waits. */
     at: () => (at !== undefined && calls.asking().includes(at) ? at : undefined),
   }

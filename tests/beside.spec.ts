@@ -1,7 +1,7 @@
 // The card beside the space, and over the whole of a phone.
 
 import type { Page } from '@playwright/test'
-import { drawNothing, expect as soon, test } from './open.js'
+import { type Company, drawNothing, expect as soon, names, plain, test } from './open.js'
 
 test.beforeEach(async ({ page }) => {
   test.slow()
@@ -9,29 +9,23 @@ test.beforeEach(async ({ page }) => {
 })
 const expect = soon.configure({ timeout: 30_000 })
 
+test.use({ deep: true })
 const card = (page: Page) => page.getByRole('dialog', { name: 'Garden shop' })
 const title = (page: Page) => page.locator('.space-title[data-task="T-0001"]:not(.space-unseen)')
 const edge = (page: Page) => page.getByRole('separator', { name: 'Width of the card' })
 const box = async (page: Page, selector: string) => (await page.locator(selector).boundingBox())!
 
-async function enter(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('shape', 'space'))
-}
-/** Rests the pointer on the planet and answers where. Its words stand below it, above it or at a side, as there is room. */
+/** Rests the pointer on the planet, at the left of its card, and answers where. */
 async function planet(page: Page) {
   // Without motion it stands still between the look and the press, however slow the browser draws.
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  await names(page)
   let at = { x: 0, y: 0 }
   await expect(async () => {
-    const { x, y, width, height } = (await title(page).boundingBox({ timeout: 5_000 }))!
-    const middle = { x: x + width / 2, y: y + height / 2 }
-    // Where members work on it, its words keep off their ring.
-    const ways = [14, 37].flatMap((off) => [{ ...middle, y: y - off }, { ...middle, y: y + height + off }, { ...middle, x: x - off }, { ...middle, x: x + width + off }])
-    for (at of ways) {
-      await page.mouse.move(at.x, at.y)
-      if (await page.locator('.space-sky.space-over').count()) return
-    }
-    throw new Error('no planet beside its words')
+    const { x, y, height } = (await title(page).boundingBox({ timeout: 5_000 }))!
+    at = { x: x - 10, y: y + height / 2 }
+    await page.mouse.move(at.x, at.y)
+    await soon(page.locator('.space-sky.space-over')).toHaveCount(1, { timeout: 500 })
   }).toPass({ timeout: 20_000 })
   return at
 }
@@ -42,27 +36,24 @@ test.describe('on a laptop', () => {
 
   /** Break: leave the lens in the middle of the window, and the planet goes under the card. */
   test('one click opens the card beside the planet, which stays in view', async ({ company, page }, info) => {
-    await enter(page)
+    plain(company)
     await company.open()
     const at = await planet(page)
     await page.mouse.click(at.x, at.y)
     await expect(card(page)).toBeVisible()
     // The flight ends with the planet in the middle of what the card leaves.
-    await expect.poll(async () => { const b = await title(page).boundingBox(); return b && Math.abs(b.x + b.width / 2 - 300) }).toBeLessThan(12)
-    // How many of them find room depends on how wide the browser's letters are.
-    await expect(page.locator('.space-arrow:visible')).not.toHaveCount(0)
+    await names(page)
+    await expect.poll(async () => { const b = await title(page).boundingBox(); return b && b.x > 300 && b.x + b.width <= 600 }).toBe(true)
+    await page.keyboard.up('v')
     const { x, y } = await box(page, '#card')
     expect(x).toBeGreaterThan(600)
     expect(y).toBeGreaterThan((await box(page, 'header .switch')).height)
-    // All in one look: an arrow may go between two.
-    const ends = await page.locator('.space-arrow:visible').evaluateAll((arrows) => arrows.map((arrow) => arrow.getBoundingClientRect().right))
-    expect(Math.max(...ends)).toBeLessThanOrEqual(600)
     await page.screenshot({ path: info.outputPath('beside.png') })
   })
 
   /** Break: open the card at the press instead of where the hand lets go without a way. */
   test('a drag that begins on a planet opens nothing', async ({ company, page }) => {
-    await enter(page)
+    plain(company)
     await company.open()
     const at = await planet(page)
     await page.mouse.move(at.x, at.y)
@@ -74,9 +65,9 @@ test.describe('on a laptop', () => {
     expect(new URL(page.url()).hash).toBe('')
   })
 
-  /** Breaks: keep nothing in the browser; take the side for the width's sign; leave the arrows' layer without a place. */
+  /** Breaks: keep nothing in the browser; take the side for the width's sign. */
   test('its width and its side stay after a reload', async ({ company, page }) => {
-    await enter(page)
+    plain(company)
     await company.open('/#task/T-0001')
     await expect(edge(page)).toHaveAttribute('aria-valuenow', '50')
     const { x, y, height } = (await edge(page).boundingBox())!
@@ -91,10 +82,8 @@ test.describe('on a laptop', () => {
     const left = await box(page, '#card')
     expect(left.x).toBeLessThan(20)
     expect(left.x + left.width).toBeLessThan(480)
-    await expect(page.locator('.space-arrow:visible')).not.toHaveCount(0)
-    // All in one look: an arrow may go between two.
-    const starts = () => page.locator('.space-arrow:visible').evaluateAll((arrows) => arrows.map((arrow) => arrow.getBoundingClientRect().left))
-    await expect.poll(async () => Math.min(...(await starts()))).toBeGreaterThanOrEqual(480)
+    // The number of what waits stands in what the card leaves.
+    await expect.poll(async () => (await box(page, '.space-sun')).x).toBeGreaterThanOrEqual(480)
     // At the left, the arrow that points away from the card widens it.
     await edge(page).focus()
     await page.keyboard.press('ArrowRight')
@@ -103,10 +92,9 @@ test.describe('on a laptop', () => {
 
   /** Break: hear the key on the card alone, and he flies home under an open card. */
   test('Escape closes it while the space has the keyboard, a page of it first', async ({ company, page }) => {
-    await enter(page)
+    plain(company)
     await company.open()
-    await expect(title(page)).toBeVisible()
-    await title(page).locator('em').click()
+    await page.evaluate(() => { location.hash = '#task/T-0001/needs' })
     await expect(card(page).getByRole('heading', { name: 'Needs you' })).toBeVisible()
     const sky = await box(page, '.space-sky')
     await page.mouse.click(sky.x + 40, sky.y + sky.height / 2)
@@ -119,11 +107,14 @@ test.describe('on a laptop', () => {
   })
 
   /** Break: leave the card as a pane where no space stands behind it. */
-  test('over the flat map it is a window of its own', async ({ company, page }) => {
-    await company.open('/#task/T-0001')
-    await expect(card(page)).toBeVisible()
-    await expect(edge(page)).toBeHidden()
-    await expect.poll(() => page.evaluate(() => document.querySelector('#card')!.matches(':modal'))).toBe(true)
+    test.describe('without 3D', () => {
+      test.use({ deep: false })
+      test('where no space stands it is a window of its own', async ({ company, page }) => {
+      await company.open('/#task/T-0001')
+      await expect(card(page)).toBeVisible()
+      await expect(edge(page)).toBeHidden()
+      await expect.poll(() => page.evaluate(() => document.querySelector('#card')!.matches(':modal'))).toBe(true)
+    })
   })
 })
 

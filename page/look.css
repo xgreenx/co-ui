@@ -106,4 +106,4 @@ body {
 
 /* What a member does right now */
 .doing { display: grid; gap: 0.1rem; margin: 0; }
-.doing b { display: -webkit-box; overflow: hidden; font-size: 1.05rem; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.doing b { font-size: 1.05rem; line-height: 1.25; }
