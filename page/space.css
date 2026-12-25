@@ -56,7 +56,7 @@ main:has(> .space:not([hidden])) { display: grid; grid-template-rows: minmax(0, 
 .space-aim { position: absolute; top: 0; left: 0; border: 2px solid #8fe3c8; border-radius: 50%; box-shadow: 0 0 1rem #8fe3c8, inset 0 0 1rem rgb(143 227 200 / 0.4); pointer-events: none; }
 
 /* Words stand over clouds as bright as day: on this ground the red ones keep 4.5 to 1. */
-.space-titles, .space-arrows { --ground: rgb(5 7 12 / 0.76); }
+.space-titles { --ground: rgb(5 7 12 / 0.76); }
 .space-titles { position: absolute; inset: 0; pointer-events: none; isolation: isolate; }
 .space-title { position: absolute; top: 0; left: 0; width: max-content; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; pointer-events: auto; cursor: pointer; }
 button.space-title { box-sizing: border-box; max-width: var(--card); height: 20px; padding: 0 5px; overflow: hidden; border-radius: 5px; background: rgb(10 18 28 / 0.86); box-shadow: inset 0 0 0 1px rgb(150 190 220 / 0.32); font-size: 11.5px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
@@ -80,14 +80,6 @@ button.space-title.space-all { z-index: 2; max-width: 20rem; box-shadow: inset 0
 .space-unseen { opacity: 0; pointer-events: none; }
 
 /* The arrows stand in what a card leaves of the space. */
-.space-arrows { position: absolute; inset: 0; pointer-events: none; }
-.space-arrow { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: 0.45rem; height: 2.75rem; padding: 0 0.8rem; border: 0; background: none; color: #b4c0cd; font: inherit; font-size: 0.875rem; font-weight: 500; white-space: nowrap; text-shadow: 0 0 0.35rem #05070c; cursor: pointer; pointer-events: auto; }
-.space-arrow::before { content: ''; position: absolute; z-index: -1; inset: 0.5rem 0; border-radius: 0.6rem; background: var(--ground); box-shadow: 0 0 0.3rem var(--ground); }
-.space-arrow span { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
-.space-arrow:hover { color: #fff; }
-.space-arrow.space-asks { color: #ff7585; font-weight: 700; }
-.space-arrow.space-right { flex-direction: row-reverse; }
-.space-arrow i { width: 0.55rem; height: 0.55rem; border: solid currentColor; border-width: 2px 2px 0 0; }
 .space-telling .space-title:not([data-told]) { opacity: 0.5; }
 
 /* Over the space the number stands in the sun and on the button at the edge. */

@@ -17,8 +17,10 @@ const UNIT = 8
 /** How far the outermost planets stand, for so many tasks and more, and the innermost; how high above and below the plane. */
 const FAR = 490
 const MANY = 26
-const NEAREST = 66
+const NEAREST = 95
 const HEIGHT = 45
+/** Half of what the sun and a card before it take, px: an inner planet stands no higher than leaves this free. */
+const CLEAR = 40
 /** How steep the plane is seen there. */
 const [SIN, COS] = [0.56, 0.83]
 /** What is tried until all find a place: how much of the height, and how wide a card is free at every moment, px. */
@@ -72,7 +74,7 @@ export function seated(tasks, radius, before) {
     const reach = bands(far)
     const spots = [...stay]
     for (const { id, r } of come) {
-      const next = numbers([...id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 99991, 7))
+      const next = numbers([...id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 99991, 9))
       const group = of.get(id)
       const [from, to] = reach[GROUPS.findIndex((one) => one === group)]
       const own = spots.filter((one) => of.get(one.id) === group)
@@ -84,7 +86,7 @@ export function seated(tasks, radius, before) {
         const off = other ? least({ id, r, up }, other, wide) * (1 + next() * (LOOSE - 1)) : Math.sqrt(from ** 2 + next() * (to ** 2 - from ** 2))
         const spot = { id, r, x: (other?.x ?? 0) + Math.cos(way) * off, y: (other?.y ?? 0) + Math.sin(way) * off, up }
         const out = Math.hypot(spot.x, spot.y)
-        if (out >= from && out <= to && fits(spots, spot, wide)) one = spot
+        if (out >= from && out <= to && Math.abs(up) <= out * SIN - CLEAR && fits(spots, spot, wide)) one = spot
       }
       if (!one) return undefined
       spots.push(one)
@@ -119,8 +121,10 @@ export const past = (px) => Math.max(12, px * 1.3 + 5)
 export const SUN = 210
 const NUMBER = 22
 /** How wide a card is at most and at least, px. One with less room is `crowded` wide, and left out while others stand there. */
-export const CARD = { most: 170, least: 44, crowded: 90 }
+export const CARD = { most: 170, least: 28, crowded: 90 }
 const EDGE = 8
+/** What a card without room costs a view, against the root of the px that another one has more. */
+const NONE = 2
 /** What the signs at the left edge may take, px. */
 const LEFT = 24
 const SLANTS = [0.44, 0.5, 0.56, 0.65, 0.8, 1, 1.35]
@@ -130,7 +134,7 @@ const RESERVES = [16, 82, 112, 142]
 const MOMENTS = 90
 const AHEAD = 7
 /** So far under its planet's middle a card may stand, px. */
-const DOWNS = [0, -7, 7, -14, 14, -20, 20]
+const DOWNS = [0, -7, 7, -14, 14, -20, 20, -27, 27, -34, 34]
 
 /**
  * From where the whole system is seen, and how wide the card of each planet may be there so that it covers no other, no
@@ -190,7 +194,7 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end }) {
   }
 
   const round = Array.from({ length: MOMENTS }, (_, i) => (i / MOMENTS) * 2 * Math.PI)
-  let best = { score: -1, far: outer * 10, slant: SLANTS[0], edge: 0, x: 0, z: 0 }
+  let best = { score: -Infinity, far: outer * 10, slant: SLANTS[0], edge: 0, x: 0, z: 0 }
   for (const slant of SLANTS) {
     for (const reserve of RESERVES) {
       let [near, far] = [outer * 1.1, outer * 80]
@@ -201,10 +205,10 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end }) {
         else near = middle
       }
       const { up, down, wide } = ends(slant, far)
-      const edge = wide + reserve
+      const edge = w / 2 - EDGE + (reserve - LEFT) / 2
       // A little more for a card that has little counts for more than the same for a wide one. Where no name fits, as on a
       // phone, the view with the most room for the planets wins.
-      const score = rooms({ slant, far, edge }, round).reduce((sum, one) => sum + Math.sqrt(Math.max(0, one - CARD.least)), 0) + (wide * (down - up)) / (w * free)
+      const score = rooms({ slant, far, edge }, round).reduce((sum, one) => sum + (one < CARD.least ? -NONE : Math.sqrt(one - CARD.least)), 0) + (wide * (down - up)) / (w * free)
       if (score <= best.score) continue
       const unit = h / 2 / HALF / far
       // The signs at the left and the cards at the right take unlike room, and so does what lies over the top and the foot.

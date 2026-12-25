@@ -67,6 +67,17 @@ test('the card of another task shows its own talk alone', async ({ company, page
   expect(company.queries['page.talk']).toBe('?task=T-0002')
 })
 
+// Break: draw every entry, and the whole talk stays empty.
+test('an entry of a kind that the page does not know is left out, and all others stand', async ({ company, page }) => {
+  const { entries } = company.answers['page.talk']!
+  const later = (place: string) => ({ place, day: '2026-05-04', at: '2026-05-04T08:30:00+00:00', kind: 'later' }) as unknown as Said
+  entries.splice(1, 0, later('2026-05-04T08:30:00/one'))
+  entries.unshift(later('2026-05-04T23:00:00/two'))
+  const talk = await opened(company, page)
+  await expect(talk.locator('li:is(.yours, .theirs)')).toHaveCount(5)
+  await expect(talk).toContainText('Print the day on the bill too.')
+})
+
 test('a new sentence comes in by itself, and markup in it shows as text', async ({ company, page }) => {
   await opened(company, page)
   const lines = page.locator('#card .log li > p:first-child')
@@ -103,6 +114,10 @@ test('new entries go before those that are held', () => {
   expect(joined(page(92, 43, 'p43'), held)).toEqual(page(92, 1))
   // So many new ones that a gap would stand between them.
   expect(joined(page(200, 151, 'p151'), held)).toEqual(page(200, 151, 'p151'))
+  // One that came late stands last among the newest, and the page held it nowhere.
+  const late = { ...page(9, 6), entries: [...page(9, 7).entries, { ...said(6), place: 'p6b' }] }
+  expect(joined(late, page(8, 3)).entries.map(({ place }) => place)).toEqual(['p9', 'p8', 'p7', 'p6b', 'p6', 'p5', 'p4', 'p3'])
+  expect(joined(page(9, 7), page(5, 3)).entries.map(({ place }) => place)).toEqual(['p9', 'p8', 'p7'])
 })
 
 test('a talk without an answer says so and is read again', async ({ company, page }) => {
@@ -169,7 +184,6 @@ test('what may be shown has changed: an earlier sentence goes too', async ({ com
   company.answers['page.talk'] = page(90, 41)
   company.move('unnamed')
   await expect(log.getByText('Sentence 5', { exact: true })).toHaveCount(0)
-  await tab.getByRole('button', { name: /^Chat/ }).click()
   await expect(log.getByText('Sentence 90')).toBeVisible()
   await expect(log.getByText('Sentence 5', { exact: true })).toHaveCount(0)
 })
@@ -392,10 +406,11 @@ test('the reader keeps his place while the question above grows and sentences co
   await expect(log.getByText('Sentence 62', { exact: true })).toBeInViewport()
   await expect(sign).toBeHidden()
   await expect.poll(() => log.evaluate((one) => one.scrollHeight - one.clientHeight - one.scrollTop)).toBeLessThan(2)
-  // At the end the next one is seen at once.
+  // At the end nothing moves by itself either.
+  const last = await top('Sentence 62')
   says(63)
-  await expect(log.getByText('Sentence 63', { exact: true })).toBeInViewport()
-  await expect(place.getByRole('button', { name: /new below/ })).toBeHidden()
+  await expect(place.getByRole('button', { name: '1 new below' })).toBeVisible()
+  expect(Math.abs((await top('Sentence 62')) - last)).toBeLessThan(2)
 })
 
 /** Break: in `keep` and in `draw`, go by the scroll that the browser reported last. */
@@ -431,6 +446,180 @@ test('a scroll that the browser has not reported yet counts already', async ({ c
 })
 
 /** Break: count as seen only what stood in sight at some moment. */
+const LONG = 'Many answers take more than one line, and some of them take many. '
+/** One that was said after every question. */
+const later = (n: number) => ({ ...said(n), day: '2026-05-05', at: new Date(Date.UTC(2026, 4, 5, 6, n)).toISOString().replace('.000Z', '+00:00') })
+/** A sentence of some lines, as most are. */
+const lines = (n: number): Said => ({ ...later(n), text: `${n}. ${LONG.repeat(1 + (n % 5))}` } as Said)
+
+/** A chat of `count` sentences of many lines. How far one stands down in the window, to the fraction of a pixel. */
+async function read(company: Company, tab: Page, count: number) {
+  const talk: Talk = { entries: Array.from({ length: count }, (_, i) => lines(count - i)), next: null, hidden: 0 }
+  company.answers['page.talk'] = talk
+  const place = await opened(company, tab)
+  const log = place.locator('.log')
+  await expect(log.getByText(`${count}. `)).toBeAttached()
+  const still = () => tab.locator('#card .page').evaluate((one) => Promise.all(one.getAnimations().map(({ finished }) => finished)))
+  await still()
+  const stands = (n: number) => log.locator('li', { hasText: new RegExp(`^${n}\\. `) }).evaluate((one) => one.getBoundingClientRect().top)
+  /** Scrolls until sentence `n` is cut at the upper edge, and lets the page hear of it. */
+  const go = (n: number) =>
+    log.locator('li', { hasText: new RegExp(`^${n}\\. `) }).evaluate(async (one) => {
+      const log = one.closest('.log')!
+      log.scrollTop += one.getBoundingClientRect().top - log.getBoundingClientRect().top + 20
+      for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame)
+    })
+  const says = (...entries: Said[]) => (talk.entries.unshift(...entries), company.move('mail'))
+  return { place, log, talk, still, stands, go, says }
+}
+
+/** Break: measure with `offsetHeight`, which is rounded. */
+test('nothing moves by a pixel when a sentence comes, however far he scrolled before', async ({ company, page: tab }) => {
+  const { place, stands, go, says } = await read(company, tab, 160)
+  let n = 160
+  for (const to of [5, 120, 40, 155]) {
+    await go(to)
+    const before = await stands(to)
+    says(lines(++n))
+    await expect(place.getByRole('button', { name: new RegExp(`^${n - 160} new below`) })).toBeVisible()
+    expect(Math.abs((await stands(to)) - before), `at ${to}`).toBeLessThan(2)
+  }
+})
+
+/** Break: hold the first line that begins in sight before the one that is cut. */
+test('a long message that is cut above stays under his eyes when something comes at its end', async ({ company, page: tab }) => {
+  const { log, talk, stands, go } = await read(company, tab, 30)
+  await go(24)
+  const before = await stands(24)
+  talk.entries = talk.entries.map((one) => (one.place === 'p24' && one.kind !== 'answer' ? { ...one, settled: [{ id: 'P-0007', text: LONG.repeat(3), replaced_by: null }] } : one))
+  company.move('mail')
+  await expect(log.getByText('Decision')).toBeVisible()
+  expect(Math.abs((await stands(24)) - before)).toBeLessThan(2)
+})
+
+/** Break: leave it to the `ResizeObserver` alone, which hears of it with the next frame, or later. */
+test('what grows above is made good before it is drawn', async ({ company, page: tab }) => {
+  const { log, go } = await read(company, tab, 60)
+  await go(20)
+  const moved = await log.evaluate(async (log) => {
+    const [first, seen] = [log.querySelector('li')!, [...log.querySelectorAll('li')].find((one) => one.getBoundingClientRect().top > log.getBoundingClientRect().top)!]
+    const before = seen.getBoundingClientRect().top
+    first.append('Many lines. '.repeat(200))
+    await new Promise<void>(queueMicrotask)
+    return seen.getBoundingClientRect().top - before
+  })
+  expect(Math.abs(moved)).toBeLessThan(1)
+})
+
+/** Break: hear his hand in the wheel and the finger alone. */
+test('a key that scrolls while the first answer is on its way: the answer moves nothing', async ({ company, page: tab }) => {
+  for (const one of company.answers['page.waits']!.items) if (one.details) one.details.because = LONG.repeat(40)
+  const { log, still } = await read(company, tab, 60)
+  let answer = () => {}
+  company.held['page.talk'] = new Promise<void>((done) => (answer = done))
+  await tab.reload()
+  await tab.getByRole('button', { name: /^Chat/ }).click()
+  await still()
+  const question = log.locator('.asked').first()
+  await expect(question).toContainText(LONG.trim())
+  await log.focus()
+  await tab.keyboard.press('PageDown')
+  await expect.poll(() => log.evaluate((one) => one.scrollTop)).toBeGreaterThan(50)
+  const top = () => question.evaluate((one) => one.getBoundingClientRect().top)
+  // The way of a key's scroll is smooth in some browsers.
+  let before = NaN
+  await expect.poll(async () => before === (before = await top()), { intervals: [200] }).toBe(true)
+  answer()
+  await expect(log.getByText('60. ')).toBeAttached()
+  await tab.evaluate(() => new Promise(requestAnimationFrame))
+  expect(Math.abs((await top()) - before)).toBeLessThan(2)
+})
+
+/** Break: go to the question, or to the end, each time the chat is opened. */
+test('a chat that is opened again stands where he left it, and says what is new', async ({ company, page: tab }) => {
+  const { place, still, stands, go, says } = await read(company, tab, 60)
+  await go(20)
+  const before = await stands(20)
+  await tab.getByRole('button', { name: 'Back' }).click()
+  await expect(place).toBeHidden()
+  says(lines(61))
+  await tab.getByRole('button', { name: /^Chat/ }).click()
+  await still()
+  await expect(place.getByRole('button', { name: '1 new below' })).toBeVisible()
+  expect(Math.abs((await stands(20)) - before)).toBeLessThan(2)
+})
+
+/** Break: leave out what the card stood at when it was cleared. */
+test('when the program starts anew the chat stays open at its line, with what he types', async ({ company, page: tab }) => {
+  const { place, still, stands, go, says } = await read(company, tab, 60)
+  await go(20)
+  const field = place.getByRole('textbox')
+  await field.click()
+  await field.pressSequentially('Not sent ye')
+  const before = await stands(20)
+  says(lines(61))
+  company.move('unnamed')
+  await expect.poll(() => tab.evaluate(() => !!document.querySelector('#card .page.chat:not([hidden]) .log li'))).toBe(true)
+  await expect(place.getByRole('button', { name: '1 new below' })).toBeVisible()
+  await still()
+  expect(Math.abs((await stands(20)) - before)).toBeLessThan(2)
+  await expect(field).toBeFocused()
+  await tab.keyboard.type('t')
+  await expect(field).toHaveValue('Not sent yet')
+})
+
+/** Break: draw the questions while the talk that he left is read. */
+test('when the program starts anew no question flashes by, and the card keeps its ground', async ({ company, page: tab }) => {
+  const { place, log, go } = await read(company, tab, 60)
+  await go(20)
+  const box = await place.boundingBox()
+  const [answers, talks] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+  company.held['page.tasks'] = answers.promise
+  company.held['page.talk'] = talks.promise
+  company.move('unnamed')
+  const ground = tab.locator('#card .page', { hasText: 'Reading the task…' })
+  await expect(ground).toBeVisible()
+  expect((await ground.boundingBox())!.width).toBeGreaterThan(box!.width - 1)
+  answers.resolve()
+  await expect(log).toContainText('Reading the talk…')
+  await expect(log.locator('.asked')).toHaveCount(0)
+  talks.resolve()
+  await expect(log.getByText('20. ')).toBeInViewport()
+})
+
+test('when the program starts anew while he reads far up, the earlier sentences are read again', async ({ company, page: tab }) => {
+  const { log, talk, stands, go } = await read(company, tab, 60)
+  const all = talk.entries
+  talk.entries = all.slice(0, 20)
+  company.move('unnamed')
+  await expect(log.getByText('41. ')).toBeVisible()
+  await expect(log.getByText('40. ')).toHaveCount(0)
+  // What was read before stays held while the newest ones alone are read.
+  talk.entries = all
+  company.move('mail')
+  await go(10)
+  const before = await stands(10)
+  talk.entries = all.slice(0, 20)
+  talk.next = 'p40'
+  company.move('unnamed')
+  await expect.poll(() => company.queries['page.talk']).toContain('before=p40')
+  talk.entries = all.slice(20)
+  talk.next = null
+  await expect(log.getByText('10. ', { exact: false }).first()).toBeAttached()
+  expect(Math.abs((await stands(10)) - before)).toBeLessThan(2)
+})
+
+test('his own sentence is what he sees once it is sent', async ({ company, page: tab }) => {
+  const { place, log, go, says } = await read(company, tab, 60)
+  company.press = ({ send }) => (send === 'ask' ? { ask: { sentence: 'About T-0001', mark: 'c4' } } : { said: { id: 'W-0011', sentence: 'About T-0001', undoable: false } }) as never
+  await go(20)
+  await place.getByRole('textbox').fill('Mine, just now')
+  await place.getByRole('button', { name: 'Send' }).click()
+  await expect(place.getByRole('textbox')).toHaveValue('')
+  says({ ...later(61), kind: 'word', id: 'W-0011', text: 'Mine, just now', task: 'T-0001', readers: [], settled: [] } as Said)
+  await expect(log.getByText('Mine, just now')).toBeInViewport()
+})
+
 test('a jump to the end leaves nothing new below', async ({ company, page: tab }) => {
   const { log, says, place } = await long(company, tab)
   for (let n = 61; n <= 80; n++) says(n)
@@ -489,7 +678,7 @@ for (const how of ['yes', 'no', 'Another answer', 'Later'])
     if (how === 'Another answer') await form.getByRole('textbox').fill('Only in June')
     if (how.length > 3) await form.getByRole('button', { name: 'Send', exact: true }).click()
     await expect.poll(() => company.sent.some(({ send }) => send === 'word')).toBe(true)
-    if (how !== 'Later') await expect(first).toContainText('You answered')
+    if (how !== 'Later') await expect(first).toContainText(how === 'Another answer' ? 'You wrote: Only in June' : 'You answered')
     await page.locator('#card').getByRole('button', { name: 'Back' }).click()
     await expect(talk).toBeHidden()
     await expect(page.locator('#card .status')).toBeVisible()
