@@ -50,13 +50,17 @@ export function seated(tasks, radius, before) {
 
   /** @type {Spot[]} */
   const stay = []
+  /** The seats of those that stay, as they were: reckoned anew they would differ in the last digits. @type {Seats['at']} */
+  const kept = new Map()
   for (const { id, r } of all) {
     const was = before?.of?.get(id) === of.get(id) ? before?.at.get(id) : undefined
     if (!was) continue
     const one = { id, r, x: (Math.cos(was.angle) * was.distance) / UNIT, y: (Math.sin(was.angle) * was.distance) / UNIT, up: (was.height * COS) / UNIT }
-    if (fits(stay, one, 0)) stay.push(one)
+    if (!fits(stay, one, 0)) continue
+    stay.push(one)
+    kept.set(id, was)
   }
-  const come = all.filter(({ id }) => !stay.some((one) => one.id === id))
+  const come = all.filter(({ id }) => !kept.has(id))
 
   /** From where to where each orbit reaches: as much of the plane as its planets need. @param {number} far */
   function bands(far) {
@@ -109,7 +113,7 @@ export function seated(tasks, radius, before) {
   return {
     of, lines,
     belt: before?.belt || reach[2][0] * UNIT,
-    at: new Map(spots.map(({ id, x, y, up }) => [id, { angle: Math.atan2(y, x), distance: Math.hypot(x, y) * UNIT, height: (up * UNIT) / COS }])),
+    at: new Map(spots.map(({ id, x, y, up }) => [id, kept.get(id) ?? { angle: Math.atan2(y, x), distance: Math.hypot(x, y) * UNIT, height: (up * UNIT) / COS }])),
   }
 }
 
