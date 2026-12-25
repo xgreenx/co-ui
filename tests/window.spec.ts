@@ -91,6 +91,8 @@ test('a view opened from "More" comes, and one "back" leads out of it', async ({
 test('a tab pressed while "More" stands open leads to its view', async ({ company, page }) => {
   await company.open('/#priorities')
   const tab = page.locator('#to-waits')
+  // On a phone the row of tabs is wider than the window.
+  await tab.scrollIntoViewIfNeeded()
   await page.locator('#more').click()
   await expect(more(page)).toBeVisible()
   const { x, y, width, height } = (await tab.boundingBox())!
