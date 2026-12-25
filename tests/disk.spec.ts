@@ -147,7 +147,7 @@ test('the disk is looked at with the page, and measured anew when it is asked', 
   delete company.answers['disk.look']
   await button(page, 'Look again').click()
   await expect(page.locator('#lost')).toContainText('The disk can’t be updated')
-  await expect(view(page)).toContainText('Docker is off.')
+  await expect(view(page)).toContainText('Docker is off, so')
 })
 
 test('a disk without an answer says so', async ({ company, page }) => {
