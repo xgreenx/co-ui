@@ -42,6 +42,12 @@ const whole = company(byId('say'), says)
 /** The buttons and the forms at what waits, once a card or a list has loaded them. @type {Hand | undefined} */
 let hand
 
+/** Whether a task still stands among the open ones, or nothing says that it doesn't. @param {string} task */
+function lasts(task) {
+  const { tasks } = reading.parts()
+  return !tasks || !!tasks.unread || tasks.tasks.some(({ id }) => id === task)
+}
+
 /** Loads them: every card and list shares one, which knows what was pressed and answered here. @returns {Promise<Hand>} */
 async function tools() {
   const [{ buttons }, { ways }, { press, takeBack, expectPress }] = await Promise.all([import('./press.js'), import('./say/ways.js'), sends()])
@@ -53,7 +59,7 @@ async function tools() {
     sending,
   )
   acts.update(reading.parts().waits?.items ?? [])
-  return (hand = { acts, says: ways(says, draw, moves) })
+  return (hand = { acts, says: ways(says, draw, moves, lasts) })
 }
 
 /** What the page has read. */

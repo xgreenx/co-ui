@@ -3,15 +3,14 @@
 import { clock, day, el, linked, moment } from './dom.js'
 import { attached } from './files.js'
 import { nameOf } from './named.js'
-import { field } from './say/field.js'
-import { LOST, SENDING, tooLong } from './say/words.js'
 import { reading as reads } from './source.js'
 import { still } from './still.js'
 import { svg } from './svg.js'
+import { writing } from './talk/write.js'
 import { numbered } from './waiting.js'
 
 /** @import { Said, Settled, Stands, Talk, Word, WordReader } from './answers.js' */
-/** @import { sending, Went } from './say/sending.js' */
+/** @import { sending } from './say/sending.js' */
 
 /** Reads a talk, below `before` where that is given. @typedef {(before: string | undefined, signal: AbortSignal) => Promise<Talk>} Read */
 
@@ -113,9 +112,10 @@ function fill(parent, children) {
 
 /**
  * @param {ReturnType<typeof sending>} send
+ * @param {(name: string) => boolean} goes whether the talk of this name can still be opened
  * @param {(name: string, place: string) => Promise<unknown>} seen hears how far he has seen a talk
  */
-export function talk(send, seen) {
+export function talk(send, goes, seen) {
   const log = el('div', 'log')
   log.tabIndex = 0
   log.role = 'region'
@@ -132,81 +132,17 @@ export function talk(send, seen) {
   const told = new Map()
   /** The talks where nobody heard of it: told once more when they are read again. @type {Set<string>} */
   const unheard = new Set()
-  /** What was typed or picked in each talk and not sent, until the page is loaded again. @type {Map<string, HTMLElement[]>} */
-  const drafts = new Map()
 
-  /** The field below the talk named `name`. @param {string} name @param {(text: string) => Word} word */
-  function writes(name, word) {
-    const own = field('Write here')
-    own.rows(1)
-    const go = el('button', 'button advise', svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M12 19V5m-6 6 6-6 6 6' })))
-    go.type = 'button'
-    go.ariaLabel = go.title = 'Send'
-    const inputs = el('fieldset', '', own.tools, own.place, go)
-    inputs.ariaLabel = 'Write in this talk'
-    const told = el('p', 'going')
-    told.role = 'status'
-    const check = () => {
-      const long = tooLong(own.text())
-      go.disabled = !own.ready() || !!long
-      told.replaceChildren(long)
-    }
-
-    /** @param {string} why */
-    function edit(why) {
-      inputs.disabled = false
-      check()
-      if (why) told.replaceChildren(why)
-      // The browser drops the focus of what was disabled to what holds it, and Safari only some time later.
-      const at = document.activeElement
-      if (at?.contains(inputs) || inputs.contains(at)) own.focus()
-    }
-
-    /** @param {Went} answer */
-    function went(answer) {
-      if ('refused' in answer) return edit(answer.refused)
-      if ('said' in answer) {
-        own.clear()
-        edit('')
-        // Another talk may stand here by now.
-        if (name !== id) return
-        if (!held?.entries.some((one) => one.kind === 'word' && one.id === answer.said.id)) sentence = answer.said.id
-        log.scrollTop = log.scrollHeight
-        look()
-        return newest.again()
-      }
-      /** @param {string} words @param {() => void} press */
-      const button = (words, press) => {
-        const made = el('button', 'button', words)
-        made.type = 'button'
-        made.addEventListener('click', press)
-        return made
-      }
-      const again = button('Send it again', () => {
-        told.replaceChildren(SENDING)
-        void answer.again().then(went)
-      })
-      told.replaceChildren(LOST, again, button('Leave it', () => edit('')))
-    }
-
-    async function press() {
-      if (inputs.disabled || go.disabled) return
-      inputs.disabled = true
-      told.replaceChildren(SENDING)
-      went(await send(word(own.text()), own.files()))
-    }
-    go.addEventListener('click', () => void press())
-    inputs.addEventListener('input', check)
-    inputs.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter' || event.shiftKey || !(event.target instanceof HTMLTextAreaElement)) return
-      // On a phone the key makes a new line, and in a word that is still being composed it ends the word.
-      if (event.isComposing || !matchMedia('(pointer: fine)').matches) return
-      event.preventDefault()
-      if (!event.repeat) void press()
-    })
-    check()
-    return [told, inputs]
+  /** His sentence of the talk named `name` was written down. @param {string} name @param {string} said */
+  function wrote(name, said) {
+    // Another talk may stand here by now.
+    if (name !== id) return
+    if (!held?.entries.some((one) => one.kind === 'word' && one.id === said)) sentence = said
+    log.scrollTop = log.scrollHeight
+    look()
+    newest.again()
   }
+  const write = writing(send, goes, wrote)
 
   /** Which talk stands here. @type {string | undefined} */
   let id
@@ -543,9 +479,7 @@ export function talk(send, seen) {
       asks = sorted
       id = name
       read = reader
-      const draft = drafts.get(name) ?? writes(name, word)
-      drafts.set(name, draft)
-      foot.replaceChildren(...draft)
+      foot.replaceChildren(...write(name, word))
       draw()
     },
     /** Reads it, and stands at the question of the card, else where `stand` says. @param {string} [key] */
