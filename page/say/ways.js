@@ -66,12 +66,18 @@ export function ways({ send, button, turn }, draw) {
     draw()
   }
 
-  /** One that opens no form. @param {string} words @param {() => void} press */
+  /** One that sends nothing by itself, so it takes a tap in its first moment too. @param {HTMLButtonElement} it */
+  const opens = (it) => {
+    it.dataset.opens = ''
+    return it
+  }
+
+  /** One that changes only what stands here. @param {string} words @param {() => void} press */
   function plain(words, press) {
     const it = el('button', 'button', words)
     it.type = 'button'
     it.addEventListener('click', press)
-    return it
+    return opens(it)
   }
 
   return {
@@ -120,7 +126,7 @@ export function ways({ send, button, turn }, draw) {
         one.classList.add('advise')
         choices.push(one)
       }
-      const own = button(choices.length ? 'Another answer' : 'Answer', ({ answer }) => answer(words, wait, keep, written))
+      const own = opens(button(choices.length ? 'Another answer' : 'Answer', ({ answer }) => answer(words, wait, keep, written)))
       own.classList.add('own')
       const last = answer !== undefined
         ? [plain('Keep it', () => { changing.delete(read(wait)); draw() })]
@@ -153,7 +159,7 @@ export function ways({ send, button, turn }, draw) {
       })
     },
     /** The form that puts it off; none for one that has no number. @param {Wait} wait @param {'list' | 'card' | 'tile'} where */
-    later: (wait, where) => (wait.n === undefined ? [] : [button('Later', ({ later }) => later(/** @type {number} */ (wait.n), wait, where !== 'list'))]),
+    later: (wait, where) => (wait.n === undefined ? [] : [opens(button('Later', ({ later }) => later(/** @type {number} */ (wait.n), wait, where !== 'list')))]),
     /** The forms at a role. @param {RoleSetup} role */
     role(role) {
       const { id, members } = role
@@ -168,7 +174,7 @@ export function ways({ send, button, turn }, draw) {
       const near = [...names.filter((name) => on.has(name)), ...names.filter((name) => !on.has(name))]
       const free = names.filter((name) => !on.has(name))
       const moves = ORBITS.filter(([orbit]) => orbit !== task.orbit).map(([to, words]) =>
-        button(`Move to ${words}`, ({ open }) => open({ title: called(task), make: () => ({ says: 'orbit', task: task.id, to }) })),
+        button(`Move to ${words}`, ({ move }) => move(task, to)),
       )
       const people = [
         ...(near.length ? [button('Write to a member', ({ line }) => line(near))] : []),

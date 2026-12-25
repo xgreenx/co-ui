@@ -9,8 +9,6 @@ export interface Tasks {
 }
 
 export interface Task {
-  /** How much was said in it that the owner has not read. */
-  unread?: number
   id: string
   title: string | null
   /** What it is for: its first sentence. */
@@ -710,6 +708,7 @@ export interface Routes {
   'page.tasks': Tasks
   'page.waits': Waits
   'page.members': Members
+  'page.mail': Mail
   'page.notes': Notes
   'page.roles': Roles
   'page.rows': Rows
@@ -730,16 +729,22 @@ export interface Routes {
   'page.deploys': Deploys
 }
 
+/** The open tasks with something in their talk that the owner has not read, and how much. */
+export interface Mail {
+  tasks: { task: string; unread: number }[]
+}
+
 /** A part of the page: its answer, or none when its route gave none. */
 export interface Parts {
   /** The system that these are the planets of; none for the company's own. */
   system?: string
   /** What stands in its middle; none for what waits on the owner. */
-  sun?: { asks: number; says: string; press: () => void }
+  sun?: { asks: number; says: string; pieces: number; press: () => void }
   tasks?: Tasks | null
   switches?: Switches | null
   waits?: Waits | null
   members?: Members | null
+  mail?: Mail | null
   /** The messages, and since when they are counted. */
   traffic?: (Moves & { since: string }) | null
   versions?: Versions | null
@@ -753,10 +758,6 @@ export interface Parts {
   runs?: TestRuns | null
   titles?: MergeTitles | null
   look?: PageLook | null
-  /** Whose planets the space shows: a task's, for its pieces; none for the company's. */
-  system?: string
-  /** What stands in the middle; without it, what waits on the owner. */
-  sun?: { asks: number; says: string; press: () => void }
 }
 
 /** The kinds to delete, each with the mark of the names that were read. */

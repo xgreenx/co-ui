@@ -29,12 +29,13 @@ void main() {
 
 const LINES = `
 varying vec2 at;
-uniform vec3 rings;
-uniform vec3 tone, hole;
+uniform vec3 rings, lit;
+uniform vec3 tone, aim, hole;
 void main() {
   float r = length(at), px = max(fwidth(r), 1e-4);
-  vec3 near = (1. - smoothstep(px * .2, px * 1.3, abs(r - rings))) * step(1., rings);
-  gl_FragColor = vec4(tone * dot(near, vec3(1., .62, .36)) * .3 * smoothstep(hole.z * .97, hole.z + .001, distance(at, hole.xy)), 0.);
+  vec3 near = (1. - smoothstep(vec3(px * .2), px * (1.3 + 2. * lit), abs(r - rings))) * step(1., rings);
+  vec3 seen = near * mix(vec3(1., .62, .36) * .3, vec3(1.), lit);
+  gl_FragColor = vec4((tone * dot(seen, 1. - lit) + aim * dot(seen, lit)) * smoothstep(hole.z * .97, hole.z + .001, distance(at, hole.xy)), 0.);
 }`
 
 export function ground() {
@@ -47,14 +48,22 @@ export function ground() {
     return points
   })
   const rings = { value: new Vector3() }
+  const lit = { value: new Vector3() }
   const hole = { value: new Vector3() }
+  /** The orbits' lines while nothing is pulled. @type {number[]} */
+  let own = []
+  /** @param {number[]} lines */
+  function draw(lines) {
+    rings.value.fromArray(lines)
+    orbits.scale.setScalar(Math.max(1, ...lines) * 1.02)
+  }
   const orbits = new Mesh(
     new PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
     new ShaderMaterial({
       ...MIXED,
       side: DoubleSide,
       depthTest: false,
-      uniforms: { rings, hole, tone: { value: colour('#7fb4cc') } },
+      uniforms: { rings, lit, hole, tone: { value: colour('#7fb4cc') }, aim: { value: colour('#8fe3c8') } },
       vertexShader: `varying vec2 at; void main() { vec4 world = modelMatrix * vec4(position, 1.); at = world.xz; gl_Position = projectionMatrix * viewMatrix * world; }`,
       fragmentShader: LINES,
     }),
@@ -67,8 +76,13 @@ export function ground() {
     group,
     /** @param {number[]} lines how far each orbit's line is from the sun, 0 without one */
     orbits(lines) {
-      rings.value.fromArray(lines)
-      orbits.scale.setScalar(Math.max(1, ...lines) * 1.02)
+      own = lines
+      draw(lines)
+    },
+    /** While a planet is pulled, every orbit has its line, and the one under the hand shines. @param {number[]} [lines] @param {number} [at] its number */
+    aim(lines, at = -1) {
+      draw(lines ?? own)
+      lit.value.set(+(at === 0), +(at === 1), +(at === 2))
     },
     /**
      * @param {{ x: number, y: number, z: number, far: number }} at

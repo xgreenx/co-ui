@@ -54,6 +54,7 @@ test('all are chosen at once, stand there in full, and one press sends them', as
     /^ Order new paper.*Networkbackup/,
   ])
   await page.screenshot({ path: info.outputPath('choice.png'), fullPage: true })
+  await rest(page)
   await several(page).getByRole('button', { name: 'Run all 3' }).dblclick()
   await expect(several(page)).toContainText('0 of 3 done, it runs')
   expect(company.sent).toEqual([
@@ -69,6 +70,52 @@ test('all are chosen at once, stand there in full, and one press sends them', as
   lists(company, pressed({ is: 'runs' }, done, { is: 'pressed', at: AT, link: RUN }, listed))
   await expect(several(page)).toContainText('1 of 3 done, it runs')
   await page.screenshot({ path: info.outputPath('runs.png') })
+})
+
+/** Break: note what a tick changed with the next look instead of at once. */
+test('a button that a tick names anew takes the press at once, however late the page is drawn', async ({ company, page }) => {
+  three(company)
+  company.press = () => pressed({ is: 'runs' }, listed, listed, listed)
+  await company.open('/#waits')
+  await expect(several(page).getByRole('button')).toBeDisabled()
+  await rest(page)
+  await page.evaluate(() => {
+    const [box] = [...document.querySelectorAll('label')].filter((label) => label.textContent?.includes('All of them'))
+    box!.click()
+    // The browser draws nothing before this has ended.
+    const until = performance.now() + 300
+    while (performance.now() < until);
+  })
+  await several(page).getByRole('button', { name: 'Run all 3' }).click()
+  await expect.poll(() => company.sent.length).toBe(1)
+})
+
+/** Break: let a tick free each button that stands here, not only those it names anew. */
+test('a tick does not free a merge that a read brought a moment before', async ({ company, page }) => {
+  await page.clock.install({ time: '2026-05-04T08:15:00Z' })
+  three(company)
+  const item = company.answers['page.waits']!.items.find(({ n }) => n === 3)!
+  item.stand = { is: 'listed', list: 1 }
+  await company.open('/#waits/3')
+  const merge = page.locator('#waits details[open]').getByRole('button', { name: 'Start the workflow', exact: true })
+  await expect(several(page).getByLabel('All of them')).toBeVisible()
+  await expect(merge).toHaveCount(0)
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  item.stand = { is: 'ready', ...READY[3]! }
+  company.move('waits')
+  await expect.poll(async () => {
+    await page.clock.runFor(20)
+    return merge.count()
+  }, { intervals: [20] }).toBe(1)
+  await several(page).getByLabel('All of them').check()
+  await merge.scrollIntoViewIfNeeded()
+  const { x, y, width, height } = (await merge.boundingBox())!
+  await page.mouse.click(x + width / 2, y + height / 2)
+  await page.clock.runFor(50)
+  expect(company.sent).toEqual([])
+  await page.clock.runFor(600)
+  await page.mouse.click(x + width / 2, y + height / 2)
+  await expect.poll(() => company.sent.length).toBe(1)
 })
 
 test('a read that changes nothing here leaves the boxes and buttons in place', async ({ company, page }) => {

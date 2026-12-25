@@ -333,7 +333,7 @@ async function enter() {
   if (!script) return enlist('The space did not load', again())
   byId('shape').replaceChildren()
   try {
-    shape = script.space(byId('shape'), open, { sight, over: head, beside: [needs], put }, stand)
+    shape = script.space(byId('shape'), open, { sight, over: head, beside: [needs], put, move }, stand)
   } catch {
     return enlist(NO_DEPTH)
   }
@@ -344,11 +344,16 @@ async function enter() {
   stood = ''
   side?.again()
   void drawCard()
-  if (running) void takeDay(running.signal).catch(() => {})
+  if (!running) return
+  void takeDay(running.signal).catch(() => {})
+  void take('mail', 'page.mail', running.signal).catch(() => {})
 }
 
 /** Puts a member on a task, as the form of the task's card does. @type {import('./space/carry.js').Put} */
 const put = (member, task) => says.reach((form) => form.put(task, member))
+
+/** Puts a task on another orbit, as the buttons of its card do. @type {import('./space/space.js').Move} */
+const move = (task, to, then) => says.reach((form) => form.move(task, to, then))
 
 /** The lists stand in for the space, under one sentence. @param {string} why @param {...HTMLElement} way */
 function enlist(why, ...way) {
@@ -1003,6 +1008,9 @@ async function live(signal) {
       // A list of what waits that did not come is asked for again by `awaitNext`.
       for (const one of now) keep(one[0], stirs(one), (own) => (one[0] === 'waits' ? take(one[0], one[1], own) : sure(take(one[0], one[1], own))))
       if (shape.live && (!day || has?.store !== next.store)) keep('day', has?.store !== next.store, takeDay)
+      // Only the space shows it. A merge moves the mark of the tasks, and what he has read that of what waits.
+      const letters = has?.mail !== next.mail || has?.store !== next.store || has?.waits !== next.waits
+      if (shape.live && (!parts.mail || letters)) keep('mail', letters, (own) => sure(take('mail', 'page.mail', own)))
       marks = next
       whole()
     } catch {
