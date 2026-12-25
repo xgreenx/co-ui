@@ -55,7 +55,8 @@ async function speaking(page: Page, answer: unknown, start: unknown = { recordin
   await page.addInitScript((pass) => {
     localStorage.setItem('press', pass)
     const asked: MediaStreamConstraints[] = []
-    Object.assign(window, { asked })
+    const streams: MediaStream[] = []
+    Object.assign(window, { asked, streams })
     MediaDevices.prototype.getUserMedia = async (wanted) => {
       asked.push(wanted ?? {})
       const context = new AudioContext()
@@ -63,6 +64,7 @@ async function speaking(page: Page, answer: unknown, start: unknown = { recordin
       const out = context.createMediaStreamDestination()
       tone.connect(out)
       tone.start()
+      streams.push(out.stream)
       return out.stream
     }
   }, PASS)
@@ -218,6 +220,26 @@ test('a piece lost on the way puts the text it has and says that it may end earl
   await expect(page.getByRole('textbox')).toHaveValue('The first half', { timeout: 15_000 })
   await expect(page.locator('.told')).toHaveText('A piece of what you said was lost on the way: the text may end early.')
   expect(heard).toMatchObject({ ended: 1, stopped: 0 })
+})
+
+// Break: stop the microphone only once the text came, and it stays on while the server writes.
+test('the microphone is off while the server writes', async ({ page }) => {
+  const heard = await speaking(page, { text: 'Merge it.' })
+  let go = () => {}
+  const held = new Promise<void>((done) => (go = done))
+  await page.route(`${SITE}/speech/r1/end`, async (route) => {
+    await held
+    await route.fulfill({ json: { text: 'Merge it.' } })
+  })
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Stop and write' }).click()
+  await expect(page.getByRole('button', { name: 'Writing\u2026' })).toBeDisabled()
+  const tracks = () =>
+    page.evaluate(() => (Reflect.get(window, 'streams') as MediaStream[]).flatMap((stream) => stream.getTracks().map((track) => track.readyState)))
+  await expect.poll(tracks).toEqual(['ended'])
+  go()
+  await expect(page.getByRole('textbox')).toHaveValue('Merge it.')
 })
 
 test('a server that will not listen ends the recording at once', async ({ page }) => {

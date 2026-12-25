@@ -68,6 +68,16 @@ function unheard(recording) {
 /** One recording on its way: `end` is its second press. @typedef {{ end: () => void }} Recording */
 
 /**
+ * Turns the microphone off and lets its sound thread go; a second call does nothing.
+ * @param {MediaStream | undefined} stream
+ * @param {AudioContext | undefined} context
+ */
+function hushed(stream, context) {
+  for (const track of stream?.getTracks() ?? []) track.stop()
+  if (context && context.state !== 'closed') void context.close()
+}
+
+/**
  * A button that speaks into `text`, telling in `told` what went wrong.
  * @param {HTMLTextAreaElement} text
  * @param {HTMLElement} told
@@ -189,6 +199,8 @@ export function speak(text, told) {
         shows('Writing\u2026')
         pieces.port.postMessage('end')
         await done
+        // The microphone is off while the server writes.
+        hushed(stream, context)
       }
       await sent
       const answer = await spoken(recording, signal)
@@ -209,8 +221,7 @@ export function speak(text, told) {
         told.replaceChildren(AGAIN, ' ', drop)
       } else told.textContent = error instanceof Declined ? `${NONE}: ${error.message}` : `${NONE}.`
     } finally {
-      for (const track of stream?.getTracks() ?? []) track.stop()
-      void context?.close()
+      hushed(stream, context)
       on = undefined
       shows(kept.length > 0 ? 'Send again' : 'Speak')
     }
