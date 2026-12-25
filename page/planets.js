@@ -28,22 +28,33 @@ function first(id) {
   return ((mixed ^ (mixed >>> 13)) >>> 0) % KINDS.length
 }
 
-/** Gives each of those that are seen together a planet of its own, as long as there are enough kinds. @param {string[]} ids */
+/** Those that this page has shown, whose planet no longer changes under the eye. @type {Set<string>} */
+const shown = new Set()
+
+/**
+ * Gives each of those that are seen together a planet of its own; of more than there are kinds, each kind is had by as
+ * few as can be.
+ * @param {string[]} ids
+ */
 export function settle(ids) {
-  /** @type {Set<Kind>} */
-  const taken = new Set()
+  const most = Math.ceil(ids.length / KINDS.length)
+  const had = new Map(KINDS.map((kind) => [kind, 0]))
+  const held = (/** @type {Kind} */ kind) => had.get(kind) ?? 0
+  const take = (/** @type {Kind} */ kind) => had.set(kind, held(kind) + 1)
   const homeless = []
-  for (const id of [...ids].sort()) {
+  // What is shown already comes first, so that a new one gives way to it.
+  for (const id of [...ids].sort((a, b) => Number(shown.has(b)) - Number(shown.has(a)) || (a < b ? -1 : 1))) {
     const one = given.get(id)
-    if (one && !taken.has(one)) taken.add(one)
+    if (one && (shown.has(id) || held(one) < most)) take(one)
     else homeless.push(id)
+    shown.add(id)
   }
   for (const id of homeless) {
-    if (taken.size === KINDS.length) taken.clear()
+    const least = Math.min(...had.values())
     let at = first(id)
-    while (taken.has(KINDS[at])) at = (at + 1) % KINDS.length
+    while (held(KINDS[at]) > least) at = (at + 1) % KINDS.length
     given.set(id, KINDS[at])
-    taken.add(KINDS[at])
+    take(KINDS[at])
   }
   if (!homeless.length) return
   try {

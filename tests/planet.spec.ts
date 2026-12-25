@@ -24,6 +24,18 @@ test('with more tasks than kinds, each kind is given out twice at most', () => {
   for (const one of KINDS) expect(all.filter((other) => other === one).length).toBeLessThanOrEqual(2)
 })
 
+// Break: give a kind out anew though its task was shown with it.
+test('with more tasks than kinds, none changes its planet when one ends', () => {
+  const all = ids(200, 260)
+  settle(all)
+  const before = new Map(all.map((id) => [id, kind(id)]))
+  for (const gone of all) {
+    const left = all.filter((id) => id !== gone)
+    settle(left)
+    for (const id of left) expect(kind(id), `${id} without ${gone}`).toBe(before.get(id))
+  }
+})
+
 // Break: leave a kind without its light, or give one the colour of one of the two signs.
 test('each kind has colours, and none is that of a sign', () => {
   for (const one of KINDS) {
