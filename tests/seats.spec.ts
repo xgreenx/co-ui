@@ -86,3 +86,26 @@ for (const [many, w, h, least] of [[39, 1440, 790, 0], [60, 1440, 790, 2], [60, 
     expect(missing.filter(({ length }) => length > least)).toEqual([])
   })
 }
+
+// Breaks, each in turn, in seats.js: let one without a second line get it later; let one that has it lose it wherever that
+// costs a name some width.
+test('while the cards are shown no second line comes, and hardly one goes', () => {
+  const all = tasks(40)
+  const spread = seated(all, radius)
+  const planet = (id: string) => ({ radius: radius(id), mark: { hidden: true }, mail: null })
+  let [had, went] = [0, 0]
+  for (let begins = 0; begins < 2 * Math.PI; begins += 0.5) {
+    const { cards } = measure(spread, planet, { w: 1440, h: 790, top: 72, foot: 72, right: 60 })
+    const lines = (turned: number) => new Set([...cards(turned, 0.16)].flatMap(([id, { tall }]) => (tall ? [id] : [])))
+    let last = lines(begins)
+    had += last.size
+    for (let turned = 0.13; turned < 0.7; turned += 0.13) {
+      const now = lines(begins + turned)
+      expect([...now].filter((id) => !last.has(id))).toEqual([])
+      went += last.size - now.size
+      last = now
+    }
+  }
+  expect(had).toBeGreaterThan(13 * 20)
+  expect(went).toBeLessThan(had / 20)
+})

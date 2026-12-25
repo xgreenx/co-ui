@@ -236,7 +236,8 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end }) {
     /**
      * How wide each card may be while the planets go on from `turned` by `on`, and how far under its planet's middle it
      * stands: a little up or down where that gives it, or a neighbour, more room. It is `tall`, with a second line, where
-     * that takes no width from its name or another's.
+     * that takes no width from its name or another's. From the second call on it keeps that line, whatever width it costs,
+     * until a name would be cut to nothing, and none gets one anew: so none comes and goes under his eyes.
      * @param {number} turned @param {number} on @returns {Map<string, { wide: number, down: number, tall: boolean }>}
      */
     cards(turned, on) {
@@ -285,9 +286,10 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end }) {
         }
         if (!changed) break
       }
-      // First those that wait on him, then those that had their second line already.
-      const first = spots.map(({ id, planet }) => (planet.mark.hidden ? 0 : 2) + (stood.get(id)?.tall ? 1 : 0))
-      for (const n of [...spots.keys()].sort((a, b) => first[b] - first[a])) {
+      const keeps = stood.size > 0
+      // First those that wait on him.
+      for (const n of [...spots.keys()].sort((a, b) => Number(spots[a].planet.mark.hidden) - Number(spots[b].planet.mark.hidden))) {
+        if (keeps && !stood.get(spots[n].id)?.tall) continue
         const all = [n, ...close[n]]
         const before = all.map(room)
         if (before[0] < CARD.crowded) continue
@@ -295,7 +297,7 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end }) {
         high[n] = TALL
         const down = [was, ...DOWNS].find((one) => {
           downs[n] = one
-          return all.every((k, i) => room(k) >= before[i])
+          return all.every((k, i) => room(k) >= (keeps ? Math.min(before[i], CARD.crowded) : before[i]))
         })
         downs[n] = down ?? was
         if (down === undefined) high[n] = HIGH
