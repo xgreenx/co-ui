@@ -736,6 +736,27 @@ for (const { kept, gold } of [
   })
 }
 
+// Breaks: in space.js leave the company's sun visible beside the star of a system; draw no star; or keep the star on the
+// way out.
+test('a system has its own star in its middle, and the way out brings the usual sun back', async ({ company, page }) => {
+  const [task] = company.answers['page.tasks']!.tasks
+  task!.filled = { done: 0, all: 30 }
+  await page.addInitScript((id) => localStorage.setItem('suns', JSON.stringify({ [id]: 'redGiant' })), task!.id)
+  await company.open()
+  await enter(page, true)
+  const is = (wanted: 'red' | 'blue') => expect.poll(async () => {
+    const { red, blue, light } = await hue(page)
+    return light > 150 && (wanted === 'red' ? red > 1.1 && blue < 1 : blue > 1.1 && red < 1)
+  }).toBe(true)
+  await is('blue')
+  await title(page, task!.id).press('Enter')
+  await expect(title(page, task!.id)).toBeHidden()
+  await is('red')
+  await page.keyboard.press('Escape')
+  await expect(seen(page, task!.id)).toBeVisible()
+  await is('blue')
+})
+
 // Breaks: have `passes()` in tint.js make new uniforms in place of the old: the shaders keep the old ones. Leave out the
 // line on `:popover-open` in hands.js: in Safari the panel stays.
 test('a press in the window of the view changes the sun at once, and the choice stays', async ({ company, page }, info) => {
