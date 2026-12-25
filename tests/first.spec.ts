@@ -124,3 +124,13 @@ test('where the members can’t be painted, their emblems, the sky and the plane
   await expect.poll(() => count(page, 'space: planet'), { timeout: 30_000 }).toBe(1)
   expect(await count(page, 'space: sky')).toBe(1)
 })
+
+// Breaks, each in turn: begin `opening` and `joined`, or only `joined`, behind the return for no new planet in `prepare`
+// in page/space/painting.js, and neither stands, or no emblem; or take `|| !planets.order.length` out of
+// page/space/space.js, and no number stands.
+test('with no open task the number at the sun and the members stand all the same', async ({ company, page }) => {
+  company.answers['page.tasks'] = { tasks: [], unread: 0 }
+  await company.open()
+  await expect(page.locator('.space-sun:not(.space-unseen)')).toHaveText('5', { timeout: 30_000 })
+  await expect(page.locator('.space-sign:not(.space-unseen)').first()).toBeVisible({ timeout: 30_000 })
+})

@@ -129,7 +129,9 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     },
   })
   const deck = cards(V, { sky, over, sun, sunTitle, bodies: planets.all, beside, crewNames, ask, lap: LAP, near: NEAR }, () => ({
-    named: by.named, turned: pictures.turned, pointed: by.pointed, told, came: trip.came, chain, order: planets.order, spread: planets.spread, begun, drawn: paint.settled(),
+    named: by.named, turned: pictures.turned, pointed: by.pointed, told, came: trip.came, chain, order: planets.order, spread: planets.spread,
+    // With no planet the eye stays where it stands.
+    begun: begun || !planets.order.length, drawn: paint.settled(),
     thumbs: by.thumbs, decided, coming,
   }))
   const trip = flight(V, still, planets, deck, { large: NEAR, moved, returned })
@@ -225,7 +227,8 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     deck.limits()
     if (planets.spread && !begun && V.size.w > 1) begin()
     planets.travel(0)
-    paint.prepare(planets.order, planets.all)
+    // The first picture waits until it is known which planets there are.
+    if (parts.tasks) paint.prepare(planets.order, planets.all)
   }
 
   function begin() {

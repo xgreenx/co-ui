@@ -61,11 +61,21 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
     ask()
   }
 
-  /** Paints and compiles each new planet before it is drawn, the largest on the screen first: the space stands and moves meanwhile. */
+  /**
+   * Paints and compiles each new planet before it is drawn, the largest on the screen first: the space stands and moves
+   * meanwhile, with no planet too.
+   */
   /** @param {Body[]} order @param {Map<string, Body>} bodies */
   async function prepare(order, bodies) {
     const fresh = order.filter((one) => !one.painted)
     for (const one of fresh) one.painted = true
+    opening ??= unfold().catch((error) => {
+      if (signal.aborted) return
+      failed = true
+      reportError(error)
+      ask()
+    })
+    joined ??= opening.then(join)
     if (!fresh.length) {
       if (ready) ask()
       return
@@ -74,13 +84,7 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
     const gone = (one) => signal.aborted || bodies.get(one.id) !== one
     coming += fresh.length
     renderer.domElement.ariaBusy = 'true'
-    await (opening ??= unfold().catch((error) => {
-      if (signal.aborted) return
-      failed = true
-      reportError(error)
-      ask()
-    }))
-    await (joined ??= join())
+    await joined
     while (fresh.length) {
       const one = fresh.reduce((most, one) => (one.px > most.px ? one : most))
       fresh.splice(fresh.indexOf(one), 1)
