@@ -67,6 +67,17 @@ test('the card of another task shows its own talk alone', async ({ company, page
   expect(company.queries['page.talk']).toBe('?task=T-0002')
 })
 
+// Break: draw every entry, and the whole talk stays empty.
+test('an entry of a kind that the page does not know is left out, and all others stand', async ({ company, page }) => {
+  const { entries } = company.answers['page.talk']!
+  const later = (place: string) => ({ place, day: '2026-05-04', at: '2026-05-04T08:30:00+00:00', kind: 'later' }) as unknown as Said
+  entries.splice(1, 0, later('2026-05-04T08:30:00/one'))
+  entries.unshift(later('2026-05-04T23:00:00/two'))
+  const talk = await opened(company, page)
+  await expect(talk.locator('li:is(.yours, .theirs)')).toHaveCount(5)
+  await expect(talk).toContainText('Print the day on the bill too.')
+})
+
 test('a new sentence comes in by itself, and markup in it shows as text', async ({ company, page }) => {
   await opened(company, page)
   const lines = page.locator('#card .log li > p:first-child')

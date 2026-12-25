@@ -34,6 +34,18 @@ test('a press sends the mark of what stands there in full, and says what became 
   await expect(open(page).getByRole('heading', { name: /^Done, / })).toBeVisible()
 })
 
+/** Break: leave `waits` out, and a merge that waits says that it runs. */
+test('a pressed merge says what it waits for, and that it goes on by itself', async ({ company, page }) => {
+  company.press = () => ({ ...pressed, waits: 'it conflicts with main' })
+  await company.open('/#waits/2')
+  await button(page).click()
+  await expect(open(page)).toContainText('It waits: it conflicts with main. It merges by itself then.')
+  await expect(open(page)).not.toContainText('It runs.')
+  await expect(button(page)).toHaveCount(0)
+  stand(company, pressed)
+  await expect(open(page)).toContainText('It runs.')
+})
+
 /** Another commit under the same merge. */
 function changed(company: Company) {
   const now = structuredClone(ready(company))
