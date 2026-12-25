@@ -4,10 +4,11 @@
 import { called, el, style } from '../dom.js'
 import { numbered, settle as assign } from '../planets.js'
 import { turnTo, within } from '../map/camera.js'
-import { awake, spoken, standing } from '../map/planet.js'
+import { awake, spoken } from '../map/planet.js'
 import { ORBITS } from '../orbits.js'
 import { Scene, Vector3, WebGLRenderer } from '../three/three.js'
 import { waiting } from '../waiting.js'
+import { cards } from './cards.js'
 import { carry } from './carry.js'
 import { crowd } from './crowd.js'
 import { crystals } from './crystals.js'
@@ -16,16 +17,16 @@ import { hands } from './hands.js'
 import { big } from './inner.js'
 import { keys } from './keys.js'
 import { FULL, GONE } from './look.js'
-import { chipless, rested } from './look/chip.js'
+import { chipless } from './look/chip.js'
 import { plain } from './look/plain.js'
-import { beat, letter, letters, mark, marked, spots } from './marks.js'
+import { beat, letter, mark, marked } from './marks.js'
 import { names } from './names.js'
+import { painting } from './painting.js'
 import { pull } from './pull.js'
 import { said } from './said.js'
-import { CARD, EDGE, measure, past, seated, SUN } from './seats.js'
+import { seated, SUN } from './seats.js'
 import { signs } from './signs.js'
 import { thumb } from './thumb.js'
-import { titles } from './titles.js'
 import { touch } from './touch.js'
 import { view } from './view.js'
 
@@ -37,8 +38,6 @@ await style('space.css')
 /** @import { Put } from './carry.js' */
 /** @import { Thing } from './hands.js' */
 /** @import { Look, Planet, Star } from './look.js' */
-/** @import { Named } from './names.js' */
-/** @import { Title } from './titles.js' */
 
 /**
  * Whether its form could open; `said` runs once the move is written down, `left` once the form closes without that.
@@ -66,12 +65,6 @@ const BY_KEY = 4
 /** How much the planet of a finished piece shines, and one that a playback doesn't tell of. */
 const DONE = 0.15
 const BACK = 0.4
-/** So long the room must hold still before the whole is measured anew. */
-const SETTLES_MS = 150
-/** For so many seconds a card keeps its width. */
-const STRETCH = 12
-/** So far up or down the card of the one he points at goes, where a sign stands in its way, px. */
-const ASIDE = [0, ...Array.from({ length: 10 }, (_, i) => [-4 * (i + 1), 4 * (i + 1)]).flat()]
 /** From this one he travels with it: more than any planet has with the whole in sight. */
 const COMPANY = 60
 const STEP_OUT = 34
@@ -151,26 +144,12 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
   sight.addEventListener('toggle', () => ask(), { signal })
   const crewNames = names(layer)
   const signed = signs(layer)
-  let setTitles = titles()
   /** Whether each planet has its card, and the one that the pointer is on. */
   let named = false
   /** @type {Body | undefined} */
   let pointed
-  /** From where the whole is seen, and how wide a card may be there. */
-  let measured = ''
-  /** What the number at the right edge covers there, px. */
-  let aside = 0
-  /** @type {Omit<ReturnType<typeof measure>, 'cards'> & Partial<ReturnType<typeof measure>>} */
-  let seenWhole = { far: 0, slant: 0, x: 0, z: 0 }
-  /** The whole as he last flew to it: new tasks measure another one, and leave the view where it is. */
-  let flown = seenWhole
   /** @param {typeof flown} place */
   const at = ({ far, slant, x, z }) => Math.abs(V.at.far / far - 1) < 0.02 && Math.abs(V.at.slant - slant) < 0.02 && Math.hypot(V.at.x - x, V.at.z - z) < NEARLY
-  /** The timer of a room that changes, and whether it has settled since the last measure. */
-  let settling = 0
-  let settled = false
-  /** How far all had turned when the cards got their widths. */
-  let widened = 0
 
   /** @type {Thing} */
   const sun = { title: sunTitle, at: new Vector3(), seenAt: new Vector3(), radius: SUN, reach: 1.8, px: 0, x: 0, y: 0, seen: false }
@@ -207,13 +186,11 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
   let touched = performance.now()
   let front = true
   let behind = 0
-  let ready = false
-  /** How many planets are not drawn themselves yet. */
-  let coming = 0
   let begun = false
   /** The task whose card is open. @type {string | undefined} */
   let carded
   let sharp = chipless(renderer) ? COARSE : SHARPEST
+  const paint = painting(renderer, scene, V, { heaven, crew, signal, ask })
   let blunt = false
   /** @type {number[]} */
   let took = []
@@ -226,26 +203,24 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
     V.fly(thing.at, { far, still: still.matches })
     moved()
   }
-  const covers = (all = over) => all.filter((one) => one.offsetWidth).map(box)
-  /** How far what stays over the space reaches down from its top, and up from its foot; an open menu soon goes. */
-  function edges(boxes = covers(over.filter((one) => !one.closest(':popover-open')))) {
-    const high = boxes.filter(({ y, bottom }) => y + bottom < V.size.h)
-    const low = boxes.filter((one) => !high.includes(one))
-    return { top: Math.max(0, ...high.map(({ bottom }) => bottom)), foot: Math.max(0, ...low.map(({ y }) => V.size.h - y)) }
-  }
+  const deck = cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, ask, lap: LAP, near: NEAR }, () => ({
+    named, turned, pointed, told, came, order, spread, begun, thumbs, decided,
+  }))
+  /** The whole as he last flew to it: new tasks measure another one, and leave the view where it is. */
+  let flown = deck.whole()
   /** The task that the keys came to: its planet has its card. @type {string | undefined} */
   let came
   function whole(quick = false) {
-    fresh()
+    deck.fresh()
     came = undefined
-    flown = seenWhole
+    flown = deck.whole()
     const { far, slant, x, z } = flown
     V.fly(null, { far, slant, x, z, still: quick || still.matches })
     moved()
   }
   /** Whether a thing stands in the last picture with room for its words. @param {Thing} thing */
   function stands({ x, y, seen }) {
-    const { top, foot } = edges()
+    const { top, foot } = deck.edges()
     const { left, right } = V.room
     return seen && x > left + STEP_OUT && y > top + STEP_OUT && x < V.size.w - right - STEP_OUT && y < V.size.h - foot - STEP_OUT
   }
@@ -332,15 +307,15 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
       if (named === shown) return
       named = shown
       if (shown) {
-        fresh()
-        widen()
+        deck.fresh()
+        deck.widen()
       }
       moved()
     },
     /** Goes to where the whole system is in sight; answers whether it was so already. */
     whole() {
-      fresh()
-      const was = at(seenWhole)
+      deck.fresh()
+      const was = at(deck.whole())
       whole()
       return was
     },
@@ -376,8 +351,6 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
   scene.add(decided.object, learned.object)
   /** The answer of the tasks with which the decisions were asked last. @type {Tasks | null | undefined} */
   let askedWith
-  /** What was written over the last picture. @type {ReturnType<typeof setTitles>} */
-  let written = []
 
   const travels = () => !still.matches && !document.hidden && (front || !!behind)
 
@@ -442,7 +415,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
     travel(travels() ? dt : 0)
     pulled.frame()
     const flies = V.step(now, dt)
-    if (settled && !flies && !hand.busy()) limits()
+    if (deck.settled() && !flies && !hand.busy()) deck.limits()
     const recolours = chooser?.step(dt, still.matches)
     let lively = flies || hand.busy() || !!recolours
     look2d(sun)
@@ -468,12 +441,12 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
     small.frame(lights, V.eye, V.size.h, clock)
     const balls = [sun, ...order.filter((one) => one.seen && one.px >= FULL)]
     const members = crew.frame(travels() ? dt : 0, still.matches, balls, V.eye, V.size.h, clock)
-    write(members.drawn)
-    signed(members.drawn, V, written)
+    deck.write(members.drawn)
+    signed(members.drawn, V, deck.written())
     carried.frame()
-    if (decided.frame(clock, renderer.getPixelRatio(), sun, written)) lively = true
+    if (decided.frame(clock, renderer.getPixelRatio(), sun, deck.written())) lively = true
     if (learned.frame(clock)) lively = true
-    if (ready) renderer.render(scene, V.eye)
+    if (paint.ready()) renderer.render(scene, V.eye)
     if (lively) {
       watch(gap)
       return ask()
@@ -496,60 +469,6 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
       sharp = Math.max(1, sharp - 0.25)
       blunt = true
     }
-  }
-
-  /** The signs, and the cards where they are asked for: always at the right, and those that find no room are left out. With a
-   * card come the names of those at its planet. @param {(Named & { place: string | null })[]} fliers the members in the picture */
-  function write(fliers) {
-    if (named && Math.abs(turned - widened) > (STRETCH / LAP) * 2 * Math.PI) widen()
-    const { w, h } = V.size
-    /** @param {Thing} thing */
-    // Before `begin` the eye stands nowhere yet, and what it sees lies in a corner.
-    const inside = ({ seen, x, y }) => begun && seen && x > 0 && x < w && y > 0 && y < h
-    const focused = document.activeElement
-    const byDepth = order.toSorted((a, b) => a.deep - b.deep)
-    /** @param {Body} one */
-    const first = (one) => one === pointed || one.id === told || one.id === came || one.title === focused
-    /** @param {Body} one @returns {Title} */
-    const card = (one) => {
-      const whole = first(one)
-      const shown = inside(one) && (named || whole)
-      one.title.classList.toggle('space-all', whole)
-      const [, line] = one.title.children
-      const says = whole || one.tall ? standing(one.task, one.asks) : ''
-      if (line.textContent !== says) line.textContent = says
-      // Beside a large one there is no room left: its card stands over its edge.
-      const x = one.px > NEAR ? Math.min(one.x + past(one.px), w - V.room.right - aside - CARD.most - EDGE) : one.x + past(one.px)
-      const y = one.y + (named ? one.down : 0)
-      const spots = (whole ? ASIDE : [0]).map((by) => ({ x, y: y + by, up: 0.5, side: 1 }))
-      // Its whole words may be wider than what the window has at its right: then left of it, else under it.
-      if (whole) spots.push(...ASIDE.map((by) => ({ x: one.x - past(one.px), y: y + by, up: 0.5, side: -1 })), { x: w - V.room.right - aside - EDGE, y: one.y + past(one.px), up: 0, side: -1 })
-      return { element: one.title, spots: shown ? spots : [], always: shown && whole, whole, gives: whole }
-    }
-    const head = covers()
-    const { top } = edges(head)
-    // On the sun's edge at its upper left, where a planet has its sign: in its middle it would hide a small star.
-    const brim = sun.px * Math.SQRT1_2
-    const shown = [
-      ...spots(byDepth, inside, { right: w - V.room.right, top }),
-      ...letters(byDepth, inside),
-      ...byDepth.filter(first).map(card),
-      { element: sunTitle, spots: inside(sun) ? [{ x: sun.x - brim, y: sun.y - brim, up: 0.5, side: 0 }] : [], always: true },
-      ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks).map(card),
-      ...crewNames(fliers.filter(({ place }) => named || (place !== null && place === pointed?.id)), V),
-    ]
-    const covered = [...head, ...covers([...beside, thumbs.element])]
-    // No card is cut by the window's edge; the eye tells how many found no room.
-    written = setTitles(shown, [...covered, { x: w, y: 0, right: Infinity, bottom: h }, { x: -Infinity, y: 0, right: 0, bottom: h }])
-    if (named) thumbs.left(order.filter((one) => inside(one) && one.title.classList.contains('space-unseen')).length)
-    decided.write(covered, edges(head))
-  }
-
-  /** The room that one over the space takes. @param {HTMLElement} one */
-  function box(one) {
-    const { x, y, right, bottom } = one.getBoundingClientRect()
-    const { x: left, y: top } = sky.getBoundingClientRect()
-    return { x: x - left - 6, y: y - top - 6, right: right - left + 6, bottom: bottom - top + 6 }
   }
 
   /** @param {Task} task */
@@ -655,57 +574,12 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
     learned.belt(now.belt)
     outer = Math.max(0, ...[...now.at.values()].map(({ distance }) => distance))
     V.limit.outer = outer || 1
-    limits()
+    deck.limits()
     if (shown.length && !begun && V.size.w > 1) begin()
     travel(0)
-    prepare()
+    paint.prepare(order, bodies)
   }
 
-  /** Measures once the room has held still and no flight is on: it takes longer than a picture. */
-  function settle() {
-    if (!seenWhole.cards) return limits()
-    clearTimeout(settling)
-    settled = false
-    settling = window.setTimeout(() => {
-      settling = 0
-      settled = true
-      ask()
-    }, SETTLES_MS)
-  }
-  /** Measures now what waits to be measured. */
-  function fresh() {
-    if (settling || settled) limits()
-  }
-  function limits() {
-    clearTimeout(settling)
-    settling = 0
-    settled = false
-    if (!spread || V.size.w < 2) return
-    const { top, foot } = edges()
-    const right = V.size.w - V.room.right
-    const room = { w: V.wide(), h: V.size.h, top, foot, right: Math.max(0, ...covers(beside).filter((one) => one.right >= right && one.y < V.size.h * 0.7).map((one) => right - one.x)), touch: matchMedia('(hover: none)').matches }
-    const from = JSON.stringify([room, ...spread.at])
-    if (from === measured) return
-    measured = from
-    aside = room.right
-    seenWhole = measure(spread, (id) => /** @type {Body} */ (bodies.get(id)), room)
-    widen()
-    V.limit.far = seenWhole.far * 1.3
-  }
-
-  /** Gives each card the room that it has for the next moments. */
-  function widen() {
-    if (!seenWhole.cards) return
-    const cards = seenWhole.cards(turned, ((STRETCH + 3) / LAP) * 2 * Math.PI)
-    for (const one of order) {
-      const { wide, down, tall } = cards.get(one.id) ?? { wide: CARD.most, down: 0, tall: false }
-      one.title.style.setProperty('--card', `${wide}px`)
-      one.down = down
-      one.tall = tall
-    }
-    widened = turned
-    setTitles = titles()
-  }
   function begin() {
     begun = true
     whole(true)
@@ -721,6 +595,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
     const next = system && middle ? look.star?.({ id: system, seed: seedOf(system), pieces: middle.pieces, radius: SUN }) : undefined
     star = next
     if (!next) return
+    const opening = paint.opened()
     const live = !!opening
     if (live) {
       await opening
@@ -730,74 +605,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
     }
     scene.add(next.object)
     heaven.sun.visible = false
-    if (live) await warm(next.object)
-  }
-
-  /** The space without its planets, painted and compiled once. @type {Promise<void> | undefined} */
-  let opening
-  async function unfold() {
-    await heaven.paint?.(renderer)
-    await crew.paint?.()
-    if (signal.aborted) return
-    await renderer.compileAsync(scene, V.eye)
-    if (signal.aborted) return
-    await warm(scene)
-    ready = !signal.aborted
-    ask()
-  }
-
-  /** Paints and compiles each new planet before it is drawn, the largest on the screen first: the space stands and moves meanwhile. */
-  async function prepare() {
-    const fresh = order.filter((one) => !one.painted)
-    for (const one of fresh) one.painted = true
-    if (!fresh.length) {
-      if (ready) ask()
-      return
-    }
-    /** @param {Body} one */
-    const gone = (one) => signal.aborted || bodies.get(one.id) !== one
-    coming += fresh.length
-    renderer.domElement.ariaBusy = 'true'
-    await (opening ??= unfold())
-    while (fresh.length) {
-      const one = fresh.reduce((most, one) => (one.px > most.px ? one : most))
-      fresh.splice(fresh.indexOf(one), 1)
-      if (!gone(one)) await one.planet.paint?.(renderer)
-      if (!gone(one)) await renderer.compileAsync(one.planet.group, V.eye, scene)
-      if (!gone(one)) {
-        scene.add(one.planet.group)
-        await warm(one.planet.group)
-        one.ready = true
-        ask()
-      }
-      if (!--coming) renderer.domElement.ariaBusy = 'false'
-    }
-  }
-
-  /** Draws each thing of `root` once in one dot, the hidden too, one a turn: the first draw with a program keeps the chip busy. @param {Object3D} root */
-  async function warm(root) {
-    /** @type {Object3D[]} */
-    const parts = []
-    root.traverse((one) => {
-      if ('material' in one) parts.push(one)
-    })
-    for (const part of parts) {
-      if (signal.aborted) return
-      /** @type {[Object3D, boolean][]} */
-      const before = []
-      scene.traverse((one) => {
-        before.push([one, one.visible])
-        one.visible = one === part || !('material' in one)
-      })
-      renderer.setScissor(0, 0, 1, 1)
-      renderer.setScissorTest(true)
-      renderer.render(scene, V.eye)
-      renderer.setScissorTest(false)
-      for (const [one, seen] of before) one.visible = seen
-      // The dot took the picture's place.
-      if (ready) renderer.render(scene, V.eye)
-      await rested(renderer)
-    }
+    if (live) await paint.warm(next.object)
   }
 
   function resize() {
@@ -807,7 +615,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
     V.resize(w, h)
     renderer.setPixelRatio(Math.min(devicePixelRatio, sharp))
     renderer.setSize(w, h)
-    settle()
+    deck.settle()
   }
   // Another view hides the space, which then draws nothing.
   const sized = new ResizeObserver(() => {
@@ -871,7 +679,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
         leave(system, parts.system)
         system = parts.system
         spread = kept.get(system)
-        measured = ''
+        deck.anew()
       }
       middle = parts.sun
       if (other) centre()
@@ -908,7 +716,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
     cover(covers, held) {
       if (held) V.stop()
       V.cover(covers, held)
-      settle()
+      deck.settle()
       moved()
     },
     away: () => begun && !at(flown),
@@ -939,7 +747,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
       cancelAnimationFrame(frame)
       clearTimeout(timer)
       clearTimeout(behind)
-      clearTimeout(settling)
+      deck.stop()
       for (const one of [...bodies.values()]) drop(one)
       for (const one of [...left.keys()]) forget(one)
       heaven.close()
