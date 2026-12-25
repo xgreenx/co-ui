@@ -32,8 +32,9 @@ async function holds(page: Page, bare = true) {
   await expect(old(page)).toHaveCount(1)
 }
 
-/** Nothing is lost by a load any more: it comes once nobody sees it. */
+/** Nothing is lost by a load any more: it comes once nobody sees it, and no key stands on a button. */
 async function loads(page: Page) {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   // Each time begins the load anew.
   await expect(async () => {
     await covers(page, true)
@@ -116,7 +117,6 @@ test('a button that his keys stand on keeps the page and the keyboard', async ({
   installs(company)
   await holds(page)
   await expect(button).toBeFocused()
-  await button.blur()
   await loads(page)
 })
 
