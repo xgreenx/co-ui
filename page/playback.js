@@ -1,4 +1,4 @@
-// What happened while the owner was away, played back on the map: beat after beat, each with its words.
+// What happened while the owner was away, played back in the space: beat after beat, each with its words.
 
 import { el, moment } from './dom.js'
 import { acts } from './life.js'

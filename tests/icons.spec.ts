@@ -131,22 +131,25 @@ test('each view is an icon with a name for a screen reader, and "More" shows bot
   await page.screenshot({ path: info.outputPath('more.png') })
 })
 
-// Breaks: leave out what puts the window under its button in main.js; or let the name of an open one's button stand.
-test('the window of the view opens under its button, and an icon has its name under a pointer', async ({ company, page }, info) => {
-  await company.open()
-  const eye = page.locator('#eye')
-  const name = eye.locator('span')
-  await expect(name).toHaveCSS('opacity', '0')
-  if (info.project.name !== 'android') {
+test.describe('over the space', () => {
+  test.use({ deep: true })
+
+  // Breaks: leave out what puts the window under its button in main.js; or let the name of an open one's button stand.
+  test('the window of the view opens under its button, and an icon has its name under a pointer', async ({ company, page }, info) => {
+    test.skip(info.project.name === 'android', 'a phone has no space')
+    await company.open()
+    const eye = page.locator('#eye')
+    const name = eye.locator('span')
+    await expect(name).toHaveCSS('opacity', '0')
     await eye.hover()
     await expect(name).toHaveCSS('opacity', '1')
-  }
-  await eye.click()
-  await expect(name).toHaveCSS('opacity', '0')
-  const [button, sight] = [(await eye.boundingBox())!, (await page.locator('#sight').boundingBox())!]
-  expect(sight.y).toBeGreaterThanOrEqual(button.y + button.height)
-  expect(sight.y).toBeLessThan(button.y + button.height + 20)
-  expect(sight.x).toBeLessThan(button.x)
-  expect(sight.x + sight.width).toBeGreaterThan(button.x + button.width / 2)
-  expect(sight.x + sight.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+    await eye.click()
+    await expect(name).toHaveCSS('opacity', '0')
+    const [button, sight] = [(await eye.boundingBox())!, (await page.locator('#sight').boundingBox())!]
+    expect(sight.y).toBeGreaterThanOrEqual(button.y + button.height)
+    expect(sight.y).toBeLessThan(button.y + button.height + 20)
+    expect(sight.x).toBeLessThan(button.x)
+    expect(sight.x + sight.width).toBeGreaterThan(button.x + button.width / 2)
+    expect(sight.x + sight.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+  })
 })

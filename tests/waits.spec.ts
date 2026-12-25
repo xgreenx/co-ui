@@ -27,7 +27,7 @@ test('all that waits stands on one page, and the first is open in full', async (
   await page.screenshot({ path: info.outputPath('waits.png'), fullPage: true })
   await page.goBack()
   await expect(page.getByRole('region', { name: 'Tasks' })).toBeVisible()
-  await expect(list).toBeHidden()
+  await expect(page).toHaveURL('http://page.test/')
 })
 
 /** Break: leave out what the answer ends, or what that decision kept for the owner. */

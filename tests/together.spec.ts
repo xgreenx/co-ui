@@ -93,6 +93,7 @@ test('a read between a press and its answer leaves no word of a change', async (
   }
   await company.open('/#waits')
   await several(page).getByLabel('All of them').check()
+  await rest(page)
   await several(page).getByRole('button', { name: 'Run all 3' }).click()
   await expect(page.locator('#waits details[open]')).toContainText('It waits for its turn.')
   await expect(several(page)).not.toContainText('no longer chosen')
@@ -109,6 +110,7 @@ test('an item on its way in a list takes no press of its own, though it changes 
   const item = page.locator('#waits details[open]')
   await expect(item.locator('.press')).toHaveText('Start the workflow')
   await several(page).getByLabel('All of them').check()
+  await rest(page)
   await several(page).getByRole('button', { name: 'Run all 3' }).click()
   await expect(item).toContainText('Sent. Waiting for the answer…')
   company.answers['page.waits']!.items[0].stand = { is: 'ready', ...start('devnet', 'dd') }
@@ -165,6 +167,7 @@ test('some are chosen, in the order of the list; one that changes is chosen no l
   expect(company.sent).toEqual([])
   company.press = () => pressed({ is: 'runs' }, listed, listed)
   await several(page).getByLabel('Offer delivery on Sundays?').check()
+  await rest(page)
   await several(page).getByRole('button', { name: 'Run all 2' }).click()
   await expect(several(page)).toContainText('0 of 2 done, it runs')
   const items = [
@@ -269,6 +272,7 @@ test('a refused list says why, and what changed is chosen no longer', async ({ c
   }
   await company.open('/#waits')
   await several(page).getByLabel('All of them').check()
+  await rest(page)
   await several(page).getByRole('button', { name: 'Run all 3' }).click()
   await expect(several(page)).toContainText('Nothing was pressed: “Merge the calendar” has changed since it was read.')
   await expect(several(page).getByLabel('Merge the calendar')).not.toBeChecked()
