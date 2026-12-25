@@ -1,0 +1,167 @@
+// A planet pulled onto another orbit, with the mouse and with a finger.
+
+import type { Page } from '@playwright/test'
+import { meant, reached } from '../page/space/pull.js'
+import { drawNothing, expect as soon, names, test, type Company } from './open.js'
+
+/** A card begins so far right of its planet's middle, px. */
+const BESIDE = 22
+const expect = soon.configure({ timeout: 30_000 })
+
+// Breaks: leave an orbit without a planet at the sun; let the nearest orbit win however short the way was.
+test('every orbit can be reached, and a nudge means none', () => {
+  expect(reached([1000, 2000, 3000])).toEqual([1000, 2000, 3000])
+  for (const lines of [[0, 2000, 3000], [1000, 0, 3000], [1000, 2000, 0], [1000, 0, 0], [0, 2000, 0], [0, 0, 3000]]) {
+    const all = reached(lines)
+    lines.forEach((line, i) => expect(line ? all[i] : line, `${lines}`).toBe(line))
+    expect(all[0], `${lines}`).toBeGreaterThan(0)
+    expect(all, `${lines}`).toEqual(all.toSorted((a, b) => a - b))
+    expect(new Set(all).size, `${lines}`).toBe(3)
+  }
+  const lines = [1000, 2000, 3000]
+  expect(meant(lines, 0, 1000, 1100)).toBeUndefined()
+  expect(meant(lines, 0, 1000, 1900)).toBe(1)
+  expect(meant(lines, 0, 1000, 5000)).toBe(2)
+  expect(meant(lines, 2, 3000, 900)).toBe(0)
+  // One that stands nearer to the next orbit than to its own.
+  expect(meant(lines, 0, 1600, 1650)).toBeUndefined()
+  expect(meant(lines, 0, 1600, 1950)).toBe(1)
+})
+
+test.describe('in the space', () => {
+  test.use({ deep: true, viewport: { width: 900, height: 600 } })
+  test.beforeEach(() => test.slow())
+
+  const line = (page: Page) => page.locator('.space-carry')
+  const sent = (company: Company) => company.sent.flatMap((one) => (one.send === 'word' ? [one.word] : []))
+
+  function writes(company: Company) {
+    company.press = (sent) => {
+      if (sent.send === 'ask') return { ask: { sentence: 'Garden shop goes to Next.', mark: 'c4' } }
+      if (sent.send === 'word') return { said: { id: 'W-0001', sentence: 'Garden shop goes to Next.', undoable: true } }
+    }
+  }
+
+  /** The middle of the planet, and of the sun. */
+  async function ends(page: Page) {
+    const card = (await page.locator('.space-title[data-task="T-0001"]').boundingBox())!
+    const sun = (await page.locator('.space-sun').boundingBox())!
+    return { from: { x: card.x - BESIDE, y: card.y + card.height / 2 }, sun: { x: sun.x + sun.width / 2, y: sun.y + sun.height / 2 } }
+  }
+
+  async function enter(page: Page) {
+    await page.evaluate(drawNothing)
+    await expect(page.locator('.space-sky canvas')).toBeVisible()
+    await names(page)
+    await expect(page.locator('.space-title[data-task="T-0001"]:not(.space-unseen)')).toBeVisible()
+    await expect.poll(async () => (await ends(page)).from.x).toBeGreaterThan(0)
+  }
+
+  /** Goes outwards from the sun until the hand means the next orbit. */
+  async function outwards(page: Page, move: (x: number, y: number) => Promise<void>) {
+    const { from, sun } = await ends(page)
+    const long = Math.hypot(from.x - sun.x, from.y - sun.y)
+    for (let way = 4; way < 400; way += 6) {
+      await move(from.x + ((from.x - sun.x) / long) * way, from.y + ((from.y - sun.y) / long) * way)
+      if ((await line(page).isVisible()) && / to Next$/.test((await line(page).textContent())!)) return
+    }
+    throw new Error('the next orbit was not reached')
+  }
+
+  /** Takes the planet with the mouse and pulls it to the next orbit. */
+  async function pulled(page: Page) {
+    const { from } = await ends(page)
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await outwards(page, (x, y) => page.mouse.move(x, y))
+    await expect(line(page)).toHaveText('Move Garden shop to Next')
+  }
+
+  // Breaks: send no word as the hand lets go; send one for a nudge, or after Escape.
+  test('the mouse pulls a planet to another orbit, and one press takes that back', async ({ company, page }, info) => {
+    writes(company)
+    await company.open()
+    await enter(page)
+    const { from } = await ends(page)
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x + 8, from.y + 3, { steps: 3 })
+    await expect(line(page)).toHaveText('Garden shop: pull it to another orbit')
+    await page.mouse.up()
+    await expect(line(page)).toBeHidden()
+    await pulled(page)
+    await page.keyboard.press('Escape')
+    await expect(line(page)).toBeHidden()
+    await page.mouse.up()
+    expect(company.sent).toEqual([])
+
+    // It swings home.
+    await page.waitForTimeout(2500)
+    await pulled(page)
+    await page.screenshot({ path: info.outputPath('pulled.png') })
+    await page.mouse.up()
+    const dialog = page.locator('dialog.say')
+    await expect(dialog).toContainText('Written down as W-0001.')
+    expect(sent(company)).toEqual([{ says: 'orbit', task: 'T-0001', to: 'next' }])
+    await page.waitForTimeout(600)
+    await dialog.getByRole('button', { name: 'Take it back' }).click()
+    await expect.poll(() => sent(company).at(-1)).toEqual({ says: 'undo', word: 'W-0001' })
+  })
+
+  // Breaks: leave the planet's place as it was when the hand lets go; keep it there after a refusal.
+  test('it stays where it was let go, and goes home when nothing was written down', async ({ company, page }) => {
+    company.press = () => ({ refused: 'Not now.' })
+    await company.open()
+    await enter(page)
+    const { from } = await ends(page)
+    const off = async () => {
+      const now = await ends(page)
+      return Math.hypot(now.from.x - from.x, now.from.y - from.y)
+    }
+    await pulled(page)
+    await page.mouse.up()
+    const dialog = page.locator('dialog.say')
+    await expect(dialog).toContainText('Not now.')
+    await page.waitForTimeout(1500)
+    expect(await off()).toBeGreaterThan(20)
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await expect.poll(off).toBeLessThan(12)
+  })
+
+  // Breaks: take the planet as the finger comes down; let a second finger send the word.
+  test('a finger that rested on a planet pulls it, and one that moves at once turns the view', async ({ company, page }) => {
+    writes(company)
+    await company.open()
+    await enter(page)
+    const send = (type: string, x: number, y: number, pointerId = 7) =>
+      page.evaluate(([type, x, y, pointerId]) => {
+        const sky = document.querySelector<HTMLElement>('.space-sky')!
+        // No browser captures a finger that a script made.
+        sky.setPointerCapture = () => {}
+        sky.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, pointerType: 'touch', clientX: x, clientY: y }))
+      }, [type, x, y, pointerId] as const)
+    const first = (await ends(page)).from
+    await send('pointerdown', first.x, first.y)
+    await send('pointermove', first.x + 30, first.y)
+    await expect(line(page)).toBeHidden()
+    await send('pointerup', first.x + 30, first.y)
+    await page.keyboard.press('0')
+    await expect.poll(async () => Math.hypot((await ends(page)).from.x - first.x, (await ends(page)).from.y - first.y)).toBeLessThan(5)
+
+    for (const second of [true, false]) {
+      const { from } = await ends(page)
+      await send('pointerdown', from.x, from.y)
+      await expect(line(page)).toHaveText('Garden shop: pull it to another orbit')
+      await outwards(page, (x, y) => send('pointermove', x, y))
+      if (second) {
+        await send('pointerdown', 450, 500, 8)
+        await expect(line(page)).toBeHidden()
+        await send('pointerup', 450, 500, 8)
+      }
+      await send('pointerup', from.x, from.y)
+      if (second) await expect.poll(async () => Math.hypot((await ends(page)).from.x - from.x, (await ends(page)).from.y - from.y)).toBeLessThan(5)
+    }
+    await expect(page.locator('dialog.say')).toContainText('Written down as W-0001.')
+    expect(sent(company)).toEqual([{ says: 'orbit', task: 'T-0001', to: 'next' }])
+  })
+})

@@ -17,6 +17,7 @@ import { FULL, GONE } from './look.js'
 import { chipless, rested } from './look/chip.js'
 import { plain } from './look/plain.js'
 import { beat, letter, letters, mark, marked, spots } from './marks.js'
+import { pull } from './pull.js'
 import { said } from './said.js'
 import { CARD, EDGE, measure, past, seated, SUN } from './seats.js'
 import { thumb } from './thumb.js'
@@ -28,19 +29,23 @@ import { view } from './view.js'
 await style('space.css')
 
 /** @import { Object3D } from 'three' */
-/** @import { Parts, Shape, Task, Tasks } from '../answers.js' */
+/** @import { Orbit, Parts, Shape, Task, Tasks } from '../answers.js' */
 /** @import { Put } from './carry.js' */
 /** @import { Thing } from './hands.js' */
 /** @import { Look, Planet } from './look.js' */
 /** @import { Title } from './titles.js' */
 
 /**
+ * Whether its form could open; `said` runs once the move is written down, `left` once the form closes without that.
+ * @typedef {(task: Task, to: Orbit, then: { said: () => void, left: () => void }) => Promise<boolean>} Move
+ */
+/**
  * @typedef {Thing & {
  *   id: string, task: Task, asks: number, share: number, awake: boolean, title: HTMLButtonElement, mark: HTMLElement, mail: HTMLElement | null, deep: number, down: number,
  *   angle: number, distance: number, height: number, orbit: number, goal: { angle: number, distance: number, height: number },
- *   planet: Planet, touch: ReturnType<typeof touch>,
+ *   planet: Planet, touch: ReturnType<typeof touch>, moves: { to: Orbit, goal: Body['goal'], said?: Tasks | null } | null,
  *   painted: boolean,
- * }} Body down: how far under its planet's middle its card stands, px; angle: without what the orbit has turned; orbit: its number from the sun; painted: or being painted
+ * }} Body down: how far under its planet's middle its card stands, px; angle: without what the orbit has turned; orbit: its number from the sun; moves: he let it go on another orbit, where it stays until the tasks tell; said: those it was written down after; painted: or being painted
  */
 
 /** Seconds for a whole round, on every ring. */
@@ -83,14 +88,14 @@ const SLOW_PICTURE_MS = 20
  * It throws where the browser has no 3D.
  * @param {HTMLElement} place
  * @param {(task: string, page?: 'needs') => void} open
- * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, out?: () => boolean }} head the window of what changes the view, what lies
- *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; put puts a member on a task;
+ * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, move?: Move, out?: () => boolean }} head the window of what changes the view, what lies
+ *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; put puts a member on a task, move a task on another orbit;
  *   out leads from the inside of a task back to the company, and says whether there was a way
  * @param {(canvas: HTMLCanvasElement) => void} lost the browser took its 3D away; the canvas hears when it is back
  * @param {Look} [look]
  * @returns {Shape}
  */
-export function space(place, open, { sight, over, beside = [], put, out }, lost, look = plain) {
+export function space(place, open, { sight, over, beside = [], put, move, out }, lost, look = plain) {
   const renderer = new WebGLRenderer({ powerPreference: 'low-power' })
   const off = new AbortController()
   const { signal } = off
@@ -213,7 +218,45 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
   const away = (one) => Math.hypot(one.x - V.middle().x, one.y - V.middle().y)
   const near = () => order.find((one) => one.px > NEAR && away(one) < one.px)
 
-  const carried = carry(sky, V, crew, () => order, put)
+  const carried = carry(sky, V, crew, () => order, put, (one) => pulled.can(one))
+  const pulled = pull(V, floor, {
+    // Inside a task the rings tell how far its pieces are.
+    lines: () => (move && system === undefined ? spread?.lines : undefined),
+    ...carried.line,
+    move(thing, to, { x, z, line }, q) {
+      const one = /** @type {Body} */ (thing)
+      // He stays where he is, and the planet where it is seen.
+      if (company === one) {
+        company = undefined
+        V.follow(null)
+      }
+      const was = one.at.clone()
+      one.angle = Math.atan2(z, x) - turned
+      one.distance = Math.hypot(x, z)
+      one.height = 0
+      one.at.set(x, 0, z)
+      one.touch.left(was.subVectors(one.at, was))
+      const moves = { to, goal: { angle: one.angle, distance: line, height: 0 } }
+      one.moves = moves
+      one.goal = moves.goal
+      const back = () => {
+        if (one.moves === moves) home(one)
+        moved()
+      }
+      const said = () => { if (one.moves === moves) one.moves = { ...moves, said: askedWith } }
+      void move?.(one.task, to, { said, left: back }).then((opened) => {
+        if (opened) return
+        back()
+        carried.line.failed(q, false)
+      })
+    },
+  })
+  /** Sends a planet back to its place. @param {Body} one */
+  function home(one) {
+    one.moves = null
+    const at = spread?.at.get(one.id)
+    if (at) one.goal = { ...at, angle: one.angle + turnTo(one.angle, at.angle) }
+  }
   const hand = hands(
     sky,
     V,
@@ -237,6 +280,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       },
       moved,
       carry: carried,
+      pull: pulled,
     },
     close,
     signal,
@@ -356,6 +400,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       beat(order, clock)
     }
     travel(travels() ? dt : 0)
+    pulled.frame()
     const flies = V.step(now, dt)
     if (settled && !flies && !hand.busy()) limits()
     const recolours = chooser?.step(dt, still.matches)
@@ -366,13 +411,15 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       one.deep = look2d(one)
       const drawn = one.seen && one.px >= FULL
       one.planet.group.visible = drawn
-      if (!drawn) continue
+      // A light too follows the hand.
+      if (!drawn && !one.touch.lively()) continue
       if (travels() || lively || one.touch.lively()) one.touch.step(dt * calm, one.awake)
       one.seenAt.copy(one.at).add(one.touch.at)
+      if (one.touch.lively()) lively = true
+      if (!drawn) continue
       one.planet.group.position.copy(one.seenAt)
       one.planet.group.updateMatrixWorld()
       one.planet.move(one.touch.state)
-      if (one.touch.lively()) lively = true
       if (one === company && one.goal.distance - one.distance > 1) lively = true
     }
     if (!lively) join()
@@ -464,7 +511,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     /** @type {Body} */
     const one = {
       id: task.id, task, asks: 0, share: 0, awake: false, title, mark: sign, mail: null, deep: 0, down: 0, angle: 0, distance: 0, height: 0, orbit: 0,
-      goal: { angle: 0, distance: 0, height: 0 }, planet, touch: touch({ radius: planet.radius, seed: seed % 97 }),
+      goal: { angle: 0, distance: 0, height: 0 }, planet, touch: touch({ radius: planet.radius, seed: seed % 97 }), moves: null,
       at: new Vector3(), seenAt: new Vector3(), radius: planet.radius, reach: Math.max(1.24, planet.reach), px: 0, x: 0, y: 0, seen: false, painted: false,
     }
     return one
@@ -502,7 +549,8 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       if (!at || !one) return []
       const orbit = ORBITS.findIndex(([name]) => name === task.orbit)
       one.orbit = orbit < 0 ? ORBITS.length : orbit
-      one.goal = { ...at, angle: one.angle + turnTo(one.angle, at.angle) }
+      if (one.moves && (task.orbit === one.moves.to || (one.moves.said !== undefined && one.moves.said !== tasks))) one.moves = null
+      one.goal = one.moves?.goal ?? { ...at, angle: one.angle + turnTo(one.angle, at.angle) }
       if (fresh.has(task)) Object.assign(one, at, { goal: at })
       one.task = task
       one.asks = all.filter((wait) => wait.task === task.id).length

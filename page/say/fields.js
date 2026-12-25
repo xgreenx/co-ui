@@ -6,7 +6,7 @@ import { field } from './field.js'
 import { form } from './form.js'
 import { stamp } from './words.js'
 
-/** @import { Task, Word } from '../answers.js' */
+/** @import { Orbit, Task, Word } from '../answers.js' */
 /** @import { Wait } from '../waiting.js' */
 
 // The styles come with the script.
@@ -109,10 +109,15 @@ export function fields(send) {
     open({ title: `${nameOf(member)} for ${called(task)}`, make: () => ({ says: 'assign', member, task: task.id }) })
   }
 
+  /** Puts a task on another orbit at once. @param {Task} task @param {Orbit} to @param {{ said: () => void, left: () => void }} [then] */
+  function move(task, to, then) {
+    open({ title: called(task), make: () => ({ says: 'orbit', task: task.id, to }), ...then })
+  }
+
   function task() {
     const own = text('task', 'What it is about')
     open({ title: 'A new task', fields: [own.place], files: own.files, tools: own.tools, make: () => (own.ready() ? { says: 'task', text: own.text() } : null), said: own.clear })
   }
 
-  return { open, answer, later, line, assign, put, task }
+  return { open, answer, later, line, assign, put, move, task }
 }

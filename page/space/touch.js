@@ -69,6 +69,10 @@ export function touch({ radius, seed }) {
     free() {
       held = false
     },
+    /** Its place moved, and it stays where it is seen. @param {Vector3} by */
+    left(by) {
+      at.sub(by)
+    },
     /** Where the pointer is, seen from its middle; none when it is far. @param {Vector3 | null} from */
     near(from) {
       if (!from) return pointer.set(0, 0, 0)
