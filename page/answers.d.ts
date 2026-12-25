@@ -247,6 +247,8 @@ export type ListSent =
   | { send: 'skip'; list: number; item: number }
   /** Start no more of a list. */
   | { send: 'end'; list: number }
+  /** The owner was shown the talk of a task down to the entry at `place`. */
+  | { send: 'seen'; task: string; place: string }
 
 /** What the owner says with a form. */
 export type Word =
@@ -927,6 +929,12 @@ export type Said = { place: string; day: string; at: string | null } & (
   | { kind: 'said'; text: string; settled: Settled[] }
   /** An answer to a word. */
   | { kind: 'answer'; to: string; by: string | null; text: string | null; files?: Attached[] }
+  /** What a member tells him unasked. */
+  | { kind: 'note'; by: string | null; text: string | null; files?: Attached[] }
+  /** One that waits on him: `n` is its number on his list, which it leaves once it ends. */
+  | { kind: 'question'; n: number; by: string | null; text: string | null }
+  /** What was merged that day. */
+  | { kind: 'merged'; prs: string[] }
 )
 
 /**
