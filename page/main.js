@@ -1,7 +1,7 @@
 // The page: it shows what the address names, from what `reading.js` has read.
 
 import { called, clock, el, SETTLES, style } from './dom.js'
-import { REST, stops } from './needs.js'
+import { nextCard, REST, stops } from './needs.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
 import { back, fresh, keeps } from './fresh.js'
@@ -466,13 +466,19 @@ function nothing() {
   addEventListener('pointerdown', end, { signal: over.signal })
 }
 
-/** The card folds away and that of `stop` comes up; without one, the walk is over. @param {ReturnType<typeof waits>[number]} [stop] */
-async function turn(stop) {
+/**
+ * The card folds away and that of `stop` comes up; without one, the walk is over. By his own hand it leaves to one side
+ * and the other comes from the other side.
+ * @param {ReturnType<typeof waits>[number]} [stop] @param {1 | -1} [way] @param {number} [from] how far beside its place it stands, px
+ */
+async function turn(stop, way, from = 0) {
   stay()
   const mine = ++turns
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   stage.inert = true
-  const folds = calm ? undefined : stage.animate([{}, { opacity: 0, transform: 'translateY(-12%) scale(0.86)' }], { duration: 220, easing: 'ease-in', fill: 'forwards' })
+  const leaves = way ? [{ translate: `${from}px` }, { translate: `${-100 * way}%` }] : [{}, { opacity: 0, transform: 'translateY(-12%) scale(0.86)' }]
+  const comes = way ? { translate: `${100 * way}%` } : { opacity: 0, transform: 'translateY(14%) scale(0.94)' }
+  const folds = calm ? undefined : stage.animate(leaves, { duration: 220, easing: 'ease-in', fill: 'forwards' })
   // A window that closes meanwhile cancels it.
   await folds?.finished.catch(() => {})
   if (mine !== turns) return folds?.cancel()
@@ -484,7 +490,7 @@ async function turn(stop) {
       history.replaceState(history.state, '', `#task/${stop.at}`)
       await drawCard()
       if (stop.key) shown?.ask(stop.key)
-      if (!calm) stage.animate([{ opacity: 0, transform: 'translateY(14%) scale(0.94)' }, {}], { duration: 260, easing: 'ease-out' })
+      if (!calm) stage.animate([comes, {}], { duration: 260, easing: 'ease-out' })
     }
   }
   folds?.cancel()
@@ -560,7 +566,22 @@ async function drawCard() {
     dialog.append(round.place)
     if (dialog.open) dialog.close()
     const under = /** @type {HTMLElement} */ (byId('to-tasks').parentElement)
-    side = made.beside(dialog, under, (covers, held) => shape.cover?.(covers, held), close)
+    side = made.beside(dialog, under, (covers, held) => shape.cover?.(covers, held), close, {
+      stage,
+      step(way) {
+        if (inRound()) return round?.step(way)
+        const all = waits()
+        const at = all.findIndex((one) => one.at === here())
+        return at < 0 ? undefined : nextCard(all, at, way)
+      },
+      go(to, way, from) {
+        // From a card that waits, however it was opened, he is on the walk from here on.
+        history.replaceState({ ...history.state, round: true }, '')
+        void turn(to, way, from)
+      },
+      held: stay,
+      free: pass,
+    })
     side.turns(() => void drawCard())
   }
   const task = named()
