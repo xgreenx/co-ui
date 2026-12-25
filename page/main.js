@@ -1,7 +1,7 @@
 // The page: it shows what the address names, from what `reading.js` has read.
 
 import { called, clock, el, SETTLES, style } from './dom.js'
-import { REST, stops } from './needs.js'
+import { nextCard, REST, stops } from './needs.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
 import { back, fresh, keeps } from './fresh.js'
@@ -562,8 +562,17 @@ async function drawCard() {
     const under = /** @type {HTMLElement} */ (byId('to-tasks').parentElement)
     side = made.beside(dialog, under, (covers, held) => shape.cover?.(covers, held), close, {
       stage,
-      step: (way) => (inRound() ? round?.step(way) : undefined),
-      go: (to, way, from) => void turn(to, way, from),
+      step(way) {
+        if (inRound()) return round?.step(way)
+        const all = waits()
+        const at = all.findIndex((one) => one.at === here())
+        return at < 0 ? undefined : nextCard(all, at, way)
+      },
+      go(to, way, from) {
+        // From a card that waits, however it was opened, he is on the walk from here on.
+        history.replaceState({ ...history.state, round: true }, '')
+        void turn(to, way, from)
+      },
       held: stay,
       free: pass,
     })

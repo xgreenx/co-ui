@@ -171,8 +171,8 @@ test.describe('on a phone', () => {
     await expect(page.locator('#card')).toBeHidden()
   })
 
-  /** Breaks: let `step` in walk.js end at the next question of the same card; move the whole window in place of the stage; leave `held` out. */
-  test('in the walk a swipe leads to the next card and back, and on the first one to the right it closes', async ({ company, page }) => {
+  /** Breaks: let `nextCard` end at the next question of the same card; move the whole window in place of the stage; lead on only from a card that the number opened. */
+  test('a swipe on a card that waits leads to the next one and back, and on the first one to the right it closes', async ({ company, page }) => {
     const waits = company.answers['page.waits']!
     const [first] = waits.items
     const third = { ...structuredClone(first!), n: 10, mark: 'e10' }
@@ -180,8 +180,7 @@ test.describe('on a phone', () => {
     waits.items = [first!, { ...structuredClone(first!), n: 9, mark: 'e9', what: 'Offer delivery on Mondays?' }, third]
     waits.blockers = []
     waits.hidden = 0
-    await company.open()
-    await page.locator('#needs').click()
+    await company.open('/#task/T-0001')
     const bar = page.getByRole('navigation', { name: 'What waits for you' })
     const stands = async (name: string) => {
       await expect(page.locator('#card').getByRole('heading', { name })).toBeVisible()
