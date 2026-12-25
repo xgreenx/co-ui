@@ -98,14 +98,15 @@ const SLOW_PICTURE_MS = 20
  * It throws where the browser has no 3D.
  * @param {HTMLElement} place
  * @param {(task: string, page?: 'needs') => void} open
- * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, move?: Move, out?: () => boolean }} head the window of what changes the view, what lies
+ * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, move?: Move, out?: () => boolean, went?: () => void }} head the window of what changes the view, what lies
  *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; put puts a member on a task, move a task on another orbit;
- *   out leads from the inside of a task back to the company, and says whether there was a way
+ *   out leads from the inside of a task back to the company, and says whether there was a way; went hears that he goes
+ *   closer to something
  * @param {(canvas: HTMLCanvasElement) => void} lost the browser took its 3D away; the canvas hears when it is back
  * @param {Look} [look]
  * @returns {Shape}
  */
-export function space(place, open, { sight, over, beside = [], put, move, out }, lost, look = plain) {
+export function space(place, open, { sight, over, beside = [], put, move, out, went }, lost, look = plain) {
   const renderer = new WebGLRenderer({ powerPreference: 'low-power' })
   const off = new AbortController()
   const { signal } = off
@@ -296,10 +297,14 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
         if (thing === sun && middle) middle.press()
         else if (thing === sun && thing.px > NEAR) location.hash = '#waits'
         else if ('task' in thing) open(/** @type {Body} */ (thing).id)
-        else fly(thing)
+        else {
+          went?.()
+          fly(thing)
+        }
       },
       fly,
       toward({ x, y, z }) {
+        went?.()
         V.fly(null, { x, y, z, far: Math.max(V.at.far / 3, 260), still: still.matches })
       },
       home: whole,
@@ -340,6 +345,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       const one = bodies.get(task)
       if (!one) return
       came = task
+      went?.()
       fly(one, close(one) * BY_KEY)
     },
     /** The tasks in which something waits on him, from the sun outwards and round it. */
@@ -491,7 +497,8 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     if (named && Math.abs(turned - widened) > (STRETCH / LAP) * 2 * Math.PI) widen()
     const { w, h } = V.size
     /** @param {Thing} thing */
-    const inside = ({ seen, x, y }) => seen && x > 0 && x < w && y > 0 && y < h
+    // Before `begin` the eye stands nowhere yet, and what it sees lies in a corner.
+    const inside = ({ seen, x, y }) => begun && seen && x > 0 && x < w && y > 0 && y < h
     const focused = document.activeElement
     const byDepth = order.toSorted((a, b) => a.deep - b.deep)
     /** @param {Body} one */
@@ -886,6 +893,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       moved()
     },
     away: () => begun && !at(flown),
+    whole,
     card(id) {
       carded = id
       const one = begun && order.find((one) => one.id === id)

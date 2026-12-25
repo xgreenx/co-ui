@@ -92,3 +92,48 @@ test('no title is seen before the space has given it a place', async ({ company,
   await expect.poll(() => page.locator('.space-title[data-task]').count()).toBeGreaterThan(1)
   await expect(page.locator('.space-title:not(.space-unseen)')).toHaveCount(0)
 })
+
+// Breaks: leave `went` out of what main.js gives the space: the page is left. Leave `shape.whole` out of main.js: the
+// name stays.
+test('"back" shows the whole again and stays on the page', async ({ company, page }) => {
+  await enter(page, company)
+  await page.locator('.space-sun').tap()
+  await expect(named(page)).toHaveCount(1)
+  await page.locator('#needs').tap()
+  await expect(page.locator('.space-sun:not(.space-unseen)')).toHaveCount(0)
+  await page.goBack()
+  await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
+  await expect(named(page)).toHaveCount(0)
+  // A card opened there closes first.
+  await page.locator('.space-sun').tap()
+  await expect(named(page)).toHaveCount(1)
+  await named(page).tap()
+  await expect(page.locator('dialog.card')).toBeVisible()
+  await page.goBack()
+  await expect(page.locator('dialog.card')).toBeHidden()
+  await expect(page.locator('.space-sun:not(.space-unseen)')).toHaveCount(0)
+  await page.goBack()
+  await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
+})
+
+// Break: leave `begun` out of `inside` in space.js.
+test('the number that waits is first seen at the sun, never in a corner', async ({ company, page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript(() => {
+    const seen: number[] = []
+    Object.assign(window, { seen })
+    const look = () => {
+      const sun = document.querySelector('.space-sun:not(.space-unseen)')?.getBoundingClientRect()
+      if (sun) seen.push(sun.x + sun.width / 2)
+      setTimeout(look, 0)
+    }
+    look()
+  })
+  await company.open()
+  await expect(page.locator('.space-title[data-task]').first()).toBeAttached()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { seen: number[] }).seen.length)).toBeGreaterThan(20)
+  const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen)
+  const { width } = page.viewportSize()!
+  expect(Math.min(...seen)).toBeGreaterThan(width / 4)
+  expect(Math.max(...seen)).toBeLessThan((width * 3) / 4)
+})
