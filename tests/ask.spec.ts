@@ -191,8 +191,8 @@ for (const [width, height, camera] of [[667, 375, false], [734, 343, true], [844
     await stands(/^yes/i, /^no/i)
     await page.getByRole('button', { name: 'The next one' }).click()
     await expect(page.locator(tile).locator('.say')).toHaveText(long)
-    await page.screenshot({ path: info.outputPath('side-long.png') })
     await stands(/^Read it all/)
+    await page.screenshot({ path: info.outputPath('side-long.png') })
   })
 
 // Breaks: keep the answers beside a question that is cut; or open the page at its first question.
