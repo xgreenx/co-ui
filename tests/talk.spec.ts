@@ -134,6 +134,8 @@ test('a talk without an answer says so and is read again', async ({ company, pag
   await expect(page.locator('#card')).toContainText('The talk can’t be read right now.')
   company.answers['page.talk'] = talk
   await page.getByRole('button', { name: 'Read again' }).click()
+  // The press may have scrolled the button into view, and an answer waits for the end of a scroll.
+  await page.clock.runFor(400)
   await expect(page.locator('#card .log li:is(.yours, .theirs)')).toHaveCount(6)
   await page.clock.resume()
   // What was read stays when a later answer does not come.
@@ -473,7 +475,7 @@ test('what grows above is made good before it is drawn', async ({ company, page:
   expect(Math.abs(moved)).toBeLessThan(1)
 })
 
-/** Break: hear his hand in the wheel and the finger alone. */
+/** Breaks, each in turn: hear his hand in the wheel and the finger alone; draw an answer at once (WebKit and Firefox). */
 test('a key that scrolls while the first answer is on its way: the answer moves nothing', async ({ company, page: tab }) => {
   for (const one of company.answers['page.waits']!.items) if (one.details) one.details.because = LONG.repeat(40)
   const { log, still } = await read(company, tab, 60)
@@ -485,16 +487,44 @@ test('a key that scrolls while the first answer is on its way: the answer moves 
   const question = log.locator('.asked').first()
   await expect(question).toContainText(LONG.trim())
   await log.focus()
-  await tab.keyboard.press('PageDown')
-  await expect.poll(() => log.evaluate((one) => one.scrollTop)).toBeGreaterThan(50)
   const top = () => question.evaluate((one) => one.getBoundingClientRect().top)
-  // The way of a key's scroll is smooth in some browsers.
-  let before = NaN
-  await expect.poll(async () => before === (before = await top()), { intervals: [200] }).toBe(true)
+  /** The key's own way, which is smooth, to its end. */
+  const goes = async (key: string) => {
+    const end = await log.evaluateHandle((one) => ({ came: new Promise((done) => one.addEventListener('scrollend', done, { once: true })) }))
+    await tab.keyboard.press(key)
+    await end.evaluate(({ came }) => came.then(() => {}))
+  }
+  await goes('PageDown')
+  const down = await top()
+  await goes('PageUp')
+  expect((await top()) - down).toBeGreaterThan(50)
+  // The key alone holds the answer back, not the scroll before it.
+  await tab.waitForTimeout(1500)
+  await tab.keyboard.press('PageDown')
   answer()
   await expect(log.getByText('60. ')).toBeAttached()
-  await tab.evaluate(() => new Promise(requestAnimationFrame))
-  expect(Math.abs((await top()) - before)).toBeLessThan(2)
+  await expect.poll(async () => Math.abs((await top()) - down)).toBeLessThan(2)
+})
+
+/** Break: leave `run()` out of what hears the log scroll. */
+test('an answer that comes in the middle of a long scroll is drawn after its end', async ({ company, page: tab }) => {
+  const { log, says } = await read(company, tab, 60)
+  // As a finger's throw goes on: no key, no wheel and no finger any more.
+  const thrown = log.evaluate(async (one) => {
+    for (let way = 100; !('ends' in window); way += 2) {
+      one.scrollTop = way
+      await new Promise(requestAnimationFrame)
+    }
+    return one.textContent.includes('61. ')
+  })
+  await tab.waitForFunction(() => document.querySelector('#card .talk .log')!.scrollTop > 120)
+  const came = tab.waitForResponse((answer) => answer.url().includes('page.talk'))
+  says(lines(61))
+  await (await came).finished()
+  await tab.waitForTimeout(400)
+  await tab.evaluate(() => Object.assign(window, { ends: true }))
+  expect(await thrown).toBe(false)
+  await expect(log.getByText('61. ')).toBeAttached()
 })
 
 /** Break: go to the end each time the chat is opened. */
