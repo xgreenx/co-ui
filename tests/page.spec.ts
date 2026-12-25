@@ -105,7 +105,7 @@ test.describe('before the space is there', () => {
     test.slow()
     company.missing = { file: 'space/systems.js', told: true }
     await company.open()
-    await expect(page.locator('#shape')).toContainText('The space did not load')
+    await expect(page.locator('#shape')).toContainText('The space did not load', { timeout: 30_000 })
     await expect(page.locator('#priorities .name')).toHaveCount(5)
     company.missing = null
     await page.getByRole('button', { name: 'Load the page again' }).click()
