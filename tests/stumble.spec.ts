@@ -68,6 +68,43 @@ test('a promise nobody caught and a lost picture of the space are told, and no w
   expect(JSON.stringify(company.stumbles)).not.toContain(TYPED)
 })
 
+// Breaks: tell a promise by its kind alone; read the address out of the error's own words.
+test('a promise nobody caught is told with its error\'s name and the page\'s script that made it', async ({ company, page }) => {
+  await open(company, page)
+  await page.evaluate((typed) => {
+    const error = new TypeError(`${typed} http://page.test/send.js:1:2`)
+    const told = `TypeError: ${error.message}\n`
+    Object.defineProperty(error, 'stack', {
+      value: `${told}    at read (https://elsewhere.test/a.js:3:4)\n    at draw (http://page.test/space/hands.js:210:7)`,
+    })
+    void Promise.reject(error)
+    const other = new TypeError(typed)
+    Object.defineProperty(other, 'stack', { value: 'draw@http://page.test/space/hands.js:210:7\nread@[native code]' })
+    void Promise.reject(other)
+  }, TYPED)
+  await turn(company, page, 1)
+  expect(company.stumbles[0].stumbles).toEqual([
+    { kind: 'promise', name: 'TypeError', at: { file: 'space/hands.js', line: 210, column: 7 }, times: 2 },
+  ])
+})
+
+// Break: count each `error` event.
+test('a size that changes while sizes are told is no fault', async ({ company, page }) => {
+  await open(company, page)
+  const told = await page.evaluate(() => {
+    const grows = document.body.appendChild(document.createElement('div'))
+    const heard = Promise.withResolvers<string>()
+    addEventListener('error', ({ message }) => heard.resolve(message), { once: true })
+    const sizes = new ResizeObserver(() => { grows.style.height = `${grows.offsetHeight + 1}px` })
+    sizes.observe(grows)
+    return heard.promise.finally(() => sizes.disconnect())
+  })
+  expect(told).toContain('ResizeObserver')
+  await thrown(page, 'TypeError', 'space/hands.js')
+  await turn(company, page, 1)
+  expect(company.stumbles[0].stumbles.map(({ kind, times }) => [kind, times])).toEqual([['error', 1]])
+})
+
 // Breaks: time the press from before the passkey; count a press answered within a second.
 test('a press answered after more than a second is slow, with its word and its longest wait', async ({ company, page }) => {
   await open(company, page)
