@@ -245,7 +245,7 @@ test('what he typed to a task holds nothing back once the task has ended', async
   await expect(rows).toHaveCount(count - 1)
   await leaves(page, 3)
   await expect(old(page)).toHaveCount(1)
-  company.answers['page.tasks'] = { ...tasks, tasks: others }
+  company.answers['page.tasks'] = { ...tasks, tasks: others, unread: 0 }
   company.move('store')
   await loads(page)
 })
