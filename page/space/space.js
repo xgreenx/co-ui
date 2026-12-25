@@ -222,8 +222,11 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     const low = boxes.filter((one) => !high.includes(one))
     return { top: Math.max(0, ...high.map(({ bottom }) => bottom)), foot: Math.max(0, ...low.map(({ y }) => V.size.h - y)) }
   }
+  /** The task that the keys came to: its planet has its card. @type {string | undefined} */
+  let came
   function whole(quick = false) {
     fresh()
+    came = undefined
     flown = seenWhole
     const { far, slant, x, z } = flown
     V.fly(null, { far, slant, x, z, still: quick || still.matches })
@@ -308,8 +311,6 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   )
 
   /** What the keys do, and a phone's buttons. */
-  /** The task that the keys came to: its planet has its card. @type {string | undefined} */
-  let came
   const steer = {
     /** Shows a card beside each planet, or none. @param {boolean} shown */
     cards(shown) {
@@ -325,7 +326,6 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     whole() {
       fresh()
       const was = at(seenWhole)
-      came = undefined
       whole()
       return was
     },
