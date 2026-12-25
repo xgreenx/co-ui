@@ -658,7 +658,8 @@ test('a key that scrolls while the first answer is on its way: the answer moves 
   await goes('PageUp')
   expect((await top()) - down).toBeGreaterThan(50)
   await tab.keyboard.press('PageDown')
-  await expect.poll(() => log.evaluate((one) => one.scrollTop)).toBeGreaterThan(0)
+  // Looks at each picture, so that the answer comes in the middle of the way.
+  await tab.waitForFunction(() => document.querySelector('#card .talk .log')!.scrollTop > 0)
   answer()
   await expect(log.getByText('60. ')).toBeAttached()
   await expect.poll(async () => Math.abs((await top()) - down)).toBeLessThan(2)
