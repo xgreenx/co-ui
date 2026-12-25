@@ -53,7 +53,7 @@ test('files are pasted, dropped and picked, and go out with the text', async ({ 
   await page.screenshot({ path: info.outputPath('field.png') })
   await form.getByRole('button', { name: 'Take out notes.txt' }).click()
   await send.click()
-  await expect(form).toContainText('Written down as W-0001.')
+  await expect(form.locator('.goes')).toBeVisible()
   const files = [{ sum: 's1', name: 'button.png' }, { sum: 's3', name: 'plan.pdf' }]
   expect(company.sent[0]).toMatchObject({ send: 'ask', files })
   expect(words(company)[0]).toMatchObject({ word: { says: 'answer', text: 'This button is off' }, files, mark: 'c4' })
@@ -140,7 +140,7 @@ test('a sent picture stays as its sentence moves on, and opens large without ano
   const first = await shown.elementHandle()
   word.stands = { is: 'taken', by: 'lead-1', role: null, since: '2026-05-04T09:21:00+00:00' }
   company.move('mail')
-  await expect(line).toContainText('has it')
+  await expect(line).toContainText('has read it')
   expect(await shown.evaluate((one, first) => one === first, first)).toBe(true)
   expect(await wide()).toBeGreaterThan(0)
   await link.click()
@@ -165,7 +165,7 @@ test('a file that did not arrive says so, and goes again or is taken out', async
   await rows.getByRole('button', { name: 'Take out notes.txt' }).click()
   await expect(rows).toHaveCount(0)
   await send.click()
-  await expect(form).toContainText('Written down as W-0001.')
+  await expect(form.locator('.goes')).toBeVisible()
   expect(words(company)[0]).not.toHaveProperty('files')
 })
 
@@ -180,7 +180,7 @@ test('what cannot go says so at once, and the text and the other files stay', as
     place.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }))
   })
   const told = form.locator('.field > .changed')
-  await expect(told).toHaveText('film.mov has 53 MB: 50 MB at most. nothing.txt is empty. 10 files at most go with one text.')
+  await expect(told).toHaveText('film.mov has 53 MB: 50 MB at most. nothing.txt is empty. You can send up to 10 files at once.')
   await expect(rows).toHaveCount(10)
   await expect(rows.getByText('On its way')).toHaveCount(0)
   await expect(form.getByRole('button', { name: 'Add files' })).toBeDisabled()

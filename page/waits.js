@@ -74,10 +74,10 @@ export function waits(view, acts, above, says) {
       const all = listed(parts.waits)
       const first = drawn.size === 0
       note.textContent = parts.waits
-        ? missing(parts.waits).join(' ') || (waiting(parts.waits).length ? '' : 'Nothing waits on you.')
+        ? missing(parts.waits).join(' ') || (waiting(parts.waits).length ? '' : 'Nothing waits for you.')
         : parts.waits === null
-          ? 'What waits on you has no answer now.'
-          : 'Reading what waits on you\u2026'
+          ? 'What waits for you can’t be read right now.'
+          : 'Reading what waits for you\u2026'
       const keys = new Set(all.map((wait) => wait.key))
       for (const [key, { line }] of drawn) {
         if (!keys.has(key)) {
@@ -105,7 +105,7 @@ export function waits(view, acts, above, says) {
       off.textContent = [`${put.length + more} put off`, ...(put[0] ? [`the next comes back at ${moment(put[0].until)}`] : [])].join(', ')
       back.replaceChildren(
         ...put.map(({ what, until }) => el('li', '', el('strong', '', what), el('span', 'quiet', `Comes back at ${moment(until)}`))),
-        ...(more ? [el('li', 'quiet', `${more} more ${more === 1 ? 'is' : 'are'} put off whose words are not shown here.`)] : []),
+        ...(more ? [el('li', 'quiet', `${more} more ${more === 1 ? 'is' : 'are'} put off, hidden on this page.`)] : []),
       )
       if (!later.isConnected) view.append(later)
     },

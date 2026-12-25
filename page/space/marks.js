@@ -27,7 +27,7 @@ export function mark() {
 
 /** Whether a mark stands beside the task's planet, and which. @param {Marked} of */
 export function marked({ task, asks, mark }) {
-  mark.ariaLabel = asks ? 'Waits on you' : 'Blocked'
+  mark.ariaLabel = asks ? 'Waits for you' : 'Blocked'
   mark.hidden = !asks && !task.blockers.length
   mark.classList.toggle('space-asks', !!asks)
 }

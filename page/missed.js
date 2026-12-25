@@ -72,12 +72,12 @@ export function change(task, events, waits) {
   const count = (/** @type {string} */ state) => [...prs.values()].filter((one) => one === state).length
   const [merged, open, closed] = ['merged', 'open', 'closed'].map(count)
   const words = [
-    waits && 'waits on you',
+    waits && 'waits for you',
     fresh && 'new',
     merged && `${some(merged, 'pull request')} merged`,
     open && `${open} opened`,
     closed && `${closed} closed without a merge`,
-    orbit && `now on ${orbit}`,
+    orbit && `priority now: ${orbit}`,
     step && (step === 'done' ? step : `at ${step.replaceAll('_', ' ')}`),
   ].filter((one) => typeof one === 'string')
   return { task, at: events[events.length - 1].at, waits, fresh, merged, words: words.length ? words : ['worked on'] }
@@ -142,10 +142,10 @@ export function missed(place, open, since, again, play) {
       says = now
       if (!from)
         return place.replaceChildren(
-          el('p', 'none quiet', 'This is your first visit. Next time, what changed since stands here.'),
+          el('p', 'none quiet', 'This is your first visit. Next time you see here what changed since now.'),
         )
       if (!missed) {
-        const words = missed === null ? 'What changed has no answer now.' : 'Reading what changed…'
+        const words = missed === null ? 'What changed can’t be read right now.' : 'Reading what changed…'
         return place.replaceChildren(el('p', 'none quiet', words), ...(missed === null ? [anew()] : []))
       }
       const lines = rows.map(({ one, title, opens }) => row(one, title, opens))
@@ -159,9 +159,9 @@ export function missed(place, open, since, again, play) {
           ? [el('details', '', el('summary', '', `${some(more, 'more task')}`), el('ul', '', ...lines.slice(SHOWN)))]
           : []),
         ...(missed.next
-          ? [el('p', 'quiet', `What came after ${moment(missed.next)} is left out: it is too much for one list.`)]
+          ? [el('p', 'quiet', `Too much for one list: everything after ${moment(missed.next)} is left out.`)]
           : []),
-        ...(missed.unread ? [el('p', 'quiet', `${some(missed.unread, 'task')} not read whole`)] : []),
+        ...(missed.unread ? [el('p', 'quiet', `${some(missed.unread, 'task')} can’t be read`)] : []),
         anew(),
       )
     },

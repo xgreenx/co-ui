@@ -85,7 +85,7 @@ test('a role reads as the company calls it, and what is sent keeps its key', asy
   look.resolve()
   await expect(title).toHaveText('cook')
   await expect(page.getByRole('navigation', { name: 'Roles' }).getByRole('link').filter({ hasText: 'cook' })).toHaveCount(1)
-  await page.getByRole('button', { name: 'One more' }).click()
+  await page.getByRole('button', { name: 'Add one cook' }).click()
   const form = page.locator('dialog.say')
   await expect(form.getByRole('heading')).toHaveText('cook')
   await expect(form).toContainText('The chef does it.')

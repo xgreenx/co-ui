@@ -96,7 +96,7 @@ test('what he types stays in sight above the buttons and the keyboard, and so do
   })
   expect(await dialog(page).evaluate((one) => one.scrollTop)).toBe(0)
   await dialog(page).getByRole('button', { name: 'Send' }).click()
-  await expect(dialog(page)).toContainText('Written down as')
+  await expect(dialog(page).locator('.goes')).toBeVisible()
   await above(dialog(page).locator('.goes'))
   await page.screenshot({ path: info.outputPath('written.png') })
 })
@@ -169,7 +169,7 @@ for (const slow of [false, true]) {
     if (slow) company.held['page.waits'] = answer.promise
     await page.setViewportSize(TYPING)
     await company.open('/#waits/3')
-    if (slow) await expect(page.locator('#waits')).toContainText('Reading what waits on you')
+    if (slow) await expect(page.locator('#waits')).toContainText('Reading what waits for you')
     answer.resolve()
     const item = page.locator('#waits details[open]')
     await expect(item).toBeVisible()

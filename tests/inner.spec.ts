@@ -25,7 +25,7 @@ test('a task has as many planets as open pieces, and a faint one for each finish
   const planets = inner(large(task!), [...ROWS, nameless, nameless])
   const on = (orbit: string) => planets.filter((one) => one.orbit === orbit)
   expect(planets.filter(({ step }) => step !== 'done')).toHaveLength(22)
-  expect(on('now').map(({ title }) => title)).toEqual(['The Piece 0', 'The Piece 1', 'The Piece 2', 'The Piece 3', 'The Piece 4', 'A piece not shown here', 'A piece not shown here'])
+  expect(on('now').map(({ title }) => title)).toEqual(['The Piece 0', 'The Piece 1', 'The Piece 2', 'The Piece 3', 'The Piece 4', 'A piece hidden on this page', 'A piece hidden on this page'])
   expect(on('next')).toHaveLength(15)
   expect(on('later').every(({ step }) => step === 'done')).toBe(true)
   expect(on('later')).toHaveLength(7)

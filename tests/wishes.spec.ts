@@ -2,8 +2,8 @@ import { expect, test } from './open.js'
 
 test('each wish stands under its heading with how far it is', async ({ company, page }, info) => {
   await company.open()
-  await page.getByRole('link', { name: 'Wishes' }).click()
-  const view = page.getByRole('region', { name: 'Wishes' })
+  await page.getByRole('link', { name: 'What you asked for' }).click()
+  const view = page.getByRole('region', { name: 'What you asked for' })
   await expect(view.getByRole('heading')).toHaveText(['7 wishes', 'With you', 'What you do on the page', 'The shop'])
   await expect(view.getByRole('button')).toHaveText(['1 with you', '2 in work', '1 built', '1 live', '1 dropped'])
   await expect(view.getByRole('listitem')).toHaveText([
@@ -57,7 +57,7 @@ test('what a wish does ends before its count, right under its name however long 
 for (const width of [390, 768]) test(`the tabs stay on one row inside a window ${width} wide, with the open one in sight`, async ({ company, page }) => {
   await page.setViewportSize({ width, height: 800 })
   await company.open('/#wishes')
-  const tab = page.getByRole('link', { name: 'Wishes' })
+  const tab = page.getByRole('link', { name: 'What you asked for' })
   await expect(tab).toBeInViewport({ ratio: 1 })
   const tops = await page.locator('.switch a:visible').evaluateAll((tabs) => tabs.map((one) => one.getBoundingClientRect().top))
   expect(new Set(tops).size).toBe(1)
@@ -68,7 +68,7 @@ test('wishes are read while their view is open, and a link keeps the focus', asy
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
   expect(company.reads()).not.toContain('page.wishes')
-  await page.getByRole('link', { name: 'Wishes' }).click()
+  await page.getByRole('link', { name: 'What you asked for' }).click()
   const link = page.locator('#wishes').getByRole('link').first()
   await link.focus()
   company.answers['page.waits']!.hidden = 7

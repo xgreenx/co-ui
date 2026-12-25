@@ -122,7 +122,7 @@ export async function seen(task, place) {
 /** A file may take minutes over a phone; the server waits ten. */
 const FILE_MS = 600_000
 /** Why the server keeps none, by its answer. @type {Record<number, string>} */
-const NOT_KEPT = { 503: 'Other files arrive now.', 507: 'There is no room for it now.' }
+const NOT_KEPT = { 503: 'Other files are still uploading. Try again in a moment.', 507: 'There is no room for it now.' }
 
 /**
  * Has the server keep a file for a word; it throws when it did not arrive.

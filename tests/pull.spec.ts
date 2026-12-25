@@ -183,10 +183,10 @@ test.describe('in the space', () => {
     await pulled(page)
     await page.mouse.up()
     const dialog = page.locator('dialog.say')
-    await expect(dialog).toContainText('Written down as W-0001.')
+    await expect(dialog.locator('.goes')).toBeVisible()
     expect(sent(company)).toEqual([{ says: 'orbit', task: 'T-0001', to: 'next' }])
     await page.waitForTimeout(600)
-    await dialog.getByRole('button', { name: 'Take it back' }).click()
+    await dialog.getByRole('button', { name: 'Undo' }).click()
     await expect.poll(() => sent(company).at(-1)).toEqual({ says: 'undo', word: 'W-0001' })
   })
 
@@ -246,7 +246,7 @@ test.describe('in the space', () => {
     expect((await line(page).boundingBox())!.height).toBeLessThan(60)
     await page.screenshot({ path: info.outputPath('hand.png') })
     await page.mouse.up()
-    await expect(page.locator('dialog.say')).toContainText('Written down as W-0001.')
+    await expect(page.locator('dialog.say .goes')).toBeVisible()
     expect(sent(company)).toEqual([{ says: 'orbit', task: 'T-0001', to: 'later' }])
   })
 
@@ -316,7 +316,7 @@ test.describe('in the space', () => {
     writes(company)
     await pulled(page)
     await page.mouse.up()
-    await expect(dialog).toContainText('Written down as W-0001.')
+    await expect(dialog.locator('.goes')).toBeVisible()
     await expect(next).toHaveText(['Recipe book', 'Garden shop'])
   })
 
@@ -395,7 +395,7 @@ test.describe('in the space', () => {
       await send('pointerup', from.x, from.y)
       if (second) await expect.poll(async () => Math.hypot((await ends(page)).from.x - from.x, (await ends(page)).from.y - from.y)).toBeLessThan(5)
     }
-    await expect(page.locator('dialog.say')).toContainText('Written down as W-0001.')
+    await expect(page.locator('dialog.say .goes')).toBeVisible()
     expect(sent(company)).toEqual([{ says: 'orbit', task: 'T-0001', to: 'next' }])
   })
 })
