@@ -45,10 +45,18 @@ export function waits(view, acts, above, says) {
   // Its tab leads back to the list with the question still open. A question that is named before it is read keeps its name.
   addEventListener('hashchange', () => {
     if (location.hash === '#waits') name()
+    if (away && /^#waits(\/|$)/.test(location.hash)) {
+      away = false
+      settle.anew()
+    }
     // A card opens over the list, which stands on under it.
-    if (!/^#(waits|task)(\/|$)/.test(location.hash)) left()
+    if (/^#(waits|task)(\/|$)/.test(location.hash)) return
+    away = true
+    left()
   })
 
+  /** Whether he left the view since: its lines may stand elsewhere when he comes back. */
+  let away = false
   /** The keys of the list as it was read last, in its order. @type {string[]} */
   let order = []
 
@@ -145,7 +153,8 @@ export function waits(view, acts, above, says) {
       const made = drawn.get(wait.key) ?? make(wait.key)
       const { item, line, quick, told, what, task, body, again } = made
       const act = wait.n === undefined ? undefined : acts.quick(wait.n)
-      const still = opens(acts, says)(wait) && !act?.goes
+      // One that runs in a list pressed above keeps its other answers.
+      const still = (opens(acts, says)(wait) || (wait.n !== undefined && acts.stand(wait.n)?.is === 'listed')) && !act?.goes
       if (made.wait) holds(line)
       made.wait = wait
       what.textContent = says.said(wait) + wait.what

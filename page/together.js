@@ -99,6 +99,9 @@ export function together(place, sends, look, redraw, sending, standOf) {
     const open = items.filter(({ n }) => next(standOf(n)))
     if (open.length < 2 && !rows.size) return []
     for (const { n, what } of open) rows.set(n, what)
+    // One that he pressed with others stands in their list.
+    for (const { item } of standing().flatMap(({ items }) => items)) if (!open.some(({ n }) => n === item)) rows.delete(item)
+    if (!rows.size) return []
     /** @param {string} id @param {string} words @param {boolean} on @param {(on: boolean) => void} set */
     const box = (id, words, on, set) => {
       const input = el('input', '')
@@ -210,6 +213,10 @@ export function together(place, sends, look, redraw, sending, standOf) {
 
   function draw() {
     const fresh = el('div', place.className, ...standing().map(drawn), ...choice(), ...(note ? [el('p', 'changed', note)] : []))
+    // The height that the view holds is not the list's.
+    fresh.style.minHeight = place.style.minHeight
+    if (!fresh.getAttribute('style')) fresh.removeAttribute('style')
+    if (!place.getAttribute('style')) place.removeAttribute('style')
     if (fresh.isEqualNode(place)) return
     const focused = place.contains(document.activeElement) ? document.activeElement?.id : undefined
     place.replaceChildren(...fresh.childNodes)

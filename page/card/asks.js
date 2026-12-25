@@ -52,16 +52,24 @@ function ask(acts, says, title) {
       holds(place)
       swap(why, reason)
       // Under the hand that answered nothing takes a press: what can still be done stands under the title.
-      const after = opens(acts, says)(wait) && !does.querySelector('.sent') ? [] : [...does.querySelectorAll('.buttons')]
+      const still = opens(acts, says)(wait) && !does.querySelector('.sent')
+      const after = still ? [] : [...does.querySelectorAll('.buttons')]
+      holds(act, !still)
       for (const one of after) one.remove()
       swap(again, el('div', '', ...after.filter((one) => !one.matches('.says'))), title)
       swap(act, does, title)
       all.fill('All about it', lines)
     },
+    /** He left the page. */
+    left() {
+      holds(place, false)
+      holds(act, false)
+    },
     /** It is off the list, and stays until he leaves the page. */
     over() {
       if (place.classList.contains('over')) return
       holds(place)
+      holds(act)
       again.replaceChildren()
       for (const one of act.querySelectorAll('.buttons, .advise')) one.remove()
       if (!place.classList.contains('landed')) act.prepend(el('p', 'given', 'It no longer waits for you.'))
@@ -122,7 +130,7 @@ export function asks(acts, says, title) {
     left() {
       for (const key of gone) all.delete(key)
       gone.clear()
-      for (const { place } of all.values()) holds(place, false)
+      for (const one of all.values()) one.left()
     },
     places: () => [...all.values()].map(({ place }) => place),
     /** Where one of them stands. @param {string} key */
