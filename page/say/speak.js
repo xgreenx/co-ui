@@ -1,7 +1,7 @@
 // The microphone beside a field: a press starts a recording, the next ends it, and the text the server heard joins the
 // field's own, to be read and changed. Nothing is sent by itself.
 
-import { el, once } from '../dom.js'
+import { el, once, plainButton } from '../dom.js'
 import { keeps } from '../fresh.js'
 import { svg } from '../svg.js'
 
@@ -137,13 +137,11 @@ export function speak(text, told, counts = () => true) {
   }
   /** The text that came of a part of the kept sound: the whole one takes its place. */
   let part = ''
-  const drop = el('button', 'button', 'Drop it')
-  drop.type = 'button'
-  drop.addEventListener('click', () => {
+  const drop = plainButton('button', () => {
     forget()
     told.textContent = ''
     shows('Speak')
-  })
+  }, 'Drop it')
   // The kept sound lives as long as its "Drop it" stands in the field: a field cleared takes both. A closed card takes
   // the field out of the page with both in it, as a draft.
   const offered = () => drop.parentNode === told

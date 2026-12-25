@@ -2,7 +2,7 @@
 // In a narrow window the card takes the whole window. A swipe leads to the next card that needs him or to the one before;
 // where there is none before, a swipe to the right closes the card.
 
-import { el } from './dom.js'
+import { el, plainButton } from './dom.js'
 import { gentle } from './gentle.js'
 
 /** @import { Stop } from './needs.js' */
@@ -55,8 +55,11 @@ export function beside(dialog, head, cover, close, { stage, step, still: waits, 
   edge.tabIndex = 0
   edge.ariaLabel = 'Width of the card'
   edge.ariaOrientation = 'vertical'
-  const over = el('button', 'edge-over', '⇄')
-  over.type = 'button'
+  const over = plainButton('edge-over', () => {
+    side = side === 'right' ? 'left' : 'right'
+    draw()
+    keep()
+  }, '⇄')
   over.ariaLabel = over.title = 'To the other side'
   const place = el('div', 'edge-of-card', edge, over)
   place.hidden = true
@@ -94,11 +97,6 @@ export function beside(dialog, head, cover, close, { stage, step, still: waits, 
     if (!way) return
     event.preventDefault()
     share = within(share + way * STEP * (side === 'right' ? -1 : 1))
-    draw()
-    keep()
-  })
-  over.addEventListener('click', () => {
-    side = side === 'right' ? 'left' : 'right'
     draw()
     keep()
   })

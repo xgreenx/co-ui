@@ -1,6 +1,6 @@
 // What every tile of the card is made of: its sign, its button, its page's title, and the pieces that stand on it.
 
-import { el, swap } from '../dom.js'
+import { el, plainButton, swap } from '../dom.js'
 import { svg } from '../svg.js'
 
 /** So many lines a tile holds at most; a small one shows fewer. */
@@ -28,10 +28,8 @@ export const icon = (name) => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 
 
 /** @param {string} className @param {string} label @param {() => void} press @param {...Node} children */
 export function button(className, label, press, ...children) {
-  const made = el('button', className, ...children)
-  made.type = 'button'
+  const made = plainButton(className, press, ...children)
   made.ariaLabel = label
-  made.addEventListener('click', press)
   return made
 }
 

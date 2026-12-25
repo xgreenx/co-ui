@@ -1,9 +1,10 @@
 // The orbits in words: each task and the orbit it is on. Another choice moves the task at once and shows what follows.
 
-import { called, el } from './dom.js'
+import { called, el, plainButton } from './dom.js'
 import { keeps } from './fresh.js'
 import { nameOf, orbitOf } from './named.js'
 import { firstTasks, ORBITS } from './orbits.js'
+import { absent, some, taskOf } from './parts.js'
 import { LOST } from './say/words.js'
 import { asksOf } from './waiting.js'
 
@@ -47,15 +48,13 @@ export function priorities(place, open, send, moves) {
   const list = el('div', 'orbits', ...orbits.map(({ section }) => section))
   const said = el('div', '')
   said.ariaLive = 'polite'
-  const undo = el('button', 'button', 'Undo')
-  undo.type = 'button'
-  undo.addEventListener('click', () => {
+  const undo = plainButton('button', () => {
     const move = last
     if (move?.again) return go(move, move.again)
     if (!move?.said) return
     const { moving: { id, to }, name, from, said: word } = move
     start(id, name, to, from, { says: 'undo', word })
-  })
+  }, 'Undo')
 
   /**
    * Shows the task on its new orbit and sends the word that puts it there.
@@ -101,9 +100,7 @@ export function priorities(place, open, send, moves) {
 
   /** @param {string} id */
   function make(id) {
-    const name = el('button', 'name plain')
-    name.type = 'button'
-    name.addEventListener('click', () => open(id))
+    const name = plainButton('name plain', () => open(id))
     const signs = el('small', 'quiet')
     const choice = el('select', '')
     const unplaced = el('option', '', orbitOf(null))
@@ -111,7 +108,7 @@ export function priorities(place, open, send, moves) {
     choice.append(...ORBITS.map((orbit) => new Option(orbitOf(orbit), orbit)))
     choice.addEventListener('change', () => {
       const orbit = ORBITS.find((one) => one === choice.value)
-      const task = parts.tasks?.tasks.find((one) => one.id === id)
+      const task = taskOf(parts, id)
       const from = moves.of(id)?.to ?? task?.orbit ?? null
       if (task && orbit && orbit !== from) start(id, called(task), from, orbit, { says: 'orbit', task: id, to: orbit })
       // The row now stands in another list, which takes the focus from it.
@@ -144,7 +141,7 @@ export function priorities(place, open, send, moves) {
         const was = real.find((one) => one.id === task.id)?.orbit
         name.textContent = called(task)
         signs.textContent = [
-          ...(asks ? [`${asks} ${asks === 1 ? 'waits' : 'wait'} for you`] : []),
+          ...(asks ? [`${some(asks, 'waits', 'wait')} for you`] : []),
           ...(task.rows.some(({ owners }) => owners.length) ? [] : ['nobody on it']),
         ].join(' · ')
         row.classList.toggle('moved', last?.moving.id === task.id && last.is !== 'refused')
@@ -160,9 +157,7 @@ export function priorities(place, open, send, moves) {
       ? real.length
         ? ''
         : 'No open task.'
-      : tasks === null
-        ? 'The tasks can’t be read right now.'
-        : 'Reading the tasks…'
+      : absent(tasks, 'the tasks')
     follows.hidden = !real.length
     // Before the first move it only says what one can do here.
     follows.classList.toggle('calm', !last)

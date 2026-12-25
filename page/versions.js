@@ -1,6 +1,7 @@
 // The version of each image on testnet and on mainnet, side by side.
 
 import { clock, day, el, linked, moment, style, swap } from './dom.js'
+import { absent, some } from './parts.js'
 
 /** @import { Image, Parts } from './answers.js' */
 
@@ -16,7 +17,7 @@ function gap({ state, releases }) {
     case 'same':
       return ''
     case 'testnet_ahead':
-      return `testnet is ahead${releases.length ? ` by ${releases.length} ${releases.length === 1 ? 'release' : 'releases'}` : ''}`
+      return `testnet is ahead${releases.length ? ` by ${some(releases.length, 'release')}` : ''}`
     case 'mainnet_ahead':
       return 'mainnet is ahead'
     case 'testnet_only':
@@ -39,7 +40,7 @@ function sum(images) {
   const differ = images.filter(apart).length
   const unknown = images.filter(({ state }) => state === 'unparsed').length
   return [
-    differ ? `${differ} of ${images.length} ${differ === 1 ? 'needs' : 'need'} a look` : `${images.length - unknown} shown ${images.length - unknown === 1 ? 'is' : 'are'} the same`,
+    differ ? `${differ} of ${images.length} ${differ === 1 ? 'needs' : 'need'} a look` : `${some(images.length - unknown, 'shown is', 'shown are')} the same`,
     ...(unknown ? [`${unknown} not known`] : []),
   ].join(', ')
 }
@@ -66,10 +67,7 @@ export function versions(place) {
   return {
     /** @param {Parts} parts */
     update({ versions }) {
-      if (!versions) {
-        const words = versions === null ? 'The versions can’t be read right now.' : 'Reading the versions…'
-        return swap(place, el('div', '', el('p', 'none quiet', words)))
-      }
+      if (!versions) return swap(place, el('div', '', el('p', 'none quiet', absent(versions, 'the versions'))))
       const { report, failed } = versions
       const since = report ? ` These are from ${moment(report.at)}.` : ''
       const late = failed ? [el('p', 'late', `The versions can’t be read right now.${since}`)] : []

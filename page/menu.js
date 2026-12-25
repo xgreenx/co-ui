@@ -1,6 +1,6 @@
 // What stands under "More": every view with its icon and its name, and the choice of those in the menu, with their order.
 
-import { el } from './dom.js'
+import { el, plainButton } from './dom.js'
 
 /** Its name alone, without what stands behind it. @param {HTMLElement} tab */
 const wordsOf = (tab) => tab.querySelector('span')?.firstChild?.textContent ?? ''
@@ -33,18 +33,16 @@ export function menu(place, all, first, names, chosen) {
 
   /** @param {string} words @param {string} says @param {() => void} does @param {boolean} [off] */
   function press(words, says, does, off = false) {
-    const button = el('button', 'button', words)
-    button.type = 'button'
-    button.ariaLabel = says
-    button.disabled = off
-    button.addEventListener('click', () => {
+    const button = plainButton('button', () => {
       does()
       draw()
       // The keyboard stays at the button it pressed; at the first one where that is gone or off.
       const buttons = [...place.querySelectorAll('button')]
       const next = buttons.find((one) => one.ariaLabel === says && !one.disabled) ?? buttons[0]
       next?.focus()
-    })
+    }, words)
+    button.ariaLabel = says
+    button.disabled = off
     return button
   }
 

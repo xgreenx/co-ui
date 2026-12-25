@@ -87,7 +87,6 @@ export function swap(body, fresh, calm = null) {
 
 const clockTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
 const dayMonth = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
-const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long' })
 
 /** @param {Date} at */
 export const clock = (at) => clockTime.format(at)
@@ -100,14 +99,6 @@ export function moment(at) {
   const then = new Date(at)
   const today = then.toDateString() === new Date().toDateString()
   return today ? clock(then) : `${dayMonth.format(then)}, ${clock(then)}`
-}
-
-const DAY = 86_400_000
-
-/** The day since which nothing happened: its name within a week, then its date; nothing in the first 24 hours. @param {string} at */
-export function quietSince(at) {
-  const long = Date.now() - Date.parse(at)
-  return long < DAY ? '' : long < 6 * DAY ? weekday.format(new Date(at)) : day(at)
 }
 
 /** The start of every address outside the page that it links. */
@@ -187,12 +178,18 @@ export function once(event) {
   if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
 }
 
+/** A button that takes every click. @param {string} className @param {(event: MouseEvent) => void} press @param {...(Node | string)} children */
+export function plainButton(className, press, ...children) {
+  const made = el('button', className, ...children)
+  made.type = 'button'
+  made.addEventListener('click', press)
+  return made
+}
+
 /** The second of two quick presses, or a key held down, would fall on what stands here by then. @param {string} words @param {() => void} press */
 export function button(words, press, advise = false) {
-  const made = el('button', advise ? 'button advise' : 'button', words)
-  made.type = 'button'
+  const made = plainButton(advise ? 'button advise' : 'button', ({ detail }) => detail < 2 && press(), words)
   made.addEventListener('keydown', once)
-  made.addEventListener('click', ({ detail }) => detail < 2 && press())
   return made
 }
 
