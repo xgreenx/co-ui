@@ -32,6 +32,7 @@ function watch() {
 
 async function moments(page: Page): Promise<Moments> {
   await expect.poll(() => page.evaluate(() => (window as unknown as { moments: Moments }).moments.sign), { timeout: 30_000 }).toBeDefined()
+  await expect.poll(() => page.evaluate(() => performance.getEntriesByName('space: planet').length), { timeout: 30_000 }).toBe(1)
   return page.evaluate(() => {
     const at = (name: string) => performance.getEntriesByName(name)[0]?.startTime
     return { ...(window as unknown as { moments: Moments }).moments, sky: at('space: sky'), planet: at('space: planet') }
