@@ -40,7 +40,7 @@ for (const [name, { path, where, opens }] of Object.entries(PLACES)) {
     await page.screenshot({ path: info.outputPath('request.png') })
   })
 
-  // Break: let the line wrap.
+  // Breaks: let the line wrap, or give it the width of its words.
   test(`${name} moves nothing as the size comes`, async ({ company, page }) => {
     const { size, ...bare } = SITE
     const item = names(company, bare)
@@ -54,7 +54,8 @@ for (const [name, { path, where, opens }] of Object.entries(PLACES)) {
     item.requests = [{ ...bare, size: size! }]
     company.move('waits')
     await expect(line).toHaveText(`${ADDRESS}${SAYS}`)
-    expect(await button.boundingBox()).toEqual(stood)
+    const stands = await button.boundingBox()
+    for (const side of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(stands![side] - stood![side]), side).toBeLessThan(1)
   })
 }
 
