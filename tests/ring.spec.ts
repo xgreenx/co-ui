@@ -31,6 +31,18 @@ test('the ring shows who waits for whom, and a member tells what it waits for', 
   await expect(page.getByRole('dialog', { name: 'Garden shop' })).toBeVisible()
 })
 
+// Break: say that nobody waits for a member whose only question is an old one.
+test('a member whose only question is an old one has none open right now', async ({ company, page }) => {
+  const traffic = company.answers['msg.traffic']!
+  traffic.asks = traffic.asks.filter(({ state }) => state === 'old').map((ask) => ({ ...ask, from: 'dev-3' }))
+  traffic.messages = []
+  await company.open('/#ring')
+  const ring = page.getByRole('region', { name: 'Interactions' })
+  await ring.getByRole('button', { name: 'dev-3' }).click()
+  await expect(ring.locator('.told')).toContainText('No open question or message right now')
+  await expect(ring.locator('.legend')).toContainText('1 older or postponed question is not shown')
+})
+
 test('a new message is read alone, and the member pressed stays', async ({ company, page }) => {
   await company.open('/#ring')
   const member = page.getByRole('button', { name: 'dev-2' })
