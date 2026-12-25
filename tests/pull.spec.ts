@@ -299,7 +299,7 @@ test.describe('in the space', () => {
     expect(await off(there)).toBeLessThan(12)
   })
 
-  // Breaks: only `ask()` for a picture as the space comes back, in space.js; or measure the room while it is hidden, in cards.js.
+  // Breaks: only `ask()` for a picture as the space comes back, in space.js; or leave the measure before it out.
   test('a card stands in its place in the first picture after another view', async ({ company, page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await company.open()

@@ -652,7 +652,8 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     if (order.length && !begun) begin()
     last = performance.now()
     if (!back) return ask()
-    // Before the browser paints: hidden cards had no size, and stand elsewhere until a picture places them.
+    // Before the browser paints: hidden, neither the cards nor what lies over the space had a size, so the cards stand
+    // elsewhere until both are measured.
     cancelAnimationFrame(frame)
     deck.limits()
     draw(last)
