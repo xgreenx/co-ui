@@ -28,14 +28,12 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
   let opening
   /** The same of the members. @type {Promise<void> | undefined} */
   let joined
-  /** What has been drawn once. @type {WeakSet<Object3D>} */
-  const warmed = new WeakSet()
   async function unfold() {
     await heaven.paint?.(renderer)
     if (signal.aborted) return
     await renderer.compileAsync(scene, V.eye)
     if (signal.aborted) return
-    await warm(scene, shows)
+    await warm(scene)
     ready = !signal.aborted
     if (ready) performance.mark('space: sky')
     ask()
@@ -48,7 +46,7 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
     await renderer.compileAsync(crew.object, V.eye, scene)
     if (signal.aborted) return
     scene.add(crew.object)
-    await warm(scene, (one) => !warmed.has(one))
+    await warm(crew.object)
     if (!signal.aborted) performance.mark('space: members')
   }
 
@@ -102,13 +100,13 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
   /**
    * Draws each thing of `root` once in one dot, the hidden too, one new program a turn: the first draw with one keeps the
    * chip busy.
-   * @param {Object3D} root @param {(one: Object3D) => boolean} [which]
+   * @param {Object3D} root
    */
-  async function warm(root, which = () => true) {
+  async function warm(root) {
     /** @type {Drawn[]} */
     const parts = []
     root.traverse((one) => {
-      if ('material' in one && which(one)) parts.push(/** @type {Drawn} */ (one))
+      if ('material' in one) parts.push(/** @type {Drawn} */ (one))
     })
     while (parts.length) {
       if (signal.aborted) return
@@ -126,7 +124,6 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
 
   /** @param {Drawn} part */
   function dot(part) {
-    warmed.add(part)
     /** @type {[Object3D, boolean][]} */
     const before = []
     scene.traverse((one) => {
@@ -150,12 +147,4 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
     /** Whether it is drawn, or never will be. */
     settled: () => ready || failed,
   }
-}
-
-/** Whether nothing above it hides it. @param {Object3D} one */
-function shows(one) {
-  /** @type {Object3D | null} */
-  let above = one
-  while (above?.visible) above = above.parent
-  return !above
 }
