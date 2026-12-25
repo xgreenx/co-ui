@@ -317,6 +317,22 @@
   .acts { padding-top: 0.6rem; }
   .page .inside > * { width: min(100%, 40rem); margin-inline: auto; }
 }
+/* A phone on its side: what waits has a column of its own, as high as the card */
+@container deck (max-height: 26rem) and (min-width: 35rem) {
+  .home { gap: 0.5rem; padding-top: 0.4rem; grid-template: "top top top" 3.25rem "needs status status" minmax(0, 1fr) "needs decisions decisions" minmax(0, 1fr) "needs parts team" minmax(0, 1.2fr) / minmax(0, 2.4fr) minmax(0, 0.8fr) minmax(0, 1fr); }
+  .home.calm { grid-template: "top top" 3.25rem "status decisions" minmax(0, 1fr) "parts team" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
+  .tile { padding: 0.35rem 0.75rem; }
+  .tile > .body { margin-top: 0.15rem; }
+  .what { line-height: 1.2; }
+  .now { font-size: 1.1rem; }
+  .some li { padding: 0; }
+  .home .steps { display: none; }
+  .bubble, .drop { top: 0.65rem; }
+  /* The answers stand side by side. */
+  .acts .button:has(b):not(.aside *) { flex: 1 0 40%; align-self: stretch; min-height: 2.75rem; padding: 0.3rem 1.6rem 0.3rem 0.75rem; }
+  .acts, .acts .says { margin-top: 0.2rem; }
+  .acts { padding-top: 0; }
+}
 /* What gives way to a question and its answers, one after the other: a line that has no room is left out whole. */
 @container deck (max-width: 35rem) {
   .home:not([data-tight='']) { --status: 6.1rem; }
@@ -327,7 +343,7 @@
   .home:not([data-tight=''], [data-tight='steps']) .now { overflow: hidden; font-size: 1.25rem; text-overflow: ellipsis; white-space: nowrap; }
 }
 .home:not([data-tight=''], [data-tight='steps']) { --decided: 2.75rem; }
-.home:not([data-tight=''], [data-tight='steps']) .decisions .body { display: none; }
+@container deck (max-width: 35rem) or (min-height: 26rem) { .home:not([data-tight=''], [data-tight='steps']) .decisions .body { display: none; } }
 .home:is([data-tight='words'], [data-tight='answers']) .why { display: none; }
 /* Whoever cannot read a question whole answers it where he can. */
 .home[data-tight='answers'] .say { -webkit-line-clamp: 3; }

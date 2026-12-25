@@ -899,9 +899,10 @@ test('earlier sentences of one chat that are still on their way hold up no other
   answer.resolve()
 })
 
-/** How far up and down a finger still meets `one`, in px. */
+/** How far up and down a finger still meets `one`, in px, once what it stands in has grown to its size. */
 const reach = (one: Locator) =>
-  one.evaluate((button) => {
+  one.evaluate(async (button) => {
+    for (let round: Element | null = button; round; round = round.parentElement) await Promise.all(round.getAnimations().map(({ finished }) => finished))
     button.scrollIntoView({ block: 'center' })
     const { left, top, width, height } = button.getBoundingClientRect()
     const meets = (y: number) => button.contains(document.elementFromPoint(left + width / 2, y))
