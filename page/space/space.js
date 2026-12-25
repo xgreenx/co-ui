@@ -556,7 +556,8 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   function lay({ tasks, waits, mail }) {
     const shown = tasks?.tasks ?? []
     const all = waiting(waits)
-    numbered(shown)
+    // Inside a big task the pieces have no number, and the company's stay: its star among them.
+    if (!system) numbered(shown)
     assign(shown.map(({ id }) => id))
     for (const one of [...bodies.values()]) {
       const task = shown.find(({ id }) => id === one.id)

@@ -45,6 +45,7 @@ export function inner(task, rows) {
       ...task,
       id: `${task.id}${OF}${id ?? `row ${i + 1}`}`,
       title: label ?? id ?? 'A piece not shown here',
+      number: undefined,
       goal: null,
       step: done ? 'done' : 'execution',
       paused: own?.on_hold ? task.last : null,
