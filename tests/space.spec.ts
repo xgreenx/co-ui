@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test'
 import { bend } from '../page/space/look/creatures/herd.js'
 import { SUNS } from '../page/space/look/suns.js'
 import { Vector3 } from '../page/three/three.js'
+import { waiting } from '../page/waiting.js'
 import { drawNothing, expect as soon, look, names, plain, tab, test } from './open.js'
 
 test.use({ deep: true, viewport: { width: 900, height: 600 } })
@@ -476,6 +477,30 @@ test('the card of the planet he points at covers no sign of another', async ({ c
   expect(covered).toEqual([])
 })
 
+// Breaks, each in turn: leave `waits`, `store` or `mail` out of `letters` in main.js; leave `one.asks` out of `unread` in space.js.
+test('a letter stands at a planet with something unread, until he has read it or something waits on him there', async ({ company, page }) => {
+  const mail = (...tasks: string[]) => { company.answers['page.mail'] = { tasks: tasks.map((task) => ({ task, unread: 2 })) } }
+  const asks = new Set(waiting(company.answers['page.waits']).map(({ task }) => task))
+  const all = company.answers['page.tasks']!.tasks.map(({ id }) => id)
+  const red = all.find((id) => asks.has(id))!
+  const [one, other] = all.filter((id) => !asks.has(id))
+  mail(red, one!, other!)
+  await company.open()
+  await enter(page)
+  const letters = page.getByRole('img', { name: '2 new to read' })
+  await expect(letters).toHaveCount(2)
+  // A talk read to its end moves the mark of what waits.
+  mail(red, one!)
+  company.move('waits')
+  await expect(letters).toHaveCount(1)
+  mail(red, one!, other!)
+  company.move('mail')
+  await expect(letters).toHaveCount(2)
+  mail(red, other!)
+  company.move('store')
+  await expect(letters).toHaveCount(1)
+})
+
 test('a new answer changes a planet and leaves the view', async ({ company, page }) => {
   await company.open()
   await enter(page)
@@ -529,14 +554,14 @@ test('what happened to the tasks and what was decided is read in 3D alone, and o
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
   const before = company.reads()
-  for (const read of ['page.day', 'page.decisions']) expect(before).not.toContain(read)
+  for (const read of ['page.day', 'page.decisions', 'page.mail']) expect(before).not.toContain(read)
   await enter(page)
   const all: string[] = []
-  await expect.poll(() => (all.push(...company.reads()), all.toSorted())).toEqual(['page.day', 'page.decisions'])
+  await expect.poll(() => (all.push(...company.reads()), [...new Set(all)].toSorted())).toEqual(['page.day', 'page.decisions', 'page.mail'])
   // The only form of a moment that the server reads.
   expect(company.queries['page.day']).toMatch(/^\?since=\d{4}-\d\d-\d\dT\d\d%3A\d\d%3A\d\d%2B00%3A00$/)
   company.move('mail')
-  await expect.poll(() => company.reads()).toEqual(['msg.traffic'])
+  await expect.poll(() => company.reads().toSorted()).toEqual(['msg.traffic', 'page.mail'])
 })
 
 // Break: put the name at a share of `MEMBER`.

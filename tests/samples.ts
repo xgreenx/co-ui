@@ -360,6 +360,14 @@ export const samples: Routes & Record<string, unknown> = {
   },
   "names": {}
 },
+'page.mail': {
+  "tasks": [
+    {
+      "task": "T-0001",
+      "unread": 3
+    }
+  ]
+},
 'page.members': {
   "members": [
     {
@@ -1356,6 +1364,15 @@ export const samples: Routes & Record<string, unknown> = {
       "settled": []
     },
     {
+      "place": "2026-05-04T09:10:00/item-5",
+      "day": "2026-05-04",
+      "at": "2026-05-04T09:10:00+00:00",
+      "kind": "question",
+      "n": 5,
+      "by": "lead-1",
+      "text": "Offer delivery on Sundays?"
+    },
+    {
       "place": "2026-05-04T09:05:00/M-200004",
       "day": "2026-05-04",
       "at": "2026-05-04T09:05:00+00:00",
@@ -1387,6 +1404,15 @@ export const samples: Routes & Record<string, unknown> = {
         }
       ],
       "settled": []
+    },
+    {
+      "place": "2026-05-04T08:30:00/https://github.com/acme/site/pull/12",
+      "day": "2026-05-04",
+      "at": "2026-05-04T08:30:00+00:00",
+      "kind": "merged",
+      "prs": [
+        "https://github.com/acme/site/pull/12"
+      ]
     },
     {
       "place": "2026-05-02T10:00:00/P-0001",
