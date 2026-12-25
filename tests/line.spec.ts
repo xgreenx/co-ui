@@ -112,8 +112,14 @@ for (const [gap, ms] of [
 // Break: drop `made = undefined` in say.js's `fetched`, and the form stays "did not load" for the whole visit.
 test('the forms that failed to load as the card was drawn load at the next press', async ({ company, page }) => {
   let down = true
-  await page.route(/\/say\/(fields|sending)\.js$/, (route) => (down ? route.abort('internetdisconnected') : route.fallback()))
+  const failed = new Set<string>()
+  await page.route(/\/say\/(fields|sending)\.js$/, (route) => {
+    if (!down) return route.fallback()
+    failed.add(new URL(route.request().url()).pathname)
+    return route.abort('internetdisconnected')
+  })
   await writing(company, page)
+  await expect.poll(() => failed.size).toBe(2)
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await expect(page.locator('dialog.card')).toBeHidden()
