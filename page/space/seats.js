@@ -281,7 +281,8 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
       /** How wide a card may be, all but some other cards counted. @param {number} n @param {number[]} [but] */
       const room = (n, but = []) => {
         const { begins } = things[n]
-        let wide = Math.min(CARD.most, ...close[n].filter((k) => !but.includes(k)).map((k) => beside(n, k)))
+        let wide = CARD.most
+        for (const k of close[n]) if (!but.includes(k)) wide = Math.min(wide, beside(n, k))
         for (const now of ways) {
           const from = now[n].x + begins
           const row = now[n].y + downs[n]
@@ -298,29 +299,20 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
       }
       /** What a card's width is worth: the first letters most of all. @param {number} n @param {number} wide */
       const worth = (n, wide) => (wide < least ? wide / 10 - 30 : Math.sqrt(wide - least)) - Math.abs(downs[n]) / 20
-      /**
-       * What the places of these cards are worth to them and to all near them. The room that the others leave is reckoned
-       * once, so each place tried costs little.
-       * @param {number[]} moved
-       */
-      const worths = (moved) => {
-        const near = [...new Set([...moved, ...moved.flatMap((n) => close[n])])].filter((n) => !moved.includes(n)).map((n) => ({ n, rest: room(n, moved) }))
-        return () => {
-          let sum = moved.reduce((all, n) => all + worth(n, room(n)), 0)
-          for (const { n, rest } of near) sum += worth(n, Math.min(rest, ...moved.map((k) => beside(n, k))))
-          return sum
-        }
-      }
+      /** All near these cards, each with the room that the others leave it: reckoned once, so each place tried costs little. @param {number[]} moved */
+      const around = (moved) => [...new Set(moved.flatMap((n) => close[n]))].filter((n) => !moved.includes(n)).map((n) => ({ n, rest: room(n, moved) }))
       for (let pass = 0; pass < 4; pass++) {
         let changed = false
         for (const n of spots.keys()) {
           const was = downs[n]
-          const score = worths([n])
+          const near = around([n])
           let top = { down: was, score: -Infinity }
           for (const down of [was, ...DOWNS.filter((one) => one !== was)]) {
             downs[n] = down
-            const now = score() + (down === was ? 0.5 : 0)
-            if (now > top.score) top = { down, score: now }
+            let score = worth(n, room(n))
+            for (const { n: other, rest } of near) score += worth(other, Math.min(rest, beside(other, n)))
+            if (down === was) score += 0.5
+            if (score > top.score) top = { down, score }
           }
           downs[n] = top.down
           if (top.down !== was) changed = true
@@ -330,20 +322,49 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
       // Where one still has no room, a neighbour gives way with it: each alone would only take the other's place.
       for (const n of spots.keys()) {
         if (room(n) >= least) continue
+        const own = downs[n]
+        // A place that something else covers too is freed by no neighbour: in a small window that is nearly every one.
+        const free = DOWNS.flatMap((down) => {
+          downs[n] = down
+          if (room(n, close[n]) < least) return []
+          const block = close[n].filter((k) => beside(n, k) < least)
+          return block.length > 1 ? [] : [{ down, by: block[0] }]
+        })
+        downs[n] = own
         for (const k of close[n]) {
-          const was = [downs[n], downs[k]]
-          const score = worths([n, k])
-          let top = { downs: was, score: score() }
-          for (const mine of DOWNS) {
-            for (const its of DOWNS) {
-              ;[downs[n], downs[k]] = [mine, its]
-              if (room(n) < least) continue
-              const now = score()
-              if (now > top.score) top = { downs: [mine, its], score: now }
+          const places = free.filter(({ by }) => by === undefined || by === k).map(({ down }) => down)
+          if (!places.length) continue
+          const its = downs[k]
+          const near = around([n, k])
+          /** What a place of one of the two leaves to it and to those near, but for the other one. @param {number} one @param {number} other @param {number[]} all */
+          const tried = (one, other, all) => {
+            const was = downs[one]
+            const each = all.map((down) => {
+              downs[one] = down
+              return { down, rest: room(one, [other]), beside: near.map(({ n: third }) => beside(third, one)) }
+            })
+            downs[one] = was
+            return each
+          }
+          /** @typedef {ReturnType<typeof tried>[number]} Tried */
+          /** @param {Tried} mine @param {Tried} yours */
+          const score = (mine, yours) => {
+            let sum = worth(n, Math.min(mine.rest, beside(n, k))) + worth(k, Math.min(yours.rest, beside(k, n)))
+            for (const [i, { n: third, rest }] of near.entries()) sum += worth(third, Math.min(rest, mine.beside[i], yours.beside[i]))
+            return sum
+          }
+          let top = { downs: [own, its], score: score(tried(n, k, [own])[0], tried(k, n, [its])[0]) }
+          const yours = tried(k, n, DOWNS)
+          for (const mine of tried(n, k, places)) {
+            for (const one of yours) {
+              ;[downs[n], downs[k]] = [mine.down, one.down]
+              if (beside(n, k) < least) continue
+              const now = score(mine, one)
+              if (now > top.score) top = { downs: [mine.down, one.down], score: now }
             }
           }
           ;[downs[n], downs[k]] = top.downs
-          if (top.downs !== was) break
+          if (top.downs[0] !== own || top.downs[1] !== its) break
         }
       }
       const keeps = stood.size > 0

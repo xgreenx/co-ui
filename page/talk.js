@@ -14,6 +14,9 @@ import { writing } from './talk/write.js'
 
 /** Reads a talk, below `before` where that is given. @typedef {(before: string | undefined, signal: AbortSignal) => Promise<Talk>} Read */
 
+/** How long the log stands still once a scroll is over. WebKit may tell of one only a quarter of a second after the key. */
+const RESTS_MS = 300
+
 /** One that waits on the owner, with the buttons that answer it. @typedef {{ key: string, place: HTMLElement, since: string, open: boolean }} Asked */
 
 /** The newest answer over what is held: what is older than its last entry stays. @param {Talk} fresh @param {Talk} held @returns {Talk} */
@@ -110,6 +113,10 @@ export function talk(send, goes, seen) {
   let sought
   /** How far down the page itself is taking the log, until it is there or he scrolls. @type {number | undefined} */
   let jump
+  /** Until the log has rested for a moment after a scroll, or after what may begin one. @type {number | undefined} */
+  let runs
+  /** What waits for that. @type {(() => void)[]} */
+  let late = []
   /** Whether it was just opened, so that its first answer still says where it stands. */
   let opens = false
   /** Whether it was opened: until then nothing of it is read. */
@@ -118,7 +125,7 @@ export function talk(send, goes, seen) {
   earlier.dataset.opens = ''
   earlier.addEventListener('click', () => void older())
   /** Reads the newest entries. What was read stays when a later answer does not come. */
-  const newest = reads((signal) => /** @type {Read} */ (read)(undefined, signal), (answer) => put(held ? joined(answer, held) : answer), () => put(held ?? null))
+  const newest = reads((signal) => /** @type {Read} */ (read)(undefined, signal), (answer) => rested(() => put(held ? joined(answer, held) : answer)), () => rested(() => put(held ?? null)))
   /** The read of older entries that is on its way. @type {AbortController | undefined} */
   let digs
   /** Whether the last read of older entries got no answer. */
@@ -224,7 +231,29 @@ export function talk(send, goes, seen) {
     settle.anew()
   }
 
+  /** Does it at once, or when no scroll goes on: some browsers end one where the page puts back what he sees. @param {() => void} does */
+  function rested(does) {
+    if (runs === undefined) does()
+    else late.push(does)
+  }
+
+  /** A scroll goes on, or his hand may begin one. */
+  function run() {
+    if (runs !== undefined) cancelAnimationFrame(runs)
+    let [at, since] = [log.scrollTop, performance.now()]
+    // Looks at each picture: under load a timer ends, and an event comes, out of step with what he sees.
+    const rests = () => {
+      if (log.scrollTop !== at) [at, since] = [log.scrollTop, performance.now()]
+      if (performance.now() - since < RESTS_MS) return void (runs = requestAnimationFrame(rests))
+      runs = undefined
+      for (const does of late.splice(0)) does()
+    }
+    runs = requestAnimationFrame(rests)
+  }
+
   log.addEventListener('scroll', () => {
+    // Where the page itself put the log, `look` has noted it already.
+    if (log.scrollTop !== stood) run()
     if (log.scrollHeight === tall) look()
     else keep()
     if (jump === undefined) return
@@ -236,6 +265,7 @@ export function talk(send, goes, seen) {
     log.addEventListener(moves, () => {
       opens = false
       sentence = jump = undefined
+      if (moves !== 'pointerdown') run()
     }, { passive: true })
   }
   document.addEventListener('visibilitychange', look)
@@ -298,7 +328,7 @@ export function talk(send, goes, seen) {
     }
     clearTimeout(ages)
     const soon = entries.map(patience).filter((ms) => ms !== undefined && ms > 0)
-    if (soon.length) ages = setTimeout(draw, Math.min(...soon.map(Number)) + 50)
+    if (soon.length) ages = setTimeout(() => rested(draw), Math.min(...soon.map(Number)) + 50)
     const order = [...drawn.keys()]
     const last = Math.max(...[...lines.keys()].map((key) => order.indexOf(key)))
     /** What came at the end. */
@@ -379,13 +409,15 @@ export function talk(send, goes, seen) {
     draw()
     const answer = await read(before, mine.signal).catch(() => null)
     if (mine.signal.aborted) return
-    digs = undefined
-    failed = !answer
-    // Many new ones may have moved the end meanwhile: then the older ones are asked for again.
-    if (answer && held?.next === before) {
-      held = { entries: [...held.entries, ...answer.entries], next: answer.next, hidden: held.hidden + answer.hidden }
-    }
-    draw()
+    rested(() => {
+      digs = undefined
+      failed = !answer
+      // Many new ones may have moved the end meanwhile: then the older ones are asked for again.
+      if (answer && held?.next === before) {
+        held = { entries: [...held.entries, ...answer.entries], next: answer.next, hidden: held.hidden + answer.hidden }
+      }
+      draw()
+    })
   }
 
   return {
@@ -400,7 +432,7 @@ export function talk(send, goes, seen) {
       const same = sorted.length === asks.length && sorted.every(({ place }, i) => place === asks[i]?.place)
       if (name === id) {
         asks = sorted
-        return same ? undefined : draw()
+        return same ? undefined : rested(draw)
       }
       this.clear()
       asks = sorted
@@ -437,6 +469,9 @@ export function talk(send, goes, seen) {
       failed = false
       asks = []
       opens = begun = false
+      if (runs !== undefined) cancelAnimationFrame(runs)
+      runs = undefined
+      late = []
       forget()
       log.replaceChildren()
       foot.replaceChildren()

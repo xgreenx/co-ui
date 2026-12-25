@@ -63,7 +63,8 @@ dialog.card { width: min(46rem, 100% - 2rem); max-width: none; height: min(50rem
 .failed { display: grid; place-content: center; justify-items: center; gap: 1rem; height: 100%; padding: 1.5rem; background: var(--panel); }
 dialog.card::backdrop { background: color-mix(in srgb, var(--ground) 70%, transparent); }
 
-dialog.card { touch-action: pan-y; }
+/* A box that scrolls says for itself what a finger does in it. */
+dialog.card, dialog.card :is(.body, .inside, .log) { touch-action: pan-y; }
 
 /* On a phone the card rises from the thumb's side. */
 @media (max-width: 37.5rem) {
