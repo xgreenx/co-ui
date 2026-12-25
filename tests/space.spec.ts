@@ -158,6 +158,23 @@ async function planet(page: Page, id: string) {
   return { x: x - BESIDE, y: y + height / 2 }
 }
 
+test.describe('at two dots a pixel', () => {
+  test.use({ deviceScaleFactor: 2 })
+
+  /** Break: have a press look for its planet in the picture's dots, not in the page's pixels. */
+  test('the space shows its planets, and a press on one opens its card', async ({ browserName, company, page }) => {
+    test.skip(browserName !== 'webkit', 'the others keep the density of their device in every test')
+    plain(company)
+    await company.open()
+    await enter(page, true)
+    expect(await page.evaluate(() => devicePixelRatio)).toBe(2)
+    for (const { id } of company.answers['page.tasks']!.tasks) await expect(seen(page, id)).toBeVisible()
+    const { x, y } = await planet(page, 'T-0001')
+    await page.mouse.click(x, y)
+    await expect(page.getByRole('dialog', { name: 'Garden shop' })).toBeVisible()
+  })
+})
+
 /** Break: open the card alone, and the space behind it stays far. */
 test('a press opens the task of a planet and flies there', async ({ company, page }, info) => {
   plain(company)

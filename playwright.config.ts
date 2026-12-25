@@ -9,7 +9,8 @@ export default defineConfig({
     // 3D is drawn by the processor here, so a phone's bigger picture stays out.
     { name: 'laptop', use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--enable-unsafe-swiftshader'] } } },
     // WebKit draws it too slowly there for many turns of the wheel in one go.
-    { name: 'safari', grepInvert: /the wheel/, use: { ...devices['Desktop Safari'] } },
+    // At two dots a pixel, its own density, each card takes it twice as long to open.
+    { name: 'safari', grepInvert: /the wheel/, use: { ...devices['Desktop Safari'], deviceScaleFactor: 1 } },
     { name: 'android', testIgnore: ['space.spec.ts', 'pull.spec.ts', 'keys.spec.ts', 'measure.spec.ts', 'work.spec.ts'], use: { ...devices['Pixel 7'], colorScheme: 'dark' } },
     {
       name: 'firefox',
