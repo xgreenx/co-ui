@@ -890,7 +890,7 @@ for (const [state, stopped] of [['goes on', null], ['stands still', '2026-05-04T
 test('in a narrow window the window of the view leaves three fifths of the space to see', async ({ company, page }, info) => {
   await page.setViewportSize({ width: 390, height: 700 })
   await company.open()
-  await look(page, '3D')
+  await page.getByRole('button', { name: 'View', exact: true }).click()
   for (const name of ['Whole space', 'Emerald', 'Jade', 'Change by itself']) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
   expect((await page.locator('#sight').boundingBox())!.height).toBeLessThan((700 * 2) / 5)
   await page.getByRole('button', { name: 'Emerald' }).click()
