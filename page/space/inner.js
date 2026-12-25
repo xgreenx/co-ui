@@ -88,7 +88,7 @@ export function inner(task, rows) {
  * @param {(task: string) => Promise<PlanRow[] | null>} does.read all rows of a task's plan
  * @param {(task: string, page?: 'needs') => void} does.open the card of a task
  * @param {(task: string) => void} [does.went] he goes into a task
- * @param {() => void} [does.returned] the task he was in can't be shown again
+ * @param {() => void} [does.returned] he is in no task after all: its pieces did not come, or he turned back before
  * @param {(task?: string) => void} [does.comes] whose pieces are on their way, or none's
  * @param {string} [does.into] the task he was in before the page loaded anew
  */
@@ -134,17 +134,27 @@ export function systems({ show, read, open, went, returned, comes, into }) {
     inside = id
     rows = undefined
     tell()
+    // From the press on it is a step that "back" undoes.
+    went?.(id)
     const came = await read(id)
     // He may have gone elsewhere while they came.
     if (inside !== id) return
     if (!came) {
       inside = undefined
       tell()
-      return again ? returned?.() : open(id)
+      if (!again) open(id)
+      return returned?.()
     }
     rows = came
-    went?.(id)
     draw()
+  }
+  /** Goes into the task he was in, once the tasks are there. */
+  async function resume() {
+    if (!into || !company?.tasks) return
+    const was = company.tasks.tasks.find(({ id }) => id === into)
+    into = undefined
+    if (was && big(was)) await enter(was.id, true)
+    else returned?.()
   }
   return {
     /** @param {Parts} parts */
@@ -153,18 +163,21 @@ export function systems({ show, read, open, went, returned, comes, into }) {
       company = parts
       const task = inside
       if (task && !parts.tasks?.tasks.some(({ id }) => id === task)) {
+        const came = rows
         inside = rows = lit = undefined
+        if (!came) returned?.()
       }
       else if (task && rows && !same) {
         const came = await read(task)
         if (inside === task && came) rows = came
       }
       draw()
-      if (!into || !parts.tasks) return
-      const was = parts.tasks.tasks.find(({ id }) => id === into)
-      into = undefined
-      if (was && big(was)) await enter(was.id, true)
-      else returned?.()
+      await resume()
+    },
+    /** Into a task that a step of the page names. @param {string} task */
+    async into(task) {
+      into = task
+      await resume()
     },
     /** A press or Enter on a planet; with a page, on the sign at it. @param {string} id @param {'needs'} [page] */
     async press(id, page) {
@@ -194,8 +207,10 @@ export function systems({ show, read, open, went, returned, comes, into }) {
     /** Back to the company; whether there was a way out. */
     out() {
       const was = inside !== undefined
+      const came = rows
       inside = rows = into = lit = undefined
       if (was) draw()
+      if (was && !came) returned?.()
       return was
     },
   }

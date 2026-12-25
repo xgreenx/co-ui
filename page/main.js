@@ -197,6 +197,8 @@ const views = viewed({
 let inside = !!history.state?.inside
 /** The big task he is in. Its step names it, so that a page loaded anew finds the way in again. @type {string | undefined} */
 let within = typeof history.state?.inside === 'string' ? history.state.inside : undefined
+/** Whether the whole is in sight, or he is on the way there. */
+let far = true
 /** What a step closer holds. */
 const closer = () => ({ inside: within ?? true })
 /** Whether that step is being taken away. */
@@ -207,6 +209,7 @@ let undone = false
 function went(task) {
   if (views.view() !== 'shape') return
   inside = true
+  far = false
   // Closer to a piece he is still in its task.
   within = task ?? within
   undone = false
@@ -224,6 +227,7 @@ function went(task) {
 /** The whole is in sight again by another way, so "back" has nothing to undo; or he is in no task any more, but still closer to something. @param {boolean} [still] */
 function returned(still) {
   within = undefined
+  far = !still
   if (!inside) return
   if (still) {
     if (history.state?.inside) history.replaceState({ ...history.state, ...closer() }, '')
@@ -258,11 +262,23 @@ addEventListener('popstate', ({ state }) => {
   }
   if (inside && !state?.inside && views.view() === 'shape') {
     within = undefined
+    far = true
     shape.whole?.()
   }
-  // Under a card he may have gone into another task; "forward" leads into none.
   inside = !!state?.inside
-  if (inside) history.replaceState({ ...state, ...closer() }, '')
+  if (!inside) return
+  // After "forward", and where the page was loaded in another view, the space knows nothing of this step yet.
+  if (far) {
+    if (state.inside === true) {
+      // Which planet it was stands nowhere.
+      inside = false
+      return history.back()
+    }
+    within = state.inside
+    shape.into?.(state.inside)
+  }
+  // Under a card he may have gone into another task.
+  history.replaceState({ ...state, ...closer() }, '')
 })
 
 /** Plays back in the space what the owner missed. */
