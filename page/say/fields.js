@@ -52,22 +52,23 @@ export function fields(send) {
   /**
    * An answer: `ready` as it is, or one to type.
    * @param {(text: string) => Word} says @param {Wait} wait
-   * @param {(text: string) => void} given @param {boolean} brief @param {string} [ready]
+   * @param {(text: string, back?: boolean) => void} given @param {boolean} brief @param {string} [ready]
    */
   function answer(says, { key, what, n, mark }, given, brief, ready) {
     if (ready) return open({ title: what, make: () => says(ready), waits: true, brief, said: () => given(ready) })
     const own = text(`answer ${key}`, 'Your answer')
-    const said = () => {
+    /** @param {boolean} back */
+    const said = (back) => () => {
       const { length } = own.files()
       const text = own.text() || (length === 1 ? 'a file' : `${length} files`)
       own.clear()
-      given(text)
+      given(text, back)
     }
     const make = () => (own.ready() ? says(own.text()) : null)
     /** A question back, which leaves the item where it is. @returns {Word | null} */
     const back = () => (own.ready() && n !== undefined && mark ? { says: 'ask_back', item: n, mark, text: own.text() } : null)
-    const other = n === undefined || !mark ? undefined : { words: 'Ask back', make: back, said: own.clear }
-    open({ title: what, fields: [own.place], files: own.files, tools: own.tools, make, waits: true, brief, said, other })
+    const other = n === undefined || !mark ? undefined : { words: 'Ask back', make: back, said: said(true) }
+    open({ title: what, fields: [own.place], files: own.files, tools: own.tools, make, waits: true, brief, said: said(false), other })
   }
 
   /** @param {number} item @param {Wait} wait @param {boolean} brief */

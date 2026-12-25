@@ -125,6 +125,7 @@ async function switchSelf(to) {
 /** Deletes from the disk. A look that began before the press doesn't know of it. @param {string[]} marks */
 async function free(marks) {
   if (asked?.part === 'disk') asked.stop.abort()
+  looking?.abort()
   try {
     const answer = await (await sends()).freeDisk(marks)
     if ('freeing' in answer && parts.disk) parts = { ...parts, disk: { ...parts.disk, ...answer } }
@@ -194,8 +195,16 @@ const LATER = {
     (await styled(import('./missed.js'), 'missed.css')).missed(place, open, () => since, () => void readMissed(), () => void playBack()),
   notes: async (place) => (await import('./notes.js')).notes(place),
   roles: async (place) => {
-    const [{ roles }, { says }] = await Promise.all([import('./roles.js'), tools()])
-    return roles(place, says)
+    const [{ roles }, { machine }, hand] = await Promise.all([import('./roles.js'), import('./machine.js'), tools()])
+    const list = roles(place, hand.says)
+    const speed = machine(byId('machine'), says)
+    return {
+      ...list,
+      update(parts, role) {
+        speed(parts)
+        list.update(parts, role)
+      },
+    }
   },
   wishes: async (place) => (await styled(import('./wishes.js'), 'wishes.css')).wishes(place),
   merges: async (place) => {
@@ -557,6 +566,8 @@ function pass(here) {
 }
 /** The one that stands open. @type {ReturnType<typeof import('./card.js').card> | undefined} */
 let shown
+/** The page that was open in it when what may be shown changed: read anew, it stands there again. @type {ReturnType<ReturnType<typeof import('./card.js').card>['stands']>} */
+let stands
 /** The card of what waits without a task, while it stands. @type {ReturnType<typeof import('./card.js').rest> | undefined} */
 let rests
 
@@ -570,12 +581,17 @@ async function drawCard() {
   if (parts.tasks === undefined && /^#task\/T-/.test(location.hash)) {
     void cards().catch(() => null)
     if (shown || rests || !dialog.open) {
+      stands = shown?.stands()
       shown?.clear()
       rests?.clear()
       shown = rests = undefined
       stood = ''
       stay()
-      stage.replaceChildren(el('p', 'none quiet', 'Reading the task…'))
+      const waits = el('p', 'none quiet', 'Reading the task…')
+      const page = el('section', 'page glass', waits)
+      page.style.animation = 'none'
+      // Where a page of it stood open the card keeps its ground, so that nothing flashes.
+      stage.replaceChildren(stands ? el('article', 'deck', page) : waits)
       showCard()
     }
     return
@@ -600,7 +616,7 @@ async function drawCard() {
   const task = named()
   if (!task) {
     shown?.clear()
-    shown = undefined
+    shown = stands = undefined
   }
   if (task || !last()) {
     rests?.clear()
@@ -609,6 +625,8 @@ async function drawCard() {
   if (made && hand && task) {
     shown ??= made.card(stage, hand.acts, hand.says, close)
     shown.show(task, parts)
+    if (stands) shown.stay(stands)
+    stands = undefined
     pass(task.id)
   } else if (made && hand && last()) {
     rests ??= made.rest(stage, hand.acts, hand.says, close)
@@ -903,6 +921,9 @@ async function sure(came) {
   if (!(await came)) throw new Error('no answer')
 }
 
+/** The last look at the disk for its icon. @type {AbortController | undefined} */
+let looking
+
 /** @param {AbortSignal} signal */
 async function live(signal) {
   /** The reads of this time in view, each by itself: none waits for another. @type {Map<string, ReturnType<typeof reading>>} */
@@ -930,7 +951,11 @@ async function live(signal) {
     marks = settled
   })
   // No mark tells of the room left on the disk.
-  const room = () => void take('disk', 'disk.look', signal).catch(() => {})
+  const room = () => {
+    looking?.abort()
+    looking = new AbortController()
+    void take('disk', 'disk.look', AbortSignal.any([looking.signal, signal])).catch(() => {})
+  }
   const minutely = setInterval(room, 60_000)
   signal.addEventListener('abort', () => clearInterval(minutely))
   room()
@@ -957,6 +982,7 @@ async function live(signal) {
         day = undefined
         play()
         draw()
+        room()
       }
       const has = marks
       const stirs = (/** @type {typeof PARTS[number]} */ [, , on]) => on.some((/** @type {keyof Marks} */ mark) => has?.[mark] !== next[mark])

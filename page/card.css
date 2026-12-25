@@ -225,7 +225,9 @@
 .log .yours > p:first-child { background: color-mix(in srgb, var(--glow) 26%, var(--base)); }
 .log .files { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; min-width: 0; max-width: 100%; }
 .log .files + .files { flex-direction: column; align-items: flex-end; }
-.log .files li { display: block; max-width: 100%; }
+.log .files li { display: flex; align-items: center; gap: 0.4rem; max-width: 100%; }
+.log .theirs .files { justify-content: flex-start; }
+.log .theirs .files + .files { align-items: flex-start; }
 .log .files a { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.5rem 0.8rem; border-radius: 1rem; background: var(--soft); }
 .log .files .picture { padding: 0; height: 11rem; overflow: hidden; }
 .log .files .picture:empty { width: 8rem; }

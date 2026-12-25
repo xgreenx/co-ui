@@ -172,8 +172,10 @@ export interface Item {
   stand: Stand | null
   /** Set while GitHub has yet to tell of the button: it stands as the item has it, without what GitHub adds. */
   unread?: boolean
-  /** What the owner answered to it, null for words the page may not show; none while it is open, as it is again once it is written anew. */
+  /** Which of its answers the owner gave, null for words the page may not show; none while it is open, as it is again once it is written anew. */
   answered?: { at: string; words: string | null }
+  /** The last thing the owner wrote to it that is none of its answers, such as a question back: it leaves the item open. */
+  wrote?: { at: string; words: string | null }
   /** Set where it asks a question of a task, which the first answer ends: nothing is left to change then. */
   question?: boolean
 }
@@ -195,7 +197,8 @@ export type Stand =
     }
   /** What it merges conflicts with its base, `by` mends that, and `why` is what else is known to stop it. */
   | { is: 'conflict'; by: string; why: string[]; failed?: { at: string; why: string; link: string | null } }
-  | { is: 'pressed'; at: string; link: string | null }
+  /** `waits` is what a merge waits for before it goes on; none for a press that runs. */
+  | { is: 'pressed'; at: string; link: string | null; waits?: string }
   | { is: 'done'; at: string; link: string }
   | { is: 'failed'; at: string; why: string; link: string | null; next: Ready | null }
   /** Pressed, and nothing says what became of it. */
@@ -267,7 +270,7 @@ export type Word =
   /** Sets back what stood there before the named word. */
   | { says: 'undo'; word: string }
 
-/** A file that went with a word. */
+/** A file that went with a word or with the answer to one. */
 export interface Attached extends Stored {
   name: string
 }
@@ -285,7 +288,7 @@ export interface Picked {
  */
 export interface Stored {
   sum: string
-  /** By its bytes: a browser saves `pdf` and `other` and shows the rest. */
+  /** By its bytes: a browser saves `other` and shows the rest. */
   kind: 'png' | 'jpeg' | 'webp' | 'gif' | 'pdf' | 'text' | 'other'
   size: number
 }
@@ -913,7 +916,7 @@ export type Said = { place: string; day: string; at: string | null } & (
   /** What the owner said elsewhere. */
   | { kind: 'said'; text: string; settled: Settled[] }
   /** An answer to a word. */
-  | { kind: 'answer'; to: string; by: string | null; text: string | null }
+  | { kind: 'answer'; to: string; by: string | null; text: string | null; files?: Attached[] }
 )
 
 /**

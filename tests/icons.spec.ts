@@ -86,7 +86,25 @@ test("the disk's icon shows the room left, and once more after a minute", async 
   await expect(disk).toHaveAccessibleName('Disk, 47 GB free')
 })
 
-// Breaks: list under "More" only what is not in the menu, or leave the icon out there.
+// Breaks: leave the look on its way when what is hidden changes; or ask no new one then.
+test("the room left is asked for anew once what is hidden has changed, and the old answer doesn't come in", async ({ company, page }) => {
+  company.answers['disk.look']!.free = 52.4e9
+  const first = Promise.withResolvers<void>()
+  company.held['disk.look'] = first.promise
+  await page.clock.install()
+  await company.open()
+  await expect(page.getByRole('button', { name: /Garden shop/ }).first()).toBeVisible()
+  delete company.held['disk.look']
+  company.answers['disk.look']!.free = 47e9
+  company.move('unnamed')
+  const disk = page.locator('.switch').getByRole('link', { name: 'Disk' })
+  await expect(disk).toHaveAccessibleName('Disk, 47 GB free')
+  first.resolve()
+  await page.clock.runFor(5_000)
+  await expect(disk).toHaveAccessibleName('Disk, 47 GB free')
+})
+
+// Breaks: list under "More" only what is not in the menu, or leave the icon out there; or copy the room left too.
 test('each view is an icon with a name for a screen reader, and "More" shows both', async ({ company, page }, info) => {
   await company.open()
   const tabs = page.locator('.switch').getByRole('link')
@@ -104,6 +122,7 @@ test('each view is an icon with a name for a screen reader, and "More" shows bot
   await page.locator('#more').click()
   const listed = page.locator('#views').getByRole('link')
   await expect(listed).toHaveCount(12)
+  await expect(page.locator('#free')).toHaveCount(1)
   for (const one of await listed.all()) {
     await expect(one.locator('svg')).toBeVisible()
     await expect(one.locator('span')).toBeVisible()

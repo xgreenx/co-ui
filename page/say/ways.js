@@ -17,6 +17,15 @@ export const row = (say, then, advised) => [el('b', '', say), ...(advised ? [' '
 /** The answer that a button of its own gives: a plain "yes". One that says more is given in words. @param {Wait} wait */
 export const yes = ({ details }) => details?.choices.find(({ say }) => say.toLowerCase() === 'yes')
 
+/**
+ * Whether words are one of the answers that it offers, as `co` reads them: a phone's capital and a full stop make no other one.
+ * @param {Wait} wait @param {string} text
+ */
+const offers = ({ details, recommend }, text) => {
+  const plain = (/** @type {string} */ words) => words.trim().toLowerCase().replace(/\.+$/, '')
+  return [recommend, ...(details?.choices ?? []).map(({ say }) => say)].some((say) => say !== null && (say === text.trim() || say.toLowerCase() === plain(text)))
+}
+
 /** @type {[Orbit, string][]} */
 const ORBITS = [['now', 'Now'], ['next', 'Next'], ['later', 'Later']]
 
@@ -25,21 +34,36 @@ const ORBITS = [['now', 'Now'], ['next', 'Next'], ['later', 'Later']]
  * @param {() => void} draw draws what waits again
  */
 export function ways({ send, button, turn }, draw) {
-  /** What was answered here, by the question as it was read, with the time of the answer that the list had before it. @type {Map<string, { text: string, before: string | undefined }>} */
+  /**
+   * What he said to it: the answer he gave, and what he wrote since that is none; null for words that are not shown.
+   * @typedef {{ answered?: string | null, wrote?: string | null }} Said
+   */
+  /** What he said here, by the question as it was read, with what the list had before it. @type {Map<string, Said & { before: string }>} */
   const given = new Map()
   /** @param {Wait} wait */
   const read = ({ key, what, mark }) => `${key} ${mark ?? what}`
   /** Those whose answer he is about to change, which are open again until then. @type {Set<string>} */
   const changing = new Set()
-  /** What he answered: here, until the list has it itself; null where its words are not shown. @param {Wait} wait */
+  /** When the list has him answer and write last. @param {Wait} wait */
+  const times = ({ answered, wrote }) => `${answered?.at} ${wrote?.at}`
+  /** What he said: here, until the list has it itself. @param {Wait} wait @returns {Said} */
   const told = (wait) => {
     const here = given.get(read(wait))
-    const { answered } = wait
-    if (here === undefined) return answered?.words
-    if (!answered || answered.at === here.before) return here.text
+    if (here?.before === times(wait)) return here
     // From here on the list says it, so one that is asked anew is open again.
     given.delete(read(wait))
-    return answered.words
+    return { answered: wait.answered?.words, wrote: wait.wrote?.words }
+  }
+
+  /**
+   * Keeps what he says to one. Only one of its answers ends it: anything else, a question back too, stands under it.
+   * @param {Wait} wait
+   */
+  const keeper = (wait) => (/** @type {string} */ text, /** @type {boolean} */ back = false) => {
+    const said = !back && offers(wait, text) ? { answered: text } : { answered: back ? told(wait).answered : undefined, wrote: text }
+    given.set(read(wait), { ...said, before: times(wait) })
+    changing.delete(read(wait))
+    draw()
   }
 
   /** One that opens no form. @param {string} words @param {() => void} press */
@@ -54,7 +78,7 @@ export function ways({ send, button, turn }, draw) {
     /** Sends a word that has no form. */
     send,
     /** Whether it was answered, here or before. @param {Wait} wait */
-    answered: (wait) => told(wait) !== undefined && !changing.has(read(wait)),
+    answered: (wait) => told(wait).answered !== undefined && !changing.has(read(wait)),
     /**
      * The forms at one that waits; none for one that is off the list.
      * @param {Wait} wait @param {'list' | 'card' | 'tile'} where a card and its tile say themselves that an answer was written down, so no window stays over them
@@ -72,19 +96,15 @@ export function ways({ send, button, turn }, draw) {
         buttons.dataset.key = [wait.key, ...(wait.answered ? [wait.answered.at] : [])].join(' ')
         return buttons
       }
-      /** @param {string} text */
-      const keep = (text) => {
-        given.set(read(wait), { text, before: wait.answered?.at })
-        changing.delete(read(wait))
-        draw()
-      }
-      const answer = told(wait)
+      const { answered: answer, wrote } = told(wait)
+      const keep = keeper(wait)
       const line = el('p', 'given', answer ? `You answered: ${answer}` : 'You answered.')
       // On its page the list says it itself, with its time.
       const said = brief || !wait.answered ? [line] : []
-      if (answer !== undefined && wait.question) return said
+      const asked = wrote === undefined ? [] : [el('p', 'given', wrote ? `You wrote: ${wrote}` : 'You wrote to it.')]
+      if (answer !== undefined && wait.question) return [...said, ...asked]
       if (answer !== undefined && !changing.has(read(wait))) {
-        return [...said, at(el('div', 'buttons', plain('Change it', () => { changing.add(read(wait)); draw() })))]
+        return [...said, ...asked, at(el('div', 'buttons', plain('Change it', () => { changing.add(read(wait)); draw() })))]
       }
       const open = (details?.choices ?? []).filter((one) => !acts || one !== yes(wait))
       const choices = open.map(({ say, then }) => {
@@ -108,7 +128,7 @@ export function ways({ send, button, turn }, draw) {
       const all = at(el('div', 'buttons says', ...choices, own, ...last))
       // The list says it beside what follows each answer.
       const ends = brief ? (details?.choices ?? []).flatMap(({ say, ends }) => (ends ? over(ends).map((text, at) => el('p', 'ends', at ? text : `“${say}” ends ${text}`)) : [])) : []
-      return [...(answer === undefined ? [] : said), ...ends, all]
+      return [...(answer === undefined ? [] : said), ...asked, ...ends, all]
     },
     /**
      * Yes and no on the line of one that waits, or what he answered. An answer that ends a decision is given where that
@@ -117,8 +137,8 @@ export function ways({ send, button, turn }, draw) {
      * @param {HTMLElement | null} [press] the button that says yes; null while it takes no press here
      */
     quick(wait, press) {
-      const answer = told(wait)
-      if (answer !== undefined) return [el('span', 'given', answer ? `You answered: ${answer}` : 'You answered.')]
+      const { answered: answer } = told(wait)
+      if (answer !== undefined && !changing.has(read(wait))) return [el('span', 'given', answer ? `You answered: ${answer}` : 'You answered.')]
       const { n, mark, details, recommend } = wait
       if (n === undefined || !mark) return []
       /** @param {string} text @returns {Word} */
@@ -126,10 +146,7 @@ export function ways({ send, button, turn }, draw) {
       const plain = (details?.choices ?? []).filter(({ say, ends }) => !ends && /^(yes|no)$/i.test(say))
       return plain.flatMap(({ say }) => {
         if (say.toLowerCase() === 'yes' && press !== undefined) return press ? [press] : []
-        const one = button(say, ({ answer }) => answer(words, wait, (text) => {
-          given.set(read(wait), { text, before: wait.answered?.at })
-          draw()
-        }, true, say))
+        const one = button(say, ({ answer }) => answer(words, wait, keeper(wait), true, say))
         one.classList.toggle('advise', say === recommend)
         one.dataset.mark = mark
         return [one]

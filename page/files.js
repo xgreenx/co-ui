@@ -20,21 +20,37 @@ const seen = (place, then) =>
     then()
   }).observe(place)
 
+/** @param {string} sum @param {string} name */
+function save(sum, name) {
+  const link = el('a', 'save', 'Save')
+  link.href = `/files/${sum}`
+  link.download = name
+  link.ariaLabel = `Save ${name}`
+  return link
+}
+
 /** @param {Attached} file */
-function one({ sum, name, kind, size: length }) {
+function one(file) {
+  const { sum, name, kind, size: length } = file
   const link = el('a', '')
   link.href = `/files/${sum}`
   link.target = '_blank'
   link.rel = 'noreferrer'
   const named = [el('span', 'name', ...inSight(name)), el('small', 'quiet', size(length))]
   if (!PICTURES.includes(kind)) {
-    // The browser shows a text and saves the rest.
-    if (kind !== 'text') link.download = name
     link.append(...named)
-    return el('li', '', link)
+    if (kind === 'other') link.download = name
+    // The browser shows a text and a PDF, each in a tab of its own.
+    return kind === 'other' ? el('li', '', link) : el('li', '', link, save(sum, name))
   }
   link.className = 'picture'
   link.ariaLabel = name
+  link.addEventListener('click', (event) => {
+    // With one of these keys the browser opens a tab, a window or saves it.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    void import('./viewer.js').then(({ view }) => view(file), () => open(link.href, '_blank', 'noreferrer'))
+  })
   seen(link, async () => {
     const shown = el('img', '')
     shown.alt = name
