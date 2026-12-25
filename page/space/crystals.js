@@ -37,10 +37,11 @@ const HALF_LIFE_DAYS = 14
 const DAY_MS = 86_400_000
 /** Seconds a newly used crystal flares before settling back. */
 const FLASH = 3.5
-/** From this many px a pointer means a crystal, and the drag threshold of a press. */
+/** From this many px a pointer means a crystal, the drag threshold of a press, and how long a press waits for a second one. */
 const MOUSE = 18
 const FINGER = 20
 const PRESS = 6
+const DOUBLE_MS = 300
 
 /** Cool crystalline hues, strictly free of red. @type {readonly (readonly [number, number, number])[]} */
 const TONES = [
@@ -279,12 +280,20 @@ void main() {
 
   /** @type {{ id: number, x: number, y: number, hit: boolean } | undefined} */
   let down
+  /** Pending open timer, held until no second press of a double click arrives. */
+  let waiting = 0
   /** Active pointers that began on the canvas, so a two-finger gesture never counts as a press. @type {Set<number>} */
   const pointers = new Set()
+  function cancel() {
+    clearTimeout(waiting)
+    waiting = 0
+  }
   sky.addEventListener('pointerdown', (event) => {
+    const second = !!waiting
+    cancel()
     const { pointerId: id, target, clientX: x, clientY: y, button } = event
     if (target instanceof HTMLCanvasElement && !button) pointers.add(id)
-    down = pointers.size === 1 && target instanceof HTMLCanvasElement && !button ? { id, x, y, hit: under(event) >= 0 } : undefined
+    down = !second && pointers.size === 1 && target instanceof HTMLCanvasElement && !button ? { id, x, y, hit: under(event) >= 0 } : undefined
   }, { signal, capture: true })
   sky.addEventListener('pointermove', (event) => {
     const next = event.pointerType !== 'touch' && !event.buttons ? under(event) : -1
@@ -299,9 +308,15 @@ void main() {
       pointers.delete(pointerId)
       const tap = end === 'pointerup' && shown && down?.id === pointerId && down.hit && Math.hypot(clientX - down.x, clientY - down.y) < PRESS
       if (down?.id === pointerId) down = undefined
-      if (tap) open()
+      if (!tap) return
+      cancel()
+      waiting = window.setTimeout(() => {
+        waiting = 0
+        if (shown) open()
+      }, DOUBLE_MS)
     }, { signal })
   }
+  sky.addEventListener('dblclick', cancel, { signal })
 
   return {
     object,
@@ -318,6 +333,7 @@ void main() {
       first = true
       over = -1
       down = undefined
+      cancel()
       pointers.clear()
       uniforms.hoverId.value = -1
       geometry.instanceCount = 0
@@ -332,6 +348,7 @@ void main() {
       if (!on) {
         over = -1
         down = undefined
+        cancel()
         pointers.clear()
         uniforms.hoverId.value = -1
         sky.classList.remove('space-crystal')
@@ -353,6 +370,7 @@ void main() {
       off.abort()
       asked.stop()
       down = undefined
+      cancel()
       pointers.clear()
       sky.classList.remove('space-crystal')
       one.dispose()

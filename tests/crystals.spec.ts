@@ -268,6 +268,35 @@ test('a press on a crystal opens What we know, with no text in the space', async
   await expect(page.getByRole('region', { name: 'What we know' })).toBeVisible()
 })
 
+// Break: open immediately on pointerup without waiting for a second press.
+test('a double click on a crystal flies closer and leaves What we know closed, while one press still opens it', async ({ company, page }) => {
+  company.answers['page.notes'] = { notes: belt, waiting: 0, unread: 0 }
+  await company.open()
+  await enter(page)
+  await expect.poll(() => crystal(page)).not.toBeNull()
+  const at = (await crystal(page))!
+  const sun = page.locator('.space-sun')
+  const before = (await sun.boundingBox())!
+  const notes = page.getByRole('region', { name: 'What we know' })
+  await page.mouse.dblclick(at.x, at.y)
+  await expect.poll(async () => {
+    const now = await sun.boundingBox()
+    return !now || Math.hypot(now.x - before.x, now.y - before.y) > 40
+  }).toBe(true)
+  await page.waitForTimeout(400)
+  await expect(notes).toBeHidden()
+  await expect(page.locator('.space-sky')).toBeVisible()
+  await page.locator('.space-sky').press('z')
+  await expect.poll(async () => {
+    const now = await sun.boundingBox()
+    return !!now && Math.hypot(now.x - before.x, now.y - before.y) < 10
+  }).toBe(true)
+  await expect.poll(() => crystal(page)).not.toBeNull()
+  const one = (await crystal(page))!
+  await page.mouse.click(one.x, one.y)
+  await expect(notes).toBeVisible()
+})
+
 // Break: leave `learned.show` out of the look switch.
 test('the look has a switch for them, and it is kept', async ({ company, page }) => {
   company.answers['page.notes'] = { notes: belt, waiting: 0, unread: 0 }
@@ -363,6 +392,7 @@ test.describe('on a phone', () => {
     const spot = (await crystalAndSky(page))!
     const notes = page.getByRole('region', { name: 'What we know' })
     await page.touchscreen.tap(spot.sky.x, spot.sky.y)
+    await page.waitForTimeout(400)
     await expect(notes).toBeHidden()
     await expect(page.locator('.space-sky')).toBeVisible()
     await page.touchscreen.tap(spot.on.x, spot.on.y)
@@ -387,12 +417,14 @@ test.describe('on a phone', () => {
     })
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x: spot.sky.x, y: spot.sky.y, id: 1 }] })
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.waitForTimeout(400)
     await expect(notes).toBeHidden()
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: spot.on.x, y: spot.on.y, id: 3 }] })
     for (let i = 1; i <= 5; i++) {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: spot.on.x + i * 8, y: spot.on.y, id: 3 }] })
     }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.waitForTimeout(400)
     await expect(notes).toBeHidden()
     await expect(page.locator('.space-sky')).toBeVisible()
   })
