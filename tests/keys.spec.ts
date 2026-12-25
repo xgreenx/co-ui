@@ -1,6 +1,6 @@
 // The keys of the space while a plain button of the bars has the focus, as Chromium leaves it after a click there.
 
-import { drawNothing, expect, test, turn } from './open.js'
+import { drawNothing, expect, test } from './open.js'
 
 test.beforeEach(() => test.slow())
 
@@ -10,7 +10,6 @@ const shown = '.space-title[data-task]:not(.space-unseen)'
 test('a button of the bars gives V to the space and keeps Tab', async ({ company, page }) => {
   await company.open()
   await page.evaluate(drawNothing)
-  await turn(page, '3D')
   await expect(page.locator('.space-sky canvas')).toBeVisible()
   // Chromium leaves the focus on the button that was clicked; Safari leaves it nowhere.
   await page.getByRole('button', { name: 'View', exact: true }).focus()

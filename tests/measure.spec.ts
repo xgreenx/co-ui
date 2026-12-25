@@ -2,7 +2,7 @@
 // another, a bar or the red number.
 
 import type { Page } from '@playwright/test'
-import { type Company, drawNothing, expect, test, turn } from './open.js'
+import { type Company, drawNothing, expect, test } from './open.js'
 
 test.use({ viewport: { width: 1440, height: 790 } })
 test.beforeEach(() => test.slow())
@@ -66,7 +66,6 @@ for (const many of [39, 60])
     await page.clock.install()
     await company.open()
     await page.evaluate(drawNothing)
-    await turn(page, '3D')
     await expect(page.locator(`.space-title[data-task]`)).toHaveCount(many)
     await page.clock.runFor(3000)
     await page.keyboard.down('v')
