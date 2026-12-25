@@ -13,12 +13,24 @@ async function whole(buttons: Locator, high = Infinity) {
       const { left, right, top, bottom, width, height } = one.getBoundingClientRect()
       const round = 0.3 * Math.min(width, height)
       const points = [[left + round, top + round], [right - round, top + round], [left + round, bottom - round], [right - round, bottom - round], [left + width / 2, top + height / 2]]
-      return points.filter(([x, y]) => y! > high || !one.contains(document.elementFromPoint(x!, y!))).length
+      return points
+        .map(([x, y]) => ({ x: x!, y: y!, over: document.elementFromPoint(x!, y!) }))
+        .filter(({ y, over }) => y > high || !one.contains(over))
+        .map(({ x, y, over }) => `${Math.round(x)}, ${Math.round(y)}: ${over ? `${over.localName}.${over.className}` : 'nothing'}, the page ${innerHeight} high at ${scrollY}`)
     }, high)
     // The page hears of another window a moment later.
-    await expect.poll(hidden, { message: `${await button.textContent()} is hidden` }).toBe(0)
+    await expect.poll(hidden, { message: `${await button.textContent()} is hidden` }).toEqual([])
   }
 }
+
+/** Scrolls to the page's end. Right after the window grew a scroll may be lost, so the page has to stand there at the next look too. */
+const toEnd = (page: Page, height: number) =>
+  expect.poll(() => page.evaluate((height) => {
+    const end = document.documentElement.scrollHeight - innerHeight
+    const stood = innerHeight === height && Math.abs(scrollY - end) < 1 ? 'at the end' : `${innerHeight} high, at ${scrollY} of ${end}`
+    scrollTo(0, end)
+    return stood
+  }, height)).toBe('at the end')
 
 /** An iPhone's keyboard, which lies over the window and leaves its size as it is. */
 const cover = (page: Page) => page.evaluate((height) => {
@@ -139,7 +151,7 @@ test('a move can be undone on a phone without a scroll', async ({ company, page 
   }
   // The list ends above the note.
   await page.setViewportSize(PHONE)
-  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  await toEnd(page, PHONE.height)
   await whole(page.getByRole('combobox').last())
   await note.getByText('Who changes task: 1').click()
   await expect(note.getByRole('listitem')).toHaveText(['rev-1 to Bus times'])
