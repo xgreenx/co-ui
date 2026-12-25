@@ -1,0 +1,93 @@
+import type { Page } from '@playwright/test'
+import { type Company, expect, test } from './open.js'
+
+/** Longer than a hand rests before the page counts as left alone. */
+const LEFT_ALONE = 21_000
+
+/** Marks this load of the page; a new load has no mark. */
+const mark = (page: Page) => page.evaluate(() => { document.documentElement.dataset.old = 'yes' })
+const old = (page: Page) => page.locator('html[data-old]')
+
+/** The server starts again with other files. */
+function installs(company: Company) {
+  company.sum = 'b'.repeat(64)
+  company.move('store')
+}
+
+async function open(company: Company, page: Page, path: string) {
+  await page.clock.install()
+  await company.open(path)
+  await expect(page.locator('#priorities .orbits select').first()).toBeAttached()
+  await mark(page)
+}
+
+// Breaks: leave `changed()` out of `read` in source.js; leave `back()` out of main.js; leave the first sum out of the
+// comparison, and the page loads again and again.
+test('a page left open loads the new one by itself, once, and stands where it stood', async ({ company, page }) => {
+  await page.setViewportSize({ width: 393, height: 340 })
+  await open(company, page, '/#priorities')
+  await page.mouse.move(100, 200)
+  await page.evaluate(() => scrollTo(0, 150))
+  // Other news of the same page changes nothing.
+  company.move('store')
+  await page.clock.runFor(LEFT_ALONE)
+  await expect(old(page)).toHaveCount(1)
+  await page.mouse.move(120, 200)
+  installs(company)
+  await page.clock.runFor(LEFT_ALONE / 2)
+  await expect(old(page)).toHaveCount(1)
+  await page.clock.runFor(2 * LEFT_ALONE)
+  await expect(old(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/#priorities$/)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(150)
+  await mark(page)
+  await page.clock.runFor(3 * LEFT_ALONE)
+  await expect(old(page)).toHaveCount(1)
+})
+
+// Breaks: leave the open dialog, the text in a field, or `busy` of send.js out of what holds a load back.
+test('a card, a text that is being written and a press on its way hold the new page back', async ({ company, page }) => {
+  await open(company, page, '/#priorities')
+  await page.locator('#priorities .name').first().click()
+  const card = page.locator('dialog.card')
+  await expect(card).toBeVisible()
+  installs(company)
+  await page.clock.runFor(3 * LEFT_ALONE)
+  await expect(card).toBeVisible()
+  await expect(old(page)).toHaveCount(1)
+  // A text that was begun and left is no less lost.
+  await page.evaluate(() => {
+    const field = document.createElement('textarea')
+    field.id = 'begun'
+    document.body.append(field)
+    field.value = 'yes, from July'
+  })
+  await page.keyboard.press('Escape')
+  await expect(card).toBeHidden()
+  await page.clock.runFor(3 * LEFT_ALONE)
+  await expect(old(page)).toHaveCount(1)
+  // So is a press whose answer is still to come, and one that got none and can be sent again.
+  const lost = Promise.withResolvers<undefined>()
+  company.press = () => lost.promise
+  await page.locator('#priorities .orbits select').first().selectOption('Later')
+  await expect.poll(() => company.sent.length).toBe(1)
+  await page.evaluate(() => {
+    document.getElementById('begun')!.remove()
+    ;(document.activeElement as HTMLElement).blur()
+  })
+  await page.clock.runFor(2 * LEFT_ALONE)
+  await expect(old(page)).toHaveCount(1)
+  lost.resolve(undefined)
+  const again = page.getByRole('button', { name: 'Send it again' })
+  await expect(again).toBeVisible()
+  await page.clock.runFor(3 * LEFT_ALONE)
+  await expect(old(page)).toHaveCount(1)
+  company.press = (sent) =>
+    sent.send === 'ask' ? { ask: { sentence: 'To Later', mark: 'c4' } } : { said: { id: 'W-0001', sentence: 'To Later', undoable: true } }
+  await again.click()
+  await expect(page.locator('#priorities aside')).toContainText('Moved.')
+  await expect.poll(async () => {
+    await page.clock.runFor(LEFT_ALONE)
+    return old(page).count()
+  }).toBe(0)
+})

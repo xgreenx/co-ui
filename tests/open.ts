@@ -15,6 +15,8 @@ type Answer = Stand | PressedList | Freeing | DockerAsked | Switched | Refused |
 export class Company {
   answers: Partial<Answers> = sample()
   marks = { ...marks }
+  /** The sum of the server's files. */
+  sum = 'a'.repeat(64)
   /** The bytes of the page's own files that the browser asked for. */
   bytes = 0
   /** A file of the page that does not come, and whether the browser hears that. */
@@ -91,11 +93,11 @@ export class Company {
           // The server answers at once when the caller holds other marks, else when one moves.
           const held = Object.entries(this.marks).every(([mark, at]) => url.searchParams.get(mark) === `${at}`)
           if (held) await this.moved.promise
-          return route.fulfill({ json: this.marks }).catch(() => {})
+          return route.fulfill({ json: this.marks, headers: { 'page-sum': this.sum } }).catch(() => {})
         }
         const json = structuredClone(this.answers[name as keyof Answers])
         await this.held[name as keyof Answers]
-        return (json ? route.fulfill({ json }) : route.fulfill({ status: 503 })).catch(() => {})
+        return (json ? route.fulfill({ json, headers: { 'page-sum': this.sum } }) : route.fulfill({ status: 503 })).catch(() => {})
       }
       if (url.pathname === '/press') {
         if (route.request().headers()['press-pass'] !== this.pass) return route.fulfill({ status: 403 })

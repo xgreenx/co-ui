@@ -5,6 +5,24 @@ const PRESS_MS = 65_000
 /** Where the pass stays that goes with each press. */
 const PRESS = 'press'
 
+/** How many presses and files are on their way. */
+let going = 0
+/** The last of them got no answer: the page offers to send it again. */
+let unanswered = false
+export const busy = () => going > 0 || unanswered
+/** @param {string} path @param {RequestInit} asks */
+async function posted(path, asks) {
+  going++
+  unanswered = true
+  try {
+    const answer = await fetch(path, asks)
+    unanswered = !answer.ok
+    return answer
+  } finally {
+    going--
+  }
+}
+
 /** @import { AskedWord, Switched, Switching, DockerAsked, DockerWish, Freeing, ListSent, Press, PressedList, Picked, Refused, SaidWord, Sent, Stand, Stored, Word, WordSent } from './answers.js' */
 
 /**
@@ -15,7 +33,7 @@ const PRESS = 'press'
  * @param {string} [signed] what his passkey says to it
  */
 async function post(path, sent, signed) {
-  const answer = await fetch(path, {
+  const answer = await posted(path, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -102,7 +120,7 @@ const NOT_KEPT = { 503: 'Other files arrive now.', 507: 'There is no room for it
  * @returns {Promise<Stored | Refused>}
  */
 export async function keep(file, signal) {
-  const answer = await fetch('/files', {
+  const answer = await posted('/files', {
     method: 'POST',
     headers: { 'content-type': 'application/octet-stream', 'press-pass': localStorage.getItem(PRESS) ?? '' },
     body: file,
