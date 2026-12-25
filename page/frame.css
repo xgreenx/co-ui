@@ -102,5 +102,6 @@ dialog.card[open] { display: flex; flex-direction: column; }
 #lost:empty { display: none; }
 /* Over the page, so that nothing under it moves as it comes. */
 .newer { position: fixed; z-index: 6; bottom: max(0.75rem, env(safe-area-inset-bottom)); left: 50%; box-sizing: border-box; display: flex; align-items: center; gap: 0.75rem; width: max-content; max-width: calc(100% - 2rem); margin: 0; padding: 0.4rem 0.4rem 0.4rem 1rem; border-radius: var(--r-card); background: #03140c; color: #f4fffa; transform: translateX(-50%); }
+.newer > .button { flex: none; background: #f4fffa; color: #03140c; }
 /* Beside the button at the edge, under the thumb. */
 @media (max-width: 37.5rem) { .newer { left: 0.75rem; max-width: calc(100% - 6rem); transform: none; } }
