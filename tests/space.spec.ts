@@ -4,9 +4,9 @@
 import type { Page } from '@playwright/test'
 import { bend } from '../page/space/look/creatures/herd.js'
 import { Vector3 } from '../page/three/three.js'
-import { drawNothing, expect as soon, look, tab, test, turn } from './open.js'
+import { drawNothing, expect as soon, look, tab, test } from './open.js'
 
-test.use({ viewport: { width: 900, height: 600 } })
+test.use({ deep: true, viewport: { width: 900, height: 600 } })
 test.beforeEach(() => test.slow())
 const expect = soon.configure({ timeout: 30_000 })
 
@@ -21,7 +21,6 @@ async function middle(page: Page, selector: string) {
 /** Opens the space and waits for its first picture; `painted` for a test that looks at more than words. */
 async function enter(page: Page, painted = false) {
   if (!painted) await page.evaluate(drawNothing)
-  await turn(page, '3D')
   await expect(page.locator('.space-sky canvas')).toBeVisible()
   await expect(seen(page, 'T-0001')).toBeVisible()
   // Until then all words lie in the corner.
@@ -102,21 +101,6 @@ test('over the space the names of the bar and the word on a short press stand in
   await page.getByRole('button', { name: 'Stop all work' }).click()
   const said = page.getByText('Hold for one second')
   await expect(said).toBeInViewport({ ratio: 1 })
-})
-
-// Break: leave `hang()` out of `mark()` in main.js.
-test('the window of the view stays under its button as the shape changes', async ({ company, page }) => {
-  await company.open()
-  await page.evaluate(drawNothing)
-  const far = async () => {
-    const [eye, sight] = await Promise.all([page.locator('#eye').boundingBox(), page.locator('#sight').boundingBox()])
-    return Math.round(Math.abs(eye!.x + eye!.width - sight!.x - sight!.width))
-  }
-  for (const name of ['3D', 'Flat map']) {
-    await look(page, name)
-    await expect(page.locator('.space-sky')).toHaveCount(name === '3D' ? 1 : 0)
-    await expect.poll(far).toBeLessThanOrEqual(1)
-  }
 })
 
 /** So far over its words is the middle of a planet with members at work, px: the words keep off their ring. */
@@ -616,17 +600,8 @@ test('the members start at their tasks also when their answer comes first', asyn
   expect(states).not.toContain('way')
 })
 
-test('the choice stays, and the flat map is one press away', async ({ company, page }) => {
-  await company.open()
-  await enter(page)
-  await page.reload()
-  await expect(seen(page, 'T-0001')).toBeVisible()
-  await turn(page, 'Flat map')
-  await expect(page.locator('.map-planet[data-task="T-0001"]')).toBeVisible()
-  await expect(page.locator('.space-sky')).toHaveCount(0)
-})
-
-test('the flat map stands in while the browser has taken its 3D away', async ({ company, page }) => {
+// Breaks: do not listen for the 3D that comes back; or leave the lists under the space.
+test('the lists stand in while the browser has taken its 3D away', async ({ company, page }) => {
   await page.addInitScript(() => {
     const real = HTMLCanvasElement.prototype.getContext
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
@@ -640,24 +615,13 @@ test('the flat map stands in while the browser has taken its 3D away', async ({ 
   await company.open()
   await enter(page, true)
   await chip('loseContext')
-  await expect(page.locator('.map-planet[data-task="T-0001"]')).toBeVisible()
-  await expect(page.locator('#flat')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#shape')).toContainText('The browser has taken the 3D away for a moment')
+  await expect(page.locator('#priorities').getByRole('button', { name: 'Garden shop' })).toBeVisible()
+  await expect(page.locator('#eye')).toBeHidden()
   await chip('restoreContext')
   await expect(seen(page, 'T-0001')).toBeVisible()
-  await expect(page.locator('#solid')).toHaveAttribute('aria-pressed', 'true')
-})
-
-test('without 3D the flat map stays and offers nothing else', async ({ company, page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('shape', 'space')
-    const real = HTMLCanvasElement.prototype.getContext
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
-      return kind.startsWith('webgl') ? null : Reflect.apply(real, this, [kind, ...rest])
-    } as typeof real
-  })
-  await company.open()
-  await expect(page.locator('.map-planet[data-task="T-0001"]')).toBeVisible()
-  await expect(page.locator('#eye')).toBeHidden()
+  await expect(page.locator('#priorities')).toBeHidden()
+  await expect(page.locator('#eye')).toBeVisible()
 })
 
 /** Has the graphics card move points of a body, each given by its attributes; `size` is a unit's length in dots. */
@@ -1146,7 +1110,6 @@ test('on a phone the space opens in the middle, and the whole space comes back t
   // Without motion the view is there at once, so what the test reads is where it ends.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await company.open()
-  await turn(page, '3D')
   const words = page.locator('.space-sun:not(.space-unseen)')
   const high = async () => (await words.boundingBox())?.y ?? 0
   await expect.poll(high, { message: 'the words at the sun, from the top' }).toBeGreaterThan(250)
