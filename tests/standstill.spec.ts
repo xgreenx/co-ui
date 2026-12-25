@@ -2,6 +2,7 @@
 import { expect, test } from './open.js'
 
 test.skip(({ browserName }) => browserName !== 'webkit', 'WebKit alone stood still')
+test.use({ deep: true, viewport: { width: 734, height: 343 }, hasTouch: true, isMobile: false })
 
 test('a walk into a big task and back, its longest frames', async ({ company, page }) => {
   test.setTimeout(180_000)
