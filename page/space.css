@@ -64,6 +64,7 @@ button.space-title { box-sizing: border-box; max-width: var(--card); padding: 0 
 button.space-title > * { display: block; overflow: hidden; text-overflow: ellipsis; }
 button.space-title > small { margin-top: -3px; color: #b4c0cd; font-size: 10.5px; line-height: 17px; }
 button.space-title > small:empty, .space-brief > small { display: none; }
+button.space-title.space-over, .space-over > small { color: #93a0ad; }
 button.space-title.space-all { z-index: 2; max-width: min(20rem, 100vw - 1rem); box-shadow: inset 0 0 0 1px #b9d6ee; }
 /* On a full small screen a mark finds no other place: it goes under the number. */
 .space-sun { --ground: rgb(5 7 12 / 0.94); z-index: 1; }

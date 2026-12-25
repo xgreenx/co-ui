@@ -159,6 +159,7 @@ export function bodies(scene, layer, look, still, pictures, { moves, open, light
       one.planet.part(one.share)
       one.planet.wake(light(one))
       one.title.children[0].textContent = called(task)
+      one.title.classList.toggle('space-over', task.step === 'done')
       one.mail?.remove()
       // Where something waits on him, the red sign says enough.
       const unread = one.asks ? 0 : (mail?.tasks.find((of) => of.task === task.id)?.unread ?? 0)
