@@ -37,6 +37,8 @@ async function away(page: Page, open: () => Promise<void>) {
   await open()
   // A read on its way would end with the minute that the clock jumps, and wait for ever to go out again.
   await expect(page.locator('#read')).toContainText('Read at')
+  // Names and signs come with the space's first picture, which needs a clock that goes. The sun's number is there first.
+  await expect(page.locator('.space-sun:not(.space-unseen)')).toHaveCount(1)
   await page.clock.pauseAt(new Date('2026-05-04T10:01:00Z'))
 }
 

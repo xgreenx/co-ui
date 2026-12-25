@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import type { Stand } from '../page/answers.js'
 import { type Company, expect, rest, test } from './open.js'
 
 const line = (page: Page, what: string) => page.locator('#waits .waits-line').filter({ hasText: what })
@@ -234,3 +235,53 @@ test('on the card too, one address has one link', async ({ company, page }) => {
   await expect(item.locator('a[href="https://github.com/acme/site/pull/12"]')).toHaveText(['Merge acme/site/pull/12'])
   await expect(item.locator('details')).toContainText('acme/site/pull/12')
 })
+
+const AT = '2026-05-04T11:00:00Z'
+const sending = 'Sent. Waiting for the answer…'
+for (const [where, size] of [['a Mac', { width: 1440, height: 790 }], ['an iPhone', { width: 393, height: 659 }]] as const) {
+  // Breaks: leave out of `quick` in press.js what it tells while a press is on its way, or what became of it; or let "no" stand beside it.
+  test(`"Merge" on the line says that it was sent, then what became of it, on ${where}`, async ({ company, page }, info) => {
+    await page.setViewportSize(size)
+    let answer = Promise.withResolvers<{ refused: string } | Stand | undefined>()
+    company.press = () => answer.promise
+    await company.open('/#waits')
+    const its = line(page, 'Merge the calendar')
+    const press = its.locator('.quick .press')
+    const no = its.locator('.quick').getByRole('button', { name: 'no' })
+    const told = its.getByRole('status')
+    const goes = async () => {
+      await rest(page)
+      await press.click()
+      await expect(told).toHaveText(sending)
+      await expect(its.getByRole('button')).toHaveCount(0)
+    }
+    /** Ends what is on its way with this, and gets ready for the next. */
+    const ends = (one: { refused: string } | Stand | undefined) => {
+      answer.resolve(one)
+      answer = Promise.withResolvers()
+    }
+    await goes()
+    await page.screenshot({ path: info.outputPath('sent.png') })
+    ends({ refused: 'a check is red' })
+    await expect(told).toHaveText('Nothing was pressed: a check is red.')
+    await expect(no).toBeVisible()
+    await page.screenshot({ path: info.outputPath('refused.png') })
+    await goes()
+    ends(undefined)
+    await expect(told).toHaveText('No answer came. It may still start: wait a moment before you press again.')
+    await expect(no).toBeVisible()
+    await page.screenshot({ path: info.outputPath('none.png') })
+    await goes()
+    ends({ is: 'pressed', at: AT, link: null })
+    await expect(told).toContainText('It is on its way.')
+    await expect(its.getByRole('button')).toHaveCount(0)
+    await page.screenshot({ path: info.outputPath('merges.png') })
+    const second = company.answers['page.waits']!.items[1]!
+    if (second.stand?.is !== 'ready') throw new Error('it had a button')
+    second.stand = { is: 'failed', at: AT, why: 'GitHub says that a check is red.', link: null, next: second.stand }
+    company.move('waits')
+    await expect(told).toContainText('GitHub says that a check is red.')
+    await expect(press).toBeVisible()
+    expect(company.sent.map(({ send }) => send)).toEqual(['press', 'press', 'press'])
+  })
+}
