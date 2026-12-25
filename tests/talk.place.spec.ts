@@ -321,6 +321,8 @@ test('when the program starts anew a chat that holds questions alone stands wher
   const sixth = log.locator('.asked', { hasText: 'Question 5?' })
   const top = () => sixth.evaluate((one) => one.getBoundingClientRect().top)
   await expect(sixth).toBeAttached()
+  // The page grows into its place for a moment.
+  await tab.locator('#card .page').evaluate((one) => Promise.all(one.getAnimations().map(({ finished }) => finished)))
   await sixth.evaluate((one) => one.scrollIntoView({ block: 'start' }))
   await tab.waitForTimeout(400)
   const before = await top()
