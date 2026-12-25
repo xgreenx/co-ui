@@ -46,8 +46,9 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
     const gone = (one) => signal.aborted || bodies.get(one.id) !== one
     coming += fresh.length
     renderer.domElement.ariaBusy = 'true'
-    await (opening ??= unfold().catch(() => {
+    await (opening ??= unfold().catch((error) => {
       failed = true
+      reportError(error)
       ask()
     }))
     while (fresh.length) {

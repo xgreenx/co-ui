@@ -62,7 +62,9 @@ test('where the sky can’t be painted, the signs and names stand all the same',
       throw new Error('no fence')
     }
   })
+  const told = page.waitForEvent('pageerror', (error) => error.message.includes('no fence'))
   await company.open()
+  await told
   await expect(page.locator('.space-mark:not(.space-unseen), .space-title:not(.space-unseen)').first()).toBeVisible({ timeout: 30_000 })
   expect(await page.evaluate(() => performance.getEntriesByName('space: sky').length)).toBe(0)
 })
