@@ -17,6 +17,7 @@ import { thumb } from './thumb.js'
 /** @import { flight } from './flight.js' */
 /** @import { ground } from './ground.js' */
 /** @import { Thing } from './hands.js' */
+/** @import { Calls } from './keys.js' */
 /** @import { pace } from './pace.js' */
 /** @import { view } from './view.js' */
 
@@ -30,6 +31,7 @@ import { thumb } from './thumb.js'
  * @param {{
  *   sun: Thing, planets: ReturnType<typeof bodies>, crew: ReturnType<typeof crowd>, floor: ReturnType<typeof ground>, deck: ReturnType<typeof cards>,
  *   trip: ReturnType<typeof flight>, pictures: ReturnType<typeof pace>, beside: HTMLElement[], large: number, inside: () => boolean, middle: () => Parts['sun'],
+ *   shining: Calls['shining'],
  * }} space large: from this radius on the screen a thing is close, px; inside: whether he is in a task; middle: what stands
  *   there in place of what waits on him
  * @param {{
@@ -38,7 +40,7 @@ import { thumb } from './thumb.js'
  * }} head as the space has them
  * @param {AbortSignal} signal
  */
-export function steer(place, sky, layer, V, still, { sun, planets, crew, floor, deck, trip, pictures, beside, large, inside, middle }, { open, put, move, moves, out, press, letGo, went }, signal) {
+export function steer(place, sky, layer, V, still, { sun, planets, crew, floor, deck, trip, pictures, beside, large, inside, middle, shining }, { open, put, move, moves, out, press, letGo, went }, signal) {
   const { moved } = pictures
   /** Whether each planet has its card, and the one that the pointer is on. */
   let named = false
@@ -105,7 +107,7 @@ export function steer(place, sky, layer, V, still, { sun, planets, crew, floor, 
       home: trip.whole,
       none: () => void letGo?.(),
       back() {
-        if (letGo?.()) return
+        if (pressed.letGo() || letGo?.()) return
         const one = trip.near()
         if (one) trip.fly(one, V.from(one.radius, STEP_OUT))
         else if (!out?.()) trip.whole()
@@ -118,6 +120,8 @@ export function steer(place, sky, layer, V, still, { sun, planets, crew, floor, 
     signal,
   )
 
+  /** @param {Body[]} list */
+  const along = (list) => [...list].sort((a, b) => a.goal.distance - b.goal.distance || a.goal.angle - b.goal.angle).map(({ id }) => id)
   /** What the keys do, and a phone's buttons. */
   const does = {
     /** Shows a card beside each planet, or none. @param {boolean} shown */
@@ -144,8 +148,16 @@ export function steer(place, sky, layer, V, still, { sun, planets, crew, floor, 
       went?.()
       trip.comes(one)
     },
-    /** The tasks in which something waits on him, from the sun outwards and round it. */
-    asking: () => planets.order.filter((one) => one.asks).sort((a, b) => a.goal.distance - b.goal.distance || a.goal.angle - b.goal.angle).map(({ id }) => id),
+    /** The tasks from the sun outwards and round it. */
+    all: () => along(planets.order),
+    /** Those in which something waits on him. */
+    asking: () => along(planets.order.filter((one) => one.asks)),
+    focused: () => planets.order.find(({ title }) => title === document.activeElement)?.id,
+    /** @param {string} task */
+    chain(task) {
+      if (!press?.(task)) letGo?.()
+    },
+    shining,
     marked: () => trip.came,
     open,
   }
