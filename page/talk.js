@@ -6,6 +6,7 @@ import { nameOf } from './named.js'
 import { field } from './say/field.js'
 import { LOST, SENDING, tooLong } from './say/words.js'
 import { reading as reads } from './source.js'
+import { still } from './still.js'
 import { svg } from './svg.js'
 
 /** @import { Said, Settled, Stands, Talk, Word, WordReader } from './answers.js' */
@@ -115,6 +116,7 @@ export function talk(send, seen) {
   log.tabIndex = 0
   log.role = 'region'
   log.ariaLabel = 'What was said'
+  const settle = still([log], true)
   const foot = el('div', 'write')
   /** Leads to what came below while he read. */
   const sign = el('button', 'button advise')
@@ -244,6 +246,7 @@ export function talk(send, seen) {
   /** Whether it was opened: until then nothing of it is read. */
   let begun = false
   const earlier = el('button', 'button')
+  earlier.dataset.opens = ''
   earlier.addEventListener('click', () => void older())
   /** Reads the newest entries. What was read stays when a later answer does not come. */
   const newest = reads((signal) => /** @type {Read} */ (read)(undefined, signal), (answer) => put(held ? joined(answer, held) : answer), () => put(held ?? null))
@@ -322,7 +325,7 @@ export function talk(send, seen) {
 
   /** Puts back what he sees where something above it grew, shrank, came or went. */
   function keep() {
-    if (!log.clientHeight) return
+    if (!log.clientHeight) return settle()
     const { scrollTop, scrollHeight, clientHeight } = log
     // A log that shrank under him was already cut to its new end. Where he scrolled further down since, he was near the old one.
     const shrank = scrollHeight < tall && scrollHeight - clientHeight - scrollTop < 1
@@ -339,6 +342,7 @@ export function talk(send, seen) {
     }
     measure()
     look()
+    settle()
   }
 
   /** Goes to the first line that he has not seen. */
@@ -375,6 +379,7 @@ export function talk(send, seen) {
     }
     if (!held) {
       const again = el('button', 'button', 'Read again')
+      again.dataset.opens = ''
       again.addEventListener('click', newest.again)
       forget()
       log.replaceChildren(
@@ -468,6 +473,7 @@ export function talk(send, seen) {
     if (held) opens = false
     measure()
     look()
+    settle()
   }
 
   /** Nothing that was drawn stands any more. */

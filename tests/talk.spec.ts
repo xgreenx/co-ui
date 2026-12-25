@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import type { Said, Sent, Stands, Talk } from '../page/answers.js'
 import { joined } from '../page/talk.js'
-import { type Company, expect, stopAt, test } from './open.js'
+import { type Company, expect, rest, stopAt, test } from './open.js'
 
 const said = (n: number): Extract<Said, { kind: 'said' }> => ({ place: `p${n}`, day: '2026-05-01', at: null, kind: 'said', text: `Sentence ${n}`, settled: [] })
 /** The sentences from the newest number down to the oldest. */
@@ -11,9 +11,9 @@ const page = (newest: number, oldest: number, next: string | null = null): Talk 
   hidden: 0,
 })
 
-/** The card of a task with its talk open. */
-async function opened(company: Company, page: Page, task = 'T-0001') {
-  await company.open(`/#task/${task}`)
+/** The card of a task with its talk open. @param stands whether the card stands already */
+async function opened(company: Company, page: Page, task = 'T-0001', stands = false) {
+  if (!stands) await company.open(`/#task/${task}`)
   await page.getByRole('button', { name: /^Chat/ }).click()
   return page.locator('#card .talk')
 }
@@ -278,12 +278,12 @@ test('the keyboard keeps its place when a sentence comes in', async ({ company, 
 const about = (company: Company) => company.sent.flatMap((sent) => (sent.send === 'word' ? [sent] : []))
 
 /** The talk of a task in a company that writes each word down, with the field below it. */
-async function writing(company: Company, page: Page) {
+async function writing(company: Company, page: Page, stands = false) {
   company.press = (sent) => {
     if (sent.send === 'ask') return { ask: { sentence: 'About Garden shop: a line', mark: 'c4' } }
     if (sent.send === 'word') return { said: { id: 'W-0009', sentence: 'About Garden shop: a line', undoable: false } }
   }
-  const talk = await opened(company, page)
+  const talk = await opened(company, page, 'T-0001', stands)
   return { talk, text: talk.getByRole('textbox', { name: 'Write here' }), send: talk.getByRole('button', { name: 'Send', exact: true }) }
 }
 
@@ -408,6 +408,37 @@ test('the chat opens at the question that waits longest, with its buttons', asyn
   ])
   company.move('mail')
   await expect(first.locator('.what')).toBeInViewport({ ratio: 1 })
+})
+
+/** Breaks, each in turn: let the first buttons take a tap at once; note nothing once the chat is closed. */
+test('in the moment a yes comes to stand in the chat it takes no tap, and then it does', async ({ company, page }) => {
+  const at = (n: number, hour: string): Said => ({ ...said(n), day: '2026-05-04', at: `2026-05-04T${hour}:00Z` })
+  company.answers['page.talk'] = { entries: Array.from({ length: 60 }, (_, i) => at(60 - i, i < 30 ? '11:00' : '08:00')), next: null, hidden: 0 }
+  await page.clock.install({ time: '2026-05-04T12:00:00Z' })
+  await company.open('/#task/T-0001')
+  await page.clock.runFor(1000)
+  await page.clock.pauseAt('2026-05-04T12:01:00Z')
+  const { talk } = await writing(company, page, true)
+  const yes = talk.locator('.asked').first().getByRole('button', { name: /^yes/ })
+  const went = () => company.sent.map(({ send }) => send).filter((send) => send === 'ask' || send === 'word')
+  // The question comes with the list and then is moved to its place by what was said.
+  await expect(page.getByText('Sentence 60', { exact: true })).toBeAttached()
+  await expect(yes).toBeInViewport({ ratio: 1 })
+  await yes.click()
+  await page.clock.runFor(100)
+  await expect(page.locator('dialog.say')).toBeHidden()
+  expect(went()).toEqual([])
+  await page.clock.runFor(500)
+  // It has come again once the chat was closed.
+  await page.locator('#card').getByRole('button', { name: 'Back' }).click()
+  await expect(talk).toBeHidden()
+  await page.locator('#card').getByRole('button', { name: /^Chat/ }).click()
+  await yes.click()
+  await expect(page.locator('dialog.say')).toBeHidden()
+  expect(went()).toEqual([])
+  await page.clock.runFor(600)
+  await yes.click()
+  await expect.poll(went).toEqual(['ask', 'word'])
 })
 
 /** A chat of many sentences with a question in the middle, and how far each stands from the top of the log. */
@@ -729,6 +760,8 @@ for (const how of ['yes', 'no', 'Another answer', 'Later'])
   test(`the arrow back works right after the answer: ${how}`, async ({ company, page }) => {
     const { talk } = await writing(company, page)
     const first = talk.locator('.asked').first()
+    // What has just come takes no tap.
+    await rest(page)
     await first.getByRole('button', { name: new RegExp(`^${how}`) }).click()
     const form = page.locator('dialog.say')
     if (how === 'Another answer') await form.getByRole('textbox').fill('Only in June')
