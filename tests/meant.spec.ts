@@ -42,8 +42,8 @@ const markUnder = (page: Page, at: { x: number, y: number }) =>
 for (const [place, yes] of Object.entries(PLACES))
   for (const rests of [500, 2_000, 5_000]) {
     /** Breaks: leave `meant()` out of main.js; let a time alone end the wait for the pointer. */
-    // In the chat each question has a place of its own: there the same one is asked anew.
-    const n = place === 'the chat' ? undefined : 91
+    // The card keeps its question and the chat gives each its own place: there the same one is asked anew.
+    const n = place === 'the list' ? 91 : undefined
     test(`in ${place} a click ${rests} ms after another question came under the pointer sends nothing`, async ({ company, page, isMobile }) => {
       test.skip(isMobile, 'A finger rests nowhere before it presses.')
       answering(company)
