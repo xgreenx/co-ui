@@ -6,7 +6,6 @@ import { type Page, expect, test } from '@playwright/test'
 import { test as inCompany } from './open.js'
 
 const PASS = 'b'.repeat(64)
-const LOST = 'The text did not come, so what you said is lost: press Speak to say it again.'
 const AGAIN = 'The text did not come: press Send again, and what you said goes once more.'
 const TYPES: Record<string, string> = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css' }
 
@@ -132,7 +131,7 @@ test('a refused recording asks for its text once more, then drops it at the serv
   await page.getByRole('button', { name: 'Speak' }).click()
   await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(0)
   await page.getByRole('button', { name: 'Stop and write' }).click()
-  await expect(page.locator('.told')).toHaveText(AGAIN)
+  await expect(page.locator('.told')).toHaveText(`${AGAIN} Drop it`)
   await expect.poll(() => heard.stopped).toBe(1)
   expect(heard.ended).toBe(2)
   await expect(page.getByRole('button', { name: 'Send again' })).toBeEnabled()
@@ -145,7 +144,7 @@ test('a line that breaks as the recording ends keeps the sound, and the next pre
   await page.getByRole('button', { name: 'Speak' }).click()
   await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(1)
   await page.getByRole('button', { name: 'Stop and write' }).click()
-  await expect(page.locator('.told')).toHaveText(AGAIN)
+  await expect(page.locator('.told')).toHaveText(`${AGAIN} Drop it`)
   await expect.poll(() => heard.stopped).toBe(1)
   const first = heard.pieces.length
   await page.unroute(`${SITE}/speech/r1/end`)
@@ -165,10 +164,41 @@ test('a piece the server refuses ends the recording and asks for its text before
   expect(heard).toMatchObject({ ended: 1, stopped: 0 })
 })
 
+// Break: leave the watch on the button out, and a card closed while he talks records on.
+test('a button out of sight ends its recording, and the text goes into the field', async ({ page }) => {
+  const heard = await speaking(page, { text: 'Merge it.' })
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(0)
+  await page.evaluate(() => void ((document.querySelector('button.speak') as HTMLElement).hidden = true))
+  await expect(page.getByRole('textbox')).toHaveValue('Merge it.')
+  expect(heard).toMatchObject({ ended: 1, stopped: 0 })
+})
+
+// Breaks: leave the kept sound out of `keeps`, or let "Drop it" keep it.
+test('sound kept to send again holds the new page back until it is dropped', async ({ page }) => {
+  await page.clock.install()
+  const heard = await speaking(page, { refused: 'The program did not answer.' })
+  await page.evaluate(() => { document.documentElement.dataset.old = 'yes' })
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Stop and write' }).click()
+  await expect(page.locator('.told')).toHaveText(`${AGAIN} Drop it`)
+  await page.evaluate(async (file) => (await import(file)).fresh()(), '/fresh.js')
+  for (let time = 0; time < 3; time++) await page.clock.fastForward(21_000)
+  await expect(page.locator('html[data-old]')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Drop it' }).click()
+  await expect(page.getByRole('button', { name: 'Speak' })).toBeEnabled()
+  await expect(page.locator('.told')).toHaveText('')
+  await expect(async () => {
+    await page.clock.fastForward(21_000)
+    await expect(page.locator('html[data-old]')).toHaveCount(0, { timeout: 3_000 })
+  }).toPass({ timeout: 30_000 })
+})
+
 test('a server that will not listen ends the recording at once', async ({ page }) => {
   const heard = await speaking(page, { text: 'unused' }, { refused: 'Another recording is on its way.' })
   await page.getByRole('button', { name: 'Speak' }).click()
-  await expect(page.locator('.told')).toHaveText(LOST)
+  await expect(page.locator('.told')).toHaveText('The text did not come: Another recording is on its way.')
   await expect(page.getByRole('button', { name: 'Speak' })).toHaveAttribute('aria-pressed', 'false')
   expect(heard).toMatchObject({ started: 1, ended: 0 })
 })

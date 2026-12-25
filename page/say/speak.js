@@ -20,10 +20,13 @@ const MIC = 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5.5 11a6.5 6.5
 const SPEECH_MS = 315_000
 /** Where the pass stays that goes with each press, as `source.js` keeps it. */
 const PRESS = 'press'
-/** What a recording whose text never came tells where its sound is gone: the button listens again. */
-const LOST = 'The text did not come, so what you said is lost: press Speak to say it again.'
+/** What a recording whose text never came tells where nothing was recorded, before the server's reason. */
+const NONE = 'The text did not come'
 /** What it tells where the page keeps its sound: the next press sends it again. */
 const AGAIN = 'The text did not come: press Send again, and what you said goes once more.'
+
+/** Why the server gave no text, in its own words. */
+class Declined extends Error {}
 
 /** A recording the server listens to, or why it does not. @typedef {{ recording: string } | Refused} Listening */
 /** The text the server heard, empty where it heard no speech. @typedef {{ text: string } | Refused} Heard */
@@ -73,11 +76,20 @@ export function speak(text, told) {
   button.addEventListener('keydown', once)
   /** @type {Recording | undefined} */
   let on
-  // A new page would end the recording, and the text with it.
-  keeps(() => !!on)
 
   /** The sound of the last recording whose text did not come: the next press sends it again. @type {ArrayBuffer[]} */
   let kept = []
+  const drop = el('button', 'button', 'Drop it')
+  drop.type = 'button'
+  drop.addEventListener('click', () => {
+    kept = []
+    told.textContent = ''
+    shows('Speak')
+  })
+  // A new page would end the recording, and the text with it, or drop the sound kept to send again.
+  keeps(() => !!on || kept.length > 0)
+  // A button out of sight, its card closed or swiped on, ends its recording as if pressed: the text goes into the field.
+  new IntersectionObserver(([seen]) => void (seen && !seen.isIntersecting && on?.end())).observe(button)
 
   /** @param {'Speak' | 'Stop and write' | 'Writing\u2026' | 'Send again'} now */
   function shows(now) {
@@ -139,7 +151,7 @@ export function speak(text, told) {
         await context.resume()
       }
       const listening = await started
-      if ('refused' in listening) throw new Error(listening.refused)
+      if ('refused' in listening) throw new Declined(listening.refused)
       recording = listening.recording
       let sent = Promise.resolve()
       /** @param {ArrayBuffer} piece */
@@ -169,7 +181,7 @@ export function speak(text, told) {
       }
       await sent
       const answer = await spoken(recording, signal)
-      if ('refused' in answer) throw new Error(answer.refused)
+      if ('refused' in answer) throw new Declined(answer.refused)
       put(answer.text)
     } catch (error) {
       stop.abort()
@@ -179,10 +191,10 @@ export function speak(text, told) {
       const text = recording ? await rescued(recording) : undefined
       if (text !== undefined) put(text)
       else if (denied) told.textContent = 'The microphone is not allowed on this page.'
-      else {
+      else if (sound.length > 0) {
         kept = sound
-        told.textContent = kept.length > 0 ? AGAIN : LOST
-      }
+        told.replaceChildren(AGAIN, ' ', drop)
+      } else told.textContent = error instanceof Declined ? `${NONE}: ${error.message}` : `${NONE}.`
     } finally {
       for (const track of stream?.getTracks() ?? []) track.stop()
       void context?.close()
