@@ -187,11 +187,11 @@ test('the space stands before its planets, whose lights stand for them meanwhile
     const [{ space }, { plain }] = await Promise.all(['/space/space.js', '/space/look/plain.js'].map((file) => import(file)))
     const place = document.body.appendChild(document.createElement('div'))
     place.style.cssText = 'position:fixed;inset:0;width:1600px;height:1000px'
-    // Whether a picture was drawn on the screen: what is drawn ahead goes into one dot.
+    // Whether this space, not the page's own, drew a picture on the screen: what is drawn ahead goes into one dot.
     let whole = false
     const draw = WebGL2RenderingContext.prototype.drawElements
     WebGL2RenderingContext.prototype.drawElements = function (...what) {
-      if (!this.getParameter(this.FRAMEBUFFER_BINDING) && !this.isEnabled(this.SCISSOR_TEST)) whole = true
+      if (place.contains(this.canvas as HTMLCanvasElement) && !this.getParameter(this.FRAMEBUFFER_BINDING) && !this.isEnabled(this.SCISSOR_TEST)) whole = true
       draw.apply(this, what)
     }
     let paint = () => {}
