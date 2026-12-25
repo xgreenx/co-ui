@@ -3,14 +3,16 @@
 
 import { rested } from './look/chip.js'
 
-/** So many parts of the members are drawn the first time in one turn: their bodies share one program. */
+/** So many things that share a program are drawn the first time in one turn. */
 const ALIKE = 8
 
-/** @import { Object3D, Scene, WebGLRenderer } from 'three' */
+/** @import { Material, Object3D, Scene, WebGLRenderer } from 'three' */
 /** @import { Look } from './look.js' */
 /** @import { crowd } from './crowd.js' */
 /** @import { Body } from './bodies.js' */
 /** @import { view } from './view.js' */
+
+/** @typedef {Object3D & { material: Material }} Drawn */
 
 /**
  * @param {WebGLRenderer} renderer @param {Scene} scene @param {ReturnType<typeof view>} V
@@ -33,7 +35,7 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
     if (signal.aborted) return
     await renderer.compileAsync(scene, V.eye)
     if (signal.aborted) return
-    await warm(scene, { which: shows })
+    await warm(scene, shows)
     ready = !signal.aborted
     if (ready) performance.mark('space: sky')
     ask()
@@ -46,7 +48,7 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
     await renderer.compileAsync(crew.object, V.eye, scene)
     if (signal.aborted) return
     scene.add(crew.object)
-    await warm(scene, { which: (one) => !warmed.has(one), turn: ALIKE })
+    await warm(scene, (one) => !warmed.has(one))
     if (!signal.aborted) performance.mark('space: members')
   }
 
@@ -98,25 +100,31 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
   }
 
   /**
-   * Draws each thing of `root` once in one dot, the hidden too: the first draw with a program keeps the chip busy.
-   * @param {Object3D} root @param {{ which?: (one: Object3D) => boolean, turn?: number }} [how] turn: how many before the page answers
+   * Draws each thing of `root` once in one dot, the hidden too, one new program a turn: the first draw with one keeps the
+   * chip busy.
+   * @param {Object3D} root @param {(one: Object3D) => boolean} [which]
    */
-  async function warm(root, { which = () => true, turn = 1 } = {}) {
-    /** @type {Object3D[]} */
+  async function warm(root, which = () => true) {
+    /** @type {Drawn[]} */
     const parts = []
     root.traverse((one) => {
-      if ('material' in one && which(one)) parts.push(one)
+      if ('material' in one && which(one)) parts.push(/** @type {Drawn} */ (one))
     })
     while (parts.length) {
       if (signal.aborted) return
-      for (const part of parts.splice(0, turn)) dot(part)
+      const its = program(parts[0])
+      const other = parts.findIndex((part, i) => i > 0 && (i === ALIKE || !its || program(part) !== its))
+      for (const part of parts.splice(0, other < 0 ? parts.length : other)) dot(part)
       // The dots took the picture's place.
       if (ready) renderer.render(scene, V.eye)
       await rested(renderer)
     }
   }
 
-  /** @param {Object3D} part */
+  /** @param {Drawn} part */
+  const program = (part) => /** @type {{ currentProgram?: object }} */ (renderer.properties.get(part.material)).currentProgram
+
+  /** @param {Drawn} part */
   function dot(part) {
     warmed.add(part)
     /** @type {[Object3D, boolean][]} */

@@ -1114,6 +1114,8 @@ test('a member flies to the task whose row it takes', async ({ company, page }) 
     const until = async (over: () => boolean) => {
       while (!over()) await new Promise((done) => later(done, 10))
     }
+    // The members come once they are painted.
+    await until(() => seen.size > 0)
     await until(() => pictures > 5)
     const before = [...seen]
     const all = parts.tasks!.tasks
@@ -1266,7 +1268,8 @@ test('the members start at their tasks also when their answer comes first', asyn
     shape.update({ members })
     await more()
     shape.update({ members, tasks })
-    await more()
+    // They come once they are painted.
+    while (!seen.size) await more()
     shape.close()
     return [...seen]
   }, { tasks, members })
@@ -1704,6 +1707,7 @@ test('a finger takes a member once it rested there, and turns the view when it m
   }
   await company.open()
   await enter(page)
+  await expect(page.locator('.space-sign:not(.space-unseen)').first()).toBeVisible()
   const carry = page.locator('.space-carry')
   const at = () => middle(page, '.space-title[data-task="T-0004"]')
   const before = await at()
