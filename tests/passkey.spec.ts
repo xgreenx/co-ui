@@ -46,20 +46,6 @@ test('a press over the internet carries what the passkey signed, asked for befor
   expect(company.signed).toEqual([SIGNED])
 })
 
-// Break: get ready for an item only once it is open, and a press on its line finds no challenge when it is clicked.
-test('a press on the line of an item asks for it before the click too', async ({ company, page }) => {
-  await device(page, true)
-  merge(company)
-  company.press = () => pressed
-  let open = true
-  company.challenge = () => (open ? 'AQID' : undefined)
-  await company.open('/#waits')
-  await expect.poll(() => company.challenged).toEqual([{ send: 'press', item: 2, mark: MARK }])
-  open = false
-  await page.locator('#waits .quick .press').click()
-  await expect.poll(() => company.signed).toEqual([SIGNED])
-})
-
 // Break: get ready for the list's button alone, and a press on the card finds no challenge when it is clicked.
 test("a task's card asks for it before the click too", async ({ company, page }) => {
   await device(page, true)
@@ -149,11 +135,11 @@ test('at home the page asks once', async ({ company, page }) => {
   expect(company.challenged.length).toBe(1)
 })
 
-// Break: ask only for the one that stands open at the first draw, and one that the owner opens himself has none.
-test('an item opened by hand is asked for as it opens', async ({ company, page }) => {
+// Breaks: ask only for the one that stands open at the first draw, and one that the owner opens himself has none; or let
+// the line press what takes the passkey, which says there by its title alone what it does.
+test('an item that takes the passkey is asked for as it is opened by hand, and has no button on its line', async ({ company, page }) => {
   await device(page, true)
-  // What is to be read first keeps the button off the line.
-  merge(company).shown.notes = ['A check has failed.']
+  merge(company)
   company.challenge = () => 'AQID'
   await company.open('/#waits')
   await expect(page.locator('#waits .quick .press')).toHaveCount(0)

@@ -126,18 +126,17 @@ export function buttons(sends, look, draw, sending) {
     },
     /**
      * The button alone, for the line of an item: undefined where none ends it, null where something is to be read
-     * before a press, what changed since the line first had its button too.
+     * before a press: also what changed since the line first had its button, and each act that takes the passkey.
      * @param {number} n
      */
     quick(n) {
       const item = items.get(n)
       const stand = standOf(n)
       if (!item || !stand) return undefined
-      if (stand.is !== 'ready' || sending.has(n) || item.unread || stand.shown.notes.length || pressed.get(n)?.answer === null) return null
+      if (stand.is !== 'ready' || sending.has(n) || item.unread || stand.shown.passkey || stand.shown.notes.length || pressed.get(n)?.answer === null) return null
       const before = read.get(`line ${n}`)
       if (!before) read.set(`line ${n}`, stand)
       else if (changes(before, stand)) return null
-      opened(n)
       return ready(item, stand, 'line', [], (words) => [words]).at(-1)?.querySelector('button') ?? null
     },
     /** @param {Item[]} all */
