@@ -10,6 +10,8 @@ import { onOtherFiles } from './source.js'
 import { staged } from './stage.js'
 import { again, styled, viewed, VIEWS } from './views.js'
 import { all, asked, known, opens } from './waiting.js'
+/** He asked how the pictures come on this screen: the page soon writes over its address. */
+const PACE = location.hash === '#pace'
 
 /** @import { Parts, Shape } from './answers.js' */
 /** @import { Hand } from './stage.js' */
@@ -347,3 +349,6 @@ draw()
 if (deep) void enter()
 else enlist(NO_DEPTH)
 reading.visible()
+// How the pictures come on this screen, for a while: a button at `#pace`.
+const paced = (asked = location.hash === '#pace') => asked && import('./measure.js').then(({ measure }) => measure(() => reading.parts().tasks?.tasks ?? []))
+if (!paced(PACE)) addEventListener('hashchange', function once() { if (paced()) removeEventListener('hashchange', once) })
