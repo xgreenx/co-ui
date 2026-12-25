@@ -134,7 +134,7 @@ const KEPT = 'suns'
 /** What this browser has given out: a task keeps its star while it grows. @type {Record<string, string>} */
 let given = {}
 try {
-  given = JSON.parse(localStorage.getItem(KEPT) ?? '{}')
+  given = JSON.parse(localStorage.getItem(KEPT) ?? '{}') ?? {}
 } catch {
   // What can't be read is given out anew.
 }

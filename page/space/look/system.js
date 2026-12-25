@@ -82,7 +82,7 @@ uniform vec4 far;
 uniform vec3 tone;
 void main() {
   float r = length(v), px = max(fwidth(r), 1e-4), line = 0.;
-for (int i = 0; i < 4; i++) line = max(line, 1. - smoothstep(px * .5, px * 1.4, abs(r - far[i])));
+  for (int i = 0; i < 4; i++) line = max(line, 1. - smoothstep(px * .5, px * 1.4, abs(r - far[i])));
   gl_FragColor = vec4(tone * (line * mix(.3, .75, smoothstep(.01, .06, px)) + .3 * smoothstep(.13, .0, abs(r - belt))) * mix(.15, 1., awake), 0.);
 }`,
   })
@@ -144,7 +144,7 @@ void main() {
       uniforms.open.value = Math.max(1 - share, SHINING / all.length)
     },
     wake(now) {
-      uniforms.awake.value = Number(now)
+      uniforms.awake.value = now
     },
     move({ time }) {
       uniforms.time.value = time
