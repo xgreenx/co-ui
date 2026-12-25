@@ -15,6 +15,19 @@ function settle(company: Company, ...whats: string[]) {
   company.move('waits')
 }
 
+/** Break: count a question as one without a task while the tasks are still read. */
+test('pressed before the tasks are read, the number leads to the first question on its task', async ({ company, page }) => {
+  let come = () => {}
+  company.held['page.tasks'] = new Promise<void>((done) => (come = done))
+  await company.open()
+  await edge(page).click()
+  await expect(card(page)).toContainText('Reading the task…')
+  expect(new URL(page.url()).hash).toBe('#task/T-0001')
+  come()
+  await expect(card(page).getByRole('heading', { name: 'Garden shop' })).toBeVisible()
+  await expect(bar(page)).toContainText('1 of')
+})
+
 /** Breaks: leave the card of an answered task where it is; say "nothing" while a thing without a task waits; or count what the list holds, whatever he answered here. */
 test('an answer on the card brings the next one, until nothing waits', async ({ company, page, isMobile }, info) => {
   if (isMobile) await page.setViewportSize({ width: 390, height: 844 })
