@@ -142,6 +142,11 @@ export class Company {
     if (this.inside) await this.page.addInitScript((pass) => localStorage.setItem('press', pass), this.pass)
     // Safari's page is not loaded while a script it asked for is on its way.
     await this.page.goto(`http://page.test${path}`, { waitUntil: this.missing ? 'commit' : 'load' })
+    // An open item moves its buttons while the page still loads.
+    if (/#waits\/\d/.test(path) && this.answers['page.waits']?.items.length) {
+      await this.page.locator('#waits .button').first().waitFor({ timeout: 3_000 }).catch(() => {})
+      await rest(this.page)
+    }
   }
 
   /** Moves marks as a write in the company does. */
@@ -172,6 +177,9 @@ export const test = base.extend<{ company: Company; deep: boolean }>({
     await use(new Company(page, deep))
   },
 })
+
+/** Lets the buttons stand where they are for long enough to take a press. */
+export const rest = (page: Page) => page.waitForTimeout(600)
 
 /** Presses a button in the window of what changes the view, and leaves the window open. */
 export async function look(page: Page, name: string) {
