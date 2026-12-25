@@ -537,3 +537,20 @@ test('the link that ends a question is as high as a finger, with its words on on
   expect((await beside.boundingBox())!.height).toBeLessThan(30)
   await page.screenshot({ path: info.outputPath('go.png') })
 })
+
+/** Break: take the step of the page back while what waits is still read. */
+test('after a reload the page of what waits stands again, however late the questions come', async ({ company, page }) => {
+  await company.open('/#task/T-0001')
+  const card = page.locator('#card')
+  await card.getByRole('button', { name: 'Open Waits for you' }).click({ position: { x: 20, y: 12 } })
+  await expect(card.getByRole('heading', { name: 'Waits for you' })).toBeVisible()
+  let come = () => {}
+  company.held['page.waits'] = new Promise<void>((done) => (come = done))
+  await page.reload()
+  await expect(card.getByRole('heading', { name: 'Garden shop' })).toBeVisible()
+  come()
+  await expect(card.getByRole('heading', { name: 'Waits for you' })).toBeVisible()
+  await page.goBack()
+  await expect(card.getByRole('heading', { name: 'Waits for you' })).toBeHidden()
+  await expect(card.getByRole('heading', { name: 'Garden shop' })).toBeVisible()
+})

@@ -224,8 +224,8 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
       shown.show(task, reading.parts())
       if (stands) shown.stay(stands)
       stands = undefined
-      // The last question may have been answered elsewhere while its page was open.
-      if (!shown.turn(history.state?.page)) void leave()
+      // The last question may have been answered elsewhere while its page was open. While they are read nobody knows.
+      if (!shown.turn(history.state?.page) && reading.parts().waits !== undefined) void leave()
       pass()
     } else if (made && hand && last()) {
       rests ??= made.rest(stage, hand.acts, hand.says, close)
