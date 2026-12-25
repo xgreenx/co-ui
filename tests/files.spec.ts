@@ -67,6 +67,7 @@ test('a sent picture stands in the talk, and any other file by its name', async 
     { sum: 's1', name: 'button.png', kind: 'png', size: body.length },
     { sum: 's2', name: 'plan.pdf', kind: 'pdf', size: 1_234_567 },
     { sum: 's3', name: 'notes.txt', kind: 'text', size: 6 },
+    { sum: 's4', name: 'plan.zip', kind: 'other', size: 9 },
   ]
   const said = company.answers['page.talk']?.entries[0]
   if (said?.kind !== 'word') throw new Error('no word')
@@ -77,9 +78,44 @@ test('a sent picture stands in the talk, and any other file by its name', async 
   // The chat opens at the oldest question, and a picture is read once it comes into sight.
   await shown.getByRole('link', { name: 'button.png' }).scrollIntoViewIfNeeded()
   await expect.poll(() => shown.locator('img').evaluate((one: HTMLImageElement) => one.naturalWidth)).toBeGreaterThan(0)
-  await expect(shown.getByRole('link', { name: 'plan.pdf 2 MB' })).toHaveAttribute('download', 'plan.pdf')
+  const pdf = shown.getByRole('link', { name: 'plan.pdf 2 MB' })
+  await expect(pdf).toHaveAttribute('href', '/files/s2')
+  await expect(pdf).not.toHaveAttribute('download')
+  await expect(shown.getByRole('link', { name: 'Save plan.pdf' })).toHaveAttribute('download', 'plan.pdf')
+  await expect(shown.getByRole('link', { name: 'plan.zip 9 bytes' })).toHaveAttribute('download', 'plan.zip')
   await expect(shown.getByRole('link', { name: 'notes.txt 6 bytes' })).toHaveAttribute('href', '/files/s3')
   await page.screenshot({ path: info.outputPath('talk.png') })
+})
+
+test('the picture of an answer opens large, scrolls and is saved from there', async ({ company, page }, info) => {
+  await company.open()
+  const body = await page.screenshot()
+  company.files.set('s1', body)
+  const talk = company.answers['page.talk']
+  if (!talk?.entries[0]) throw new Error('no talk')
+  const { place, day, at } = talk.entries[0]
+  const files: Attached[] = [{ sum: 's1', name: 'oven.png', kind: 'png', size: body.length }]
+  talk.entries.unshift({ place: `${place}1`, day, at, kind: 'answer', to: 'W-0001', by: 'dev-1', text: 'Like this.', files })
+  await page.evaluate(() => (location.hash = '#task/T-0001'))
+  await page.getByRole('button', { name: /^Chat/ }).click()
+  const answer = page.locator('#card .talk .theirs', { hasText: 'Like this.' })
+  const small = answer.getByRole('link', { name: 'oven.png' })
+  await small.scrollIntoViewIfNeeded()
+  await small.click()
+  const viewer = page.getByRole('dialog', { name: 'oven.png' })
+  await expect.poll(() => viewer.locator('img').evaluate((one: HTMLImageElement) => one.naturalWidth)).toBeGreaterThan(0)
+  await expect(viewer.getByRole('link', { name: 'Save' })).toHaveAttribute('download', 'oven.png')
+  const { scrolls, wide } = await viewer.locator('.picture').evaluate((place) => ({
+    scrolls: getComputedStyle(place).overflowY,
+    wide: place.scrollWidth > place.clientWidth,
+  }))
+  expect({ scrolls, wide }).toEqual({ scrolls: 'auto', wide: false })
+  await page.screenshot({ path: info.outputPath('viewer.png') })
+  // The card behind it stays open.
+  await page.keyboard.press('Escape')
+  await expect(viewer).toHaveCount(0)
+  await expect(answer).toBeVisible()
+  await expect(small).toBeFocused()
 })
 
 test('a file that did not arrive says so, and goes again or is taken out', async ({ company, page }) => {

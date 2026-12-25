@@ -267,7 +267,7 @@ export type Word =
   /** Sets back what stood there before the named word. */
   | { says: 'undo'; word: string }
 
-/** A file that went with a word. */
+/** A file that went with a word or with the answer to one. */
 export interface Attached extends Stored {
   name: string
 }
@@ -285,7 +285,7 @@ export interface Picked {
  */
 export interface Stored {
   sum: string
-  /** By its bytes: a browser saves `pdf` and `other` and shows the rest. */
+  /** By its bytes: a browser saves `other` and shows the rest. */
   kind: 'png' | 'jpeg' | 'webp' | 'gif' | 'pdf' | 'text' | 'other'
   size: number
 }
@@ -913,7 +913,7 @@ export type Said = { place: string; day: string; at: string | null } & (
   /** What the owner said elsewhere. */
   | { kind: 'said'; text: string; settled: Settled[] }
   /** An answer to a word. */
-  | { kind: 'answer'; to: string; by: string | null; text: string | null }
+  | { kind: 'answer'; to: string; by: string | null; text: string | null; files?: Attached[] }
 )
 
 /**
