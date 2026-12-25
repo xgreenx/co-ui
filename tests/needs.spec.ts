@@ -15,6 +15,63 @@ function settle(company: Company, ...whats: string[]) {
   company.move('waits')
 }
 
+/** Break: count a question as one without a task while the tasks are still read. */
+test('pressed before the tasks are read, the number leads to the first question on its task', async ({ company, page }) => {
+  let come = () => {}
+  company.held['page.tasks'] = new Promise<void>((done) => (come = done))
+  await company.open()
+  await edge(page).click()
+  await expect(card(page)).toContainText('Reading the task…')
+  expect(new URL(page.url()).hash).toBe('#task/T-0001')
+  come()
+  await expect(card(page).getByRole('heading', { name: 'Garden shop' })).toBeVisible()
+  await expect(bar(page)).toContainText('1 of')
+})
+
+/** Every question belongs to a task that the page does not show. */
+function hide(company: Company) {
+  const waits = company.answers['page.waits']!
+  for (const { details } of waits.items) if (details) details.task = 'T-9999'
+  for (const one of waits.blockers) one.blocker.task = 'T-9999'
+  waits.items = waits.items.filter(({ details }) => details?.task)
+  waits.hidden = 0
+}
+
+/** Break: close the card where the address names a task that is not shown. */
+test('pressed before the tasks are read, a question of a task that is not shown is found all the same', async ({ company, page }) => {
+  hide(company)
+  let come = () => {}
+  company.held['page.tasks'] = new Promise<void>((done) => (come = done))
+  await company.open()
+  await edge(page).click()
+  await expect(card(page)).toContainText('Reading the task…')
+  come()
+  await expect(card(page).getByRole('heading', { name: 'Without a task' })).toBeVisible()
+  await expect(card(page).locator('.ask').first()).toBeVisible()
+  await expect(bar(page)).toContainText('Without a task')
+})
+
+/** Break: let the walk go on while the tasks are read. */
+test('loaded anew, the card without a task stands however late the tasks come', async ({ company, page }) => {
+  hide(company)
+  await company.open()
+  await edge(page).click()
+  await expect(card(page).getByRole('heading', { name: 'Without a task' })).toBeVisible()
+  let come = () => {}
+  company.held['page.tasks'] = new Promise<void>((done) => (come = done))
+  await page.clock.install()
+  await page.reload()
+  await expect(card(page).getByRole('heading', { name: 'Without a task' })).toBeVisible()
+  await expect(edge(page)).toHaveText(/\d/)
+  // Longer than a card stays on which nothing waits.
+  await page.clock.runFor(3_000)
+  await expect(bar(page)).toBeHidden()
+  await expect(card(page).getByRole('heading', { name: 'Without a task' })).toBeVisible()
+  come()
+  await expect(card(page).locator('.ask').first()).toBeVisible()
+  await expect(bar(page)).toContainText('Without a task')
+})
+
 /** Breaks: leave the card of an answered task where it is; say "nothing" while a thing without a task waits; or count what the list holds, whatever he answered here. */
 test('an answer on the card brings the next one, until nothing waits', async ({ company, page, isMobile }, info) => {
   if (isMobile) await page.setViewportSize({ width: 390, height: 844 })
