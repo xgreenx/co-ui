@@ -33,10 +33,10 @@ const toEnd = (page: Page, height: number) =>
   }, height)).toBe('at the end')
 
 /** An iPhone's keyboard, which lies over the window and leaves its size as it is. */
-const cover = (page: Page) => page.evaluate((height) => {
+const cover = (page: Page, high = TYPING.height) => page.evaluate((height) => {
   Object.defineProperty(visualViewport, 'height', { get: () => height })
   visualViewport!.dispatchEvent(new Event('resize'))
-}, TYPING.height)
+}, high)
 
 /** Its first and its last line lie in the dialog, above its buttons. */
 async function above(words: Locator) {
@@ -95,6 +95,23 @@ test('while he types in the chat its head stays in sight above the keyboard', as
   await whole(card.getByRole('button', { name: 'Back' }), TYPING.height)
   await whole(card.getByRole('button', { name: 'Send' }), TYPING.height)
   await page.screenshot({ path: info.outputPath('chat.png') })
+})
+
+// Breaks: give the card the window's height for a phone on its side in frame.css; or leave the low chat's rule out of card.css.
+test("on a phone's side the chat keeps two lines, its field and Send above the keyboard", async ({ company, page }, info) => {
+  const high = 160
+  await page.setViewportSize({ width: 734, height: 343 })
+  await company.open('/#task/T-0001')
+  await page.getByRole('button', { name: /^Chat/ }).click()
+  const card = page.locator('#card')
+  await card.getByRole('textbox').fill('Please open on Sundays')
+  await cover(page, high)
+  for (const name of ['Back', 'Send']) await whole(card.getByRole('button', { name }), high)
+  await whole(card.getByRole('textbox'), high)
+  const log = card.locator('.log')
+  const two = await log.evaluate((one) => 2 * parseFloat(getComputedStyle(one).lineHeight))
+  await expect.poll(() => log.evaluate((one) => one.clientHeight)).toBeGreaterThanOrEqual(two)
+  await page.screenshot({ path: info.outputPath('side.png') })
 })
 
 // Breaks: scroll nothing as the keyboard comes, as he types, or as the sentence comes; or scroll at each drag too.
