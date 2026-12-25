@@ -373,9 +373,10 @@ export function talk(send, seen) {
   /** A scroll goes on, or his hand may begin one. */
   function run() {
     if (runs !== undefined) cancelAnimationFrame(runs)
-    const since = performance.now()
-    // At each picture, not by a timer: the browser tells of a scroll before it asks for one, also when it is slow.
+    let [at, since] = [log.scrollTop, performance.now()]
+    // Looks at each picture: under load a timer ends, and an event comes, out of step with what he sees.
     const rests = () => {
+      if (log.scrollTop !== at) [at, since] = [log.scrollTop, performance.now()]
       if (performance.now() - since < RESTS_MS) return void (runs = requestAnimationFrame(rests))
       runs = undefined
       for (const does of late.splice(0)) does()

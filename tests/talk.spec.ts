@@ -657,6 +657,8 @@ test('a key that scrolls while the first answer is on its way: the answer moves 
   const down = await top()
   await goes('PageUp')
   expect((await top()) - down).toBeGreaterThan(50)
+  // The key alone holds the answer back, not the scroll before it.
+  await tab.waitForTimeout(500)
   await tab.keyboard.press('PageDown')
   answer()
   await expect(log.getByText('60. ')).toBeAttached()
