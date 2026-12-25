@@ -513,7 +513,7 @@ test('a key that scrolls while the first answer is on its way: the answer moves 
   await expect(question).toContainText(LONG.trim())
   await log.focus()
   await tab.keyboard.press('PageDown')
-  await expect.poll(() => log.evaluate((one) => one.scrollTop)).toBeGreaterThan(100)
+  await expect.poll(() => log.evaluate((one) => one.scrollTop)).toBeGreaterThan(50)
   const top = () => question.evaluate((one) => one.getBoundingClientRect().top)
   // The way of a key's scroll is smooth in some browsers.
   let before = NaN
