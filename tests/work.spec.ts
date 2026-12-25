@@ -38,8 +38,9 @@ async function work(page: Page, cdp: CDPSession) {
 /**
  * The most that each size may count. The search took 26.2 and 62.2 million steps while the page opened, the same each time:
  * a fifth more is room for a small change, and no more, since it stands in the page's longest stall on a phone. One that
- * stalled a phone for seconds took 356 and 1,470. A picture with the cards shown took 15,000 and 21,000 steps and 19 draws,
- * and differs by a few hundredths: it may take twice the steps.
+ * stalled a phone for seconds took 356 and 1,470. A picture with the cards shown took 15,000 to 15,300 and
+ * 20,200 to 20,600 steps, and 18.6 to 19.2 draws, sixteen tests at once too: it may take twice the steps. Drawn twice it
+ * took 38 draws.
  */
 const MOST = [
   { many: 40, search: 31e6, steps: 30_000 },
@@ -57,15 +58,18 @@ for (const { many, search, steps } of MOST) {
     const cdp = await counted(page)
     await page.clock.install()
     await company.open()
-    await expect(page.locator('.space-title[data-task]')).toHaveCount(many)
+    await expect(page.locator('.space-title[data-task]')).toHaveCount(many, { timeout: 60_000 })
     const look = async () => {
       company.move()
       await page.clock.runFor(3000)
       return work(page, cdp)
     }
     const opens = await look()
-    // Meanwhile the planets and creatures are painted, once each.
-    for (let i = 0; i < 2; i++) await look()
+    // The painting of the planets and creatures, once each, draws beside the pictures, and longer on a busy machine.
+    await expect.poll(async () => {
+      await look()
+      return page.locator('canvas[aria-busy]').first().getAttribute('aria-busy')
+    }, { timeout: 120_000 }).toBe('false')
     await page.keyboard.down('v')
     const cards = await look()
     await expect(page.locator('.space-title[data-task]:not(.space-unseen)')).not.toHaveCount(0)
