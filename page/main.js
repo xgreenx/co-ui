@@ -533,7 +533,11 @@ async function drawCard() {
       shown = rests = undefined
       stood = ''
       stay()
-      stage.replaceChildren(el('p', 'none quiet', 'Reading the task…'))
+      const waits = el('p', 'none quiet', 'Reading the task…')
+      const page = el('section', 'page glass', waits)
+      page.style.animation = 'none'
+      // Where a page of it stood open the card keeps its ground, so that nothing flashes.
+      stage.replaceChildren(stands ? el('article', 'deck', page) : waits)
       showCard()
     }
     return

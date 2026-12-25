@@ -557,6 +557,25 @@ test('when the program starts anew the chat stays open at its line, with what he
   await expect(field).toHaveValue('Not sent yet')
 })
 
+/** Break: draw the questions while the talk that he left is read. */
+test('when the program starts anew no question flashes by, and the card keeps its ground', async ({ company, page: tab }) => {
+  const { place, log, go } = await read(company, tab, 60)
+  await go(20)
+  const box = await place.boundingBox()
+  const [answers, talks] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+  company.held['page.tasks'] = answers.promise
+  company.held['page.talk'] = talks.promise
+  company.move('unnamed')
+  const ground = tab.locator('#card .page', { hasText: 'Reading the task…' })
+  await expect(ground).toBeVisible()
+  expect((await ground.boundingBox())!.width).toBeGreaterThan(box!.width - 1)
+  answers.resolve()
+  await expect(log).toContainText('Reading the talk…')
+  await expect(log.locator('.asked')).toHaveCount(0)
+  talks.resolve()
+  await expect(log.getByText('20. ')).toBeInViewport()
+})
+
 test('when the program starts anew while he reads far up, the earlier sentences are read again', async ({ company, page: tab }) => {
   const { log, talk, stands, go } = await read(company, tab, 60)
   const all = talk.entries

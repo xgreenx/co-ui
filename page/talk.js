@@ -342,7 +342,8 @@ export function talk(send) {
       log.replaceChildren(
         el('p', 'none quiet', held === null ? 'The talk has no answer now.' : 'Reading the talk…'),
         ...(held === null ? [again] : []),
-        ...(asks.length ? [el('ul', '', ...asks.map(waits))] : []),
+        // On the way back to where he left the talk no question comes in between.
+        ...(asks.length && (held === null || !id || !left.has(id)) ? [el('ul', '', ...asks.map(waits))] : []),
       )
       refocus()
       return stand()
