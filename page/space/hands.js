@@ -327,7 +327,7 @@ export function hands(sky, V, does, close, signal) {
     (event) => {
       // While Cmd is down, a Mac tells of no key that is let go.
       if (event.key === 'Meta') letGo()
-      if (event.metaKey || event.ctrlKey || event.altKey || !sky.clientWidth) return
+      if (!hasKeys(event, sky, true)) return
       // Escape closes an open panel first. In Safari a press there leaves the focus with the page.
       if (event.key === 'Escape' && document.querySelector(':popover-open')) return
       if (event.key === 'Escape' && does.carry.busy()) {
@@ -337,9 +337,7 @@ export function hands(sky, V, does, close, signal) {
         does.moved()
         return
       }
-      // The keys are the space's while nothing else on the page has them.
-      const { target } = event
-      if (target !== document.body && !(target instanceof Node && sky.parentElement?.contains(target))) return
+      if (!hasKeys(event, sky)) return
       const middle = V.middle()
       if (KEYS[event.code]) {
         if (!event.repeat) {
@@ -373,4 +371,18 @@ export function hands(sky, V, does, close, signal) {
       if (aimed?.thing === thing) aimed = undefined
     },
   }
+}
+
+/**
+ * Whether the keys of `event` are the space's: none while Cmd, Ctrl or Alt is down or the space is not shown, and,
+ * unless `anywhere`, none while a field, a card or a window elsewhere on the page has them.
+ * @param {KeyboardEvent} event
+ * @param {HTMLElement} sky
+ * @param {boolean} [anywhere]
+ */
+export function hasKeys(event, sky, anywhere = false) {
+  if (event.metaKey || event.ctrlKey || event.altKey || !sky.clientWidth) return false
+  if (anywhere) return true
+  const { target } = event
+  return target === document.body || (target instanceof Node && !!sky.parentElement?.contains(target))
 }
