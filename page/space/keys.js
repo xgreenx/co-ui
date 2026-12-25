@@ -1,12 +1,13 @@
 // The keys that show what the space holds without moving it: V names the planets while it is held, Z shows the whole
-// system, Tab and Shift+Tab go round the planets that wait on the owner, and Enter opens the one they came to.
+// system and, pressed again, the system around it, Tab and Shift+Tab go round the planets that wait on the owner, and Enter opens the one they came to.
 
 import { hasKeys } from './hands.js'
 
 /**
  * @typedef {object} Calls what the space does for a key
  * @property {(shown: boolean) => void} cards shows or hides the card beside each planet
- * @property {() => void} whole the whole system in sight
+ * @property {() => boolean} whole the whole system in sight; whether it was in sight already
+ * @property {() => void} out one system out, from a task's own to the company's; nothing in the company's
  * @property {(task: string) => void} go comes near a planet and marks it
  * @property {(task: string) => void} open opens a planet's card
  * @property {() => string[]} asking the tasks that wait on the owner, in the order of their orbits
@@ -47,7 +48,7 @@ export function keys(sky, calls, signal) {
       if (event.code === 'KeyV') {
         if (!event.repeat) cards(true)
       } else if (event.code === 'KeyZ') {
-        if (!event.repeat) calls.whole()
+        if (!event.repeat && calls.whole()) calls.out()
       } else if (event.key === 'Tab') round(event.shiftKey ? -1 : 1)
       else if (event.key === 'Enter' && at !== undefined && calls.asking().includes(at)) calls.open(at)
       else return
