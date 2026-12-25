@@ -155,6 +155,10 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   let measured = ''
   /** @type {Omit<ReturnType<typeof measure>, 'cards'> & Partial<ReturnType<typeof measure>>} */
   let seenWhole = { far: 0, slant: 0, x: 0, z: 0 }
+  /** The whole as he last flew to it: new tasks measure another one, and leave the view where it is. */
+  let flown = seenWhole
+  /** @param {typeof flown} place */
+  const at = ({ far, slant, x, z }) => Math.abs(V.at.far / far - 1) < 0.02 && Math.abs(V.at.slant - slant) < 0.02 && Math.hypot(V.at.x - x, V.at.z - z) < NEARLY
   /** The timer of a room that changes, and whether it has settled since the last measure. */
   let settling = 0
   let settled = false
@@ -218,7 +222,8 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   }
   function whole(quick = false) {
     fresh()
-    const { far, slant, x, z } = seenWhole
+    flown = seenWhole
+    const { far, slant, x, z } = flown
     V.fly(null, { far, slant, x, z, still: quick || still.matches })
     moved()
   }
@@ -317,8 +322,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     /** Goes to where the whole system is in sight; answers whether it was so already. */
     whole() {
       fresh()
-      const { far, slant, x, z } = seenWhole
-      const was = Math.abs(V.at.far / far - 1) < 0.02 && Math.abs(V.at.slant - slant) < 0.02 && Math.hypot(V.at.x - x, V.at.z - z) < NEARLY
+      const was = at(seenWhole)
       came = undefined
       whole()
       return was
@@ -332,6 +336,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     },
     /** The tasks in which something waits on him, from the sun outwards and round it. */
     asking: () => order.filter((one) => one.asks).sort((a, b) => a.goal.distance - b.goal.distance || a.goal.angle - b.goal.angle).map(({ id }) => id),
+    marked: () => came,
     open,
   }
   const pressed = keys(sky, { ...steer, out: () => void out?.() }, signal)
@@ -435,7 +440,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       one.planet.group.position.copy(one.seenAt)
       one.planet.group.updateMatrixWorld()
       one.planet.move(one.touch.state)
-      if (one === company && one.goal.distance - one.distance > 1) lively = true
+      if (travels() && one === company && one.goal.distance - one.distance > 1) lively = true
     }
     if (!lively) join()
     floor.frame(V.at, renderer.getPixelRatio(), company && { x: company.at.x, z: company.at.z, wide: company.radius * company.reach })
@@ -499,11 +504,13 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     }
     const head = covers()
     const { top } = edges(head)
+    // On the sun's edge at its upper left, where a planet has its sign: in its middle it would hide a small star.
+    const brim = sun.px * Math.SQRT1_2
     const shown = [
       ...byDepth.filter(first).map(card),
       ...spots(byDepth, inside, { right: w - V.room.right, top }),
       ...letters(byDepth, inside),
-      { element: sunTitle, spots: inside(sun) ? [{ x: sun.x, y: sun.y, up: 0.5, side: 0 }] : [], always: true },
+      { element: sunTitle, spots: inside(sun) ? [{ x: sun.x - brim, y: sun.y - brim, up: 0.5, side: 0 }] : [], always: true },
       ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks).map(card),
       ...crewNames(fliers.filter(({ place }) => named || (place !== null && place === pointed?.id)), V),
     ]
@@ -557,7 +564,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   }
 
   /** @param {Parts} parts */
-  function lay({ tasks, waits }) {
+  function lay({ tasks, waits, mail }) {
     const shown = tasks?.tasks ?? []
     const all = waiting(waits)
     assign(shown.map(({ id }) => id))
@@ -586,7 +593,9 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       one.planet.wake(light(one))
       one.title.replaceChildren(called(task))
       one.mail?.remove()
-      one.mail = task.unread ? letter(task.unread) : null
+      // Where something waits on him, the red sign says enough.
+      const unread = one.asks ? 0 : (mail?.tasks.find((of) => of.task === task.id)?.unread ?? 0)
+      one.mail = unread ? letter(unread) : null
       if (one.mail) layer.append(one.mail)
       one.title.ariaLabel = spoken(task, one.asks)
       marked(one)
@@ -832,6 +841,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       settle()
       moved()
     },
+    away: () => begun && !at(flown),
     card(id) {
       carded = id
       const one = begun && order.find((one) => one.id === id)

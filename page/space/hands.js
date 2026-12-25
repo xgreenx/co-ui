@@ -240,7 +240,7 @@ export function hands(sky, V, does, close, signal) {
           does.carry.move(now, false)
         } else if (does.pull.can(down.thing)) {
           held = down.thing
-          does.pull.take(down.thing, true)
+          does.pull.take(down.thing, true, q)
           does.pull.move(now)
         } else return
         down.moved = true
@@ -273,7 +273,7 @@ export function hands(sky, V, does, close, signal) {
           const on = Math.hypot(down.q.x - thing.x, down.q.y - thing.y) < Math.max(LARGE, thing.px)
           const pulls = on && does.pull.can(thing)
           if (pulls || thing.px > LARGE) held = thing
-          if (pulls) does.pull.take(thing, false)
+          if (pulls) does.pull.take(thing, false, down.q)
         }
         sky.classList.add('space-held')
       }

@@ -55,12 +55,29 @@ export function ways({ send, button, turn }, draw) {
     return { answered: wait.answered?.words, wrote: wait.wrote?.words }
   }
 
-  /** One that opens no form. @param {string} words @param {() => void} press */
+  /**
+   * Keeps what he says to one. Only one of its answers ends it: anything else, a question back too, stands under it.
+   * @param {Wait} wait
+   */
+  const keeper = (wait) => (/** @type {string} */ text, /** @type {boolean} */ back = false) => {
+    const said = !back && offers(wait, text) ? { answered: text } : { answered: back ? told(wait).answered : undefined, wrote: text }
+    given.set(read(wait), { ...said, before: times(wait) })
+    changing.delete(read(wait))
+    draw()
+  }
+
+  /** One that sends nothing by itself, so it takes a tap in its first moment too. @param {HTMLButtonElement} it */
+  const opens = (it) => {
+    it.dataset.opens = ''
+    return it
+  }
+
+  /** One that changes only what stands here. @param {string} words @param {() => void} press */
   function plain(words, press) {
     const it = el('button', 'button', words)
     it.type = 'button'
     it.addEventListener('click', press)
-    return it
+    return opens(it)
   }
 
   return {
@@ -86,13 +103,7 @@ export function ways({ send, button, turn }, draw) {
         return buttons
       }
       const { answered: answer, wrote } = told(wait)
-      /** Only one of its answers ends it: anything else, a question back too, stands under it. @param {string} text @param {boolean} [back] */
-      const keep = (text, back) => {
-        const said = !back && offers(wait, text) ? { answered: text } : { answered: back ? answer : undefined, wrote: text }
-        given.set(read(wait), { ...said, before: times(wait) })
-        changing.delete(read(wait))
-        draw()
-      }
+      const keep = keeper(wait)
       const line = el('p', 'given', answer ? `You answered: ${answer}` : 'You answered.')
       // On its page the list says it itself, with its time.
       const said = brief || !wait.answered ? [line] : []
@@ -115,7 +126,7 @@ export function ways({ send, button, turn }, draw) {
         one.classList.add('advise')
         choices.push(one)
       }
-      const own = button(choices.length ? 'Another answer' : 'Answer', ({ answer }) => answer(words, wait, keep, written))
+      const own = opens(button(choices.length ? 'Another answer' : 'Answer', ({ answer }) => answer(words, wait, keep, written)))
       own.classList.add('own')
       const last = answer !== undefined
         ? [plain('Keep it', () => { changing.delete(read(wait)); draw() })]
@@ -125,8 +136,30 @@ export function ways({ send, button, turn }, draw) {
       const ends = brief ? (details?.choices ?? []).flatMap(({ say, ends }) => (ends ? over(ends).map((text, at) => el('p', 'ends', at ? text : `“${say}” ends ${text}`)) : [])) : []
       return [...(answer === undefined ? [] : said), ...asked, ...ends, all]
     },
+    /**
+     * Yes and no on the line of one that waits, or what he answered. An answer that ends a decision is given where that
+     * is told, and one that waits for its button where the button stands.
+     * @param {Wait} wait
+     * @param {HTMLElement | null} [press] the button that says yes; null while it takes no press here
+     */
+    quick(wait, press) {
+      const { answered: answer } = told(wait)
+      if (answer !== undefined && !changing.has(read(wait))) return [el('span', 'given', answer ? `You answered: ${answer}` : 'You answered.')]
+      const { n, mark, details, recommend } = wait
+      if (n === undefined || !mark) return []
+      /** @param {string} text @returns {Word} */
+      const words = (text) => ({ says: 'answer', item: n, mark, text })
+      const plain = (details?.choices ?? []).filter(({ say, ends }) => !ends && /^(yes|no)$/i.test(say))
+      return plain.flatMap(({ say }) => {
+        if (say.toLowerCase() === 'yes' && press !== undefined) return press ? [press] : []
+        const one = button(say, ({ answer }) => answer(words, wait, keeper(wait), true, say))
+        one.classList.toggle('advise', say === recommend)
+        one.dataset.mark = mark
+        return [one]
+      })
+    },
     /** The form that puts it off; none for one that has no number. @param {Wait} wait @param {'list' | 'card' | 'tile'} where */
-    later: (wait, where) => (wait.n === undefined ? [] : [button('Later', ({ later }) => later(/** @type {number} */ (wait.n), wait, where !== 'list'))]),
+    later: (wait, where) => (wait.n === undefined ? [] : [opens(button('Later', ({ later }) => later(/** @type {number} */ (wait.n), wait, where !== 'list')))]),
     /** The forms at a role. @param {RoleSetup} role */
     role(role) {
       const { id, members } = role

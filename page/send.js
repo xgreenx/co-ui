@@ -1,9 +1,24 @@
 // The only file that sends what the owner presses or says, and the files that go with it.
 
+import { keeps } from './fresh.js'
+
 /** A press is answered before its act ends, but GitHub is read first, for a list item by item; the server waits 60 s. */
 const PRESS_MS = 65_000
 /** Where the pass stays that goes with each press. */
 const PRESS = 'press'
+
+/** How many presses and files are on their way, from the click to the answer: the passkey is asked for in between. */
+let going = 0
+keeps(() => going > 0)
+/** @template T @param {() => Promise<T>} sends @returns {Promise<T>} */
+async function counted(sends) {
+  going++
+  try {
+    return await sends()
+  } finally {
+    going--
+  }
+}
 
 /** @import { AskedWord, Switched, Switching, DockerAsked, DockerWish, Freeing, ListSent, Press, PressedList, Picked, Refused, SaidWord, Sent, Stand, Stored, Word, WordSent } from './answers.js' */
 
@@ -48,10 +63,11 @@ const signs = () =>
 export const expectPress = (sent) => void signs().then((touch) => touch.expect(sent), () => {})
 
 /** @param {Sent} sent @param {boolean} [passkey] whether it takes the passkey over the internet */
-async function send(sent, passkey = false) {
-  const signed = passkey ? await (await signs()).of(sent) : ''
-  return signed === null ? { refused: 'your passkey was not shown' } : post('/press', sent, signed)
-}
+const send = (sent, passkey = false) =>
+  counted(async () => {
+    const signed = passkey ? await (await signs()).of(sent) : ''
+    return signed === null ? { refused: 'your passkey was not shown' } : post('/press', sent, signed)
+  })
 
 /**
  * One button; the answer says where it stands then.
@@ -114,12 +130,14 @@ const NOT_KEPT = { 503: 'Other files arrive now.', 507: 'There is no room for it
  * @returns {Promise<Stored | Refused>}
  */
 export async function keep(file, signal) {
-  const answer = await fetch('/files', {
-    method: 'POST',
-    headers: { 'content-type': 'application/octet-stream', 'press-pass': localStorage.getItem(PRESS) ?? '' },
-    body: file,
-    signal: AbortSignal.any([signal, AbortSignal.timeout(FILE_MS)]),
-  })
+  const answer = await counted(() =>
+    fetch('/files', {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream', 'press-pass': localStorage.getItem(PRESS) ?? '' },
+      body: file,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(FILE_MS)]),
+    }),
+  )
   if (answer.status === 403) location.replace('/door.html')
   const refused = NOT_KEPT[answer.status]
   if (refused) return { refused }

@@ -65,7 +65,7 @@ button.space-title.space-all { z-index: 2; max-width: min(20rem, 100vw - 1rem); 
 .space-sun { --ground: rgb(5 7 12 / 0.94); z-index: 1; }
 .space-sun { text-decoration: none; }
 .space-sun b { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
-/* The sign of what waits, as at a planet: it covers its sun, so it reads on each of them. */
+/* The sign of what waits, as at a planet: its own ground, so it reads on each sun. */
 .space-sun.space-asks b { display: block; box-sizing: border-box; min-width: 2.1rem; padding: 0.25rem 0.5rem; border-radius: 1.05rem; background: #d3182a; box-shadow: 0 0 0 2px #fff; color: #fff; text-align: center; }
 .space-sun span { color: var(--ink); font-size: 1rem; font-weight: 600; }
 .space-name { position: absolute; top: 0; left: 0; width: max-content; padding: 0.1rem 0.35rem; border-radius: 0.5rem; background: var(--ground); box-shadow: 0 0 0.3rem var(--ground); color: #b4c0cd; font-size: 0.8125rem; line-height: 1.2; text-shadow: 0 0 0.35rem #05070c, 0 0 0.1rem #05070c; }

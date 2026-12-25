@@ -19,6 +19,7 @@ export function space(place, open, head, lost, look) {
   return {
     ...shape,
     update: (parts) => void all.update(parts),
+    away: () => all.inside() || !!shape.away?.(),
     tell(beat) {
       // A playback tells of the company's tasks.
       if (beat) all.out()
