@@ -34,8 +34,9 @@ const ORBITS = [['now', 'Now'], ['next', 'Next'], ['later', 'Later']]
  * @param {ReturnType<typeof forms>} forms
  * @param {() => void} draw draws what waits again
  * @param {ReturnType<typeof underWay>} under the tasks on their way to another orbit
+ * @param {(task: string) => boolean} goes whether the task's chat can still be opened
  */
-export function ways({ send, button, turn }, draw, under) {
+export function ways({ send, button, turn }, draw, under, goes) {
   /**
    * What he said to it: the answer he gave, and what he wrote since that is none; null for words that are not shown.
    * @typedef {{ answered?: string | null, wrote?: string | null }} Said
@@ -85,6 +86,7 @@ export function ways({ send, button, turn }, draw, under) {
   return {
     /** Sends a word that has no form. */
     send,
+    goes,
     /** Whether it was answered, here or before. @param {Wait} wait */
     answered: (wait) => told(wait).answered !== undefined && !changing.has(read(wait)),
     /** What he said to it, as the beginning of its line; nothing before he did. @param {Wait} wait */
