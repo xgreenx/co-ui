@@ -111,13 +111,14 @@ test('a view opened from "More" comes, and one "back" leads out of it', async ({
 // Break: let a link beside the window go at once: the step's own way back takes the new view away again.
 test('a tab pressed while "More" stands open leads to its view', async ({ company, page }) => {
   await company.open('/#priorities')
-  const tab = page.locator('#to-waits')
-  // On a phone the row of tabs is wider than the window.
-  await tab.scrollIntoViewIfNeeded()
   await page.locator('#more').click()
   await expect(more(page)).toBeVisible()
-  const { x, y, width, height } = (await tab.boundingBox())!
-  await page.mouse.click(x + width / 2, y + height / 2)
+  // One tap closes the window and presses the tab, before the window's step is gone.
+  await page.evaluate(() => {
+    const under = document.getElementById('under')!
+    under.addEventListener('toggle', () => document.getElementById('to-waits')!.click(), { once: true })
+    under.hidePopover()
+  })
   await expect(page.locator('#waits')).toBeVisible()
   // The way back of the window's step would come in this time.
   await page.waitForTimeout(500)
