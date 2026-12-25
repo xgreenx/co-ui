@@ -168,8 +168,8 @@ test('a read that began before a press was answered is made again, not drawn', a
   expect(await drawn()).toEqual([2])
 })
 
-// From a real server, since WebKit takes no 304 from a test. Breaks: send no tag; take a 304 for a failed read; or name the
-// tag of another address.
+// From a real server, since WebKit takes no 304 from a test. Breaks: send no tag; take a 304 for a failed read; name
+// the tag of another address; or give the object of the read before, which tells nobody that he read again.
 test('what did not change does not come again', async ({ page }) => {
   let notes = 'one'
   const sent: string[] = []
@@ -193,7 +193,10 @@ test('what did not change does not come again', async ({ page }) => {
       const ask = (fields?: Record<string, string>) => read('page.notes', new AbortController().signal, fields)
       return { ask, first: await ask() }
     })
-    expect(await source.evaluate(async ({ ask, first }) => await ask() === first)).toBe(true)
+    expect(await source.evaluate(async ({ ask, first }) => {
+      const again = await ask()
+      return [again, again === first]
+    })).toEqual([{ notes: 'one' }, false])
     notes = 'two'
     expect(await source.evaluate(({ ask }) => ask())).toEqual({ notes: 'two' })
     expect(await source.evaluate(({ ask }) => ask({ task: 'other' }))).toEqual({ notes: 'two' })

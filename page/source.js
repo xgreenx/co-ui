@@ -17,14 +17,16 @@ let changed = () => {}
 export const onOtherFiles = (hears) => { changed = hears }
 
 /**
- * The last answer of each route, with its address and the server's tag: in this page's memory alone, so none outlives it.
- * @type {Map<string, { address: string, tag: string, answer: any }>}
+ * The text of each route's last answer, with its address and the server's tag: in this page's memory alone, so none
+ * outlives it.
+ * @type {Map<string, { address: string, tag: string, text: string }>}
  */
 const held = new Map()
 
 /**
- * The answer of a route; it throws when there is none in time. The same object comes again where nothing changed, so
- * nobody writes into it. A browser whose sign-in ended loads the page anew, which then shows the door.
+ * The answer of a route; it throws when there is none in time. Each read gives an object of its own, also where nothing
+ * changed: another one tells its callers that they read again. A browser whose sign-in ended loads the page anew, which
+ * then shows the door.
  * @template {keyof Routes} R
  * @param {R} route
  * @param {AbortSignal} signal
@@ -50,11 +52,11 @@ export async function read(route, signal, fields = {}, within = ANSWER_MS) {
   const sum = answer.headers.get('page-sum')
   first ??= sum
   if (sum !== null && sum !== first) changed()
-  if (unchanged) return same.answer
+  if (unchanged) return JSON.parse(same.text)
   const tag = answer.headers.get('etag')
-  const came = await answer.json()
-  if (tag) held.set(route, { address, tag, answer: came })
-  return came
+  const text = await answer.text()
+  if (tag) held.set(route, { address, tag, text })
+  return JSON.parse(text)
 }
 
 /**
