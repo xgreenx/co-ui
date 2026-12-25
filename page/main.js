@@ -5,6 +5,7 @@ import { opens, REST, stops } from './needs.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
 import { back, fresh, keeps } from './fresh.js'
+import { underWay } from './orbits.js'
 import { reader } from './reading.js'
 import { onOtherFiles } from './source.js'
 import { readTo } from './visit.js'
@@ -28,6 +29,8 @@ let shape = NOTHING
 /** Whether the lists stand in place of the space, and which. */
 let enlisted = false
 const LISTS = /** @type {const} */ (['waits', 'priorities'])
+/** The tasks on their way to another orbit, for the space and the list. */
+const moves = underWay()
 const NO_DEPTH = 'This browser draws no 3D'
 /** The items with a press on its way, alone or in a list: none takes another. @type {Set<number>} */
 const sending = new Set()
@@ -128,7 +131,7 @@ const LATER = {
       show: list.show,
     }
   },
-  priorities: async (place) => (await styled(import('./priorities.js'), 'priorities.css')).priorities(place, open, says.send),
+  priorities: async (place) => (await styled(import('./priorities.js'), 'priorities.css')).priorities(place, open, says.send, moves),
   ring: async (place) => (await import('./ring/ring.js')).ring(place, open),
   versions: async (place) => (await import('./versions.js')).versions(place),
   missed: async (place) =>
@@ -228,6 +231,7 @@ function draw() {
   const room = parts.disk && `${Math.round(parts.disk.free / 1e9)} GB`
   byId('room').textContent = room ?? ''
   byId('free').textContent = room ? `, ${room} free` : ''
+  moves.read(parts.tasks)
   shape.update(parts)
   whole.update(parts)
   hand?.acts.update(waits?.items ?? [])
@@ -263,7 +267,7 @@ async function enter() {
   if (!script) return enlist('The space did not load', again())
   byId('shape').replaceChildren()
   try {
-    shape = script.space(byId('shape'), open, { sight, over: head, beside: [needs], put, move, went }, stand)
+    shape = script.space(byId('shape'), open, { sight, over: head, beside: [needs], put, move, moves, went }, stand)
   } catch {
     return enlist(NO_DEPTH)
   }

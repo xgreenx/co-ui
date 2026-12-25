@@ -270,6 +270,54 @@ test.describe('in the space', () => {
     await expect.poll(off).toBeLessThan(12)
   })
 
+  // Breaks: leave `follow` out of space.js; or seat the tasks there as they were read.
+  test('a move in the list shows in the space at once, and the next answers leave the planet there', async ({ company, page }) => {
+    writes(company)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await company.open()
+    await enter(page)
+    const { from } = await ends(page)
+    const off = async (at: { x: number, y: number }) => {
+      const now = await ends(page)
+      return Math.hypot(now.from.x - at.x, now.from.y - at.y)
+    }
+    await page.evaluate(() => (location.hash = '#priorities'))
+    await page.getByRole('combobox', { name: 'Orbit of Garden shop' }).selectOption('Next')
+    await expect(page.locator('#priorities aside')).toContainText('Moved.')
+    await page.evaluate(() => (location.hash = ''))
+    await expect.poll(() => off(from)).toBeGreaterThan(20)
+    const { from: there } = await ends(page)
+    company.answers['page.tasks']!.tasks[0]!.orbit = 'next'
+    company.answers['page.tasks']!.tasks[0]!.title = 'Garden shop, read anew'
+    company.move('store')
+    await expect(page.locator('.space-title[data-task="T-0001"]')).toContainText('read anew')
+    expect(await off(there)).toBeLessThan(12)
+  })
+
+  // Break: let the space keep its moves for itself.
+  test('a planet let go on another orbit stands there in the list too, until its form closes with nothing written down', async ({ company, page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    company.press = () => ({ refused: 'Not now.' })
+    await company.open()
+    await enter(page)
+    const next = page.locator('#priorities section').filter({ hasText: /^Next \d/ }).locator('.name')
+    await page.evaluate(() => (location.hash = '#priorities'))
+    await expect(next).toHaveText(['Recipe book'])
+    await page.evaluate(() => (location.hash = ''))
+    const dialog = page.locator('dialog.say')
+    await pulled(page)
+    await page.mouse.up()
+    await expect(dialog).toContainText('Not now.')
+    await expect(next).toHaveText(['Recipe book', 'Garden shop'])
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await expect(next).toHaveText(['Recipe book'])
+    writes(company)
+    await pulled(page)
+    await page.mouse.up()
+    await expect(dialog).toContainText('Written down as W-0001.')
+    await expect(next).toHaveText(['Recipe book', 'Garden shop'])
+  })
+
   // Breaks, in `rests` of hands.js: wait for all of the rest in one part; or take the planet however late the last part ends.
   for (const [still, begins] of [[205, 0], [300, 0], [120, 100]] as const) test(`a swipe that began while the page stood still for ${still} ms, ${begins} ms after the press, moves no task`, async ({ company, page }) => {
     writes(company)
