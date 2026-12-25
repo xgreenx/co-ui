@@ -14,6 +14,7 @@ export function space(place, open, head, lost, look) {
     read: async (task) => (await plan(task, off.signal).catch(() => null))?.rows ?? null,
     open,
     went: head.went,
+    comes: (task) => shape.comes?.(task),
   })
   /** @type {Shape} */
   const shape = drawn(place, (task, page) => void all.press(task, page), { ...head, out: all.out }, lost, look)

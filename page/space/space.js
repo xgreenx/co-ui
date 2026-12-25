@@ -18,7 +18,7 @@ import { keys } from './keys.js'
 import { FULL, GONE } from './look.js'
 import { chipless } from './look/chip.js'
 import { plain } from './look/plain.js'
-import { beat, letter, mark, marked } from './marks.js'
+import { beat, dots, letter, mark, marked } from './marks.js'
 import { names } from './names.js'
 import { painting } from './painting.js'
 import { pull } from './pull.js'
@@ -124,7 +124,8 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
     if (middle) middle.press()
     else pressed.next()
   })
-  const layer = el('div', 'space-titles', sunTitle)
+  const coming = { task: /** @type {string | undefined} */ (undefined), sign: dots() }
+  const layer = el('div', 'space-titles', sunTitle, coming.sign)
   /** The task that a playback tells of: its planet alone shines. An ended one is told at the sun. @type {string | undefined} */
   let told
   /** @param {Body} one */
@@ -202,7 +203,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
     moved()
   }
   const deck = cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, ask, lap: LAP, near: NEAR }, () => ({
-    named, turned, pointed, told, came, order, spread, begun, thumbs, decided,
+    named, turned, pointed, told, came, order, spread, begun, thumbs, decided, coming,
   }))
   /** The whole as he last flew to it: new tasks measure another one, and leave the view where it is. */
   let flown = deck.whole()
@@ -706,6 +707,11 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
       V.cover(covers, held)
       deck.settle()
       moved()
+    },
+    comes(task) {
+      coming.task = task
+      coming.sign.hidden = !task
+      ask()
     },
     away: () => begun && !at(flown),
     whole,

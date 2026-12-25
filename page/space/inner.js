@@ -67,8 +67,9 @@ export function inner(task, rows) {
  * @param {(task: string) => Promise<PlanRow[] | null>} does.read all rows of a task's plan
  * @param {(task: string, page?: 'needs') => void} does.open the card of a task
  * @param {() => void} [does.went] he goes into a task
+ * @param {(task?: string) => void} [does.comes] whose pieces are on their way, or none's
  */
-export function systems({ show, read, open, went }) {
+export function systems({ show, read, open, went, comes }) {
   /** @type {Parts | undefined} */
   let company
   /** The task whose inside is shown, or was asked for last. @type {string | undefined} */
@@ -76,7 +77,10 @@ export function systems({ show, read, open, went }) {
   /** @type {PlanRow[] | undefined} */
   let rows
 
+  const tell = () => comes?.(rows ? undefined : inside)
+
   function draw() {
+    tell()
     if (!company) return
     const task = company.tasks?.tasks.find(({ id }) => id === inside)
     if (!task || !rows) return show(company)
@@ -88,11 +92,13 @@ export function systems({ show, read, open, went }) {
   async function enter(id) {
     inside = id
     rows = undefined
+    tell()
     const came = await read(id)
     // He may have gone elsewhere while they came.
     if (inside !== id) return
     if (!came) {
       inside = undefined
+      tell()
       return open(id)
     }
     rows = came
@@ -117,6 +123,8 @@ export function systems({ show, read, open, went }) {
       if (piece) return open(piece.task)
       const task = company?.tasks?.tasks.find((one) => one.id === id)
       if (!task || !big(task) || page) return open(id, page)
+      // They are on their way already.
+      if (inside === id) return
       went?.()
       await enter(id)
     },

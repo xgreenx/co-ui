@@ -1043,6 +1043,8 @@ export interface Shape {
   cover?(covers: { left: number; right: number }, held: boolean): void
   /** The card of a task came, or without one, went. */
   card?(task?: string): void
+  /** The pieces of a task are on their way, or without one, of none. */
+  comes?(task?: string): void
   /** Whether he stands anywhere but where all of the company is in sight. */
   away?(): boolean
   /** Shows all of the company again. */
