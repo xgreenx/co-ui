@@ -17,6 +17,8 @@ export class Company {
   marks = { ...marks }
   /** The bytes of the page's own files that the browser asked for. */
   bytes = 0
+  /** A file of the page that does not come, and whether the browser hears that. */
+  missing: { file: string; told: boolean } | null = null
   /** What the browser gets in place of a style. */
   styled = (css: string) => css
   /** A route here answers only once its promise has resolved. */
@@ -46,7 +48,8 @@ export class Company {
   private asked: string[] = []
   private moved = Promise.withResolvers<void>()
 
-  constructor(readonly page: Page) {}
+  /** `deep`: whether the browser draws in 3D, so that the space opens. */
+  constructor(readonly page: Page, private readonly deep: boolean) {}
 
   /** Unfolds the buttons that a phone's head folds away. */
   async unfold() {
@@ -127,6 +130,7 @@ export class Company {
         return json ? route.fulfill({ json }) : route.fulfill({ status: 502 })
       }
       const asked = url.pathname.slice(1)
+      if (asked === this.missing?.file) return this.missing.told ? route.abort() : undefined
       const seen = this.inside || list.open.includes(asked)
       const file = asked.startsWith('door/') || !seen ? list.stranger : asked || list.owner
       const read = await readFile(new URL(`../page/${file}`, import.meta.url))
@@ -134,8 +138,10 @@ export class Company {
       this.bytes += body.length
       return route.fulfill({ body, contentType: TYPES[extname(file)] })
     })
+    if (!this.deep) await this.page.addInitScript(noDepth)
     if (this.inside) await this.page.addInitScript((pass) => localStorage.setItem('press', pass), this.pass)
-    await this.page.goto(`http://page.test${path}`)
+    // Safari's page is not loaded while a script it asked for is on its way.
+    await this.page.goto(`http://page.test${path}`, { waitUntil: this.missing ? 'commit' : 'load' })
   }
 
   /** Moves marks as a write in the company does. */
@@ -151,9 +157,19 @@ export class Company {
   }
 }
 
-export const test = base.extend<{ company: Company }>({
-  company: async ({ page }, use) => {
-    await use(new Company(page))
+/** Takes the 3D from the browser. Runs in the page. */
+const noDepth = () => {
+  const real = HTMLCanvasElement.prototype.getContext
+  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+    return kind.startsWith('webgl') ? null : Reflect.apply(real, this, [kind, ...rest])
+  } as typeof real
+}
+
+/** Where a processor draws, the space takes seconds: a test that needs it asks for it, the others stand over the lists. */
+export const test = base.extend<{ company: Company; deep: boolean }>({
+  deep: [false, { option: true }],
+  company: async ({ page, deep }, use) => {
+    await use(new Company(page, deep))
   },
 })
 
@@ -164,10 +180,17 @@ export async function look(page: Page, name: string) {
   await sight.getByRole('button', { name, exact: true }).click()
 }
 
-/** Turns to the space or to the flat map, and closes the window. */
-export async function turn(page: Page, to: '3D' | 'Flat map') {
-  await look(page, to)
-  await page.keyboard.press('Escape')
+/** Holds V, which shows a card with the name beside each planet of the space. */
+export async function names(page: Page) {
+  await page.locator('.space-sky').focus()
+  // One held since before the page loaded anew only repeats.
+  await page.keyboard.up('v')
+  await page.keyboard.down('v')
+}
+
+/** Turns each task into a planet, which a press opens: one with pieces is a system, and a press goes in. */
+export function plain(company: Company) {
+  for (const task of company.answers['page.tasks']!.tasks) task.filled = null
 }
 
 /** Goes on to the next link or button. Safari on a Mac passes them over unless Option is down. */

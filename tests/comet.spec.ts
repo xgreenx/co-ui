@@ -2,6 +2,8 @@
 
 import { expect, test } from './open.js'
 
+test.use({ deep: true })
+
 // Breaks: let it come at the start of each turn, not at its end; or let it shine through the whole turn.
 test('a comet is there only now and then, and moves with the clock alone', async ({ company, page }) => {
   await company.open()

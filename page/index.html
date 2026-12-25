@@ -7,7 +7,6 @@
     <title>Tasks</title>
     <link rel="stylesheet" href="/look.css" />
     <link rel="stylesheet" href="/frame.css" />
-    <link rel="stylesheet" href="/map.css" />
     <link rel="stylesheet" href="/say/company.css" />
     <script type="module" src="/main.js"></script>
   </head>
@@ -34,9 +33,7 @@
       </div>
       <p class="count" id="count" role="status"></p>
       <button type="button" class="button icon" id="eye" popovertarget="sight" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c5-8 15-8 20 0-5 8-15 8-20 0M12 9a3 3 0 1 0 .1 0" /></svg><span>View</span></button>
-      <div class="sight" id="sight" popover>
-        <div class="pair"><button type="button" id="solid">3D</button><button type="button" id="flat" aria-pressed="true">Flat map</button></div>
-      </div>
+      <div class="sight" id="sight" popover></div>
       <button type="button" class="needs-me" id="needs" hidden></button>
       <p id="lost" role="status"></p>
       <div class="rest" id="rest">
