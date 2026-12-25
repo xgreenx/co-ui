@@ -5,7 +5,7 @@ import { acts, standings } from '../life.js'
 import { SIGILS } from '../sigils.js'
 import { Group, Vector3 } from '../three/three.js'
 import { POD } from './look.js'
-import { members, RING } from './members.js'
+import { least, members, RING } from './members.js'
 import { trails } from './trails.js'
 
 /** @import { PerspectiveCamera } from 'three' */
@@ -31,27 +31,36 @@ export function crowd(flock, pods, spot) {
   let zoom = 1
   const eyes = new Vector3()
   /** @param {string | null} place @param {Ball} ball */
-  const far = (place, { at: { x, y, z }, radius }) =>
-    place === null
-      ? radius * RING.sun
-      : Math.max(radius * RING.planet, (RING.px * eyes.distanceTo(middle.set(x, y, z))) / zoom)
+  const far = (place, { at: { x, y, z }, radius }) => {
+    if (place === null) return radius * RING.sun
+    const px = zoom / eyes.distanceTo(middle.set(x, y, z))
+    return Math.max(radius * RING.planet, least(radius * px) / px)
+  }
   const all = members(spot, far)
   const lines = trails()
   const object = new Group().add(lines.object, flock.object, pods.object)
+  // Until it is painted, or can't be: each member comes whole, with its emblem and its name.
+  object.visible = false
   /** The pods on their way, each round its task's planet. @type {{ task: string, since: number, seed: number }[]} */
   let flights = []
   let clock = 0
   /** Who is in the last picture. @type {Flier[]} */
   let shown = []
+  /** @type {Set<string | null>} */
+  let visited = new Set()
   /** @type {Parts} */
   let parts = {}
   /** @type {Life} */
   let life = {}
+  /** The system they are in. @type {string | undefined} */
+  let where
 
   function stand() {
-    const { members: staff, tasks } = parts
+    const { members: staff, tasks, system } = parts
+    if (system !== where) lines.clear()
+    where = system
     // Without the tasks nobody has a place yet, and all would start at the sun.
-    all.stand(staff && tasks ? standings(staff, tasks, life.moves ?? { asks: [], messages: [], more: false }, Date.now()) : [])
+    all.stand(staff && tasks ? standings(staff, tasks, life.moves ?? { asks: [], messages: [], more: false }, Date.now()) : [], system)
   }
 
   /** Sends a pod for each request that is merged. @param {Act[]} done */
@@ -64,6 +73,8 @@ export function crowd(flock, pods, spot) {
     object,
     paint: flock.paint,
     shown: () => shown,
+    /** The places somebody is at, at work or at rest, or on the way to. */
+    visited: () => visited,
     hold: all.hold,
     /** @param {Parts} now */
     update(now) {
@@ -96,7 +107,8 @@ export function crowd(flock, pods, spot) {
       zoom = (height / 2) * eye.projectionMatrix.elements[5]
       eyes.copy(eye.position)
       const fliers = all.step(dt, still)
-      const drawn = fliers.filter(({ at }) => !balls.some((ball) => hides(ball, at, eye.position)))
+      visited = new Set(fliers.map(({ place }) => place))
+      const drawn = !object.visible ? [] : fliers.filter(({ at }) => !balls.some((ball) => hides(ball, at, eye.position)))
       shown = drawn
       const kinds = parts.look?.creatures ?? {}
       const reaches = flock.frame(drawn.map((one) => ({ ...one, kind: kinds[one.role ?? ''] })), eye, height, seconds)
