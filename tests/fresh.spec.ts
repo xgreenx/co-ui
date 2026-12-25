@@ -8,6 +8,12 @@ const LEFT_ALONE = 21_000
 const mark = (page: Page) => page.evaluate(() => { document.documentElement.dataset.old = 'yes' })
 const old = (page: Page) => page.locator('html[data-old]')
 
+/** The time runs until the page has loaded anew, and little further: the new load has its own limits. */
+const loadsAnew = (page: Page) => expect.poll(async () => {
+  await page.clock.runFor(LEFT_ALONE / 10)
+  return old(page).count()
+}, { intervals: [50] }).toBe(0)
+
 /** The server starts again with other files. */
 function installs(company: Company) {
   company.sum = 'b'.repeat(64)
@@ -36,8 +42,7 @@ test('a page left open loads the new one by itself, once, and stands where it st
   installs(company)
   await page.clock.runFor(LEFT_ALONE / 2)
   await expect(old(page)).toHaveCount(1)
-  await page.clock.runFor(2 * LEFT_ALONE)
-  await expect(old(page)).toHaveCount(0)
+  await loadsAnew(page)
   await expect(page).toHaveURL(/#priorities$/)
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(150)
   await mark(page)
@@ -86,8 +91,5 @@ test('a card, a text that is being written and a press on its way hold the new p
   company.press = () => ({ said: { id: 'W-0001', sentence: 'To Later', undoable: true } })
   await again.click()
   await expect(page.locator('#priorities aside')).toContainText('Moved.')
-  await expect.poll(async () => {
-    await page.clock.runFor(LEFT_ALONE)
-    return old(page).count()
-  }).toBe(0)
+  await loadsAnew(page)
 })
