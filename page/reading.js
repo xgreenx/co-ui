@@ -10,7 +10,8 @@ import { arrive, leave } from './visit.js'
 const PARTS = /** @type {const} */ ([
   ['waits', 'page.waits', ['waits', 'store']],
   ['tasks', 'page.tasks', ['store', 'prs']],
-  ['members', 'page.members', ['staff']],
+  // What one waits for moves with a row and with a run; an ask and its answer begin and end a turn, which `staff` tells.
+  ['members', 'page.members', ['staff', 'store', 'runs']],
   ['traffic', 'msg.traffic', ['mail']],
   ['switches', 'page.switches', ['store', 'quiet']],
 ])
