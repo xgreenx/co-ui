@@ -140,6 +140,36 @@ test('what he gave up holds nothing back: a line whose question is answered, and
   await loads(page)
 })
 
+// Breaks: leave `counts()` out of field.js; hold a draft in fields.js for as long as the list has the question, or drop it
+// while no list comes.
+for (const [how, elsewhere] of [
+  ['answered on another device', (waits) => { waits.items[0]!.answered = { at: '2026-05-04T08:20:00Z', words: 'yes' } }],
+  ['gone from the list', (waits) => { waits.items.shift() }],
+] as [string, (waits: NonNullable<Company['answers']['page.waits']>) => void][])
+  test(`what he typed holds nothing back once its question is ${how}`, async ({ company, page }) => {
+    await page.clock.install()
+    await company.open('/#waits/1')
+    await page.locator('#waits details[open]').getByRole('button', { name: 'Another answer' }).click()
+    const dialog = page.locator('dialog.say')
+    await dialog.getByRole('textbox').fill('yes, from')
+    await dialog.getByRole('button', { name: 'Not now', exact: true }).click()
+    await mark(page)
+    installs(company)
+    await leaves(page, 3)
+    await expect(old(page)).toHaveCount(1)
+    // A list that has no answer says nothing of his question.
+    const waits = company.answers['page.waits']!
+    delete company.answers['page.waits']
+    company.move('waits')
+    await expect(page.locator('#waits')).not.toContainText(waits.items[0]!.what)
+    await leaves(page, 3)
+    await expect(old(page)).toHaveCount(1)
+    elsewhere(waits)
+    company.answers['page.waits'] = waits
+    company.move('waits')
+    await loads(page)
+  })
+
 // Break: count only the two calls to the server in send.js.
 test('a press whose passkey is still asked for holds the new page back', async ({ company, page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'credentials', { value: { get: () => new Promise(() => {}) } }))

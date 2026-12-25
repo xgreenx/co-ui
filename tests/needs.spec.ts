@@ -15,7 +15,7 @@ function settle(company: Company, ...whats: string[]) {
   company.move('waits')
 }
 
-/** Break: leave the card of an answered task where it is, or say "nothing" while a thing without a task waits. */
+/** Breaks: leave the card of an answered task where it is; say "nothing" while a thing without a task waits; or count what the list holds, whatever he answered here. */
 test('an answer on the card brings the next one, until nothing waits', async ({ company, page, isMobile }, info) => {
   if (isMobile) await page.setViewportSize({ width: 390, height: 844 })
   company.press = (sent) => {
@@ -38,6 +38,9 @@ test('an answer on the card brings the next one, until nothing waits', async ({ 
   await expect(bar(page)).toContainText('Done')
   await expect(card(page).getByRole('heading', { name: 'Bus times' })).toBeVisible()
   await expect(bar(page)).toContainText('1 of 2')
+  // The list has not heard of his answer yet.
+  await expect(edge(page)).toHaveText('2')
+  await expect(page.locator('#count')).toContainText('2things wait on you')
   settle(company, 'Offer delivery on Sundays?', 'Which town comes second?')
   await expect(card(page).getByRole('heading', { name: 'Without a task' })).toBeVisible()
   await expect(card(page).locator('.ask')).toHaveText([/Order new paper/])
@@ -232,6 +235,27 @@ test('a chat that is read anew stands at the same question, on the bar too', asy
   const old = await page.$('#card .page')
   company.move('unnamed')
   await expect.poll(() => old!.evaluate((one) => one.isConnected)).toBe(false)
+  await expect(card(page).locator('.log .ask')).toHaveCount(2)
+  await expect(bar(page)).toContainText('2 of 2')
+  await expect.poll(() => below(page, MONDAYS)).toBeLessThan(20)
+})
+
+/** Break: forget the question where the tasks are read before what waits. */
+test('a chat stands at the same question where what waits is read last', async ({ company, page }) => {
+  alike(company)
+  company.answers['page.tasks']!.unread = 2
+  await company.open()
+  await edge(page).click()
+  await next(page).click()
+  await card(page).getByRole('button', { name: /^Chat/ }).click()
+  await expect.poll(() => below(page, MONDAYS)).toBeLessThan(20)
+  const old = await page.$('#card .page')
+  const late = Promise.withResolvers<void>()
+  company.held['page.waits'] = late.promise
+  company.move('unnamed')
+  await expect.poll(() => old!.evaluate((one) => one.isConnected)).toBe(false)
+  await expect(page.locator('#unread')).toHaveText('2 tasks not read whole')
+  late.resolve()
   await expect(card(page).locator('.log .ask')).toHaveCount(2)
   await expect(bar(page)).toContainText('2 of 2')
   await expect.poll(() => below(page, MONDAYS)).toBeLessThan(20)

@@ -7,7 +7,7 @@ import { turnTo, within } from '../map/camera.js'
 import { awake, spoken } from '../map/planet.js'
 import { after, ORBITS, wayOf } from '../orbits.js'
 import { Scene, Vector3, WebGLRenderer } from '../three/three.js'
-import { waiting } from '../waiting.js'
+import { all, asksOf } from '../waiting.js'
 import { cards } from './cards.js'
 import { carry } from './carry.js'
 import { crowd } from './crowd.js'
@@ -511,7 +511,6 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
     // The pieces inside a big task go no way.
     const read = tasks?.tasks ?? []
     const shown = system ? read : after(read)
-    const all = waiting(waits)
     // Inside a big task the pieces have no number, and the company's stay: its star among them.
     if (!system) numbered(shown)
     assign(shown.map(({ id }) => id))
@@ -536,7 +535,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
       one.goal = one.pulled?.goal ?? { ...at, angle: one.angle + turnTo(one.angle, at.angle) }
       if (fresh.has(task)) Object.assign(one, at, { goal: at })
       one.task = task
-      one.asks = all.filter((wait) => wait.task === task.id).length
+      one.asks = asksOf(waits, task.id)
       one.share = task.filled ? task.filled.done / task.filled.all : 0
       one.awake = awake(task, one.asks)
       one.planet.part(one.share)
@@ -664,7 +663,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
       }
       middle = parts.sun
       if (other) centre()
-      asksAll = middle ? middle.asks : waiting(waits).length + (waits?.hidden ?? 0)
+      asksAll = middle ? middle.asks : all(waits)
       count.textContent = asksAll ? `${asksAll}` : ''
       sunTitle.ariaLabel = middle ? middle.says : !waits ? 'What waits on you' : asksAll ? `${asksAll} ${asksAll === 1 ? 'waits' : 'wait'} on you` : 'Nothing waits on you'
       sunTitle.classList.toggle('space-asks', asksAll > 0)
