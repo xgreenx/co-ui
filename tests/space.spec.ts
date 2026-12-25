@@ -76,7 +76,7 @@ test('a press takes the sign off its planet and one off the sun before the list 
   await page.evaluate(() => (location.hash = '#waits/2'))
   const item = page.locator('#waits details[open]')
   await item.locator('.press').click()
-  await expect(item).toContainText('It runs.')
+  await expect(item).toContainText('It merges now.')
   await page.evaluate(() => (location.hash = '#shape'))
   await expect(page.locator('.space-sun')).toHaveText('3')
   await expect(page.locator('#needs')).toHaveText('3')

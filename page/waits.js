@@ -19,7 +19,7 @@ await style('ask.css')
  */
 export function waits(view, acts, above, says) {
   const place = el('div', '')
-  /** @type {Map<string, { item: HTMLDetailsElement, line: HTMLElement, quick: HTMLElement, what: HTMLElement, task: HTMLElement, body: HTMLElement, n: number | undefined }>} */
+  /** @type {Map<string, { item: HTMLDetailsElement, line: HTMLElement, quick: HTMLElement, told: HTMLElement, what: HTMLElement, task: HTMLElement, body: HTMLElement, n: number | undefined }>} */
   const drawn = new Map()
   const note = el('p', 'none quiet')
   place.append(note)
@@ -56,10 +56,12 @@ export function waits(view, acts, above, says) {
     // The browser closes the one that was open.
     item.name = 'waits'
     const quick = el('div', 'quick')
-    const line = el('div', 'waits-line', item, quick)
+    const told = el('div', 'became')
+    told.setAttribute('role', 'status')
+    const line = el('div', 'waits-line', item, quick, told)
     item.id = `waits-${key}`
     line.id = `line-${key}`
-    const made = { item, line, quick, what, task, body, n: /** @type {number | undefined} */ (undefined) }
+    const made = { item, line, quick, told, what, task, body, n: /** @type {number | undefined} */ (undefined) }
     item.addEventListener('toggle', () => {
       name()
       if (item.open && made.n !== undefined) acts.opened(made.n)
@@ -100,13 +102,15 @@ export function waits(view, acts, above, says) {
       }
       all.forEach((wait, i) => {
         const made = drawn.get(wait.key) ?? make(wait.key)
-        const { item, line, quick, what, task, body } = made
+        const { item, line, quick, told, what, task, body } = made
         made.n = wait.n
         what.textContent = says.said(wait) + wait.what
         const its = parts.tasks?.tasks.find((one) => one.id === wait.task)
         task.textContent = [...(its ? [called(its)] : []), ...(wait.answered ? ['answered'] : [])].join(' · ')
         item.classList.toggle('answered', says.answered(wait))
-        swap(quick, el('div', '', ...says.quick(wait, wait.n === undefined ? undefined : acts.quick(wait.n), () => { item.open = true })), item.querySelector('summary'))
+        const act = wait.n === undefined ? undefined : acts.quick(wait.n)
+        swap(told, el('div', '', ...(act?.told ?? [])))
+        swap(quick, el('div', '', ...says.quick(wait, act, () => { item.open = true })), item.querySelector('summary'))
         const fresh = single(el('div', '', ...answer(wait), ...whole(wait, parts, wait.n === undefined ? undefined : acts.of(wait.n, item.open)), ...says.wait(wait)))
         swap(body, fresh, item.querySelector('summary'))
         if (place.children[i] !== line) place.insertBefore(line, place.children[i] ?? null)

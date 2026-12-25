@@ -30,7 +30,7 @@ test('a press sends the mark of what stands there in full, and says what became 
   // The picture of the whole page lays it out anew.
   await rest(page)
   await button(page).dblclick()
-  await expect(open(page)).toContainText('It runs.')
+  await expect(open(page)).toContainText('It merges now.')
   await expect(button(page)).toHaveCount(0)
   expect(company.sent).toEqual([{ send: 'press', item: 2, mark: MARK }])
   stand(company, { is: 'done', at: AT, link: 'https://github.com/acme/site/pull/12' })
@@ -43,10 +43,10 @@ test('a pressed merge says what it waits for, and that it goes on by itself', as
   await company.open('/#waits/2')
   await button(page).click()
   await expect(open(page)).toContainText('It merges by itself after this: it conflicts with main.')
-  await expect(open(page)).not.toContainText('It runs.')
+  await expect(open(page)).not.toContainText('It merges now.')
   await expect(button(page)).toHaveCount(0)
   stand(company, pressed)
-  await expect(open(page)).toContainText('It runs.')
+  await expect(open(page)).toContainText('It merges now.')
 })
 
 const waiting: Stand = { ...pressed, waits: 'it conflicts with main' }
@@ -87,7 +87,7 @@ test('a merge that began meanwhile is not taken back, and the card says so', asy
   await company.open('/#waits/2')
   await back(page).click()
   await expect(open(page)).toContainText('Nothing was taken back: no press of “Merge the calendar” waits any more: its act began, or the press ended.')
-  await expect(open(page)).toContainText('It runs.')
+  await expect(open(page)).toContainText('It merges now.')
   await expect(back(page)).toHaveCount(0)
   stand(company, { is: 'done', at: AT, link: 'https://github.com/acme/site/pull/12' })
   await expect(open(page).getByRole('heading', { name: /^Done, / })).toBeVisible()
@@ -141,7 +141,7 @@ test('what changed while it was open is marked and takes no press for a moment; 
   expect(company.sent).toEqual([])
   await page.clock.runFor(500)
   await button(page).click()
-  await expect(open(page)).toContainText('It runs.')
+  await expect(open(page)).toContainText('It merges now.')
   expect(company.sent).toEqual([{ send: 'press', item: 2, mark: 'a902' }])
 })
 
@@ -158,7 +158,7 @@ test('a press sends the newest mark, though all that he reads stays the same', a
   await expect(button(page)).toHaveAttribute('data-mark', 'a902')
   await page.clock.runFor(500)
   await button(page).click()
-  await expect(open(page)).toContainText('It runs.')
+  await expect(open(page)).toContainText('It merges now.')
   expect(company.sent).toEqual([{ send: 'press', item: 2, mark: 'a902' }])
 })
 
@@ -206,7 +206,7 @@ test('a press on its way is the only one, though its item changes meanwhile', as
   await expect(open(page)).toContainText('Sent. Waiting for the answer…')
   await expect(button(page)).toHaveCount(0)
   answer.resolve(pressed)
-  await expect(open(page)).toContainText('It runs.')
+  await expect(open(page)).toContainText('It merges now.')
   await expect(button(page)).toHaveCount(0)
   expect(company.sent).toEqual([{ send: 'press', item: 2, mark: MARK }])
 })
@@ -265,7 +265,7 @@ test('a note that comes while it is open is marked, and a press goes once the bu
   await expect(open(page)).toContainText('This changed while it was open: a note.')
   await page.clock.runFor(500)
   await button(page).click()
-  await expect(open(page)).toContainText('It runs.')
+  await expect(open(page)).toContainText('It merges now.')
   expect(company.sent).toEqual([{ send: 'press', item: 2, mark: MARK }])
 })
 
@@ -282,7 +282,7 @@ test('a press without an answer asks the list, and only what did not start is of
   }
   await rest(page)
   await button(page).click()
-  await expect(open(page)).toContainText('It runs.')
+  await expect(open(page)).toContainText('It merges now.')
   await expect(button(page)).toHaveCount(0)
 })
 
@@ -300,11 +300,11 @@ test('a list from before a press says nothing about it, however late it comes', 
     return undefined
   }
   await button(page).click()
-  await expect(open(page)).toContainText('It runs.')
+  await expect(open(page)).toContainText('It merges now.')
   company.reads()
   before.resolve()
   await expect.poll(() => company.reads()).toContain('page.waits')
-  await expect(open(page)).toContainText('It runs.')
+  await expect(open(page)).toContainText('It merges now.')
   await expect(button(page)).toHaveCount(0)
 })
 
@@ -321,7 +321,7 @@ test('what the list says of a press by its answer stands over that answer', asyn
   await (await answered).finished()
   await page.evaluate(() => new Promise(requestAnimationFrame))
   await expect(open(page)).toContainText('The branch moved.')
-  await expect(open(page)).not.toContainText('It runs.')
+  await expect(open(page)).not.toContainText('It merges now.')
 })
 
 test('while the list has no answer either, nothing can be pressed again', async ({ company, page }) => {
@@ -337,7 +337,7 @@ test('while the list has no answer either, nothing can be pressed again', async 
   merge(company).stand = pressed
   list.resolve()
   company.move('waits')
-  await expect(page.locator('#waits')).toContainText('It runs.')
+  await expect(page.locator('#waits')).toContainText('It merges now.')
   await expect(button(page)).toHaveCount(0)
 })
 
@@ -360,7 +360,7 @@ test('each stand says itself, and a failed one can be pressed again', async ({ c
   company.press = () => pressed
   await rest(page)
   await button(page).click()
-  await expect(open(page)).toContainText('It runs.')
+  await expect(open(page)).toContainText('It merges now.')
 })
 
 test('a held merge has its button, grey, with who holds it and why, until the hold is lifted', async ({ company, page }, info) => {
@@ -435,7 +435,7 @@ test('a button on the page of what waits acts at once and tells there what becam
   for (const { name, text } of told(company)) await expect(all.locator('dl')).toContainText(name + text)
   await page.screenshot({ path: info.outputPath('ask.png') })
   await ask.locator('.press').dblclick()
-  await expect(ask).toContainText('It runs.')
+  await expect(ask).toContainText('It merges now.')
   await expect(ask.locator('.press')).toHaveCount(0)
   await expect(all).toHaveAttribute('open')
   expect(company.sent).toEqual([{ send: 'press', item: 2, mark: MARK }])
@@ -477,7 +477,7 @@ test('the red tile merges at once beside its link, then the next one takes its p
   await expect(tile).toContainText('1 more')
   await expect(tile.getByRole('link', { name: 'acme/site#12' })).toHaveAttribute('href', 'https://github.com/acme/site/pull/12')
   await tile.locator('.press').click()
-  await expect(tile).toContainText('It runs.')
+  await expect(tile).toContainText('It merges now.')
   await expect(tile).toContainText('You pressed')
   await expect(page.getByRole('button', { name: 'Chat, 1 question waits for you' })).toBeVisible()
   await page.screenshot({ path: info.outputPath('pressed.png') })
@@ -488,7 +488,7 @@ test('the red tile merges at once beside its link, then the next one takes its p
   await expect(tile.locator('.acts')).toHaveAttribute('inert')
   await page.clock.runFor(500)
   await tile.locator('.press').click()
-  await expect(tile).toContainText('It runs.')
+  await expect(tile).toContainText('It merges now.')
   expect(company.sent.map((sent) => sent.send === 'press' && [sent.item, sent.mark])).toEqual([[2, MARK], [7, 'c3d4']])
 })
 
