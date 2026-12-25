@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import type { Said, Talk } from '../page/answers.js'
-import { joined } from '../page/talk.js'
+import { joined } from '../page/talk/joined.js'
 import { expect, rest, stopAt, test } from './open.js'
 import { opened, page, said, writing } from './talk.js'
 

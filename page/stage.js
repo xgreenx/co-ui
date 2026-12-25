@@ -2,6 +2,7 @@
 // waits to the next. The address names the card.
 
 import { byId, el, SETTLES } from './dom.js'
+import { gentle } from './gentle.js'
 import { nextCard, REST, stops } from './needs.js'
 import './sight.js'
 
@@ -94,7 +95,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   async function turn(stop, way, from = 0) {
     stay()
     const mine = ++turns
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const calm = gentle.matches
     stage.inert = true
     const leaves = way ? [{ translate: `${from}px` }, { translate: `${-100 * way}%` }] : [{}, { opacity: 0, transform: 'translateY(-12%) scale(0.86)' }]
     const comes = way ? { translate: `${100 * way}%` } : { opacity: 0, transform: 'translateY(14%) scale(0.94)' }

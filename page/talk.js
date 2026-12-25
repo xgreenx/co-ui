@@ -1,9 +1,10 @@
 // A talk: all that was said, the newest last. It stands in any place and reads any talk.
 
-import { day, el } from './dom.js'
+import { day, el, fill } from './dom.js'
 import { attached } from './files.js'
 import { reading as reads } from './source.js'
 import { svg } from './svg.js'
+import { deeper, joined } from './talk/joined.js'
 import { after, known, line, patience } from './talk/line.js'
 import { stays } from './talk/place.js'
 import { writing } from './talk/write.js'
@@ -15,27 +16,6 @@ import { writing } from './talk/write.js'
 /** Reads a talk, below `before` where that is given. @typedef {(before: string | undefined, signal: AbortSignal) => Promise<Talk>} Read */
 
 /** One that waits on the owner, with the buttons that answer it. @typedef {{ key: string, place: HTMLElement, since: string, open: boolean }} Asked */
-
-/** The newest answer over what is held: what is older than its last entry stays. @param {Talk} fresh @param {Talk} held @returns {Talk} */
-export function joined(fresh, held) {
-  const last = fresh.entries.at(-1)?.place
-  const at = held.entries.findIndex(({ place }) => place === last)
-  const news = new Set(fresh.entries.map(({ place }) => place))
-  // The last one may be new here itself. Where both hold none, some between them may be missing.
-  const older = at >= 0 ? held.entries.slice(at + 1) : last !== undefined && held.entries.some(({ place }) => news.has(place)) ? held.entries.filter(({ place }) => place < last) : []
-  if (!older.length) return fresh
-  // The two may count the same one, and the window says only whether there are any.
-  return { entries: [...fresh.entries, ...older], next: held.next, hidden: Math.max(fresh.hidden, held.hidden) }
-}
-
-/** Makes `children` what `parent` holds. What stays is not taken out: Safari ends a scroll that goes on, and the keyboard loses its place. @param {HTMLElement} parent @param {HTMLElement[]} children */
-function fill(parent, children) {
-  const stays = new Set(children)
-  for (const old of [...parent.children]) if (!(old instanceof HTMLElement && stays.has(old))) old.remove()
-  children.forEach((one, i) => {
-    if (parent.children[i] !== one) parent.insertBefore(one, parent.children[i] ?? null)
-  })
-}
 
 /**
  * @param {ReturnType<typeof sending>} send
@@ -214,9 +194,7 @@ export function talk(send, goes, seen) {
       digs = undefined
       failed = !answer
       // Many new ones may have moved the end meanwhile: then the older ones are asked for again.
-      if (answer && held?.next === before) {
-        held = { entries: [...held.entries, ...answer.entries], next: answer.next, hidden: held.hidden + answer.hidden }
-      }
+      if (answer && held) held = deeper(held, before, answer)
       draw()
     })
   }

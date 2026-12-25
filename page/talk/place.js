@@ -1,5 +1,6 @@
 // Where he stands in the log of a talk: what he sees stays under his eyes, whatever comes, grows or goes.
 
+import { gentle } from '../gentle.js'
 import { still } from '../still.js'
 
 /** @import { Asked } from '../talk.js' */
@@ -147,7 +148,7 @@ export function stays(log, sign, ended) {
     log.focus({ preventScroll: true })
     if (!first) return
     jump = Math.min(top(first) - 12, log.scrollHeight - log.clientHeight)
-    log.scrollTo({ top: jump, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+    log.scrollTo({ top: jump, behavior: gentle.matches ? 'instant' : 'smooth' })
     settle.anew()
   }
 
