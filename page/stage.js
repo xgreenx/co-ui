@@ -47,8 +47,6 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   const here = () => location.hash.match(/^#task\/([^/]*)/)?.[1] ?? REST
   const inRound = () => !!history.state?.round
   const waits = () => stops(now())
-  /** When the card where nothing waits any more makes room for the next. @type {ReturnType<typeof setTimeout> | undefined} */
-  let passes
   /** How many cards came up so far. */
   let turns = 0
 
@@ -93,12 +91,11 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   }
 
   /**
-   * The card folds away and that of `stop` comes up; without one, the walk is over. By his own hand it leaves to one side
-   * and the other comes from the other side.
-   * @param {ReturnType<typeof waits>[number]} [stop] @param {1 | -1} [way] @param {number} [from] how far beside its place it stands, px
+   * The card folds away and that of `stop` comes up. By his own hand it leaves to one side and the other
+   * comes from the other side.
+   * @param {ReturnType<typeof waits>[number]} stop @param {1 | -1} [way] @param {number} [from] how far beside its place it stands, px
    */
   async function turn(stop, way, from = 0) {
-    stay()
     const mine = ++turns
     const calm = gentle.matches
     stage.inert = true
@@ -111,36 +108,21 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
     // Another press came meanwhile, and turns to where it leads.
     if (mine !== turns) return folds?.cancel()
     if (inRound()) {
-      if (stop === undefined) {
-        close()
-        nothing()
-      } else {
-        history.replaceState(history.state, '', `#task/${stop.at}`)
-        await drawCard()
-        if (stop.key) shown?.ask(stop.key)
-        if (!calm) stage.animate([comes, {}], { duration: 260, easing: 'ease-out' })
-      }
+      history.replaceState(history.state, '', `#task/${stop.at}`)
+      await drawCard()
+      if (stop.key) shown?.ask(stop.key)
+      if (!calm) stage.animate([comes, {}], { duration: 260, easing: 'ease-out' })
     }
     folds?.cancel()
     settle(mine)
   }
 
-  /** The card that stands stays. */
-  function stay() {
-    clearTimeout(passes)
-    passes = undefined
-  }
-
-  /** Shows how far he is; once nothing waits at this stop any more, the next one comes, unless he reads a page of the card. */
-  function pass() {
+  /** Shows how far he is. The next card comes by his own press alone. */
+  function far() {
     if (!inRound() || !round) return round?.hide()
     // Without an answer nobody knows what still waits, nor where before the tasks are read.
     const { tasks, waits: list } = reading.parts()
-    if (!list || tasks === undefined) return stay()
-    const all = waits()
-    round.show(all, here(), shown?.asks())
-    if (all.some(({ at }) => at === here()) || shown?.reads()) stay()
-    else passes ??= setTimeout(() => void turn(round?.after()), made?.STAYS)
+    if (list && tasks !== undefined) round.show(waits(), here(), shown?.asks())
   }
   /** The one that stands open. @type {ReturnType<typeof import('./card.js').card> | undefined} */
   let shown
@@ -166,7 +148,6 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
         rests?.clear()
         shown = rests = undefined
         stood = ''
-        stay()
         const waits = el('p', 'none quiet', 'Reading the task…')
         const page = el('section', 'page glass', waits)
         page.style.animation = 'none'
@@ -213,8 +194,6 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
             void turn(to, way, from)
           })
         },
-        held: stay,
-        free: pass,
       })
       side.turns(() => void drawCard())
     }
@@ -229,19 +208,18 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
       rests = undefined
     }
     if (made && hand && task) {
-      shown ??= made.card(stage, hand.acts, hand.says, close, pass, { open: toPage, shut: () => void leave() })
+      shown ??= made.card(stage, hand.acts, hand.says, close, far, { open: toPage, shut: () => void leave() })
       shown.show(task, reading.parts())
       if (stands) shown.stay(stands)
       stands = undefined
       // The last question may have been answered elsewhere while its page was open. While they are read nobody knows.
       if (!shown.turn(history.state?.page) && reading.parts().waits !== undefined) void leave()
-      pass()
+      far()
     } else if (made && hand && last()) {
       rests ??= made.rest(stage, hand.acts, hand.says, close)
       rests.show(reading.parts())
-      pass()
+      far()
     } else {
-      stay()
       round?.hide()
       stood = ''
       if (side) side.hide()

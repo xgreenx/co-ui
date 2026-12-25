@@ -11,11 +11,8 @@ import { TITLES } from './tile.js'
 /** @import { Wait } from '../waiting.js' */
 /** @import { tile } from './tile.js' */
 
-/** How long an answered question shows what became of it before the next one comes, ms. */
-export const STAYS = 1_600
-
-/** The tile that waits on the owner: one question at a time, answered where it stands. @param {ReturnType<typeof tile>} one @param {HTMLElement} home @param {ReturnType<typeof buttons>} acts @param {ReturnType<typeof ways>} says @param {() => void} turned @param {() => boolean} talks whether the chat stands over it: until it closes, the question stays the one that the chat stands at */
-export function urgent(one, home, acts, says, turned, talks) {
+/** The tile that waits on the owner: one question at a time, answered where it stands. @param {ReturnType<typeof tile>} one @param {HTMLElement} home @param {ReturnType<typeof buttons>} acts @param {ReturnType<typeof ways>} says @param {() => void} turned */
+export function urgent(one, home, acts, says, turned) {
   const what = el('p', 'say')
   const why = el('p', 'why')
   const act = el('div', 'acts')
@@ -26,19 +23,18 @@ export function urgent(one, home, acts, says, turned, talks) {
   const settle = still([act, one.aside])
   /** The key of the one that stands here. @type {string | undefined} */
   let at
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
-  let next
+  /** That one as it was read last: it stays when it is over. @type {Wait | undefined} */
+  let stood
   /** @param {Wait | undefined} wait */
   const open = (wait) => !!wait && opens(acts, says)(wait)
 
   /** The next open one takes the place, or the one named, and no press for a moment. @param {string} [key] */
   function turn(key) {
-    clearTimeout(next)
-    next = undefined
     const wait = own.find((one) => (key === undefined ? open(one) : one.key === key))
     if (!wait || wait.key === at) return
     const before = at
     at = wait.key
+    stood = wait
     if (before) {
       if (act.contains(document.activeElement)) one.opener.focus({ preventScroll: true })
       act.inert = one.aside.inert = true
@@ -56,27 +52,38 @@ export function urgent(one, home, acts, says, turned, talks) {
     turned()
   }
 
+  const more = () => own.filter((other) => other !== stood && open(other)).length
+
   function draw() {
-    const wait = own.find(({ key }) => key === at)
+    const wait = stood
     if (!wait) return
     const { link, recommend } = wait
-    const drawn = pressed(acts, wait, true)
+    const over = !own.includes(wait)
+    const drawn = over ? undefined : pressed(acts, wait, true)
     what.textContent = wait.what
     why.textContent = wait.details?.why ?? ''
-    const ways = says.wait(wait, 'tile', !!drawn)
+    const said = says.answered(wait)
+    const ways = over && !said ? [el('p', 'given', 'It no longer waits for you.')] : says.wait(wait, 'tile', !!drawn)
     // The button of what is advised says so itself.
     const marked = ways.some((way) => way.querySelector('.advise'))
-    const advice = recommend === null || marked || says.answered(wait) ? [] : [el('p', 'advice', `We advise: ${recommend}`)]
+    const advice = recommend === null || marked || said || over ? [] : [el('p', 'advice', `We advise: ${recommend}`)]
     // One whose press is on its way or over takes no answer.
-    const still = open(wait) && !drawn?.some((part) => part.querySelector('.sent'))
-    const answers = still || says.answered(wait)
-    swap(act, el('div', '', ...(drawn ?? [...advice, ...(link ? ending(link) : [])]), ...(answers ? ways : [])), one.opener)
-    swap(one.aside, el('span', '', ...(still ? says.later(wait, 'tile') : [])), one.opener)
-    const more = own.filter((other) => other !== wait && open(other)).length
-    one.more.textContent = more ? `${more} more` : ''
-    one.place.classList.toggle('landed', !open(wait))
-    if (open(wait)) one.call('needs', TITLES.needs)
-    else one.call('landed', says.answered(wait) ? 'Answered' : 'You pressed')
+    const still = !over && open(wait) && !drawn?.some((part) => part.querySelector('.sent'))
+    const all = el('div', '', ...(drawn ?? [...advice, ...(link && !over ? ending(link) : [])]), ...(still || said || over ? ways : []))
+    // Under the hand that answered, a press would open it again and the next one answer it anew: nothing stands there.
+    const change = said ? [...all.querySelectorAll('.given ~ .buttons')] : []
+    for (const one of change) one.remove()
+    if (still) act.style.removeProperty('min-height')
+    else act.style.minHeight ||= getComputedStyle(act).height
+    act.classList.toggle('over', !still)
+    swap(act, all, one.opener)
+    const lands = over || !open(wait)
+    const beside = still ? says.later(wait, 'tile') : over ? [] : change
+    swap(one.aside, el('span', '', ...beside), one.opener)
+    one.more.textContent = more() ? `${more()} more` : ''
+    one.place.classList.toggle('landed', lands)
+    if (!lands) one.call('needs', TITLES.needs)
+    else one.call('landed', said ? 'Answered' : over ? 'Over' : 'You pressed')
     fit()
   }
 
@@ -112,36 +119,21 @@ export function urgent(one, home, acts, says, turned, talks) {
     /** @param {Wait[]} waits */
     show(waits) {
       own = waits
-      one.place.hidden = !own.length
       const here = own.find(({ key }) => key === at)
-      if (talks()) {
-        clearTimeout(next)
-        next = undefined
-      } else if (!here) {
-        clearTimeout(next)
-        turn()
-        // All of them were pressed before the card opened.
-        if (!own.some(({ key }) => key === at)) at = own[0]?.key
-      } else if (open(here)) {
-        // It may be open again: he changes his answer.
-        clearTimeout(next)
-        next = undefined
-      } else if (own.some(open)) next ??= setTimeout(() => {
-        next = undefined
-        if (!talks()) ask()
-      }, STAYS)
+      if (here) stood = here
+      else if (!stood) {
+        stood = own.find(open) ?? own[0]
+        at = stood?.key
+      }
+      one.place.hidden = !stood
       draw()
     },
-    /** The chat closed: goes on from the question that stood meanwhile. */
-    again() {
-      if (!own.length) return
-      this.show(own)
-      turned()
-    },
+    /** Whether one stands, over or not. */
+    stands: () => !!stood,
     clear() {
-      clearTimeout(next)
-      next = at = undefined
+      at = stood = undefined
       own = []
+      act.style.removeProperty('min-height')
       act.inert = one.aside.inert = false
       one.body.classList.remove('comes')
     },
