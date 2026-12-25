@@ -32,6 +32,18 @@ export function waits(view, acts, above, says) {
   const sizes = new ResizeObserver(settle)
   for (const part of [above, place]) sizes.observe(part)
 
+  /** Names the question that stands open in the address, so that a page that loads anew opens it again. */
+  function name() {
+    if (!/^#waits(\/|$)/.test(location.hash)) return
+    const key = [...drawn].find(([, { item }]) => item.open)?.[0]
+    const to = key === undefined ? '#waits' : `#waits/${key}`
+    if (to !== location.hash) history.replaceState(history.state, '', to)
+  }
+  // Its tab leads back to the list with the question still open. A question that is named before it is read keeps its name.
+  addEventListener('hashchange', () => {
+    if (location.hash === '#waits') name()
+  })
+
   /** @param {string} key */
   function make(key) {
     const what = el('strong', '')
@@ -49,6 +61,7 @@ export function waits(view, acts, above, says) {
     line.id = `line-${key}`
     const made = { item, line, quick, what, task, body, n: /** @type {number | undefined} */ (undefined) }
     item.addEventListener('toggle', () => {
+      name()
       if (item.open && made.n !== undefined) acts.opened(made.n)
     })
     drawn.set(key, made)
