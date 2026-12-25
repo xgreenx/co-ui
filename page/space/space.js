@@ -4,7 +4,7 @@
 import { called, el, style } from '../dom.js'
 import { settle as assign } from '../planets.js'
 import { turnTo, within } from '../map/camera.js'
-import { awake, spoken } from '../map/planet.js'
+import { awake, spoken, standing } from '../map/planet.js'
 import { ORBITS } from '../orbits.js'
 import { Scene, Vector3, WebGLRenderer } from '../three/three.js'
 import { waiting } from '../waiting.js'
@@ -40,12 +40,12 @@ await style('space.css')
 
 /**
  * @typedef {Thing & {
- *   id: string, task: Task, asks: number, share: number, awake: boolean, title: HTMLButtonElement, mark: HTMLElement, mail: HTMLElement | null, deep: number, down: number,
+ *   id: string, task: Task, asks: number, share: number, awake: boolean, title: HTMLButtonElement, mark: HTMLElement, mail: HTMLElement | null, deep: number, down: number, tall: boolean,
  *   angle: number, distance: number, height: number, orbit: number, goal: { angle: number, distance: number, height: number },
  *   planet: Planet, touch: ReturnType<typeof touch>,
  *   painted: boolean,
  *   ready: boolean,
- * }} Body down: how far under its planet's middle its card stands, px; angle: without what the orbit has turned; orbit: its number from the sun; painted: or being painted; ready: drawn itself, before that as its light from far
+ * }} Body down: how far under its planet's middle its card stands, px; tall: whether that has room for a second line; angle: without what the orbit has turned; orbit: its number from the sun; painted: or being painted; ready: drawn itself, before that as its light from far
  */
 
 /** Seconds for a whole round, on every ring. */
@@ -434,6 +434,9 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     const card = (one) => {
       const shown = inside(one) && (named || first(one))
       one.title.classList.toggle('space-all', first(one))
+      const [, line] = one.title.children
+      const says = first(one) || one.tall ? standing(one.task, one.asks) : ''
+      if (line.textContent !== says) line.textContent = says
       // Beside a large one there is no room left: its card stands over its edge.
       const x = one.px > NEAR ? Math.min(one.x + past(one.px), w - V.room.right - CARD.most - EDGE) : one.x + past(one.px)
       return { element: one.title, spots: shown ? [{ x, y: one.y + (named ? one.down : 0), up: 0.5, side: 1 }] : [], always: shown && first(one) }
@@ -468,6 +471,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     const planet = look.system && big(task) ? look.system({ id: task.id, seed, pieces: task.filled?.all ?? 0 }) : look.planet({ id: task.id, seed, radius: PLANET })
     const title = el('button', 'space-title')
     title.type = 'button'
+    title.append(el('span', ''), el('small', ''))
     title.dataset.task = task.id
     title.addEventListener('click', ({ target }) => open(task.id, target instanceof Element && target.closest('em') ? 'needs' : undefined))
     const sign = mark()
@@ -475,7 +479,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     planet.group.visible = false
     /** @type {Body} */
     const one = {
-      id: task.id, task, asks: 0, share: 0, awake: false, title, mark: sign, mail: null, deep: 0, down: 0, angle: 0, distance: 0, height: 0, orbit: 0,
+      id: task.id, task, asks: 0, share: 0, awake: false, title, mark: sign, mail: null, deep: 0, down: 0, tall: false, angle: 0, distance: 0, height: 0, orbit: 0,
       goal: { angle: 0, distance: 0, height: 0 }, planet, touch: touch({ radius: planet.radius, seed: seed % 97 }),
       at: new Vector3(), seenAt: new Vector3(), radius: planet.radius, reach: Math.max(1.24, planet.reach), px: 0, x: 0, y: 0, seen: false, painted: false, ready: false,
     }
@@ -523,7 +527,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       one.awake = awake(task, one.asks)
       one.planet.part(one.share)
       one.planet.wake(light(one))
-      one.title.replaceChildren(called(task))
+      one.title.children[0].textContent = called(task)
       one.mail?.remove()
       one.mail = task.unread ? letter(task.unread) : null
       if (one.mail) layer.append(one.mail)
@@ -578,9 +582,10 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     if (!seenWhole.cards) return
     const cards = seenWhole.cards(turned, ((STRETCH + 3) / LAP) * 2 * Math.PI)
     for (const one of order) {
-      const { wide, down } = cards.get(one.id) ?? { wide: CARD.most, down: 0 }
+      const { wide, down, tall } = cards.get(one.id) ?? { wide: CARD.most, down: 0, tall: false }
       one.title.style.setProperty('--card', `${wide}px`)
       one.down = down
+      one.tall = tall
     }
     widened = turned
     setTitles = titles()

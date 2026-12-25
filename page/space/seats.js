@@ -113,6 +113,8 @@ export function seated(tasks, radius, before) {
 
 /** How high a card is with what must stay free over it, px. */
 const HIGH = 23
+/** The same for one with a second line. */
+const TALL = 37
 /** How far left of a planet's middle its signs reach. @param {number} px the planet's radius on the screen */
 const signs = (px) => Math.max(4, px * Math.SQRT1_2) + 17
 /** How far right of its middle its card begins. @param {number} px */
@@ -217,21 +219,23 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end }) {
     }
   }
   const { far, slant, x, z } = best
-  /** How far up or down each card stood last. @type {Map<string, number>} */
+  /** The cards as they were last. @type {Map<string, { wide: number, down: number, tall: boolean }>} */
   let stood = new Map()
   return {
     far, slant, x, z,
     /**
      * How wide each card may be while the planets go on from `turned` by `on`, and how far under its planet's middle it
-     * stands: a little up or down where that gives it, or a neighbour, more room.
-     * @param {number} turned @param {number} on @returns {Map<string, { wide: number, down: number }>}
+     * stands: a little up or down where that gives it, or a neighbour, more room. It is `tall`, with a second line, where
+     * that takes no width from its name or another's.
+     * @param {number} turned @param {number} on @returns {Map<string, { wide: number, down: number, tall: boolean }>}
      */
     cards(turned, on) {
       const px = spots.map(({ planet }) => (planet.radius * lens) / far)
       const things = spots.map(({ planet }, n) => ({ left: signs(px[n]), begins: past(px[n]), over: Math.max(px[n] + 2, planet.asks ? signs(px[n]) : 0), under: px[n] + 2 }))
       const ways = Array.from({ length: AHEAD }, (_, i) => spots.map(({ r, a, y }) => seen(r, a + turned + (i / (AHEAD - 1)) * on, y, slant, far)))
       const middle = Math.max(NUMBER, (SUN * lens) / far)
-      const downs = spots.map(({ id }) => stood.get(id) ?? 0)
+      const downs = spots.map(({ id }) => stood.get(id)?.down ?? 0)
+      const high = spots.map(() => HIGH)
       const close = spots.map((_, n) => spots.map((_, k) => k).filter((k) => k !== n && ways.some((now) => Math.abs(now[k].y - now[n].y) < 60 && Math.abs(now[k].x - now[n].x) < CARD.most + 60)))
       /** @param {number} n */
       const room = (n) => {
@@ -241,12 +245,12 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end }) {
           const from = now[n].x + begins
           const row = now[n].y + downs[n]
           wide = Math.min(wide, best.edge - from)
-          if (from < middle && Math.abs(row) < middle + HIGH / 2) wide = Math.min(wide, -middle - from)
+          if (from < middle && Math.abs(row) < middle + high[n] / 2) wide = Math.min(wide, -middle - from)
           for (const k of close[n]) {
             const { left, over, under, begins: its } = things[k]
             const { x, y } = now[k]
-            if (x + under > from && row + HIGH / 2 > y - over && row - HIGH / 2 < y + under) wide = Math.min(wide, x - left - 4 - from)
-            if (x + its >= from && Math.abs(y + downs[k] - row) < HIGH) wide = Math.min(wide, x + its - 4 - from)
+            if (x + under > from && row + high[n] / 2 > y - over && row - high[n] / 2 < y + under) wide = Math.min(wide, x - left - 4 - from)
+            if (x + its >= from && Math.abs(y + downs[k] - row) < (high[n] + high[k]) / 2) wide = Math.min(wide, x + its - 4 - from)
           }
         }
         return wide
@@ -271,11 +275,26 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end }) {
         }
         if (!changed) break
       }
-      stood = new Map(spots.map(({ id }, n) => [id, downs[n]]))
-      return new Map(spots.map(({ id }, n) => {
+      // First those that wait on him, then those that had their second line already.
+      const first = spots.map(({ id, planet }) => (planet.asks ? 2 : 0) + (stood.get(id)?.tall ? 1 : 0))
+      for (const n of [...spots.keys()].sort((a, b) => first[b] - first[a])) {
+        const all = [n, ...close[n]]
+        const before = all.map(room)
+        if (before[0] < CARD.crowded) continue
+        const was = downs[n]
+        high[n] = TALL
+        const down = [was, ...DOWNS].find((one) => {
+          downs[n] = one
+          return all.every((k, i) => room(k) >= before[i])
+        })
+        downs[n] = down ?? was
+        if (down === undefined) high[n] = HIGH
+      }
+      stood = new Map(spots.map(({ id }, n) => {
         const wide = room(n)
-        return [id, { wide: wide < CARD.least ? CARD.crowded : Math.floor(wide), down: downs[n] }]
+        return [id, { wide: wide < CARD.least ? CARD.crowded : Math.floor(wide), down: downs[n], tall: high[n] === TALL }]
       }))
+      return stood
     },
   }
 }

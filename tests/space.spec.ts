@@ -293,6 +293,30 @@ test('Tab goes to the next one that waits, Enter opens it, and Z shows the whole
   await expect(cards).toHaveCount(0)
 })
 
+// Breaks, each in turn: in seats.js let every card be tall; in space.js leave `first(one) ||` out of what a card says.
+test('a card says how its task stands where that has room, and the one under the pointer always does', async ({ company, page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const { tasks } = company.answers['page.tasks']!
+  const [one] = tasks
+  tasks.push(...Array.from({ length: 35 }, (_, i) => ({ ...one!, id: `T-${1000 + i}`, title: `A small task ${i}`, orbit: (['now', 'next', 'later'] as const)[i % 3]! })))
+  await company.open()
+  await enter(page)
+  const cards = page.locator('.space-title[data-task]:not(.space-unseen)')
+  await expect(cards).toHaveCount(40)
+  const boxes = await cards.evaluateAll((all) => all.map((card) => ({ ...(card.getBoundingClientRect().toJSON() as DOMRect), says: card.lastElementChild!.textContent })))
+  const said = boxes.filter(({ says }) => says)
+  expect(said.length).toBeGreaterThan(18)
+  expect(Math.max(...boxes.map(({ height }) => height))).toBeLessThan(36)
+  expect(boxes.filter((a) => boxes.some((b) => a !== b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom))).toEqual([])
+  await page.screenshot({ path: info.outputPath('facts.png') })
+  const short = cards.filter({ has: page.locator('small:empty') })
+  const id = await short.first().getAttribute('data-task')
+  const { x, y, height } = (await title(page, id!).boundingBox())!
+  await page.mouse.move(x - BESIDE, y + height / 2)
+  await expect(title(page, id!)).toContainText('\u00b7')
+})
+
 test('a drag and a held key fly, and the space is seen from below', async ({ company, page }) => {
   await company.open()
   await enter(page)
