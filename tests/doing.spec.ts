@@ -3,9 +3,9 @@ import { type Company, expect, tab, test } from './open.js'
 
 /** 45 minutes after the first member took the piece on the calendar. */
 const NOW = new Date('2026-05-04T10:20:00Z')
-const LONG = 'Calendar: the days without delivery, with every holiday of each town the garden shop sells to'
+const LONG = 'The days without delivery, with every holiday of each town the garden shop sells to'
 
-// Breaks: take the first piece for the one written last; count the piece on hold; or say "At rest" of a member at work whose pieces are not shown.
+// Breaks: take the first piece for the one written last; cut its title after two lines; leave its short name out; count the piece on hold; or say "At rest" of a member at work whose pieces are not shown.
 test('a member in the list says which piece they hold, of several the latest, and since when they are at work', async ({ company, page }, info) => {
   await page.clock.setFixedTime(NOW)
   const [shop, bus, , maps] = company.answers['page.tasks']!.tasks
@@ -23,12 +23,11 @@ test('a member in the list says which piece they hold, of several the latest, an
   const does = ring.locator('.told .doing')
   await ring.getByRole('button', { name: 'dev-1' }).click()
   await expect(does).toContainText(LONG)
-  await expect(does).toContainText('Latest: Calendar')
-  await expect(does).toContainText('Garden shop, one of 3 pieces')
+  await expect(does).toContainText('One of 3 pieces, Garden shop, Calendar')
   await expect(does).toContainText('At work since')
-  // A long title ends after its second line.
-  const lines = await does.locator('b').evaluate((title) => title.clientHeight / parseFloat(getComputedStyle(title).lineHeight))
-  expect(Math.round(lines)).toBeLessThanOrEqual(2)
+  // A long title is there to its last word.
+  const hidden = await does.locator('b').evaluate((title) => title.scrollHeight - title.clientHeight)
+  expect(hidden).toBeLessThanOrEqual(1)
   await page.screenshot({ path: info.outputPath('list.png') })
   await ring.getByRole('button', { name: 'dev-2' }).click()
   await expect(does).toHaveText(/^Calendar: days without deliveryOld maps for 45 minAt rest since/)
