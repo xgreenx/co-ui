@@ -378,7 +378,7 @@ test('only his own scroll, press and sentence move the chat', async ({ company, 
     await field.pressSequentially('What now?')
   })
   // His own sentence is what he sees next.
-  await field.press('Enter')
+  await place.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(log.getByText('60. ')).toBeInViewport()
   says({ ...later(61), kind: 'word', id: 'W-0061', text: 'What now?', task: 'T-0001', readers: [], settled: [] })
   await expect(log.getByText('What now?')).toBeInViewport()
