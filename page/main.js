@@ -508,8 +508,10 @@ async function drawCard() {
     const id = location.hash.match(/^#task\/([^/]+)/)?.[1]
     return reading.parts().tasks?.tasks.find((one) => one.id === id)
   }
-  // While the tasks are read the card's files load, and no card stands with what may no longer be shown.
-  if (reading.parts().tasks === undefined && /^#task\/T-/.test(location.hash)) {
+  const { tasks, waits: list } = reading.parts()
+  // While the tasks are read the card's files load, and no card stands with what may no longer be shown. One that stood
+  // open at a question needs what waits too.
+  if ((tasks === undefined || (stands && list === undefined)) && /^#task\/T-/.test(location.hash)) {
     void cards().catch(() => null)
     if (shown || rests || !dialog.open) {
       stands = shown?.stands()
