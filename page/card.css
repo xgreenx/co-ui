@@ -204,7 +204,8 @@
 .pieces li, .decided li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: 0.5rem 0; }
 :is(.pieces, .decided) li + li { border-top: 1px solid #ffffff24; }
 .pieces small { display: block; color: var(--quiet); font-size: var(--t-small); }
-.pieces details { flex: 1 1 20rem; min-width: 0; }
+.pieces details { flex: 1 1 auto; min-width: 0; }
+.pieces details[open] { flex-basis: 20rem; }
 .page .pieces summary { min-height: 0; color: inherit; font-size: inherit; }
 .pieces details p { margin: 0.5rem 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 .decided li { flex-wrap: nowrap; }
