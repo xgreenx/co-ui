@@ -350,6 +350,43 @@ test('with nothing that waits Tab reaches every task, and Enter opens it', async
   await expect(page.getByRole('dialog', { name: 'Choir plan' })).toBeVisible()
 })
 
+// Breaks, each in turn, in space.js: call `limits` in place of `settle` in `resize`; leave `fresh()` out of `steer.whole`.
+test('a window that is dragged wider is measured once, when it holds still, or as he asks for the whole', async ({ company, page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.clock.install()
+  await company.open()
+  // The page's own file, with a count of how often it measures.
+  await page.route(({ pathname, search }) => pathname === '/space/seats.js' && !search, (route) => route.fulfill({
+    contentType: 'text/javascript',
+    body: `export * from '/space/seats.js?own'
+      import { measure as own } from '/space/seats.js?own'
+      export const measure = (...all) => { window.measures = (window.measures ?? 0) + 1; return own(...all) }`,
+  }))
+  await page.reload()
+  await enter(page)
+  await page.clock.runFor(1000)
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  const measures = () => page.evaluate(() => (window as unknown as { measures: number }).measures)
+  const drag = async (from: number) => {
+    for (let width = from; width < from + 200; width += 20) {
+      await page.setViewportSize({ width, height: 600 })
+      await expect.poll(() => page.locator('.space-sky').evaluate((sky) => sky.clientWidth === innerWidth && sky.querySelector('canvas')!.clientWidth === innerWidth)).toBe(true)
+      await page.clock.runFor(50)
+    }
+  }
+  const before = await measures()
+  expect(before).toBeGreaterThan(0)
+  await drag(920)
+  expect(await measures()).toBe(before)
+  await page.clock.runFor(1000)
+  expect(await measures()).toBe(before + 1)
+  await drag(700)
+  await page.keyboard.press('z')
+  expect(await measures()).toBe(before + 2)
+  await page.clock.runFor(1000)
+  expect(await measures()).toBe(before + 2)
+})
+
 test('a new answer changes a planet and leaves the view', async ({ company, page }) => {
   await company.open()
   await enter(page)
