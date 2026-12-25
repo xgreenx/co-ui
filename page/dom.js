@@ -27,7 +27,12 @@ export function style(href) {
     const sheet = el('link', '')
     sheet.rel = 'stylesheet'
     sheet.href = href
-    sheet.addEventListener('load', () => done())
+    // While a sheet that counts is on its way, Safari takes the keyboard from a button that is drawn anew.
+    sheet.media = 'print'
+    sheet.addEventListener('load', () => {
+      if (sheet.sheet) sheet.sheet.media.mediaText = 'all'
+      done()
+    })
     sheet.addEventListener('error', failed)
     document.head.append(sheet)
   })
