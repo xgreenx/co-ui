@@ -247,6 +247,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
     if (stood === location.hash) return
     stood = location.hash
     if (task) {
+      shown?.seen()
       // A link that opened the page has nothing under its card to go back to.
       if (shape().card?.(task.id) && history.state?.card) went()
     }

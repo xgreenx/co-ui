@@ -111,6 +111,7 @@ export function urgent(one, home, acts, says, turned, talks) {
     /** The key of the one that stands. */
     asks: () => at,
     ask,
+    fit,
     /** @param {Wait[]} waits */
     show(waits) {
       own = waits

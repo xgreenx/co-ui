@@ -7,7 +7,7 @@
 #versions td, #versions thead th:not(:first-child) { padding-left: 1rem; text-align: right; font-variant-numeric: tabular-nums; }
 #versions small { display: block; font-weight: 400; }
 #versions .apart td { font-weight: 700; }
-#versions a { color: inherit; }
+#versions a { color: inherit; overflow-wrap: anywhere; }
 /* With large letters the name takes a row of its own over its two versions. */
 @container versions (max-width: 14rem) {
   #versions tr { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }

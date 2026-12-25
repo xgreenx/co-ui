@@ -226,6 +226,8 @@ export function card(place, acts, says, close, turned, step) {
       else if (which !== at) open(which)
       return true
     },
+    /** The card came to be seen: measured at once, since Safari may tell of no size at all when it opens. */
+    seen: first.fit,
     /** The key of the question that stands, and the way to another. */
     asks: first.asks,
     /** @param {string} key */

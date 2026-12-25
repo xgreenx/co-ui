@@ -117,6 +117,18 @@ for (const [width, height, letters] of [[320, 568, 100], [360, 640, 100], [390, 
     }
   })
 
+// Break: leave `seen` out of stage.js.
+test('a long question has its room as the card opens, also where the browser tells of no size', async ({ company, page }) => {
+  await page.addInitScript(drawNothing)
+  await page.addInitScript(() => { ResizeObserver.prototype.observe = () => {} })
+  await page.setViewportSize({ width: 320, height: 568 })
+  long(company.answers)
+  await company.open('/#task/T-0001')
+  const body = page.locator('.home .needs .body')
+  await expect(body.locator('.say')).toBeVisible()
+  expect(await body.evaluate((one) => one.scrollHeight - one.clientHeight)).toBeLessThanOrEqual(1)
+})
+
 // Break: take the `ResizeObserver` out of views.js.
 test('the open view keeps its whole name in the row when a number comes late', async ({ company, page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
