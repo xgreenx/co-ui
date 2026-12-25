@@ -5,7 +5,7 @@ import { called, el, style } from '../dom.js'
 import { numbered, settle as assign } from '../planets.js'
 import { turnTo, within } from '../map/camera.js'
 import { awake, spoken } from '../map/planet.js'
-import { ORBITS } from '../orbits.js'
+import { after, ORBITS, wayOf } from '../orbits.js'
 import { Scene, Vector3, WebGLRenderer } from '../three/three.js'
 import { waiting } from '../waiting.js'
 import { cards } from './cards.js'
@@ -39,17 +39,17 @@ await style('space.css')
 /** @import { Look, Planet, Star } from './look.js' */
 
 /**
- * Whether its form could open; `said` runs once the move is written down, `left` once the form closes without that.
- * @typedef {(task: Task, to: Orbit, then: { said: () => void, left: () => void }) => Promise<boolean>} Move
+ * Puts the task on its way to that orbit, and says whether its form could open.
+ * @typedef {(task: Task, to: Orbit) => Promise<boolean>} Move
  */
 /**
  * @typedef {Thing & {
  *   id: string, task: Task, asks: number, share: number, awake: boolean, title: HTMLButtonElement, mark: HTMLElement, mail: HTMLElement | null, deep: number, down: number, tall: boolean,
  *   angle: number, distance: number, height: number, orbit: number, goal: { angle: number, distance: number, height: number },
- *   planet: Planet, pieces: number, touch: ReturnType<typeof touch>, moves: { to: Orbit, goal: Body['goal'], said?: Tasks | null } | null,
+ *   planet: Planet, pieces: number, touch: ReturnType<typeof touch>, pulled: { to: Orbit, goal: Body['goal'] } | null,
  *   painted: boolean,
  *   ready: boolean,
- * }} Body pieces: how many its system is drawn with, none for a planet; down: how far under its planet's middle its card stands, px; tall: whether that has room for a second line; angle: without what the orbit has turned; orbit: its number from the sun; moves: he let it go on another orbit, where it stays until the tasks tell; said: those it was written down after; painted: or being painted; ready: drawn itself, before that as its light from far
+ * }} Body pieces: how many its system is drawn with, none for a planet; down: how far under its planet's middle its card stands, px; tall: whether that has room for a second line; angle: without what the orbit has turned; orbit: its number from the sun; pulled: he let it go there, where it stays as long as the task is on its way to that orbit; painted: or being painted; ready: drawn itself, before that as its light from far
  */
 
 /** A number of a task's own, the same each time. @param {string} id */
@@ -244,27 +244,10 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
       one.height = 0
       one.at.set(x, 0, z)
       one.touch.left(was.subVectors(one.at, was))
-      const moves = { to, goal: { angle: one.angle, distance: line, height: 0 } }
-      one.moves = moves
-      one.goal = moves.goal
-      const back = () => {
-        if (one.moves === moves) home(one)
-        moved()
-      }
-      const said = () => { if (one.moves === moves) one.moves = { ...moves, said: askedWith } }
-      void move?.(one.task, to, { said, left: back }).then((opened) => {
-        if (opened) return
-        back()
-        carried.line.failed(q, false)
-      })
+      one.pulled = { to, goal: { angle: one.angle, distance: line, height: 0 } }
+      void move?.(one.task, to).then((opened) => opened || carried.line.failed(q, false))
     },
   })
-  /** Sends a planet back to its place. @param {Body} one */
-  function home(one) {
-    one.moves = null
-    const at = spread?.at.get(one.id)
-    if (at) one.goal = { ...at, angle: one.angle + turnTo(one.angle, at.angle) }
-  }
   const hand = hands(
     sky,
     V,
@@ -489,7 +472,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
     /** @type {Body} */
     const one = {
       id: task.id, task, asks: 0, share: 0, awake: false, title, mark: sign, mail: null, deep: 0, down: 0, tall: false, angle: 0, distance: 0, height: 0, orbit: 0,
-      goal: { angle: 0, distance: 0, height: 0 }, planet, pieces, touch: known?.touch ?? touch({ radius: planet.radius, seed: seed % 97 }), moves: null,
+      goal: { angle: 0, distance: 0, height: 0 }, planet, pieces, touch: known?.touch ?? touch({ radius: planet.radius, seed: seed % 97 }), pulled: null,
       at: new Vector3(), seenAt: new Vector3(), radius: planet.radius, reach: Math.max(1.24, planet.reach), px: 0, x: 0, y: 0, seen: false, painted: !!known, ready: !!known,
     }
     return one
@@ -525,7 +508,8 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
 
   /** @param {Parts} parts */
   function lay({ tasks, waits, mail }) {
-    const shown = tasks?.tasks ?? []
+    // The pieces inside a big task go no way.
+    const shown = system ? (tasks?.tasks ?? []) : after(tasks?.tasks ?? [])
     const all = waiting(waits)
     // Inside a big task the pieces have no number, and the company's stay: its star among them.
     if (!system) numbered(shown)
@@ -544,8 +528,8 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
       if (!at || !one) return []
       const orbit = ORBITS.findIndex(([name]) => name === task.orbit)
       one.orbit = orbit < 0 ? ORBITS.length : orbit
-      if (one.moves && (task.orbit === one.moves.to || (one.moves.said !== undefined && one.moves.said !== tasks))) one.moves = null
-      one.goal = one.moves?.goal ?? { ...at, angle: one.angle + turnTo(one.angle, at.angle) }
+      if (one.pulled && one.pulled.to !== wayOf(task.id)?.to) one.pulled = null
+      one.goal = one.pulled?.goal ?? { ...at, angle: one.angle + turnTo(one.angle, at.angle) }
       if (fresh.has(task)) Object.assign(one, at, { goal: at })
       one.task = task
       one.asks = all.filter((wait) => wait.task === task.id).length

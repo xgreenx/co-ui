@@ -2,11 +2,13 @@
 
 import { called, el, style } from '../dom.js'
 import { nameOf } from '../named.js'
+import { moving } from '../orbits.js'
 import { field } from './field.js'
 import { form } from './form.js'
 import { stamp } from './words.js'
 
 /** @import { Orbit, Task, Word } from '../answers.js' */
+/** @import { Way } from '../orbits.js' */
 /** @import { Wait } from '../waiting.js' */
 
 // The styles come with the script.
@@ -117,9 +119,9 @@ export function fields(send) {
     open({ title: `${nameOf(member)} for ${called(task)}`, make: () => ({ says: 'assign', member, task: task.id }) })
   }
 
-  /** Puts a task on another orbit at once. @param {Task} task @param {Orbit} to @param {{ said: () => void, left: () => void }} [then] */
-  function move(task, to, then) {
-    open({ title: called(task), make: () => ({ says: 'orbit', task: task.id, to }), ...then })
+  /** Puts a task on another orbit at once. @param {Task} task @param {Orbit} to @param {Way} [way] the one it is on already */
+  function move(task, to, { said, left } = moving(task.id, to)) {
+    open({ title: called(task), make: () => ({ says: 'orbit', task: task.id, to }), said, left })
   }
 
   function task() {

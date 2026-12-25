@@ -270,6 +270,39 @@ test.describe('in the space', () => {
     await expect.poll(off).toBeLessThan(12)
   })
 
+  // Breaks: leave the tasks on their way out of `after`; or draw nothing as a way begins.
+  test('a move made in the list shows in the space before the tasks are read again, and a pulled planet in the list', async ({ company, page }) => {
+    writes(company)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await company.open()
+    await enter(page)
+    const far = async () => {
+      const { from, sun } = await ends(page)
+      return Math.hypot(from.x - sun.x, from.y - sun.y)
+    }
+    const goes = (hash: string) => page.evaluate((hash) => { location.hash = hash }, hash)
+    const choice = page.getByRole('combobox', { name: 'Orbit of Garden shop' })
+    const near = await far()
+    await goes('priorities')
+    await choice.selectOption('Later')
+    await expect(page.locator('#priorities aside')).toContainText('Moved.')
+    await goes('')
+    await expect.poll(far).toBeGreaterThan(near + 30)
+
+    await goes('priorities')
+    await choice.selectOption('Now')
+    await goes('')
+    await expect.poll(far).toBeLessThan(near + 12)
+    await pulled(page)
+    await page.mouse.up()
+    const dialog = page.locator('dialog.say')
+    await expect(dialog).toContainText('Written down as W-0001.')
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await goes('priorities')
+    await expect(choice).toHaveValue('next')
+    expect(sent(company).map((word) => 'to' in word && word.to)).toEqual(['later', 'now', 'next'])
+  })
+
   // Breaks, in `rests` of hands.js: wait for all of the rest in one part; or take the planet however late the last part ends.
   for (const [still, begins] of [[205, 0], [300, 0], [120, 100]] as const) test(`a swipe that began while the page stood still for ${still} ms, ${begins} ms after the press, moves no task`, async ({ company, page }) => {
     writes(company)

@@ -5,6 +5,7 @@ import { opens, REST, stops } from './needs.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
 import { back, fresh, keeps } from './fresh.js'
+import { arrived, moving, onWay } from './orbits.js'
 import { reader } from './reading.js'
 import { onOtherFiles } from './source.js'
 import { readTo } from './visit.js'
@@ -207,6 +208,7 @@ function tell() {
 function draw() {
   tell()
   const parts = reading.parts()
+  arrived(parts.tasks)
   const { waits } = parts
   const all = waiting(waits).length + (waits?.hidden ?? 0)
   const unread = parts.tasks?.unread ?? 0
@@ -281,7 +283,12 @@ async function enter() {
 const put = (member, task) => says.reach((form) => form.put(task, member))
 
 /** Puts a task on another orbit, as the buttons of its card do. @type {import('./space/space.js').Move} */
-const move = (task, to, then) => says.reach((form) => form.move(task, to, then))
+const move = async (task, to) => {
+  const way = moving(task.id, to)
+  const opened = await says.reach((form) => form.move(task, to, way))
+  if (!opened) way.left()
+  return opened
+}
 
 /** The lists stand in for the space, under one sentence. @param {string} why @param {...HTMLElement} way */
 function enlist(why, ...way) {
@@ -685,6 +692,7 @@ document.addEventListener('visibilitychange', reading.visible)
 keeps(() => !!playing || (!document.hidden && !!shape.away?.()))
 onOtherFiles(fresh())
 back()
+onWay(draw)
 draw()
 if (deep) void enter()
 else enlist(NO_DEPTH)
