@@ -153,6 +153,8 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   let pointed
   /** From where the whole is seen, and how wide a card may be there. */
   let measured = ''
+  /** What the number at the right edge covers there, px. */
+  let aside = 0
   /** @type {Omit<ReturnType<typeof measure>, 'cards'> & Partial<ReturnType<typeof measure>>} */
   let seenWhole = { far: 0, slant: 0, x: 0, z: 0 }
   /** The timer of a room that changes, and whether it has settled since the last measure. */
@@ -491,7 +493,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       const says = first(one) || one.tall ? standing(one.task, one.asks) : ''
       if (line.textContent !== says) line.textContent = says
       // Beside a large one there is no room left: its card stands over its edge.
-      const x = one.px > NEAR ? Math.min(one.x + past(one.px), w - V.room.right - CARD.most - EDGE) : one.x + past(one.px)
+      const x = one.px > NEAR ? Math.min(one.x + past(one.px), w - V.room.right - aside - CARD.most - EDGE) : one.x + past(one.px)
       return { element: one.title, spots: shown ? [{ x, y: one.y + (named ? one.down : 0), up: 0.5, side: 1 }] : [], always: shown && first(one) }
     }
     const head = covers()
@@ -626,6 +628,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     const from = JSON.stringify([room, ...spread.at])
     if (from === measured) return
     measured = from
+    aside = room.right
     seenWhole = measure(spread, (id) => /** @type {Body} */ (bodies.get(id)), room)
     widen()
     V.limit.far = seenWhole.far * 1.3
