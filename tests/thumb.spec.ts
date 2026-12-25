@@ -104,10 +104,10 @@ test('"back" shows the whole again and stays on the page', async ({ company, pag
   await page.goBack()
   await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
   await expect(named(page)).toHaveCount(0)
-  // A card opened there closes first.
+  // A card opened there, by the sign, closes first.
   await page.locator('.space-sun').tap()
   await expect(named(page)).toHaveCount(1)
-  await named(page).tap()
+  await named(page).locator('em').tap()
   await expect(page.locator('dialog.card')).toBeVisible()
   await page.goBack()
   await expect(page.locator('dialog.card')).toBeHidden()
