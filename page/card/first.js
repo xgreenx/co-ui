@@ -1,6 +1,6 @@
 // The tile that waits on the owner: one question at a time, answered where it stands.
 
-import { SETTLES, el, ending, swap } from '../dom.js'
+import { SETTLES, el, ending, plainButton, swap } from '../dom.js'
 import { still } from '../still.js'
 import { opens } from '../waiting.js'
 import { pressed } from './asks.js'
@@ -19,9 +19,7 @@ export function urgent(one, home, acts, says, turned, talks) {
   const what = el('p', 'say')
   const why = el('p', 'why')
   const act = el('div', 'acts')
-  const read = el('button', 'button read', 'Read it all')
-  read.type = 'button'
-  read.addEventListener('click', () => one.opener.click())
+  const read = plainButton('button read', () => one.opener.click(), 'Read it all')
   one.body.replaceChildren(what, why, act, read)
   /** @type {Wait[]} */
   let own = []
