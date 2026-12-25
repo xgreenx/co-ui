@@ -9,6 +9,8 @@ export interface Tasks {
 }
 
 export interface Task {
+  /** How much was said in it that the owner has not read. */
+  unread?: number
   id: string
   title: string | null
   /** What it is for: its first sentence. */

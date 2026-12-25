@@ -56,13 +56,13 @@ main:has(> .space:not([hidden])) { display: grid; grid-template-rows: minmax(0, 
 /* Words stand over clouds as bright as day: on this ground the red ones keep 4.5 to 1. */
 .space-titles, .space-arrows { --ground: rgb(5 7 12 / 0.76); }
 .space-titles { position: absolute; inset: 0; pointer-events: none; isolation: isolate; }
-.space-title { position: absolute; top: 0; left: 0; display: grid; width: max-content; max-width: 14rem; padding: 0.2rem 0.4rem; border: 0; border-radius: 0.6rem; background: var(--ground); box-shadow: 0 0 0.4rem var(--ground); color: var(--ink); font: inherit; line-height: 1.2; letter-spacing: 0.03em; text-align: center; text-decoration: none; text-shadow: 0 0 0.35rem #05070c, 0 0 0.1rem #05070c; cursor: pointer; pointer-events: auto; }
-.space-title strong { font-size: 1rem; font-weight: 500; }
-.space-title span { color: #b4c0cd; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
-.space-title em { color: #ff7585; font-size: 0.875rem; font-style: normal; font-weight: 700; }
+.space-title { position: absolute; top: 0; left: 0; width: max-content; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; pointer-events: auto; cursor: pointer; }
+button.space-title { box-sizing: border-box; max-width: var(--card); height: 20px; padding: 0 5px; overflow: hidden; border-radius: 5px; background: rgb(10 18 28 / 0.86); box-shadow: inset 0 0 0 1px rgb(150 190 220 / 0.32); font-size: 11.5px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+button.space-title.space-all { z-index: 2; max-width: 20rem; box-shadow: inset 0 0 0 1px #b9d6ee; }
 /* On a full small screen a mark finds no other place: it goes under the number. */
 .space-sun { --ground: rgb(5 7 12 / 0.94); z-index: 1; }
-.space-sun b { font-size: 2.5rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+.space-sun { text-decoration: none; }
+.space-sun b { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
 .space-sun.space-asks b { color: #ff5d70; }
 .space-sun span { color: var(--ink); font-size: 1rem; font-weight: 600; }
 .space-name { position: absolute; top: 0; left: 0; width: max-content; padding: 0.1rem 0.35rem; border-radius: 0.5rem; background: var(--ground); box-shadow: 0 0 0.3rem var(--ground); color: #b4c0cd; font-size: 0.8125rem; line-height: 1.2; text-shadow: 0 0 0.35rem #05070c, 0 0 0.1rem #05070c; }
@@ -70,8 +70,10 @@ main:has(> .space:not([hidden])) { display: grid; grid-template-rows: minmax(0, 
 .space-rests { opacity: 0.45; }
 .space-asking { filter: brightness(1.15) drop-shadow(0 0 5px #fff); }
 .space-sign svg { display: block; }
-.space-mark { position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 22px; height: 22px; color: #ff4a55; font-size: 1.4rem; font-style: normal; font-weight: 800; line-height: 1; text-shadow: 0 0 2px #000, 0 1px 3px #000; }
-.space-mark.space-asks { color: #fff; font-size: 0.95rem; text-shadow: none; }
+.space-mark { position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 16px; height: 16px; color: #ff4a55; font-size: 1.05rem; font-style: normal; font-weight: 800; line-height: 1; text-shadow: 0 0 2px #000, 0 1px 3px #000; }
+.space-mail { position: absolute; top: 0; left: 0; width: 15px; height: 12px; pointer-events: none; }
+.space-mail svg { display: block; fill: #0b2a1a; stroke: #4be08a; stroke-width: 1.6; stroke-linejoin: round; filter: drop-shadow(0 0 3px #1fbf67); }
+.space-mark.space-asks { color: #fff; font-size: 0.7rem; text-shadow: none; }
 .space-asks.space-mark::before { content: ''; position: absolute; z-index: -1; inset: 1px; border-radius: 50%; background: #d3182a; box-shadow: 0 0 0 1.5px #fff, 0 0 0.6rem #ff2a35; scale: var(--beat); }
 .space-unseen { opacity: 0; pointer-events: none; }
 
@@ -102,6 +104,6 @@ main:has(> .space:not([hidden])) { display: grid; grid-template-rows: minmax(0, 
 .space-arrow i { width: 0.55rem; height: 0.55rem; border: solid currentColor; border-width: 2px 2px 0 0; }
 body:not(:has(.space:not([hidden]))) .space-home { display: none; }
 .space-telling .space-title:not([data-told]) { opacity: 0.5; }
-.space-title[data-told] strong { font-size: 1.25rem; font-weight: 700; }
+
 /* Over the space the number stands in the sun and on the button at the edge. */
 body:has(.space:not([hidden])) #count:has(b) { display: none; }

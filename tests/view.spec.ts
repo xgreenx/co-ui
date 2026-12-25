@@ -59,7 +59,7 @@ test('a flight takes over from a key', () => {
   const V = flight()
   V.keys([1, 0, 0], true)
   V.step(0, 0.1)
-  V.fly(null, { far: 3000, usual: true, still: false })
+  V.fly(null, { far: 3000, slant: 0.5, still: false })
   let now = 1
   while (V.step((now += 16), 0.016)) if (now > 6000) break
   expect(V.at.x).toBe(0)
@@ -96,6 +96,6 @@ test('the space is never lost', () => {
   for (let i = 0; i < 2000; i++) V.step(0, 1 / 60)
   expect(Math.hypot(V.at.x, V.at.z)).toBeCloseTo(3000)
   expect(V.at.y).toBeCloseTo(1500)
-  V.fly(null, { far: 3000, usual: true, still: true })
+  V.fly(null, { far: 3000, slant: 0.5, still: true })
   expect([V.at.x, V.at.y, V.at.z]).toEqual([0, 0, 0])
 })
