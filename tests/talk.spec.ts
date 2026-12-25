@@ -668,20 +668,21 @@ test('an answer that comes in the middle of a long scroll is drawn after its end
   const { log, says } = await read(company, tab, 60)
   // As a finger's throw goes on: no key, no wheel and no finger any more.
   const thrown = log.evaluate(async (one) => {
-    let drawn = false
-    new MutationObserver(() => (drawn = true)).observe(one, { childList: true, subtree: true })
-    for (let i = 0; !('ends' in window); i++) {
-      one.scrollTop = 100 + (i % 2) * 4
+    let drawn = ''
+    new MutationObserver(([{ target }]) => (drawn ||= `${target.nodeName} at ${one.scrollTop}`)).observe(one, { childList: true, subtree: true })
+    for (let way = 100; !('ends' in window); way += 2) {
+      one.scrollTop = way
       await new Promise(requestAnimationFrame)
     }
     return drawn
   })
+  await tab.waitForFunction(() => document.querySelector('#card .talk .log')!.scrollTop > 120)
   const came = tab.waitForResponse((answer) => answer.url().includes('page.talk'))
   says(lines(61))
   await (await came).finished()
   await tab.waitForTimeout(400)
   await tab.evaluate(() => Object.assign(window, { ends: true }))
-  expect(await thrown).toBe(false)
+  expect(await thrown).toBe('')
   await expect(log.getByText('61. ')).toBeAttached()
 })
 
