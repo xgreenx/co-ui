@@ -196,9 +196,9 @@ test('inside a task of 259 pieces a name stands with its first two words or not 
     })
     return { shown: shown.length, open: shown.filter((one) => !one.classList.contains('space-done')).length, cut: cut.filter(Boolean).length }
   })
-  await expect.poll(async () => (await seen()).shown).toBeGreaterThan(100)
+  await expect.poll(async () => (await seen()).shown).toBeGreaterThan(145)
   const { shown, open, cut } = await seen()
   expect(cut).toBe(0)
-  expect(open).toBeGreaterThan(30)
+  expect(open).toBeGreaterThan(34)
   expect(shown).toBeLessThan(259)
 })
