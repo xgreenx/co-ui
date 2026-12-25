@@ -17,8 +17,14 @@ let changed = () => {}
 export const onOtherFiles = (hears) => { changed = hears }
 
 /**
- * The answer of a route; it throws when there is none in time. A browser whose sign-in ended loads the page anew, which
- * then shows the door.
+ * The last answer of each route, with its address and the server's tag: in this page's memory alone, so none outlives it.
+ * @type {Map<string, { address: string, tag: string, answer: any }>}
+ */
+const held = new Map()
+
+/**
+ * The answer of a route; it throws when there is none in time. The same object comes again where nothing changed, so
+ * nobody writes into it. A browser whose sign-in ended loads the page anew, which then shows the door.
  * @template {keyof Routes} R
  * @param {R} route
  * @param {AbortSignal} signal
@@ -28,13 +34,27 @@ export const onOtherFiles = (hears) => { changed = hears }
  */
 export async function read(route, signal, fields = {}, within = ANSWER_MS) {
   const query = `${new URLSearchParams(fields)}`
-  const answer = await fetch(`/answers/${route}${query && `?${query}`}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(within)]) })
-  if (answer.status === 403) location.reload()
-  if (!answer.ok) throw new Error(`${route}: ${answer.status}`)
+  const address = `/answers/${route}${query && `?${query}`}`
+  const last = held.get(route)
+  const same = last?.address === address ? last : undefined
+  const answer = await fetch(address, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(within)]),
+    ...(same && { headers: { 'If-None-Match': same.tag } }),
+  })
+  if (answer.status === 403) {
+    held.clear()
+    location.reload()
+  }
+  const unchanged = same && answer.status === 304
+  if (!answer.ok && !unchanged) throw new Error(`${route}: ${answer.status}`)
   const sum = answer.headers.get('page-sum')
   first ??= sum
   if (sum !== null && sum !== first) changed()
-  return answer.json()
+  if (unchanged) return same.answer
+  const tag = answer.headers.get('etag')
+  const came = await answer.json()
+  if (tag) held.set(route, { address, tag, answer: came })
+  return came
 }
 
 /**

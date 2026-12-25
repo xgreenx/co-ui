@@ -163,3 +163,27 @@ test('a read that began before a press was answered is made again, not drawn', a
   await expect.poll(drawn).toContain(2)
   expect(await drawn()).toEqual([2])
 })
+
+// Breaks: send no tag, and what did not change comes whole again; take a 304 for a failed read, and the page says it can't read.
+test('what did not change does not come again, and what did is drawn', async ({ company, page }) => {
+  await company.open()
+  const task = page.getByRole('button', { name: garden })
+  await expect(task).toBeVisible()
+  const again = () => page.waitForResponse((response) => response.url().endsWith('/answers/page.waits'))
+
+  const same = again()
+  company.move('waits')
+  expect((await same).status()).toBe(304)
+  await expect(page.locator('#needs')).not.toBeEmpty()
+  await expect(lost(page)).toBeEmpty()
+
+  const waits = company.answers['page.waits']
+  if (!waits) throw new Error('nothing waits')
+  waits.items = []
+  waits.blockers = []
+  waits.hidden = 0
+  const other = again()
+  company.move('waits')
+  expect((await other).status()).toBe(200)
+  await expect(page.locator('#needs')).toBeHidden()
+})
