@@ -140,6 +140,10 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
   let measured = ''
   /** @type {Omit<ReturnType<typeof measure>, 'cards'> & Partial<ReturnType<typeof measure>>} */
   let seenWhole = { far: 0, slant: 0, x: 0, z: 0 }
+  /** The whole as he last flew to it: new tasks measure another one, and leave the view where it is. */
+  let home = seenWhole
+  /** @param {typeof home} place */
+  const at = ({ far, slant, x, z }) => Math.abs(V.at.far / far - 1) < 0.02 && Math.abs(V.at.slant - slant) < 0.02 && Math.hypot(V.at.x - x, V.at.z - z) < NEARLY
   /** The timer of a room that changes, and whether it has settled since the last measure. */
   let settling = 0
   let settled = false
@@ -199,7 +203,8 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
   }
   function whole(quick = false) {
     fresh()
-    const { far, slant, x, z } = seenWhole
+    home = seenWhole
+    const { far, slant, x, z } = home
     V.fly(null, { far, slant, x, z, still: quick || still.matches })
     moved()
   }
@@ -259,8 +264,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     /** Goes to where the whole system is in sight; answers whether it was so already. */
     whole() {
       fresh()
-      const { far, slant, x, z } = seenWhole
-      const was = Math.abs(V.at.far / far - 1) < 0.02 && Math.abs(V.at.slant - slant) < 0.02 && Math.hypot(V.at.x - x, V.at.z - z) < NEARLY
+      const was = at(seenWhole)
       came = undefined
       whole()
       return was
@@ -725,6 +729,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       settle()
       moved()
     },
+    away: () => begun && !at(home),
     card(id) {
       carded = id
       const one = begun && order.find((one) => one.id === id)

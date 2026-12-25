@@ -6,15 +6,16 @@ const QUIET_MS = 20_000
 const COMES_MS = 10_000
 const PLACE = 'place'
 
-/** Whether something is being written, or stands written and not sent. */
-const writes = () =>
-  !!document.activeElement?.matches('input, textarea, select') || [...document.querySelectorAll('textarea')].some((field) => field.value)
+/** Whether something is being written. */
+const writes = () => !!document.activeElement?.matches('input, textarea, select')
 
-/**
- * @param {() => boolean | Promise<boolean>} busy whether anything goes on that a load would end
- * @returns {() => void} hears that the server has other files
- */
-export function fresh(busy) {
+/** Each says whether it holds something now that a load would take from him. @type {(() => boolean)[]} */
+const keepers = []
+/** @param {() => boolean} keeper */
+export const keeps = (keeper) => void keepers.push(keeper)
+
+/** @returns {() => void} hears that the server has other files */
+export function fresh() {
   let old = false, held = false, touched = -Infinity
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer
@@ -33,9 +34,9 @@ export function fresh(busy) {
     held = false
   })
   const quiet = () =>
-    !held && performance.now() - touched >= QUIET_MS && !writes() && !document.querySelector('dialog[open], :popover-open') && getSelection()?.isCollapsed !== false
-  async function look() {
-    if (!quiet() || (await busy()) || !quiet()) {
+    !held && performance.now() - touched >= QUIET_MS && !writes() && !document.querySelector('dialog[open], :popover-open') && getSelection()?.isCollapsed !== false && !keepers.some((keeps) => keeps())
+  function look() {
+    if (!quiet()) {
       timer = setTimeout(look, QUIET_MS)
       return
     }
@@ -46,7 +47,7 @@ export function fresh(busy) {
     if (old) return
     old = true
     clearTimeout(timer)
-    void look()
+    look()
   }
 }
 

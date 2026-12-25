@@ -5,7 +5,7 @@ import { learn } from './named.js'
 import { opens, REST, stops, walk } from './needs.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
-import { back, fresh } from './fresh.js'
+import { back, fresh, keeps } from './fresh.js'
 import { AGAIN_MS, follow, lately, read, reading, onOtherFiles } from './source.js'
 import { arrive, leave, readTo } from './visit.js'
 import { waiting } from './waiting.js'
@@ -1025,7 +1025,9 @@ function visible() {
   void live(running.signal)
 }
 document.addEventListener('visibilitychange', visible)
-onOtherFiles(fresh(async () => !!playing || (await sends()).busy()))
+// A tab behind another one shows him no place in the space that a load could take.
+keeps(() => !!playing || (!document.hidden && !!shape.away?.()))
+onOtherFiles(fresh())
 back()
 draw()
 if (deep && roomy) void enter()

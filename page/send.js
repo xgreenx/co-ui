@@ -1,20 +1,22 @@
 // The only file that sends what the owner presses or says, and the files that go with it.
 
+import { keeps } from './fresh.js'
+
 /** A press is answered before its act ends, but GitHub is read first, for a list item by item; the server waits 60 s. */
 const PRESS_MS = 65_000
 /** Where the pass stays that goes with each press. */
 const PRESS = 'press'
 
-/** How many presses and files are on their way. */
+/** How many presses and files are on their way, from the click to the answer: the passkey is asked for in between. */
 let going = 0
 /** The last word got no answer: it may be written down, and the page offers to send it again. */
 let unanswered = false
-export const busy = () => going > 0 || unanswered
-/** @param {string} path @param {RequestInit} asks */
-async function posted(path, asks) {
+keeps(() => going > 0 || unanswered)
+/** @template T @param {() => Promise<T>} sends @returns {Promise<T>} */
+async function counted(sends) {
   going++
   try {
-    return await fetch(path, asks)
+    return await sends()
   } finally {
     going--
   }
@@ -23,16 +25,13 @@ async function posted(path, asks) {
 /** @import { AskedWord, Switched, Switching, DockerAsked, DockerWish, Freeing, ListSent, Press, PressedList, Picked, Refused, SaidWord, Sent, Stand, Stored, Word, WordSent } from './answers.js' */
 
 /**
- * Sends what the owner presses to `path`, and gives the answer; it throws when there is none. A browser whose pass is gone
- * signs in anew.
+ * Sends `sent` to `path` with the browser's pass.
  * @param {string} path
  * @param {Sent} sent
  * @param {string} [signed] what his passkey says to it
  */
-async function post(path, sent, signed) {
-  const word = sent.send === 'word'
-  if (word) unanswered = true
-  const answer = await posted(path, {
+const posted = (path, sent, signed) =>
+  fetch(path, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -42,9 +41,12 @@ async function post(path, sent, signed) {
     body: JSON.stringify(sent),
     signal: AbortSignal.timeout(PRESS_MS),
   })
+
+/** Sends what the owner presses, and gives the answer; it throws when there is none. A browser whose pass is gone signs in anew. @type {(...sent: Parameters<typeof posted>) => Promise<any>} */
+async function post(...sent) {
+  const answer = await posted(...sent)
   if (answer.status === 403) location.replace('/door.html')
   if (!answer.ok) throw new Error(`press: ${answer.status}`)
-  if (word) unanswered = false
   return answer.json()
 }
 
@@ -63,10 +65,11 @@ const signs = () =>
 export const expectPress = (sent) => void signs().then((touch) => touch.expect(sent), () => {})
 
 /** @param {Sent} sent @param {boolean} [passkey] whether it takes the passkey over the internet */
-async function send(sent, passkey = false) {
-  const signed = passkey ? await (await signs()).of(sent) : ''
-  return signed === null ? { refused: 'your passkey was not shown' } : post('/press', sent, signed)
-}
+const send = (sent, passkey = false) =>
+  counted(async () => {
+    const signed = passkey ? await (await signs()).of(sent) : ''
+    return signed === null ? { refused: 'your passkey was not shown' } : post('/press', sent, signed)
+  })
 
 /**
  * One button; the answer says where it stands then.
@@ -107,7 +110,18 @@ export const expectMerges = () => expectPress(switching('on'))
 export const askWord = (word, files = []) => send({ send: 'ask', word, ...(files.length ? { files } : {}) })
 
 /** The owner's word, with the mark of its sentence. @param {WordSent} sent @returns {Promise<SaidWord>} */
-export const say = (sent) => send({ send: 'word', ...sent })
+export async function say(sent) {
+  unanswered = true
+  const answer = await send({ send: 'word', ...sent })
+  unanswered = false
+  return answer
+}
+
+/** How far he has seen the talk of a task: `place` is that of its newest entry. He only reads, so nothing sends him to the door. @param {string} task @param {string} place */
+export async function seen(task, place) {
+  const { ok, status } = await posted('/press', { send: 'seen', task, place })
+  if (!ok) throw new Error(`seen: ${status}`)
+}
 
 /** A file may take minutes over a phone; the server waits ten. */
 const FILE_MS = 600_000
@@ -120,12 +134,14 @@ const NOT_KEPT = { 503: 'Other files arrive now.', 507: 'There is no room for it
  * @returns {Promise<Stored | Refused>}
  */
 export async function keep(file, signal) {
-  const answer = await posted('/files', {
-    method: 'POST',
-    headers: { 'content-type': 'application/octet-stream', 'press-pass': localStorage.getItem(PRESS) ?? '' },
-    body: file,
-    signal: AbortSignal.any([signal, AbortSignal.timeout(FILE_MS)]),
-  })
+  const answer = await counted(() =>
+    fetch('/files', {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream', 'press-pass': localStorage.getItem(PRESS) ?? '' },
+      body: file,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(FILE_MS)]),
+    }),
+  )
   if (answer.status === 403) location.replace('/door.html')
   const refused = NOT_KEPT[answer.status]
   if (refused) return { refused }
