@@ -7,12 +7,12 @@ test('each role is shown with its setup and its whole prompt', async ({ company,
   const view = page.getByRole('region', { name: 'Roles' })
   await expect(view.getByRole('navigation').getByRole('link')).toHaveText(['Developer3', 'Reviewer1'])
   const role = view.getByRole('article')
-  await expect(role).toContainText('Held bydev-1; dev-2, runs an earlier prompt; dev-3')
+  await expect(role).toContainText('Membersdev-1; dev-2, still has the old prompt; dev-3')
   await expect(role).toContainText('Modelopus, medium effort')
   await expect(role.getByRole('link')).toHaveAttribute('href', 'https://github.com/acme/site/pull/8')
   await expect(role.getByRole('heading')).toHaveText(['Developer', 'Its prompt, in full', 'How you work', 'When you are done'])
   await expect(role).toContainText('- <b>No markup</b> of yours is drawn.')
-  await expect(role.getByText('A part that is not shown here.')).toHaveCount(1)
+  await expect(role.getByText('A part that is hidden on this page.')).toHaveCount(1)
   await page.screenshot({ path: info.outputPath('roles.png'), fullPage: true })
   await view.getByRole('link', { name: 'Reviewer' }).click()
   await expect(role).toContainText('security, by any of reviewer, auditoracme/site: pay/**, login/**')
@@ -32,7 +32,7 @@ test('the roles are read once, when their view opens', async ({ company, page })
   await page.goBack()
   company.answers['page.waits']!.hidden = 2
   company.move('waits')
-  await expect(page.locator('#count')).toContainText('6things wait on you')
+  await expect(page.locator('#count')).toContainText('6things wait for you')
   expect(company.reads().filter((name) => name === 'page.roles')).toHaveLength(1)
 })
 
@@ -43,17 +43,17 @@ test('a new answer elsewhere leaves the prompt that is being read', async ({ com
   const node = (await text.elementHandle())!
   company.answers['page.waits']!.hidden = 2
   company.move('waits')
-  await expect(page.locator('#count')).toContainText('6things wait on you')
+  await expect(page.locator('#count')).toContainText('6things wait for you')
   expect(await node.evaluate((one) => one.isConnected)).toBe(true)
 })
 
 test('roles without an answer, and a role that is gone, say so', async ({ company, page }) => {
   company.answers['page.roles'] = undefined
   await company.open('/#roles/painter')
-  await expect(page.locator('#roles')).toContainText('The roles have no answer now.')
+  await expect(page.locator('#roles')).toContainText('The roles can’t be read right now.')
   company.answers['page.roles'] = { roles: [], unread: 2 }
   company.move('store')
-  await expect(page.locator('#roles')).toContainText('2 roles could not be read.')
+  await expect(page.locator('#roles')).toContainText('2 roles can’t be read.')
 })
 
 test('another role begins at its name, however far the last one was read', async ({ company, page }) => {
@@ -103,7 +103,7 @@ test('a slow answer comes though the company moves on, and is asked again where 
   company.answers['page.waits']!.hidden = 2
   company.move('staff')
   company.move('waits')
-  await expect(page.locator('#count')).toContainText('6things wait on you')
+  await expect(page.locator('#count')).toContainText('6things wait for you')
   expect(company.reads().filter((name) => name === 'page.roles')).toHaveLength(0)
   slow.resolve()
   await expect(page.locator('#roles article')).toContainText('dev-9')

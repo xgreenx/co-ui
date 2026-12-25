@@ -284,7 +284,7 @@ test.describe('in the space', () => {
       return Math.hypot(now.from.x - at.x, now.from.y - at.y)
     }
     await page.evaluate(() => (location.hash = '#priorities'))
-    await page.getByRole('combobox', { name: 'Orbit of Garden shop' }).selectOption('Next')
+    await page.getByRole('combobox', { name: 'Priority of Garden shop' }).selectOption('Next')
     await expect(page.locator('#priorities aside')).toContainText('Moved.')
     await page.evaluate(() => (location.hash = ''))
     await expect.poll(() => off(from)).toBeGreaterThan(20)

@@ -19,7 +19,7 @@ test('a read that hangs ends, says so, and is made again by itself', async ({ co
   await hurry(page)
   company.held['page.tasks'] = never
   await company.open()
-  await expect(page.locator('#priorities')).toContainText('The tasks have no answer now.')
+  await expect(page.locator('#priorities')).toContainText('The tasks can’t be read right now.')
   await expect(page.locator('#needs')).not.toBeEmpty()
   delete company.held['page.tasks']
   await expect(page.getByRole('button', { name: garden })).toBeVisible({ timeout: 10_000 })
@@ -48,7 +48,7 @@ test('what was read stays without an answer, and the page says so', async ({ com
   const tasks = company.answers['page.tasks']
   delete company.answers['page.tasks']
   company.move('prs')
-  await expect(lost(page)).toHaveText('No answer for the tasks. Shown as before; asking again.', { timeout: 15_000 })
+  await expect(lost(page)).toHaveText('The tasks can’t be updated right now. You see the last state.', { timeout: 15_000 })
   await expect(lost(page)).toBeInViewport({ ratio: 1 })
   await expect(page.getByRole('button', { name: garden })).toBeVisible()
   company.answers['page.tasks'] = tasks
@@ -81,7 +81,7 @@ test('a view that was left says nothing of its read', async ({ company, page }) 
   await expect(page.locator('#notes li').first()).toBeVisible()
   delete company.answers['page.notes']
   company.move('store')
-  await expect(lost(page)).toContainText('the notes')
+  await expect(lost(page)).toContainText('The notes')
   await page.evaluate(() => { location.hash = '#' })
   await expect(lost(page)).toBeEmpty()
 })

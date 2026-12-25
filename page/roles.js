@@ -18,7 +18,7 @@ function asks({ asked, any_of, paths }) {
 
 /** @param {PromptPart} part */
 function prompt({ depth, title, text }) {
-  if (text === null) return el('p', 'held quiet', 'A part that is not shown here.')
+  if (text === null) return el('p', 'held quiet', 'A part that is hidden on this page.')
   // The role's name stands above, so its own headings begin a step lower.
   const level = /** @type {const} */ (['h3', 'h3', 'h4', 'h5', 'h6', 'h6', 'h6'])[depth] ?? 'h6'
   return el('section', '', ...(title ? [el(level, '', title)] : []), el('div', 'text', text))
@@ -31,14 +31,14 @@ function whole(role, says) {
   const fact = (name, ...children) => [el('dt', '', name), el('dd', '', ...children)]
   /** @param {string[]} texts */
   const names = (texts) => texts.join(', ') || 'none'
-  const held = members.map(({ name, current }) => (current === false ? `${nameOf(name)}, runs an earlier prompt` : nameOf(name)))
+  const held = members.map(({ name, current }) => (current === false ? `${nameOf(name)}, still has the old prompt` : nameOf(name)))
   return [
     el('h2', '', titleOf(role)),
     ...(description ? [el('p', '', description)] : []),
     el(
       'dl',
       '',
-      ...fact('Held by', held.join('; ') || 'nobody now'),
+      ...fact('Members', held.join('; ') || 'nobody right now'),
       ...fact('Model', `${model}, ${effort} effort`),
       ...fact('Tools', names(tools)),
       ...fact('Skills', names(skills)),
@@ -88,10 +88,10 @@ export function roles(place, says) {
       const unread = roles?.unread ?? 0
       note.textContent = !roles
         ? roles === null
-          ? 'The roles have no answer now.'
+          ? 'The roles can’t be read right now.'
           : 'Reading the roles…'
         : unread
-          ? `${unread} ${unread === 1 ? 'role' : 'roles'} could not be read.`
+          ? `${unread} ${unread === 1 ? 'role' : 'roles'} can’t be read.`
           : all.length
             ? ''
             : 'No role is shown.'
@@ -103,7 +103,7 @@ export function roles(place, says) {
           const title = titleOf(one)
           const link = el('a', '', title, el('small', 'quiet', `${members.length}`))
           link.href = `#roles/${id}`
-          link.ariaLabel = `${title}, held by ${members.length}`
+          link.ariaLabel = `${title}, ${members.length} ${members.length === 1 ? 'member' : 'members'}`
           link.ariaCurrent = id === role?.id ? 'true' : null
           return link
         }),

@@ -55,7 +55,7 @@ test('a member whom a question in their window holds up says so on the task, who
   await company.open('/#task/T-0001')
   await page.locator('#card .team').getByRole('button', { name: 'Open Team' }).click({ position: { x: 20, y: 12 } })
   const held = page.locator('#card .mates li').nth(1)
-  await expect(held).toHaveText(/^developer, dev-2Needs an answer in their windowsince [\d:]+, has Mail: a piece30 min$/)
+  await expect(held).toHaveText(/^developer, dev-2Waits for an answer in its own windowsince [\d:]+, has Mail: a piece30 min$/)
   await expect(held).not.toHaveClass(/under/)
   await page.locator('#card .page').evaluate((one) => Promise.all(one.getAnimations().map((each) => each.finished)))
   await page.screenshot({ path: info.outputPath('stuck.png') })

@@ -172,7 +172,7 @@ void main() {
     if (!one) return
     const { said } = one
     const about = [day(said.day), said.task && home(said.task) ? called(said.task) : ''].filter(Boolean).join(' · ')
-    words.replaceChildren(el('time', '', about), el('p', '', said.words ?? said.settles ?? 'Its words are not shown here.'))
+    words.replaceChildren(el('time', '', about), el('p', '', said.words ?? said.settles ?? 'Its words are hidden on this page.'))
     if (said.replaced_by) words.append(el('span', 'quiet', 'A later one holds instead.'))
   }
 

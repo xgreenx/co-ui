@@ -147,7 +147,7 @@ export function priorities(place, open, send, moves) {
         const was = real.find((one) => one.id === task.id)?.orbit
         name.textContent = called(task)
         signs.textContent = [
-          ...(asks ? [`${asks} ${asks === 1 ? 'waits' : 'wait'} on you`] : []),
+          ...(asks ? [`${asks} ${asks === 1 ? 'waits' : 'wait'} for you`] : []),
           ...(task.rows.some(({ owners }) => owners.length) ? [] : ['nobody on it']),
         ].join(' · ')
         row.classList.toggle('moved', last?.moving.id === task.id && last.is !== 'refused')
@@ -155,7 +155,7 @@ export function priorities(place, open, send, moves) {
         if (was || task.orbit) unplaced.remove()
         else choice.prepend(unplaced)
         choice.value = task.orbit ?? ''
-        choice.ariaLabel = `Orbit of ${called(task)}`
+        choice.ariaLabel = `Priority of ${called(task)}`
         if (list.children[i] !== row) list.insertBefore(row, list.children[i] ?? null)
       })
     }
@@ -164,7 +164,7 @@ export function priorities(place, open, send, moves) {
         ? ''
         : 'No open task.'
       : tasks === null
-        ? 'The tasks have no answer now.'
+        ? 'The tasks can’t be read right now.'
         : 'Reading the tasks…'
     follows.hidden = !real.length
     // Before the first move it only says what one can do here.
@@ -180,7 +180,7 @@ export function priorities(place, open, send, moves) {
 
   /** Who has another first task now; folded where the note lies over the list. @param {Move['switches']} switches */
   function who(switches) {
-    const all = el('details', '', el('summary', '', `Who switches: ${switches.length}`), el('ul', '', ...switches.map(([member, first]) => el('li', '', `${nameOf(member)} to ${called(first)}`))))
+    const all = el('details', '', el('summary', '', `Who changes task: ${switches.length}`), el('ul', '', ...switches.map(([member, first]) => el('li', '', `${nameOf(member)} to ${called(first)}`))))
     all.open = !matchMedia('(max-width: 37.5rem)').matches
     return all
   }
@@ -189,8 +189,8 @@ export function priorities(place, open, send, moves) {
   function consequences() {
     if (!last) {
       return [
-        el('h3', '', 'Give a task another orbit'),
-        el('p', 'quiet', 'It moves at once, and here you see who switches.'),
+        el('h3', '', 'Give a task another priority'),
+        el('p', 'quiet', 'It moves at once, and here you see who changes task.'),
       ]
     }
     const { name, moving: { to }, is, why, switches } = last
@@ -198,7 +198,7 @@ export function priorities(place, open, send, moves) {
     return [
       el('h3', '', `${name} to ${named(to)}`),
       el('p', 'quiet', { going: 'On its way…', said: 'Moved.', lost: LOST }[is]),
-      ...(switches.length ? [who(switches)] : [el('p', '', 'Nobody switches: everyone keeps their first task.')]),
+      ...(switches.length ? [who(switches)] : [el('p', '', 'Nobody changes task.')]),
     ]
   }
 

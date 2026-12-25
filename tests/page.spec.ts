@@ -6,8 +6,8 @@ const garden = /^Garden shop/
 // Breaks: load the lists only by their own tabs; or offer the window of the space without one.
 test('without 3D the first view has what waits and every task as lists', async ({ company, page }, info) => {
   await company.open()
-  await expect(page.locator('#count')).toHaveText('5things wait on you')
-  await expect(page.locator('#shape')).toHaveText('This browser draws no 3D, so what waits on you and the tasks stand here as lists; a task’s card has its chat.')
+  await expect(page.locator('#count')).toHaveText('5things wait for you')
+  await expect(page.locator('#shape')).toHaveText('This browser draws no 3D, so what waits for you and the tasks stand here as lists; a task’s card has its chat.')
   await expect(page.locator('#waits').getByText('Offer delivery on Sundays?').first()).toBeVisible()
   await expect(page.locator('#priorities .name')).toHaveText(['Garden shop', 'Bus times', 'Recipe book', 'Old maps', 'Choir plan'])
   await expect(page.locator('#eye')).toBeHidden()
@@ -28,7 +28,7 @@ test('the card opens by a press, tells the task, and closes by "back"', async ({
   await expect(card.locator('.status li')).toHaveText(['Calendar: days without deliverydev-1'])
   await page.screenshot({ path: info.outputPath('card.png') })
   await card.getByRole('button', { name: 'Open Team' }).click({ position: { x: 20, y: 12 } })
-  await expect(card.locator('.page .mates li')).toHaveText([/^developer, dev-1Calendar: days without deliverysince [\d:]+2 h 25 min$/, 'developer, dev-2At resthas Basket: seeds by weight', 'reviewer, rev-1Wakes for messageshas Basket: seeds by weight'])
+  await expect(card.locator('.page .mates li')).toHaveText([/^developer, dev-1Calendar: days without deliverysince [\d:]+2 h 25 min$/, 'developer, dev-2At resthas Basket: seeds by weight', 'reviewer, rev-1Asleep until a message comeshas Basket: seeds by weight'])
   await card.getByRole('button', { name: 'Back' }).click()
   await card.getByRole('button', { name: 'Open Status' }).click({ position: { x: 20, y: 12 } })
   await expect(card.locator('.prs').getByRole('link').first()).toHaveAttribute('href', 'https://github.com/acme/site/pull/12')
@@ -84,14 +84,14 @@ test('nothing read before stays once what is hidden has changed', async ({ compa
   company.move('unnamed')
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(page.getByText('Garden shop')).toHaveCount(0)
-  await expect(page.locator('#priorities').getByText('The tasks have no answer now.')).toBeVisible()
+  await expect(page.locator('#priorities').getByText('The tasks can’t be read right now.')).toBeVisible()
 })
 
 test('a part without an answer says so and leaves the others', async ({ company, page }) => {
   delete company.answers['page.waits']
   await company.open()
   await expect(page.locator('#needs')).toBeHidden()
-  await expect(page.locator('#count')).toHaveText('What waits on you has no answer now')
+  await expect(page.locator('#count')).toHaveText('What waits for you can’t be read right now')
   await expect(page.getByRole('button', { name: garden })).toBeVisible()
 })
 
@@ -276,7 +276,7 @@ test('a task shows its open pieces, and its id where the title may not be shown'
     'Paperfree for a developer',
     'A piece hidden on this pageon hold: the museum',
   ])
-  await expect(page.locator('#unread')).toHaveText('1 task not read whole')
+  await expect(page.locator('#unread')).toHaveText('1 task can’t be read whole')
 })
 
 // Breaks: show the plan's text beside the name; draw the pieces anew closed; or let the deck scroll (`overflow: hidden`).

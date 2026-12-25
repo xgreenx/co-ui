@@ -4,13 +4,13 @@ test('each wish stands under its heading with how far it is', async ({ company, 
   await company.open()
   await page.getByRole('link', { name: 'What you asked for' }).click()
   const view = page.getByRole('region', { name: 'What you asked for' })
-  await expect(view.getByRole('heading')).toHaveText(['7 wishes', 'With you', 'What you do on the page', 'The shop'])
-  await expect(view.getByRole('button')).toHaveText(['1 with you', '2 in work', '1 built', '1 live', '1 dropped'])
+  await expect(view.getByRole('heading')).toHaveText(['7 things you asked for', 'Waits for you', 'What you do on the page', 'The shop'])
+  await expect(view.getByRole('button')).toHaveText(['1 waits for you', '2 in work', '1 built', '1 live', '1 dropped'])
   await expect(view.getByRole('listitem')).toHaveText([
-    'with you3. A second colourNo plan has its piece Colour of Garden shop.',
+    'waits for you3. A second colourIts part Colour is missing from the plan of Garden shop.',
     'live1. Close a day 2 MayThe calendar shows it grey at once.Pull request 12 of site, Pull request 14 of site',
-    'in work1. A calendar of the days without delivery 1 May, 10:001 of 2 pieces done. The list says: planned.',
-    'in work2. Stops by the sea1 of 1 piece done. Every piece is done, and nobody has called it live yet.',
+    'in work1. A calendar of the days without delivery 1 May, 10:001 of 2 pieces done. Our list still says: planned.',
+    'in work2. Stops by the sea1 of 1 piece done. It is built, but not confirmed live.',
     'dropped: nobody asked for one4. A paper catalogue',
     'built: the till takes them from Monday on5. Gift cards',
     'hangs since 2 May, 21:30, and rings6. A bell at the door',
@@ -24,7 +24,7 @@ test('each wish stands under its heading with how far it is', async ({ company, 
 test('a press on a number shows those wishes alone, and a second one shows all', async ({ company, page }) => {
   await company.open('/#wishes')
   const wishes = page.locator('#wishes').getByRole('listitem')
-  const his = page.getByRole('button', { name: '1 with you' })
+  const his = page.getByRole('button', { name: '1 waits for you' })
   await his.press('Enter')
   await expect(wishes).toHaveText([/A second colour/])
   await expect(his).toHaveAttribute('aria-pressed', 'true')
@@ -73,18 +73,18 @@ test('wishes are read while their view is open, and a link keeps the focus', asy
   await link.focus()
   company.answers['page.waits']!.hidden = 7
   company.move('waits')
-  await expect(page.locator('#count')).toContainText('11things wait on you')
+  await expect(page.locator('#count')).toContainText('11things wait for you')
   await expect(link).toBeFocused()
   company.answers['page.wishes']!.unread = 1
   company.move('store')
-  await expect(page.locator('#wishes')).toContainText('1 plan can\u2019t be read: those wishes stand as the list has them.')
+  await expect(page.locator('#wishes')).toContainText('1 plan can’t be read: what stands in them is shown as last written.')
 })
 
 test('an empty list and one without an answer say so', async ({ company, page }) => {
   company.answers['page.wishes'] = { wishes: [], unread: 0 }
   await company.open('/#wishes')
-  await expect(page.locator('#wishes')).toHaveText('No wish is on the list.')
+  await expect(page.locator('#wishes')).toHaveText('Nothing is on the list.')
   delete company.answers['page.wishes']
   await page.reload()
-  await expect(page.locator('#wishes')).toHaveText('Your wishes have no answer now.')
+  await expect(page.locator('#wishes')).toHaveText('What you asked for can’t be read right now.')
 })

@@ -22,11 +22,11 @@ function gap({ state, releases }) {
     case 'testnet_only':
       return 'not on mainnet'
     case 'digest':
-      return 'one version, two builds'
+      return 'same version, built twice'
     case 'older':
-      return 'an older one is pinned beside it'
+      return 'an older version is still set somewhere'
     case 'unparsed':
-      return 'a tag that is no version'
+      return 'version can’t be read'
   }
 }
 
@@ -39,7 +39,7 @@ function sum(images) {
   const differ = images.filter(apart).length
   const unknown = images.filter(({ state }) => state === 'unparsed').length
   return [
-    differ ? `${differ} of the ${images.length} shown differ` : `${images.length - unknown} shown ${images.length - unknown === 1 ? 'is' : 'are'} the same`,
+    differ ? `${differ} of ${images.length} differ between testnet and mainnet` : `${images.length - unknown} shown ${images.length - unknown === 1 ? 'is' : 'are'} the same`,
     ...(unknown ? [`${unknown} not known`] : []),
   ].join(', ')
 }
@@ -67,12 +67,12 @@ export function versions(place) {
     /** @param {Parts} parts */
     update({ versions }) {
       if (!versions) {
-        const words = versions === null ? 'The versions have no answer now.' : 'Reading the versions…'
+        const words = versions === null ? 'The versions can’t be read right now.' : 'Reading the versions…'
         return swap(place, el('div', '', el('p', 'none quiet', words)))
       }
       const { report, failed } = versions
       const since = report ? ` These are from ${moment(report.at)}.` : ''
-      const late = failed ? [el('p', 'late', `The versions could not be read.${since}`)] : []
+      const late = failed ? [el('p', 'late', `The versions can’t be read right now.${since}`)] : []
       if (!report) return swap(place, el('div', '', ...late, el('p', 'none quiet', 'No report yet.')))
       const head = ['Image', 'Testnet', 'Mainnet'].map((words) => {
         const cell = el('th', 'quiet', words)

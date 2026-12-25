@@ -41,10 +41,10 @@ function ran({ began, ended, free_before, free_after, went, stays, docker }, kin
   const free = free_after === null ? '' : ` Free space went from ${size(free_before)} to ${size(free_after)}.`
   const back = !docker ? '' : 'bytes' in docker ? ` Docker gave ${size(docker.bytes)} back to the Mac.` : ` Docker gave nothing back to the Mac: ${docker.nothing}.`
   return [
-    el('h3', '', ended ? `Done, ${moment(ended)}` : runs ? `It deletes since ${moment(began)}` : `Cut off, begun ${moment(began)}`),
-    el('p', '', `${gone.length ? `Gone: ${gone.join('; ')}.` : ended || !runs ? 'Nothing went.' : 'Nothing has gone yet.'}${back}${free}`),
+    el('h3', '', ended ? `Done, ${moment(ended)}` : runs ? `Deleting since ${moment(began)}` : `Stopped halfway, started ${moment(began)}`),
+    el('p', '', `${gone.length ? `Deleted: ${gone.join('; ')}.` : ended || !runs ? 'Nothing was deleted.' : 'Nothing is deleted yet.'}${back}${free}`),
     ...(stays.length
-      ? [behind('disk-stayed', `${stays.length} stayed`, stays.map((one) => [el('strong', '', one.name), ` ${one.why}`]))]
+      ? [behind('disk-stayed', `${stays.length} kept`, stays.map((one) => [el('strong', '', one.name), ` ${one.why}`]))]
       : []),
   ]
 }
@@ -83,9 +83,9 @@ export function disk(place, look, press, wish) {
       'li',
       '',
       label,
-      ...(kind.things ? [behind(`disk-goes-${kind.kind}`, `What goes: ${kind.things}`, kind.goes.map((one) => [one.name, ` ${size(one.bytes)}`]))] : []),
+      ...(kind.things ? [behind(`disk-goes-${kind.kind}`, `What is deleted: ${kind.things}`, kind.goes.map((one) => [one.name, ` ${size(one.bytes)}`]))] : []),
       ...(kind.stays.length
-        ? [behind(`disk-stays-${kind.kind}`, `What stays: ${kind.stays.length}`, kind.stays.map((one) => [one.name, `: ${one.why}`]))]
+        ? [behind(`disk-stays-${kind.kind}`, `What is kept: ${kind.stays.length}`, kind.stays.map((one) => [one.name, `: ${one.why}`]))]
         : []),
     )
   }
@@ -99,7 +99,7 @@ export function disk(place, look, press, wish) {
       const answer = await press(kinds.map(({ mark }) => mark))
       if ('refused' in answer) note = `Nothing was deleted: ${answer.refused}`
     } catch {
-      note = 'No answer came. It may have begun: look again before you press once more.'
+      note = 'No answer came. It may be running already. Press “Look again” first.'
     }
     busy = false
     draw()
@@ -121,22 +121,22 @@ export function disk(place, look, press, wish) {
   function drawn() {
     if (now === undefined) return [el('p', 'none quiet', 'Reading the disk…')]
     const again = button('look-again', 'Look again', look, busy || runs() || !!now?.looking)
-    if (now === null) return [el('p', 'none quiet', 'The disk has no answer now.'), el('p', 'buttons', again)]
+    if (now === null) return [el('p', 'none quiet', 'The disk can’t be read right now.'), el('p', 'buttons', again)]
     const { looked_at, looking, failed, kinds, freeing, run, run_failed, docker_off, by_settings } = now
-    const missed = failed && !looking ? [el('p', 'late', `The newest look came to nothing: ${failed}.`)] : []
+    const missed = failed && !looking ? [el('p', 'late', `The last measurement failed: ${failed}.`)] : []
     if (!looked_at) return looking ? [el('p', 'none quiet', 'Measuring the disk for the first time. That takes minutes.')] : [...(missed.length ? missed : [el('p', 'none quiet', 'Nobody has measured the disk yet.')]), el('p', 'buttons', again)]
     const all = chosen()
     return [
       el('h2', '', `${size(now.free)} free`),
-      el('p', 'quiet', `Measured ${moment(looked_at)}${looking ? '; a new look is on its way and takes minutes' : ''}. All that goes can be made or fetched again, and nothing in use goes; the next build of each folder starts from nothing.`),
+      el('p', 'quiet', `Measured ${moment(looked_at)}${looking ? '; a new measurement is running and takes minutes' : ''}. Only things we can build or download again are deleted, and nothing in use. The next build after that takes longer.`),
       ...missed,
-      ...(freeing && run?.ended !== null ? [el('h3', '', `It deletes since ${moment(freeing)}`)] : []),
+      ...(freeing && run?.ended !== null ? [el('h3', '', `Deleting since ${moment(freeing)}`)] : []),
       ...(run && !(freeing && run.ended) ? ran(run, kinds, !!freeing) : []),
-      ...(run_failed && !freeing ? [el('p', 'late', `The last run came to nothing: ${run_failed}.`)] : []),
+      ...(run_failed && !freeing ? [el('p', 'late', `The last clean-up failed: ${run_failed}.`)] : []),
       el('ul', '', ...kinds.map(line)),
-      el('p', 'quiet', docker_off ? 'Docker gave no answer. Nobody knows what its containers use, so every folder stays.' : by_settings ? 'Docker is off. A folder that its containers can see once it is on stays, and so do its images.' : 'Docker then gives its unused space back to the Mac. Containers and volumes hold data and always stay.'),
+      el('p', 'quiet', docker_off ? 'Docker gave no answer. We can’t tell what its containers use, so every folder is kept.' : by_settings ? 'Docker is off, so its images and the folders it may need are kept.' : 'Docker then gives its unused space back to the Mac. Containers and volumes hold data and are always kept.'),
       ...(all.length ? [el('p', '', `One press deletes ${all.map((one) => `${one.name.toLowerCase()} (${one.things})`).join(', ')}.`)] : []),
-      el('p', 'buttons', button('free-disk', runs() || busy ? 'It runs' : all.length ? `Free ${held(all)}` : 'Choose something first', () => void free(), busy || runs() || !all.length), again),
+      el('p', 'buttons', button('free-disk', runs() || busy ? 'It is running' : all.length ? `Delete these, frees ${held(all)}` : 'Choose something first', () => void free(), busy || runs() || !all.length), again),
       ...(note ? [el('p', 'late', note)] : []),
     ]
   }

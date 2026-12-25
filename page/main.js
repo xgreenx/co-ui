@@ -16,7 +16,7 @@ import { all, asked, known, opens } from './waiting.js'
 /** What a part is called where it got no answer; the others show that themselves. @type {Partial<Record<keyof Parts, string>>} */
 const NAMES = {
   tasks: 'the tasks', members: 'the members', traffic: 'the messages', versions: 'the versions', missed: 'what changed',
-  notes: 'the notes', roles: 'the roles', wishes: 'your wishes', merges: 'the merges', runs: 'the test runs', disk: 'the disk',
+  notes: 'the notes', roles: 'the roles', wishes: 'what you asked for', merges: 'the merges', runs: 'the test runs', disk: 'the disk',
 }
 /** @param {string} id */
 const byId = (id) => /** @type {HTMLElement} */ (document.getElementById(id))
@@ -202,9 +202,10 @@ function tell() {
   const parts = reading.parts()
   const beside = (/** @type {keyof Parts} */ part) => part !== view && VIEWS.some(([name]) => name === part)
   const names = reading.lost().filter((part) => parts[part] && !beside(part)).flatMap((part) => NAMES[part] ?? [])
+  const those = new Intl.ListFormat('en').format(names)
   byId('lost').textContent = reading.offline()
     ? 'No connection. Trying again.'
-    : names.length ? `No answer for ${new Intl.ListFormat('en').format(names)}. Shown as before; asking again.` : ''
+    : names.length ? `${those.charAt(0).toUpperCase()}${those.slice(1)} can’t be updated right now. You see the last state.` : ''
 }
 
 /** What was read, and what he answered or pressed here since. @returns {Parts} */
@@ -220,12 +221,12 @@ function draw() {
   const { waits } = parts
   const many = all(waits)
   const unread = parts.tasks?.unread ?? 0
-  byId('unread').textContent = unread ? `${unread} ${unread === 1 ? 'task' : 'tasks'} not read whole` : ''
+  byId('unread').textContent = unread ? `${unread} ${unread === 1 ? 'task' : 'tasks'} can’t be read whole` : ''
   byId('count').replaceChildren(
     ...(many
-      ? [el('b', '', `${many}`), el('span', '', many === 1 ? 'thing waits on you' : 'things wait on you')]
+      ? [el('b', '', `${many}`), el('span', '', many === 1 ? 'thing waits for you' : 'things wait for you')]
       : waits === null
-        ? ['What waits on you has no answer now']
+        ? ['What waits for you can’t be read right now']
         : []),
   )
   byId('count').hidden = !!waits && !many
@@ -300,7 +301,7 @@ function enlist(why, ...way) {
   shape.close()
   shape = NOTHING
   enlisted = true
-  byId('shape').replaceChildren(el('p', 'none', `${why}, so what waits on you and the tasks stand here as lists; a task’s card has its chat.`), ...way)
+  byId('shape').replaceChildren(el('p', 'none', `${why}, so what waits for you and the tasks stand here as lists; a task’s card has its chat.`), ...way)
   drawView()
 }
 

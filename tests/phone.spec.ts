@@ -109,7 +109,7 @@ test('a move can be undone on a phone without a scroll', async ({ company, page 
   }
   await page.setViewportSize(PHONE)
   await company.open('/#priorities')
-  const choice = page.getByRole('combobox', { name: 'Orbit of Garden shop' })
+  const choice = page.getByRole('combobox', { name: 'Priority of Garden shop' })
   expect((await choice.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   // Before the first move one line stands above the list.
   const note = page.locator('#priorities aside')
@@ -128,7 +128,7 @@ test('a move can be undone on a phone without a scroll', async ({ company, page 
   await page.setViewportSize(PHONE)
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
   await whole(page.getByRole('combobox').last())
-  await note.getByText('Who switches: 1').click()
+  await note.getByText('Who changes task: 1').click()
   await expect(note.getByRole('listitem')).toHaveText(['rev-1 to Bus times'])
   await whole(note.getByRole('button', { name: 'Undo' }))
 })
@@ -183,7 +183,7 @@ test('a role stands below the head on a phone while the count has no answer', as
   // Lower than the role, whose begin is then what the page scrolls to.
   await page.setViewportSize({ width: 393, height: 240 })
   await company.open('/#roles')
-  await expect(page.locator('#count')).toHaveText('What waits on you has no answer now')
+  await expect(page.locator('#count')).toHaveText('What waits for you can’t be read right now')
   await page.getByRole('navigation', { name: 'Roles' }).getByRole('link').last().click()
   await expect(page).toHaveURL(/#roles\/.+/)
   expect((await page.locator('header .switch').boundingBox())!.width).toBeGreaterThan(200)
