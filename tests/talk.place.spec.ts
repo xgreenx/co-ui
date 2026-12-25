@@ -117,6 +117,7 @@ test('what comes while the chat still opens is new below, and moves nothing', as
   await tab.addInitScript(() => addEventListener('animationstart', ({ target }) => {
     if (target instanceof Element && target.matches('.page')) for (const one of target.getAnimations()) one.playbackRate = 0.1
   }, true))
+  Object.assign(company.answers['page.waits']!, { items: [], blockers: [] })
   company.answers['page.talk'] = page(60, 1)
   const place = await opened(company, tab)
   const log = place.locator('.log')
