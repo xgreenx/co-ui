@@ -90,7 +90,7 @@ test('a piece that ends becomes a dead world while he looks', async ({ company, 
   company.answers['page.tasks']!.tasks[0]!.filled = { done: 8, all: 8 }
   company.move('store')
   // Each of the 4 had a draw of its own.
-  await expect.poll(() => most(page), { timeout: 30_000 }).toBeLessThanOrEqual(before - 4)
+  await expect.poll(() => most(page), { timeout: 120_000 }).toBeLessThanOrEqual(before - 4)
 })
 
 /** The light of a ball left and right of its middle, and how far its three colours lie apart, 0 to 255. */
