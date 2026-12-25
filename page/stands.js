@@ -55,7 +55,11 @@ export function said(stand) {
     case 'listed':
       return [el('h4', '', 'Pressed with others'), el('p', '', 'It waits for its turn.')]
     case 'pressed':
-      return [el('h4', '', `Pressed, ${moment(stand.at)}`), el('p', '', 'It runs.'), ...link(stand.link)]
+      return [
+        el('h4', '', `Pressed, ${moment(stand.at)}`),
+        el('p', '', stand.waits ? `It waits: ${stand.waits.replace(/\.?$/, '.')} It merges by itself then.` : 'It runs.'),
+        ...link(stand.link),
+      ]
     case 'done':
       return [el('h4', '', `Done, ${moment(stand.at)}`), ...link(stand.link)]
     case 'failed':

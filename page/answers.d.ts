@@ -197,7 +197,8 @@ export type Stand =
     }
   /** What it merges conflicts with its base, `by` mends that, and `why` is what else is known to stop it. */
   | { is: 'conflict'; by: string; why: string[]; failed?: { at: string; why: string; link: string | null } }
-  | { is: 'pressed'; at: string; link: string | null }
+  /** `waits` is what a merge waits for before it goes on; none for a press that runs. */
+  | { is: 'pressed'; at: string; link: string | null; waits?: string }
   | { is: 'done'; at: string; link: string }
   | { is: 'failed'; at: string; why: string; link: string | null; next: Ready | null }
   /** Pressed, and nothing says what became of it. */
