@@ -21,6 +21,8 @@ const NAMES = {
 }
 /** The button at the edge, with how many things wait. */
 const needs = byId('needs')
+/** Its text changes and is never put in anew: Safari sends no click where that happens before he lets go. */
+const number = needs.appendChild(new Text())
 /** What stands before the space is there, and in its place. @type {Shape} */
 const NOTHING = { update() {}, close() {} }
 let shape = NOTHING
@@ -108,7 +110,7 @@ function draw() {
   )
   byId('count').hidden = !!waits && !many
   needs.hidden = !many
-  needs.textContent = `${many}`
+  number.data = `${many}`
   needs.ariaLabel = `${many} ${many === 1 ? 'thing waits' : 'things wait'} for you: open`
   const stopped = !!parts.switches?.stopped
   document.body.classList.toggle('stopped', stopped)
