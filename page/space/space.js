@@ -49,9 +49,9 @@ const COARSE = 0.5
  * It throws where the browser has no 3D.
  * @param {HTMLElement} place
  * @param {(task: string, page?: 'needs') => void} open
- * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, move?: Move, moves?: ReturnType<typeof underWay>,
+ * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], asks?: () => void, put?: Put, move?: Move, moves?: ReturnType<typeof underWay>,
  *   out?: () => boolean, press?: (id: string) => boolean, letGo?: () => boolean, went?: (task?: string) => void, returned?: (still?: boolean) => void, into?: string }} head the window of what changes the view, what lies
- *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; put puts a member on a task, move a task on another orbit; moves are those under way;
+ *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; asks opens the first that waits on him; put puts a member on a task, move a task on another orbit; moves are those under way;
  *   out leads from the inside of a task back to the company, and says whether there was a way; press hears of a press on
  *   the planet itself, and says whether that did all there is to do; letGo lets a lit chain go, and says whether one was
  *   lit; went hears that he goes closer to something, or into a task, returned that the whole is in sight again, or still
@@ -60,7 +60,7 @@ const COARSE = 0.5
  * @param {Look} [look]
  * @returns {Shape}
  */
-export function space(place, open, { sight, over, beside = [], put, move, moves = underWay(), out, press, letGo, went, returned }, lost, look = plain) {
+export function space(place, open, { sight, over, beside = [], asks, put, move, moves = underWay(), out, press, letGo, went, returned }, lost, look = plain) {
   const renderer = new WebGLRenderer({ powerPreference: 'low-power' })
   const off = new AbortController()
   const { signal } = off
@@ -78,11 +78,13 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
   renderer.setClearColor('#05070c')
 
   const { sunTitle, coming, layer, none, says } = above((event) => {
-    // Under a thumb the number leads to the next one that waits.
-    if (!middle && !matchMedia('(hover: none)').matches) return
+    // The number leads where the one beside the space does: under a thumb to the next planet that waits, else to its card.
+    const thumbs = matchMedia('(hover: none)').matches
+    if (!middle && !thumbs && !asks) return
     event.preventDefault()
     if (middle) middle.press()
-    else by.next()
+    else if (thumbs) by.next()
+    else asks?.()
   })
   /** The task that a playback tells of: its planet alone shines. An ended one is told at the sun. @type {string | undefined} */
   let told
