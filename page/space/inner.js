@@ -4,7 +4,7 @@
 import { called } from '../dom.js'
 import { asksOf } from '../waiting.js'
 
-/** @import { Chain, Orbit, Parts, PlanRow, Task, Tasks } from '../answers.js' */
+/** @import { Blocker, Chain, Orbit, Parts, PlanRow, Task, Tasks } from '../answers.js' */
 
 /** From so many pieces, done or open, a task is a system of its own: a press flies into it. */
 const BIG = 2
@@ -22,11 +22,20 @@ export function pieceOf(id) {
 }
 
 /** The pieces that are not finished. @param {PlanRow[]} rows */
-const open = (rows) => rows.filter(({ state }) => state === 'waiting' || state === 'held')
+const open = (rows) => rows.filter(unfinished)
 
-/** Whether a piece comes after one that is still open, here or in another task. @param {PlanRow} row @param {Set<string | null>} ahead */
-const blocked = ({ after, elsewhere }, ahead) =>
-  after.some((id) => ahead.has(id)) || elsewhere.some(({ state }) => state === 'waiting' || state === 'held')
+/** Whether a piece is not finished. @param {Pick<PlanRow, 'state'>} row */
+const unfinished = ({ state }) => state === 'waiting' || state === 'held'
+
+/**
+ * What a piece waits for: the open pieces before it, here and in other tasks.
+ * @param {PlanRow} row @param {PlanRow[]} rows all of its plan @param {Set<string | null>} ahead @param {string} since
+ * @returns {Blocker[]}
+ */
+const waitsFor = ({ after, elsewhere }, rows, ahead, since) => [
+  ...after.filter((id) => ahead.has(id)).map((id) => ({ id, by: null, what: rows.find((one) => one.id === id)?.label ?? id, to: null, since })),
+  ...elsewhere.filter(unfinished).map(({ task, row }) => ({ id: `${task}${OF}${row}`, by: null, what: `${row} of ${task}`, to: null, since })),
+]
 
 /**
  * The open pieces that `of` waits for and those that wait for it, the whole way; none where nothing open comes before
@@ -58,16 +67,18 @@ export function inner(task, rows) {
   return rows.flatMap((row, i) => {
     if (row.state === 'dropped') return []
     const done = row.state === 'done'
+    const waits = done ? [] : waitsFor(row, rows, ahead, task.last)
     /** @type {Orbit} */
-    const orbit = done ? 'later' : blocked(row, ahead) ? 'next' : 'now'
-    const { id, label, owners, taken } = row
+    const orbit = done ? 'later' : waits.length ? 'next' : 'now'
+    const { id, label, text, owners, taken } = row
     const own = task.rows.find((one) => one.id !== null && one.id === id)
     return [{
       ...task,
       id: `${task.id}${OF}${id ?? `row ${i + 1}`}`,
       title: label ?? id ?? 'A piece hidden on this page',
       number: undefined,
-      goal: null,
+      // Its words, where they say more than its name.
+      goal: text && text !== label ? text : null,
       step: done ? 'done' : 'execution',
       paused: own?.on_hold ? task.last : null,
       orbit,
@@ -76,7 +87,7 @@ export function inner(task, rows) {
       filled: { done: done ? 1 : 0, all: 1 },
       prs: [],
       decisions: [],
-      blockers: [],
+      blockers: waits,
     }]
   })
 }
@@ -181,8 +192,7 @@ export function systems({ show, read, open, went, returned, comes, into }) {
     },
     /** A press or Enter on a planet; with a page, on the sign at it. @param {string} id @param {'needs'} [page] */
     async press(id, page) {
-      const piece = pieceOf(id)
-      if (piece) return open(piece.task)
+      if (pieceOf(id)) return open(id)
       const task = company?.tasks?.tasks.find((one) => one.id === id)
       if (!task || !big(task) || page) return open(id, page)
       // They are on their way already.
@@ -190,6 +200,8 @@ export function systems({ show, read, open, went, returned, comes, into }) {
       await enter(id)
     },
     inside: () => inside !== undefined,
+    /** The piece that a planet inside stands for, while its task is shown. @param {string} id */
+    piece: (id) => (pieceOf(id)?.task === inside ? pieces?.tasks.tasks.find((one) => one.id === id) : undefined),
     /** Lights the chain of a piece; whether there was one to light, and it was not lit yet. @param {string} planet */
     light(planet) {
       if (lit === planet || !chained(planet)) return false
