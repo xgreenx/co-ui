@@ -1,6 +1,7 @@
 // The notes that members learned, as a loose belt of small crystals behind the orbits. One lights up when a member uses
 // its note; one long unused grows dull. A press opens "What we know".
 
+import { gentle } from '../gentle.js'
 import { within } from '../map/camera.js'
 import { read, reading } from '../source.js'
 import {
@@ -14,7 +15,8 @@ import {
   Vector3,
 } from '../three/three.js'
 import { tint } from './look/tint.js'
-import { numbers } from './numbers.js'
+import { numbers, seed } from './numbers.js'
+import { onSky } from './view.js'
 
 /** @import { LiveNote } from '../answers.js' */
 /** @import { view } from './view.js' */
@@ -52,8 +54,12 @@ const TONES = [
   [0.48, 0.64, 0.94],
 ]
 
-/** Deterministic seed from an id, so a note keeps its crystal's place on every device. @param {string} id */
-const seed = (id) => [...id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 2147483629, 13) + 1
+/** How much is left at `now` of something that began at `since`, from 1 to 0. @param {string} since @param {number} now */
+function left(since, now) {
+  const at = Date.parse(since)
+  const days = Number.isFinite(at) ? Math.max(0, (now - at) / DAY_MS) : 60
+  return Math.exp((-days * Math.LN2) / HALF_LIFE_DAYS)
+}
 
 /**
  * How brightly a note's crystal shines at rest, from 0.08 (long unused, dull) to 0.9 (recently used).
@@ -62,16 +68,10 @@ const seed = (id) => [...id].reduce((sum, letter) => (sum * 31 + letter.charCode
  */
 export function freshness({ since, shown }, now = Date.now()) {
   if (shown.times > 0) {
-    const at = shown.last ? Date.parse(shown.last) : Date.parse(since)
-    const days = Number.isFinite(at) ? Math.max(0, (now - at) / DAY_MS) : 60
-    const recent = Math.exp((-days * Math.LN2) / HALF_LIFE_DAYS)
     const used = Math.min(1, Math.log2(shown.times + 1) / 4)
-    return within(0.12 + 0.78 * recent * (0.75 + 0.25 * used), 0.12, 0.9)
+    return within(0.12 + 0.78 * left(shown.last || since, now) * (0.75 + 0.25 * used), 0.12, 0.9)
   }
-  const at = Date.parse(since)
-  const days = Number.isFinite(at) ? Math.max(0, (now - at) / DAY_MS) : 60
-  const recent = Math.exp((-days * Math.LN2) / HALF_LIFE_DAYS)
-  return within(0.08 + 0.18 * recent, 0.08, 0.26)
+  return within(0.08 + 0.18 * left(since, now), 0.08, 0.26)
 }
 
 /** One compact double-pointed six-sided crystal: 14 corners, 24 facets. */
@@ -113,7 +113,6 @@ const spot = new Vector3()
 export function crystals(sky, V, taken, open, moved) {
   const off = new AbortController()
   const { signal } = off
-  const still = matchMedia('(prefers-reduced-motion: reduce)')
 
   const one = shape()
   const geometry = new InstancedBufferGeometry()
@@ -208,7 +207,7 @@ void main() {
     const sliced = notes.slice(0, MOST)
     list = sliced.map((note, i) => {
       const before = known.get(note.id)
-      const number = numbers(seed(note.id))
+      const number = numbers(seed(note.id, 13, 2147483629) + 1)
       // Advance past correlated first draws for adjacent ids.
       number()
       number()
@@ -229,7 +228,7 @@ void main() {
       const glow = freshness(note, now)
       const used = !first && !!before && (note.shown.times > before.times || (!!note.shown.last && note.shown.last !== before.last))
       let lit = before ? before.lit : -1
-      if (used) lit = still.matches ? -1 : clock
+      if (used) lit = gentle.matches ? -1 : clock
 
       places.setXYZW(i, angle, radial, y, size)
       spins.setXYZW(i, ax / len, ay / len, az / len, spinSpeed)
@@ -255,14 +254,14 @@ void main() {
   const covered = () => !!document.querySelector('dialog:modal, :popover-open')
 
   /** The crystal index that a pointer on the canvas means, or -1. @param {PointerEvent} event */
-  function under({ clientX, clientY, pointerType, target }) {
+  function under(event) {
+    const { pointerType, target } = event
     if (!shown || !list.length || !(target instanceof HTMLCanvasElement) || covered()) return -1
     const finger = pointerType === 'touch'
-    const { x: left, y: top } = sky.getBoundingClientRect()
-    const q = { x: clientX - left, y: clientY - top }
+    const q = onSky(sky, event)
     if (taken(q, finger)) return -1
     const ring = uniforms.ring.value
-    const t = still.matches ? 0 : clock
+    const t = gentle.matches ? 0 : clock
     let best = -1
     let reach = finger ? FINGER : MOUSE
     for (let i = 0; i < list.length; i++) {
@@ -371,8 +370,8 @@ void main() {
     frame(seconds) {
       const dt = Math.max(0, seconds - clock)
       clock = seconds
-      uniforms.time.value = still.matches ? 0 : seconds
-      if (!shown || !list.length || still.matches) return false
+      uniforms.time.value = gentle.matches ? 0 : seconds
+      if (!shown || !list.length || gentle.matches) return false
       return dt > 0 && list.some(({ lit }) => lit >= 0 && seconds - lit < FLASH)
     },
     close() {

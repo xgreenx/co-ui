@@ -500,6 +500,31 @@ test.describe('beside a card', () => {
     await expect(sun(page)).toBeVisible()
   })
 
+  // Break: leave `owed` out of `popstate`.
+  for (const [by, path] of [['a link', '/#task/T-0003'], ['a press', '/']] as const)
+    test(`a way closer while a page of a card that ${by} opened is read is undone after the card`, async ({ company, page }) => {
+      await steps(company, page, path)
+      const card = page.locator('dialog.card')
+      if (by === 'a press') await page.evaluate(() => {
+        history.pushState({ card: true }, '', '#task/T-0003')
+        dispatchEvent(new PopStateEvent('popstate', { state: history.state }))
+      })
+      await card.getByRole('button', { name: 'Open Status' }).click()
+      await expect(card.locator('.page')).toBeVisible()
+      await page.locator('.space-sky').focus()
+      await page.keyboard.press('Tab')
+      await expect(sun(page)).toHaveCount(0)
+      await page.goBack()
+      await expect(card.locator('.page')).toBeHidden()
+      await expect(card).toBeVisible()
+      await expect.poll(() => state(page)).toEqual({ card: true, inside: true })
+      await page.goBack()
+      await expect(card).toBeHidden()
+      await expect(sun(page)).toHaveCount(0)
+      await page.goBack()
+      await expect(sun(page)).toBeVisible()
+    })
+
   // Break: leave `undone` out of `popstate`.
   test('Z beside a card leaves no step under it', async ({ company, page }) => {
     await steps(company, page)
@@ -701,6 +726,35 @@ test('one finger turns the space, two shift it and come closer', async ({ browse
   await touch('touchEnd')
   await names(page)
   await expect.poll(() => page.locator('.space-title[data-task]:not(.space-unseen)').count()).toBeLessThan(5)
+})
+
+// Break, in hands.js: leave a finger on a button out of `fingers`.
+test('two fingers zoom also where the first lies on the sun\'s number, and one alone still presses it', async ({ company, page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium takes fingers over its protocol')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await company.open()
+  await enter(page)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 })
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...at: [number, number][]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) })
+  const planet = page.locator('.space-title[data-task="T-0002"]')
+  const away = async () => {
+    const [sun, other] = [await middle(page, '.space-sun'), (await planet.boundingBox())!]
+    return Math.hypot(other.x - sun.x, other.y - sun.y)
+  }
+  const [before, { x, y }] = [await away(), await middle(page, '.space-sun')]
+  await touch('touchStart', [x, y])
+  await touch('touchStart', [x, y], [x + 60, y])
+  for (let i = 1; i <= 8; i++) await touch('touchMove', [x - i * 4, y], [x + 60 + i * 4, y])
+  await touch('touchEnd')
+  await expect.poll(async () => (await away()) / before).toBeGreaterThan(1.5)
+  await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
+  const at = await middle(page, '.space-sun')
+  await touch('touchStart', [at.x, at.y])
+  await touch('touchEnd')
+  // The press flies to the planet that waits, away from the sun.
+  await expect(page.locator('.space-sun:not(.space-unseen)')).toHaveCount(0)
 })
 
 test('with nothing that waits Tab reaches every task, and Enter opens it', async ({ company, page }) => {

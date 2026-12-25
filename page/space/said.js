@@ -2,12 +2,14 @@
 // sky, below the orbits. A new one falls in and stays; a press shows its words and its day.
 
 import { day, el } from '../dom.js'
+import { gentle } from '../gentle.js'
 import { within } from '../map/camera.js'
 import { read, reading } from '../source.js'
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DynamicDrawUsage, Points, ShaderMaterial, Vector3 } from '../three/three.js'
 import { PRESS } from './hands.js'
 import { colour } from './look/square.js'
-import { numbers } from './numbers.js'
+import { numbers, seed } from './numbers.js'
+import { onSky } from './view.js'
 
 /** @import { OwnerSaid } from '../answers.js' */
 /** @import { Box } from './titles.js' */
@@ -48,9 +50,6 @@ function ease(a, b, x) {
   return k * k * (3 - 2 * k)
 }
 const mix = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ k) => a + (b - a) * k
-
-/** A number that follows from an id, so a star keeps its place on every device. @param {string} id */
-const seed = (id) => [...id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 2147483629, 7) + 1
 
 const spot = new Vector3()
 
@@ -127,7 +126,7 @@ void main() {
 
   /** Where one stands against its planet, or against the sun. @param {OwnerSaid} one @param {Home | undefined} its */
   function placed(one, its) {
-    const number = numbers(seed(one.id))
+    const number = numbers(seed(one.id, 7, 2147483629) + 1)
     // The first numbers of near seeds are near each other.
     number()
     number()
@@ -152,7 +151,7 @@ void main() {
       const count = counts.get(its) ?? 0
       made.first = !one.replaced_by && count < (its ? NEWEST : NEWEST_OF_REST)
       if (!one.replaced_by) counts.set(its, count + 1)
-      if (!before && !first && !still.matches && falls.length < FALLS) {
+      if (!before && !first && !gentle.matches && falls.length < FALLS) {
         made.born = clock + FALL
         falls.push({ star: made, from: spot.set(i % 2 ? 0.34 : -0.34, 0.24, 0.1).applyQuaternion(V.eye.quaternion).clone() })
       }
@@ -162,7 +161,6 @@ void main() {
     if (open && !stars.includes(open)) show(undefined)
     moved()
   }
-  const still = matchMedia('(prefers-reduced-motion: reduce)')
   const asked = reading((signal) => read('page.decisions', signal), ({ decisions }) => lay(decisions))
 
   /** @param {Star | undefined} one */
@@ -172,7 +170,7 @@ void main() {
     if (!one) return
     const { said } = one
     const about = [day(said.day), said.task && home(said.task) ? called(said.task) : ''].filter(Boolean).join(' · ')
-    words.replaceChildren(el('time', '', about), el('p', '', said.words ?? said.settles ?? 'Its words are not shown here.'))
+    words.replaceChildren(el('time', '', about), el('p', '', said.words ?? said.settles ?? 'Its words are hidden on this page.'))
     if (said.replaced_by) words.append(el('span', 'quiet', 'A later one holds instead.'))
   }
 
@@ -192,10 +190,10 @@ void main() {
   }
 
   /** The star that a pointer on the picture itself means. @param {PointerEvent} event */
-  function under({ clientX, clientY, pointerType, target }) {
+  function under(event) {
+    const { pointerType, target } = event
     const finger = pointerType === 'touch'
-    const { x: left, y: top } = sky.getBoundingClientRect()
-    const q = { x: clientX - left, y: clientY - top }
+    const q = onSky(sky, event)
     if (!shown || !(target instanceof HTMLCanvasElement) || taken(q, finger)) return
     return near(q, finger)
   }
@@ -301,7 +299,7 @@ void main() {
         uniforms.tall.value = unit * Math.abs(deep)
         const chosen = one === over || one === open
         const goal = one.first || born || chosen ? 1 : ease(COMES[0], COMES[1], V.limit.far / Math.max(deep, 1))
-        one.come = still.matches ? goal : one.come + Math.max(-dt / COMES_S, Math.min(dt / COMES_S, goal - one.come))
+        one.come = gentle.matches ? goal : one.come + Math.max(-dt / COMES_S, Math.min(dt / COMES_S, goal - one.come))
         if (one.come !== goal) comes = true
         const inside = deep > V.eye.near && x > 0 && y > 0 && x < V.size.w && y < V.size.h
         const free = inside && one.come > 0 ? clear(x, y, its, sun, words) : 0
@@ -310,7 +308,7 @@ void main() {
         const near = within((unit - 0.35) / 2, 0, 1)
         const age = seconds - born
         const flash = born ? Math.exp((-age * 3) / FLASH) : 0
-        const twinkle = still.matches ? 1 : 1 + 0.14 * Math.sin(seconds * (0.5 + 0.5 * ((off.x * 0.37) % 1)) + off.z)
+        const twinkle = gentle.matches ? 1 : 1 + 0.14 * Math.sin(seconds * (0.5 + 0.5 * ((off.x * 0.37) % 1)) + off.z)
         const lit = chosen ? 1.5 : bright * twinkle + flash * 1.2
         place.setXYZ(count, at.x, at.y, at.z)
         light.setXY(count++, free * one.come * lit, (chosen ? 1.5 : 1) * (1 + flash * 1.4) * (one.first ? mix(LARGER, 1, near) : 1))

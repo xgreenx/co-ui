@@ -16,8 +16,8 @@ test.beforeEach(({ page }) => page.clock.install({ time: '2026-05-04T10:20:00Z' 
 // waits for nothing; or put the runs in the order of their numbers alone.
 test('it tells what goes, what waits, and how the last ones ended', async ({ company, page }, info) => {
   await company.open('/#runs')
-  await expect(view(page).getByRole('heading').first()).toHaveText('2 test runs are going, 2 wait')
-  await expect(view(page).getByRole('heading', { level: 3 })).toHaveText(['On GitHub', 'On this Mac', 'Ended', 'Holds nothing up'])
+  await expect(view(page).getByRole('heading').first()).toHaveText('2 tests are running, 2 wait')
+  await expect(view(page).getByRole('heading', { level: 3 })).toHaveText(['On GitHub', 'On this Mac', 'Ended', 'Needed checks passed, the rest still runs'])
   const request = line(page, 'Show three buses at each stop')
   await expect(request.getByRole('link')).toHaveAttribute('href', 'https://github.com/acme/app/pull/7')
   await expect(request.getByRole('paragraph')).toHaveText([
@@ -31,7 +31,7 @@ test('it tells what goes, what waits, and how the last ones ended', async ({ com
   const [whole, known] = [(await bar.boundingBox())!, (await ran.boundingBox())!]
   expect(known.x + known.width).toBeLessThan(whole.x + whole.width - 2)
   const queue = view(page).getByRole('list').nth(1).getByRole('listitem')
-  await expect(queue).toHaveText([/dev-1\s*runs 15 min/, /dev-1\s*next, waits 8 min.*Goes first: The shop is down/, /rev-1\s*number 2, waits 12 min/])
+  await expect(queue).toHaveText([/dev-1\s*runs 15 min/, /dev-1\s*next, waits 8 min.*Goes first because: The shop is down/, /rev-1\s*number 2, waits 12 min/])
   const ended = view(page).getByRole('list').nth(2).getByRole('listitem')
   await expect(ended).toHaveText([/Failed after 6 min, 09:51/, /Passed in 3 min, 09:44/, /Failed after 5 min, 09:36/, /Didn’t run, 09:20/, /Passed in 2 min, 09:12/])
   await expect(line(page, 'Seeds by weight')).toContainText('Tests on a Mac waits 15 min, read 10:16')
@@ -44,8 +44,8 @@ test('a run for a hidden task says only that it goes, and the button covers no t
   const { here } = company.answers['page.runs']!
   says(company, { here: here!.map((run, n) => ({ ...run, what: n === here!.length - 1 ? { ...run.what!, holds: false, command: null } : null })) })
   await company.open('/#runs')
-  await expect(view(page).getByRole('list').nth(1).getByRole('listitem').first()).toHaveText(/dev-1\s*runs 15 min\s*for a task that is kept off this page$/)
-  await expect(line(page, 'a command kept off this page')).toHaveCount(1)
+  await expect(view(page).getByRole('list').nth(1).getByRole('listitem').first()).toHaveText(/dev-1\s*runs 15 min\s*for a task that is hidden on this page$/)
+  await expect(line(page, 'a command hidden on this page')).toHaveCount(1)
   const button = (await page.locator('.needs-me').boundingBox())!
   const times = view(page).locator('.runs, .waits, .ends')
   for (const time of await times.all()) {
@@ -59,15 +59,15 @@ test('a run for a hidden task says only that it goes, and the button covers no t
 test('it is told of a change, keeps the older ends open, and its times go on', async ({ company, page }) => {
   await company.open('/#runs')
   await view(page).getByText('Earlier').click()
-  const older = line(page, 'GitHub had the answer, 08:58')
+  const older = line(page, 'Not needed, GitHub ran it already, 08:58')
   await expect(older).toBeVisible()
   says(company, { requests: [] })
   await page.clock.runFor(60_000)
   await expect(line(page, 'dev-1').first()).toBeVisible()
   await expect(line(page, /runs 16 min/)).toHaveCount(1)
-  await expect(view(page).getByRole('heading').first()).toHaveText('2 test runs are going, 2 wait')
+  await expect(view(page).getByRole('heading').first()).toHaveText('2 tests are running, 2 wait')
   company.move('runs')
-  await expect(view(page).getByRole('heading').first()).toHaveText('1 test run is going, 2 wait')
+  await expect(view(page).getByRole('heading').first()).toHaveText('1 test is running, 2 wait')
   await expect(older).toBeVisible()
 })
 
@@ -76,5 +76,5 @@ test('it says that nothing runs', async ({ company, page }) => {
   says(company, { requests: [], here: null })
   await company.open('/#runs')
   await expect(view(page).getByRole('heading')).toHaveText(['No test is running'])
-  await expect(view(page)).toContainText('This Mac’s own queue has no answer now.')
+  await expect(view(page)).toContainText('This Mac’s own queue can’t be read right now.')
 })

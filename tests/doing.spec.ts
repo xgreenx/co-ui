@@ -4,7 +4,7 @@ import { expect, test } from './open.js'
 const NOW = new Date('2026-05-04T10:20:00Z')
 const LONG = 'The days without delivery, with every holiday of each town the garden shop sells to'
 
-// Breaks: take the first piece for the one written last; cut its title after two lines; leave its short name out; count the piece on hold; or say "At rest" of a member at work whose pieces are not shown.
+// Breaks: take the first piece for the one written last; cut its title after two lines; leave its short name out; count the piece on hold; say of one who sleeps that they work on something; or say "At rest" of a member at work whose pieces are not shown.
 test('a member in the list says which piece they hold, of several the latest, and since when they are at work', async ({ company, page }, info) => {
   await page.clock.setFixedTime(NOW)
   const [shop, bus, , maps] = company.answers['page.tasks']!.tasks
@@ -30,13 +30,17 @@ test('a member in the list says which piece they hold, of several the latest, an
   await page.screenshot({ path: info.outputPath('list.png') })
   await ring.getByRole('button', { name: 'dev-2' }).click()
   await expect(does).toHaveText(/^Calendar: days without deliveryOld maps for 45 minAt rest since/)
+  // One who sleeps works on nothing.
   await ring.getByRole('button', { name: 'rev-1' }).click()
-  await expect(does).toContainText('On no piece shown here')
+  await expect(does).toHaveText('Asleep until a message comes')
+  company.answers['page.members']!.members.find(({ name }) => name === 'rev-1')!.state = 'working'
+  company.move('staff')
+  await expect(does).toContainText('Works on something hidden here')
   // Without any moment nobody says which is the latest.
   for (const row of [...shop.rows, ...bus.rows]) row.written = null
   company.move('store')
   await ring.getByRole('button', { name: 'dev-1' }).click()
-  await expect(does).toContainText('Holds 3 pieces')
+  await expect(does).toContainText('Has 3 pieces')
 })
 
 // Break: leave the state out of the words.
@@ -46,6 +50,6 @@ test('a member whom a question in their window holds up says so in the list', as
   await company.open('/#ring')
   const ring = page.getByRole('region', { name: 'Interactions' })
   await ring.getByRole('button', { name: 'dev-2' }).click()
-  await expect(ring.locator('.told .doing')).toContainText('Needs an answer in their window since')
+  await expect(ring.locator('.told .doing')).toContainText('Waits for an answer in its own window since')
   await page.screenshot({ path: info.outputPath('stuck.png') })
 })

@@ -165,6 +165,24 @@ export function once(event) {
   if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
 }
 
+/** The second of two quick presses, or a key held down, would fall on what stands here by then. @param {string} words @param {() => void} press */
+export function button(words, press, advise = false) {
+  const made = el('button', advise ? 'button advise' : 'button', words)
+  made.type = 'button'
+  made.addEventListener('keydown', once)
+  made.addEventListener('click', ({ detail }) => detail < 2 && press())
+  return made
+}
+
+/** Makes `children` what `parent` holds. What stays is not taken out: Safari ends a scroll that goes on, and the keyboard loses its place. @param {HTMLElement} parent @param {HTMLElement[]} children */
+export function fill(parent, children) {
+  const stays = new Set(children)
+  for (const old of [...parent.children]) if (!(old instanceof HTMLElement && stays.has(old))) old.remove()
+  children.forEach((one, i) => {
+    if (parent.children[i] !== one) parent.insertBefore(one, parent.children[i] ?? null)
+  })
+}
+
 /** How long a button takes no press once it does something else: a tap was meant for what stood there before, ms. */
 export const SETTLES = 500
 

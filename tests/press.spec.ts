@@ -12,6 +12,8 @@ const pressed: Stand = { is: 'pressed', at: AT, link: null }
 /** The merge on the list, as it can be pressed. */
 const merge = (company: Company) => company.answers['page.waits']!.items[1]
 const ready = (company: Company) => merge(company).stand as Ready
+/** What he reads of a press: all but how GitHub joins the commits. */
+const told = (company: Company) => ready(company).shown.facts.filter(({ name }) => name !== 'Merged')
 const stand = (company: Company, now: Stand) => {
   merge(company).stand = now
   company.move('waits')
@@ -22,7 +24,8 @@ const button = (page: Page) => open(page).locator('.press')
 test('a press sends the mark of what stands there in full, and says what became of it', async ({ company, page }, info) => {
   company.press = () => pressed
   await company.open('/#waits/2')
-  for (const { name, text } of ready(company).shown.facts) await expect(open(page).locator('dl')).toContainText(name + text)
+  for (const { name, text } of told(company)) await expect(open(page).locator('dl')).toContainText(name + text)
+  await expect(open(page).locator('dl')).not.toContainText('squash')
   await page.screenshot({ path: info.outputPath('press.png'), fullPage: true })
   // The picture of the whole page lays it out anew.
   await rest(page)
@@ -428,7 +431,7 @@ test('a button on the page of what waits acts at once and tells there what becam
   await expect(ask.locator('.press')).toBeVisible()
   await expect(all.locator('dl')).toBeHidden()
   await all.locator('summary').click()
-  for (const { name, text } of ready(company).shown.facts) await expect(all.locator('dl')).toContainText(name + text)
+  for (const { name, text } of told(company)) await expect(all.locator('dl')).toContainText(name + text)
   await page.screenshot({ path: info.outputPath('ask.png') })
   await ask.locator('.press').dblclick()
   await expect(ask).toContainText('It runs.')

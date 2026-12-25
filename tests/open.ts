@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { test as base, type Page } from '@playwright/test'
-import type { AskedWord, AtDoor, DockerAsked, Freeing, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, Stumbles, Switched } from '../page/answers.js'
+import type { AskedWord, AtDoor, DockerAsked, Freeing, Moves, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, Stumbles, Switched } from '../page/answers.js'
 import list from '../page/page.json' with { type: 'json' }
 import { type Answers, marks, sample } from './answers.js'
 
@@ -11,6 +11,14 @@ const TYPES: Record<string, string> = { '.html': 'text/html', '.css': 'text/css'
 
 /** What a press is answered. */
 type Answer = Stand | PressedList | Freeing | DockerAsked | Switched | Refused | AskedWord | SaidWord | undefined
+
+/** What the server leaves of `moves` for a page that holds the messages up to `last`. */
+function follows(moves: Moves, last: string) {
+  const known = moves.asks.filter(({ state }) => state !== 'old')
+  moves.older = moves.asks.length - known.length
+  moves.asks = known
+  moves.messages = moves.messages.slice(moves.messages.findIndex(({ id }) => id === last) + 1)
+}
 
 export class Company {
   answers: Partial<Answers> = sample()
@@ -104,6 +112,8 @@ export class Company {
           return route.fulfill({ json: this.marks, headers: { 'page-sum': this.sum } }).catch(() => {})
         }
         const json = structuredClone(this.answers[name as keyof Answers])
+        const after = url.searchParams.get('after')
+        if (name === 'msg.traffic' && json && after) follows(json as Moves, after)
         await this.held[name as keyof Answers]
         return (json ? route.fulfill({ json, headers: { 'page-sum': this.sum } }) : route.fulfill({ status: 503 })).catch(() => {})
       }

@@ -72,6 +72,19 @@ test('a keyboard that lies over the window leaves the buttons in sight', async (
   await whole(dialog(page).getByRole('button'), TYPING.height)
 })
 
+// Break: give the card the window's height in frame.css.
+test('while he types in the chat its head stays in sight above the keyboard', async ({ company, page }, info) => {
+  await page.setViewportSize(PHONE)
+  await company.open('/#task/T-0001')
+  await page.getByRole('button', { name: /^Chat/ }).click()
+  const card = page.locator('#card')
+  await card.getByRole('textbox').fill('Please open on Sundays')
+  await cover(page)
+  await whole(card.getByRole('button', { name: 'Back' }), TYPING.height)
+  await whole(card.getByRole('button', { name: 'Send' }), TYPING.height)
+  await page.screenshot({ path: info.outputPath('chat.png') })
+})
+
 // Breaks: scroll nothing as the keyboard comes, as he types, or as the sentence comes; or scroll at each drag too.
 test('what he types stays in sight above the buttons and the keyboard, and so does what was written down', async ({ company, page }, info) => {
   const sentence = `The answer to a long question: ${'yes, from July; '.repeat(8)}`
@@ -109,7 +122,7 @@ test('a move can be undone on a phone without a scroll', async ({ company, page 
   }
   await page.setViewportSize(PHONE)
   await company.open('/#priorities')
-  const choice = page.getByRole('combobox', { name: 'Orbit of Garden shop' })
+  const choice = page.getByRole('combobox', { name: 'Priority of Garden shop' })
   expect((await choice.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   // Before the first move one line stands above the list.
   const note = page.locator('#priorities aside')
@@ -128,7 +141,7 @@ test('a move can be undone on a phone without a scroll', async ({ company, page 
   await page.setViewportSize(PHONE)
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
   await whole(page.getByRole('combobox').last())
-  await note.getByText('Who switches: 1').click()
+  await note.getByText('Who changes task: 1').click()
   await expect(note.getByRole('listitem')).toHaveText(['rev-1 to Bus times'])
   await whole(note.getByRole('button', { name: 'Undo' }))
 })

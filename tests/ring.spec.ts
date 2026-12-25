@@ -14,7 +14,7 @@ test('the ring shows who waits for whom, and a member tells what it waits for', 
   await expect(ring.locator('.legend')).toContainText('1 question waits')
   await expect(ring.locator('.legend')).toContainText('1 review waits')
   await expect(ring.locator('.legend')).toContainText('4 messages')
-  await expect(ring.locator('.legend')).toContainText('1 older or parked question is not drawn')
+  await expect(ring.locator('.legend')).toContainText('1 older or postponed question is not shown')
   for (const [kind, count] of [['you', 1], ['asks', 1], ['review', 1], ['wrote', 1]] as const) {
     await expect(page.locator(line(kind))).toHaveCount(count)
   }
@@ -29,6 +29,18 @@ test('the ring shows who waits for whom, and a member tells what it waits for', 
   await page.screenshot({ path: info.outputPath('ring.png') })
   await ring.getByRole('button', { name: 'Garden shop' }).click()
   await expect(page.getByRole('dialog', { name: 'Garden shop' })).toBeVisible()
+})
+
+// Break: say that nobody waits for a member whose only question is an old one.
+test('a member whose only question is an old one has none open right now', async ({ company, page }) => {
+  const traffic = company.answers['msg.traffic']!
+  traffic.asks = traffic.asks.filter(({ state }) => state === 'old').map((ask) => ({ ...ask, from: 'dev-3' }))
+  traffic.messages = []
+  await company.open('/#ring')
+  const ring = page.getByRole('region', { name: 'Interactions' })
+  await ring.getByRole('button', { name: 'dev-3' }).click()
+  await expect(ring.locator('.told')).toContainText('No open question or message right now')
+  await expect(ring.locator('.legend')).toContainText('1 older or postponed question is not shown')
 })
 
 test('a new message is read alone, and the member pressed stays', async ({ company, page }) => {
@@ -49,6 +61,53 @@ test('a new message is read alone, and the member pressed stays', async ({ compa
   await expect(member).toHaveAttribute('aria-pressed', 'true')
   await expect(member).toBeFocused()
   expect(company.reads()).toEqual(['msg.traffic'])
+})
+
+test('the messages after the last one held join it, and those over half an hour go', async ({ company, page }) => {
+  await page.clock.install({ time: '2026-05-04T10:20:00Z' })
+  const ask = (id: string, state: OpenAsk['state']): OpenAsk => ({ id, since: '2026-05-04T09:00:00Z', from: 'dev-1', to: 'dev-2', read: null, review: false, state, task: null })
+  const sent = (id: string, at: string): Moved => ({ id, at, from: 'dev-1', to: ['dev-2'], kind: 'answer', re: null, task: null })
+  const asks = [ask('M-1', 'old'), ask('M-2', 'old'), ask('M-3', 'parked')]
+  const traffic = company.answers['msg.traffic'] = { asks, messages: [sent('M-10', '2026-05-04T09:55:00Z'), sent('M-11', '2026-05-04T10:15:00Z')], more: false }
+  await company.open('/#ring')
+  const legend = page.locator('#ring .legend')
+  await expect(legend).toContainText('2 messages')
+  await expect(legend).toContainText('3 older or postponed')
+  expect(company.queries['msg.traffic']).toMatch(/^\?since=/)
+
+  traffic.messages.push(sent('M-12', '2026-05-04T10:20:00Z'))
+  company.move('mail')
+  await expect(legend).toContainText('3 messages')
+  await expect(legend).toContainText('3 older or postponed')
+  expect(company.queries['msg.traffic']).toBe('?after=M-11')
+
+  // The first is over half an hour old now.
+  await page.clock.setSystemTime('2026-05-04T10:26:00Z')
+  traffic.messages.push(sent('M-13', '2026-05-04T10:26:00Z'))
+  company.move('mail')
+  await expect.poll(() => company.queries['msg.traffic']).toBe('?after=M-12')
+  await expect(legend).toContainText('3 messages')
+})
+
+test('a message hidden from now on goes, and a renamed member has one name', async ({ company, page }) => {
+  await page.clock.install({ time: '2026-05-04T10:20:00Z' })
+  const sent = (id: string, from: string): Moved => ({ id, at: '2026-05-04T10:15:00Z', from, to: ['dev-2'], kind: 'answer', re: null, task: null })
+  const traffic = company.answers['msg.traffic'] = { asks: [] as OpenAsk[], messages: [sent('M-10', 'ann'), sent('M-11', 'ann')], more: false }
+  const ann = { name: 'ann', role: 'member', state: 'idle' as const, since: '2026-05-04T10:00:00Z' }
+  company.answers['page.members']!.members.push(ann)
+  await company.open('/#ring')
+  const legend = page.locator('#ring .legend')
+  await expect(legend).toContainText('2 messages')
+
+  traffic.messages.shift()
+  company.move('unnamed')
+  await expect(legend).toContainText('1 message ')
+
+  ann.name = traffic.messages[0]!.from = 'bea'
+  company.move('staff')
+  await expect(page.getByRole('button', { name: 'bea' })).toBeVisible()
+  company.move('mail')
+  await expect(page.getByRole('button', { name: 'ann' })).toHaveCount(0)
 })
 
 test('the names of a big company never meet and never leave the page', async ({ company, page }, info) => {
@@ -83,7 +142,7 @@ test('no name stays once what may be shown has changed', async ({ company, page 
   await page.getByRole('button', { name: 'rev-1' }).click()
   company.answers = {}
   company.move('unnamed')
-  await expect(page.getByText('The members have no answer now.')).toBeVisible()
+  await expect(page.getByText('The members can’t be read right now.')).toBeVisible()
   await expect(page.getByText('rev-1')).toHaveCount(0)
 })
 

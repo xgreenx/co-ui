@@ -28,10 +28,12 @@ test('the card opens by a press, tells the task, and closes by "back"', async ({
   await expect(card.locator('.status li')).toHaveText(['Calendar: days without deliverydev-1'])
   await page.screenshot({ path: info.outputPath('card.png') })
   await card.getByRole('button', { name: 'Open Team' }).click({ position: { x: 20, y: 12 } })
-  await expect(card.locator('.page .mates li')).toHaveText([/^developer, dev-1Calendar: days without deliverysince [\d:]+2 h 25 min$/, 'developer, dev-2At resthas Basket: seeds by weight', 'reviewer, rev-1Wakes for messageshas Basket: seeds by weight'])
+  await expect(card.locator('.page .mates li')).toHaveText([/^developer, dev-1Calendar: days without deliverysince [\d:]+2 h 25 min$/, 'developer, dev-2At resthas Basket: seeds by weight', 'reviewer, rev-1Asleep until a message comeshas Basket: seeds by weight'])
   await card.getByRole('button', { name: 'Back' }).click()
   await card.getByRole('button', { name: 'Open Status' }).click({ position: { x: 20, y: 12 } })
   await expect(card.locator('.prs').getByRole('link').first()).toHaveAttribute('href', 'https://github.com/acme/site/pull/12')
+  await page.goBack()
+  await expect(card.locator('.page')).toBeHidden()
   await page.goBack()
   await expect(card).toBeHidden()
   await expect(page).toHaveURL('http://page.test/')
@@ -84,7 +86,7 @@ test('nothing read before stays once what is hidden has changed', async ({ compa
   company.move('unnamed')
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(page.getByText('Garden shop')).toHaveCount(0)
-  await expect(page.locator('#priorities').getByText('The tasks have no answer now.')).toBeVisible()
+  await expect(page.locator('#priorities').getByText('The tasks can’t be read right now.')).toBeVisible()
 })
 
 test('a part without an answer says so and leaves the others', async ({ company, page }) => {
@@ -276,7 +278,7 @@ test('a task shows its open pieces, and its id where the title may not be shown'
     'Paperfree for a developer',
     'A piece hidden on this pageon hold: the museum',
   ])
-  await expect(page.locator('#unread')).toHaveText('1 task not read whole')
+  await expect(page.locator('#unread')).toHaveText('1 task can’t be read whole')
 })
 
 // Breaks: show the plan's text beside the name; draw the pieces anew closed; or let the deck scroll (`overflow: hidden`).
@@ -361,6 +363,63 @@ test('a page of the card goes back to its tile, and the next Escape closes the c
   await expect(opener).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(card).toBeHidden()
+})
+
+// Breaks, in stage.js: open a page without a step; or let a `cancel` that cannot be stopped close the card.
+test('back closes the open page of the card first, each time, and forward opens it again', async ({ company, page }) => {
+  await company.open('/')
+  await page.evaluate(() => history.pushState({ card: true }, '', '#task/T-0001'))
+  await page.reload()
+  const card = page.locator('#card')
+  const opened = card.locator('.page')
+  for (const name of ['Status', 'Pieces']) {
+    await card.getByRole('button', { name: `Open ${name}` }).click()
+    await expect(opened).toContainText(name)
+    await page.goBack()
+    await expect(opened).toBeHidden()
+    await expect(card).toBeVisible()
+  }
+  await page.goForward()
+  await expect(opened).toContainText('Pieces')
+  await page.reload()
+  await expect(opened).toContainText('Pieces')
+  // Chrome on Android lets a page stop only the first `cancel`: from the second one on the window closes by itself.
+  await card.evaluate((dialog: HTMLDialogElement) => {
+    dialog.dispatchEvent(new Event('cancel', { cancelable: false }))
+    dialog.close()
+  })
+  await expect(opened).toBeHidden()
+  await expect(card).toBeVisible()
+  await page.goBack()
+  await expect(card).toBeHidden()
+  await expect(page).toHaveURL(/\/$/)
+})
+
+// Break: push a step for each page in stage.js.
+test('the chat opened from a page takes its place, and one step back shows the card', async ({ company, page }) => {
+  await company.open('/#task/T-0001')
+  const card = page.locator('#card')
+  await card.getByRole('button', { name: 'Open Status' }).click()
+  await expect(card.locator('.page')).toContainText('Status')
+  await card.getByRole('button', { name: /^Chat/ }).click()
+  await expect(card.locator('.talk')).toBeVisible()
+  await page.goBack()
+  await expect(card.locator('.page')).toBeHidden()
+  await expect(card).toBeVisible()
+})
+
+// Break: leave `leaving` out of what hears `cancel` in stage.js.
+test('two quick steps back close the page and the card', async ({ company, page }) => {
+  await company.open('/')
+  await page.evaluate(() => history.pushState({ card: true }, '', '#task/T-0001'))
+  await page.reload()
+  const card = page.locator('#card')
+  await card.getByRole('button', { name: 'Open Status' }).click()
+  await expect(card.locator('.page')).toContainText('Status')
+  // The second comes before the browser has gone the first one.
+  await card.evaluate((dialog) => { for (let i = 0; i < 2; i++) dialog.dispatchEvent(new Event('cancel', { cancelable: true })) })
+  await expect(card).toBeHidden()
+  await expect(page).toHaveURL(/\/$/)
 })
 
 for (const [width, height] of [[390, 664], [360, 560], [1280, 800]]) {

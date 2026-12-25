@@ -20,7 +20,7 @@ heed()
 /** What a part is called where it got no answer; the others show that themselves. @type {Partial<Record<keyof Parts, string>>} */
 const NAMES = {
   tasks: 'the tasks', members: 'the members', traffic: 'the messages', versions: 'the versions', missed: 'what changed',
-  notes: 'the notes', roles: 'the roles', wishes: 'your wishes', merges: 'the merges', runs: 'the test runs', disk: 'the disk',
+  notes: 'the notes', roles: 'the roles', wishes: 'what you asked for', merges: 'the merges', runs: 'the test runs', disk: 'the disk',
 }
 /** The button at the edge, with how many things wait. */
 const needs = byId('needs')
@@ -79,9 +79,10 @@ function tell() {
   const parts = reading.parts()
   const beside = (/** @type {keyof Parts} */ part) => part !== views.view() && VIEWS.some(([name]) => name === part)
   const names = reading.lost().filter((part) => parts[part] && !beside(part)).flatMap((part) => NAMES[part] ?? [])
+  const those = new Intl.ListFormat('en').format(names)
   byId('lost').textContent = reading.offline()
     ? 'No connection. Trying again.'
-    : names.length ? `No answer for ${new Intl.ListFormat('en').format(names)}. Shown as before; asking again.` : ''
+    : names.length ? `${those.charAt(0).toUpperCase()}${those.slice(1)} can’t be updated right now. You see the last state.` : ''
 }
 
 /** What was read, and what he answered or pressed here since. @returns {Parts} */
@@ -97,7 +98,7 @@ function draw() {
   const { waits } = parts
   const many = all(waits)
   const unread = parts.tasks?.unread ?? 0
-  byId('unread').textContent = unread ? `${unread} ${unread === 1 ? 'task' : 'tasks'} not read whole` : ''
+  byId('unread').textContent = unread ? `${unread} ${unread === 1 ? 'task' : 'tasks'} can’t be read whole` : ''
   byId('count').replaceChildren(
     ...(many
       ? [el('b', '', `${many}`), el('span', '', many === 1 ? 'thing waits for you' : 'things wait for you')]
@@ -208,6 +209,8 @@ const closer = () => ({ inside: within ?? true })
 let leaves = false
 /** Whether it lies undone under a card, to be passed over once the card is closed. */
 let undone = false
+/** Whether he came closer while a page of the card was open: the step goes under the card once that page is closed. */
+let owed = false
 /** Going closer in the space is a step, so that "back" shows the whole again and doesn't leave the page. @param {string} [task] the one he goes into */
 function went(task) {
   if (views.view() !== 'shape') return
@@ -219,6 +222,10 @@ function went(task) {
   const { state } = history
   // One that is being taken away comes back once it is gone.
   if (state?.inside) return history.replaceState({ ...state, ...closer() }, '')
+  if (state?.page) {
+    owed = true
+    return
+  }
   const { hash, pathname } = location
   if (!/^#task\//.test(hash)) return history.pushState(closer(), '')
   // A card closes first, so the step goes under it.
@@ -252,6 +259,11 @@ addEventListener('popstate', ({ state }) => {
   reading.opened(views.view() !== before)
   void card.draw()
   views.entry()
+  if (state?.page) return
+  if (owed) {
+    owed = false
+    if (inside) return went(within)
+  }
   // A card lies over the step below it.
   if (state?.card) return
   if (leaves) {

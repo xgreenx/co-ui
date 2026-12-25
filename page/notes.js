@@ -10,23 +10,23 @@ await style('notes.css')
 
 /** The ways a note reaches a member, each with the notes that go it. @type {[string, (note: LiveNote) => boolean][]} */
 const WAYS = [
-  ['Came up when needed', ({ event, shown }) => !!event && shown.times > 0],
-  ['Not needed yet', ({ event, shown }) => !!event && !shown.times],
-  ['Found by asking', ({ event }) => !event],
+  ['Shown by itself, used', ({ event, shown }) => !!event && shown.times > 0],
+  ['Shown by itself, not used yet', ({ event, shown }) => !!event && !shown.times],
+  ['Only when somebody asks', ({ event }) => !event],
 ]
 
 /** What happens before a note comes up. @type {Record<Trigger['on'], string>} */
 const EVENTS = {
-  answer: 'a call answers',
+  answer: 'a command has finished',
   written: 'a file is written',
   created: 'a new file is written',
   message: 'a message comes',
-  call: 'a call is made',
+  call: 'a command starts',
 }
 
 /** The choice of every place, and of the notes that name none. */
-const ALL = 'All places'
-const EVERYWHERE = 'Everywhere'
+const ALL = 'All notes'
+const EVERYWHERE = 'Notes for every repository'
 
 /** @param {number} n @param {string} one */
 const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -62,9 +62,9 @@ function drawn(note) {
     ...(event ? [when(event)] : []),
     ...(question ? [`Asked: ${question.question}`] : []),
     ...(program ? [`A program could do it: ${program}`] : []),
-    `${by ? `Written by ${nameOf(by)}, stands` : 'Stands'} since ${day(since)}`,
+    `${by ? `Written by ${nameOf(by)}, valid` : 'Valid'} since ${day(since)}`,
   ]
-  const facts = [repositories.join(', ') || EVERYWHERE, roles.map(nameOf).join(', ') || 'every role', count(note)]
+  const facts = [repositories.join(', ') || 'every repository', roles.map(nameOf).join(', ') || 'every role', count(note)]
   const item = el(
     'li',
     '',
@@ -93,7 +93,7 @@ export function notes(place) {
   const said = el('h2', '')
   const missing = el('p', 'quiet')
   const choice = el('select', '')
-  const label = el('label', 'quiet', 'Place ', choice)
+  const label = el('label', 'quiet', 'Repository ', choice)
   const body = el('div', '')
   place.append(said, missing, label, body)
   /** @type {LiveNote[]} */
@@ -147,7 +147,7 @@ export function notes(place) {
       said.textContent = notes
         ? `${many(notes.notes.length, 'note')} the members can use`
         : notes === null
-          ? 'The notes have no answer now.'
+          ? 'The notes can’t be read right now.'
           : 'Reading the notes\u2026'
       missing.textContent = [
         ...(notes?.waiting ? [`${many(notes.waiting, 'more note')} still to be read by a second member.`] : []),

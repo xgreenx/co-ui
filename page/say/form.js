@@ -1,6 +1,7 @@
 // The one dialog of all forms: its fields, where it has some, then the sentence that was written down.
 
-import { el, once } from '../dom.js'
+import { button, el } from '../dom.js'
+import { seesOther } from '../sight.js'
 import { inSight, LOST, SENDING, tooLong } from './words.js'
 
 /** @import { Picked, Word } from '../answers.js' */
@@ -38,29 +39,8 @@ export function form(send) {
     // One that is higher than its room shows its beginning.
     dialog.scrollTop += Math.min(over, Math.max(0, bottom + 8 - buttons.getBoundingClientRect().top))
   }
-  const sight = window.visualViewport
-  // In Safari a phone's keyboard covers the window's end and changes neither its size nor `dvh`.
-  let high = 0
-  const fit = () => {
-    if (!sight || sight.scale > 1.01) return
-    dialog.style.setProperty('--from', `${sight.offsetTop}px`)
-    dialog.style.setProperty('--high', `${sight.height}px`)
-    // A drag moves the sight too, while he reads what stands above.
-    if (sight.height !== high) clear()
-    high = sight.height
-  }
-  for (const change of ['resize', 'scroll']) sight?.addEventListener(change, fit)
+  seesOther(clear)
   dialog.addEventListener('input', clear)
-  fit()
-
-  /** The second of two quick presses, or a key held down, would fall on what stands here by then. @param {string} words @param {() => void} press */
-  function button(words, press, advise = false) {
-    const made = el('button', advise ? 'button advise' : 'button', words)
-    made.type = 'button'
-    made.addEventListener('keydown', once)
-    made.addEventListener('click', ({ detail }) => detail < 2 && press())
-    return made
-  }
 
   return open
 

@@ -59,7 +59,11 @@ test('files are pasted, dropped and picked, and go out with the text', async ({ 
   expect(words(company)[0]).toMatchObject({ word: { says: 'answer', text: 'This button is off' }, files, mark: 'c4' })
 })
 
+/** Whether the browser shows a PDF: a phone's Chrome doesn't, and headless ones differ. */
+const shows = (page: Page, pdf: boolean) => page.addInitScript((pdf) => Object.defineProperty(navigator, 'pdfViewerEnabled', { get: () => pdf }), pdf)
+
 test('a sent picture stands in the talk, and any other file by its name', async ({ company, page }, info) => {
+  await shows(page, true)
   await company.open()
   const { body } = await picture(page)
   company.files.set('s1', body)
@@ -85,6 +89,22 @@ test('a sent picture stands in the talk, and any other file by its name', async 
   await expect(shown.getByRole('link', { name: 'plan.zip 9 bytes' })).toHaveAttribute('download', 'plan.zip')
   await expect(shown.getByRole('link', { name: 'notes.txt 6 bytes' })).toHaveAttribute('href', '/files/s3')
   await page.screenshot({ path: info.outputPath('talk.png') })
+})
+
+// Break: ask for no `pdfViewerEnabled` in files.js.
+test('where the browser shows no PDF, a press saves it under its name and says where it is', async ({ company, page }) => {
+  await shows(page, false)
+  await company.open()
+  const said = company.answers['page.talk']?.entries[0]
+  if (said?.kind !== 'word') throw new Error('no word')
+  said.files = [{ sum: 's2', name: 'plan.pdf', kind: 'pdf', size: 8 }]
+  await page.evaluate(() => (location.hash = '#task/T-0001'))
+  await page.getByRole('button', { name: /^Chat/ }).click()
+  const file = page.locator('#card .talk .files li', { hasText: 'plan.pdf' })
+  await expect(file.getByRole('link')).toHaveCount(1)
+  await expect(file.getByRole('link')).toHaveAttribute('download', 'plan.pdf')
+  await file.getByRole('link').click()
+  await expect(file.getByRole('status')).toHaveText('Goes to your downloads')
 })
 
 // Break, in WebKit: leave `link.focus` out of files.js.

@@ -284,7 +284,7 @@ test.describe('in the space', () => {
       return Math.hypot(now.from.x - at.x, now.from.y - at.y)
     }
     await page.evaluate(() => (location.hash = '#priorities'))
-    await page.getByRole('combobox', { name: 'Orbit of Garden shop' }).selectOption('Next')
+    await page.getByRole('combobox', { name: 'Priority of Garden shop' }).selectOption('Next')
     await expect(page.locator('#priorities aside')).toContainText('Moved.')
     await page.evaluate(() => (location.hash = ''))
     await expect.poll(() => off(from)).toBeGreaterThan(20)
@@ -297,6 +297,71 @@ test.describe('in the space', () => {
     await expect(page.locator('.space-title[data-task="T-0001"]')).toContainText('read anew')
     await rest(page)
     expect(await off(there)).toBeLessThan(12)
+  })
+
+  // Breaks: only `ask()` for a picture as the space comes back, in space.js; or leave the measure before it out.
+  test('a card stands in its place in the first picture after another view', async ({ company, page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await company.open()
+    await enter(page)
+    const card = page.locator('.space-title[data-task="T-0001"]')
+    await page.evaluate(() => (location.hash = '#priorities'))
+    await expect(card).toBeHidden()
+    // What comes meanwhile is laid out without a size.
+    company.answers['page.tasks']!.tasks[0]!.title = 'Garden shop, read anew'
+    company.move('store')
+    await expect(page.locator('#priorities')).toContainText('read anew')
+    await rest(page)
+    const first = await card.evaluate(async (one) => {
+      location.hash = ''
+      // The task after a picture sees what was painted.
+      const painted = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+      do await painted()
+      while (!one.getClientRects().length)
+      const { x, y } = one.getBoundingClientRect()
+      return { x, y }
+    })
+    await rest(page)
+    const { x, y } = (await card.boundingBox())!
+    expect(Math.hypot(x - first.x, y - first.y)).toBeLessThan(1)
+  })
+
+  // Break, red in WebKit: cancel the next picture before the measure in space.js, which may ask for one itself.
+  test('back from another view the space asks for one picture at a time', async ({ company, page }) => {
+    await company.open()
+    await enter(page)
+    // Hidden and shown by hand, nothing but the space itself asks for a picture as it comes back.
+    const space = page.locator('#shape')
+    await space.evaluate((one) => {
+      // In the middle of a zoom, so that the picture it comes back with asks for the next one at once.
+      one.querySelector('canvas')!.dispatchEvent(new WheelEvent('wheel', { deltaY: -300, clientX: 700, clientY: 400, bubbles: true, cancelable: true }))
+      one.style.display = 'none'
+    })
+    // Another room for the cards.
+    await page.setViewportSize({ width: 1100, height: 700 })
+    const most = await space.evaluate(async (one) => {
+      const [asks, cancels] = [requestAnimationFrame.bind(window), cancelAnimationFrame.bind(window)]
+      /** The pictures on their way, each with what draws it. */
+      const waits = new Map<number, FrameRequestCallback>()
+      let most = 0
+      window.requestAnimationFrame = (draws) => {
+        const id = asks((now) => {
+          waits.delete(id)
+          draws(now)
+        })
+        waits.set(id, draws)
+        most = Math.max(most, [...waits.values()].filter((one) => one === draws).length)
+        return id
+      }
+      window.cancelAnimationFrame = (id) => {
+        waits.delete(id)
+        cancels(id)
+      }
+      one.style.display = ''
+      await new Promise((done) => setTimeout(done, 1500))
+      return most
+    })
+    expect(most).toBe(1)
   })
 
   // Break: let the space keep its moves for itself.

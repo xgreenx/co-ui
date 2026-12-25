@@ -3,6 +3,7 @@
 
 import { Plane, Vector3 } from '../three/three.js'
 import { within } from '../map/camera.js'
+import { onSky } from './view.js'
 
 /** @import { Spot, view } from './view.js' */
 /** @import { touch } from './touch.js' */
@@ -104,12 +105,6 @@ export function hands(sky, V, does, close, signal) {
   const keys = new Set()
   /** What the wheel began at. It comes to the middle, away from the pointer, and stays the goal. @type {{ thing: Thing | null, x: number, y: number, last: number } | undefined} */
   let aimed
-
-  /** @param {{ clientX: number, clientY: number }} event */
-  const inSky = ({ clientX, clientY }) => {
-    const { left, top } = sky.getBoundingClientRect()
-    return { x: clientX - left, y: clientY - top }
-  }
 
   /** The pointer in the plane through a thing's middle that faces the viewer. @param {{ x: number, y: number }} q @param {Thing} thing @param {Vector3} out */
   function beside({ x, y }, thing, out) {
@@ -238,18 +233,25 @@ export function hands(sky, V, does, close, signal) {
   sky.addEventListener(
     'pointerdown',
     (event) => {
-      if (event.button === 1 || (event.target instanceof Element && event.target.closest('a, button'))) return
-      const q = inSky(event)
+      // The first finger on the screen: one that was lost on a button that went away is none.
+      if (event.isPrimary) fingers.clear()
+      const button = event.target instanceof Element && event.target.closest('a, button')
+      if (event.button === 1 || (button && event.pointerType !== 'touch')) return
+      const q = onSky(sky, event)
+      fingers.set(event.pointerId, q)
+      // One finger on a sign presses it. With a second one anywhere the two hold the space.
+      if (button && fingers.size === 1) return
       const thing = at(q, event.target)
       V.stop()
-      sky.setPointerCapture(event.pointerId)
-      fingers.set(event.pointerId, q)
+      for (const id of fingers.keys()) sky.setPointerCapture(id)
       if (fingers.size > 1) {
         clearTimeout(resting)
         // The second finger takes the space, so the first lets its planet go.
         free(false)
         void does.carry.end(false)
-        if (down) down.moved = true
+        // The finger that stays goes on alone, also where the first one lay on a sign.
+        down ??= { q, last: q, thing: null, member: undefined, turn: true, moved: true, pulled: true }
+        down.moved = true
         return
       }
       const other = event.button === 2 || event.shiftKey || event.altKey
@@ -279,7 +281,7 @@ export function hands(sky, V, does, close, signal) {
   sky.addEventListener(
     'pointermove',
     (event) => {
-      const q = inSky(event)
+      const q = onSky(sky, event)
       const last = fingers.get(event.pointerId)
       if (last) fingers.set(event.pointerId, q)
       if (last && fingers.size > 1) {
@@ -359,7 +361,7 @@ export function hands(sky, V, does, close, signal) {
   sky.addEventListener(
     'dblclick',
     (event) => {
-      const q = inSky(event)
+      const q = onSky(sky, event)
       const spot = V.under(q.x, q.y)
       if (spot && !at(q)) does.toward(spot)
     },
@@ -371,7 +373,7 @@ export function hands(sky, V, does, close, signal) {
     (event) => {
       event.preventDefault()
       const by = event.deltaY * (event.deltaMode ? LINE : 1) * (event.ctrlKey ? PINCH : WHEEL)
-      zoom(Math.exp(-within(by, -WHEEL_MOST, WHEEL_MOST)), inSky(event), event.target)
+      zoom(Math.exp(-within(by, -WHEEL_MOST, WHEEL_MOST)), onSky(sky, event), event.target)
     },
     { passive: false, signal },
   )

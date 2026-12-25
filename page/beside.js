@@ -3,6 +3,7 @@
 // where there is none before, a swipe to the right closes the card.
 
 import { el } from './dom.js'
+import { gentle } from './gentle.js'
 
 /** @import { Stop } from './needs.js' */
 
@@ -48,7 +49,6 @@ const within = (share) => Math.min(MOST, Math.max(LEAST, Number(share) || 0.5))
  */
 export function beside(dialog, head, cover, close, { stage, step, still: waits, go, held, free }) {
   const wide = matchMedia('(min-width: 60rem)')
-  const still = matchMedia('(prefers-reduced-motion: reduce)')
   const root = document.documentElement
   const edge = el('div', 'edge-grip')
   edge.role = 'separator'
@@ -153,7 +153,7 @@ export function beside(dialog, head, cover, close, { stage, step, still: waits, 
       glides = [dialog, stage].flatMap((one) => {
         const { translate } = one.style
         one.style.translate = ''
-        return translate && !goes && !still.matches ? [one.animate([{ translate }, {}], { duration: 200, easing: 'ease-out' })] : []
+        return translate && !goes && !gentle.matches ? [one.animate([{ translate }, {}], { duration: 200, easing: 'ease-out' })] : []
       })
       if (goes && to) go(to, way, right)
       else if (goes && right > 0) close()
