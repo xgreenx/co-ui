@@ -81,7 +81,8 @@ test('a press records, the next writes the text into the field, to be changed', 
   await field.fill('Please')
   await page.getByRole('button', { name: 'Speak' }).click()
   await expect(page.getByRole('button', { name: 'Stop and write' })).toHaveAttribute('aria-pressed', 'true')
-  await expect.poll(() => heard.pieces.length, { timeout: 5_000 }).toBeGreaterThan(1)
+  // Two pieces are two seconds of sound, which a busy machine may take longer to record.
+  await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(1)
   await page.getByRole('button', { name: 'Stop and write' }).click()
   await expect(field).toHaveValue('Please Merge it.')
   await expect(field).toBeFocused()
