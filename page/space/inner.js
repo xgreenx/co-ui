@@ -45,6 +45,7 @@ export function inner(task, rows) {
       ...task,
       id: `${task.id}${OF}${id ?? `row ${i + 1}`}`,
       title: label ?? id ?? 'A piece not shown here',
+      number: undefined,
       goal: null,
       step: done ? 'done' : 'execution',
       paused: own?.on_hold ? task.last : null,
@@ -117,6 +118,7 @@ export function systems({ show, read, open }) {
       if (task && big(task) && !page) await enter(id)
       else open(id, page)
     },
+    inside: () => inside !== undefined,
     /** Back to the company; whether there was a way out. */
     out() {
       const was = inside !== undefined

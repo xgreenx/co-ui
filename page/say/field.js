@@ -2,6 +2,7 @@
 
 import { el, once } from '../dom.js'
 import { size } from '../files.js'
+import { keeps } from '../fresh.js'
 import { keep } from '../send.js'
 import { svg } from '../svg.js'
 import { inSight } from './words.js'
@@ -189,6 +190,8 @@ export function field(words) {
     add([...files])
   })
   list.hidden = true
+  // What was not sent stays in it once its card is closed.
+  keeps(() => held.length > 0 || text.value !== '')
 
   return {
     place,

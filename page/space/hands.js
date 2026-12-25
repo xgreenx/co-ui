@@ -39,6 +39,11 @@ const LARGE = 14
 const FINGER = 20
 /** A finger that rests this long on a member or a planet takes it; one that moves sooner turns the view. */
 const TAKE_RESTS_MS = 200
+/** A rest that ends this late means that the page stood still: what the finger did meanwhile comes within `CATCHES_UP_MS`. */
+const STOOD_MS = 10
+const CATCHES_UP_MS = 50
+/** How often it waits for that: a page that is slow all the time lets a planet be taken too. */
+const WAITS_MOST = 3
 const NEAR_WHEEL = 60
 /** A wheel that rests this long, or a pointer that goes this far, px, aims anew. */
 const WHEEL_RESTS_MS = 500
@@ -204,6 +209,15 @@ export function hands(sky, V, does, close, signal) {
     thing.touch?.hold(a)
   }
 
+  /** Calls once a finger has rested; a move that comes sooner clears it. @param {() => void} takes */
+  function rests(takes, ms = TAKE_RESTS_MS, waits = WAITS_MOST) {
+    const due = performance.now() + ms
+    resting = window.setTimeout(() => {
+      if (waits && performance.now() - due > STOOD_MS) rests(takes, CATCHES_UP_MS, waits - 1)
+      else takes()
+    }, ms)
+  }
+
   function letGo() {
     if (!keys.size) return
     keys.clear()
@@ -232,7 +246,7 @@ export function hands(sky, V, does, close, signal) {
       const turn = other !== finger
       const member = other ? undefined : does.carry.under(q, finger)
       down = { q, last: q, thing, member: finger ? undefined : member, turn, moved: false, pulled: false }
-      if (finger && (member || does.pull.can(thing))) resting = window.setTimeout(() => {
+      if (finger && (member || does.pull.can(thing))) rests(() => {
         if (!down) return
         const now = fingers.get(event.pointerId) ?? q
         if (member) {
@@ -240,13 +254,13 @@ export function hands(sky, V, does, close, signal) {
           does.carry.move(now, false)
         } else if (does.pull.can(down.thing)) {
           held = down.thing
-          does.pull.take(down.thing, true)
+          does.pull.take(down.thing, true, q)
           does.pull.move(now)
         } else return
         down.moved = true
         sky.classList.add('space-held')
         does.moved()
-      }, TAKE_RESTS_MS)
+      })
       if (thing && beside(q, thing, grip)) grip.sub(thing.seenAt)
     },
     { signal },
@@ -273,7 +287,7 @@ export function hands(sky, V, does, close, signal) {
           const on = Math.hypot(down.q.x - thing.x, down.q.y - thing.y) < Math.max(LARGE, thing.px)
           const pulls = on && does.pull.can(thing)
           if (pulls || thing.px > LARGE) held = thing
-          if (pulls) does.pull.take(thing, false)
+          if (pulls) does.pull.take(thing, false, down.q)
         }
         sky.classList.add('space-held')
       }

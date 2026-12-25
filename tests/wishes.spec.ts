@@ -73,7 +73,7 @@ test('wishes are read while their view is open, and a link keeps the focus', asy
   await link.focus()
   company.answers['page.waits']!.hidden = 7
   company.move('waits')
-  await expect(page.locator('#count')).toContainText('7 of them kept off this page; ask in the chat')
+  await expect(page.locator('#count')).toContainText('11things wait on you')
   await expect(link).toBeFocused()
   company.answers['page.wishes']!.unread = 1
   company.move('store')

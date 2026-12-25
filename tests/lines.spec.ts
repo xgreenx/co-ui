@@ -1,0 +1,218 @@
+import type { Page } from '@playwright/test'
+import { type Company, expect, rest, test } from './open.js'
+
+const line = (page: Page, what: string) => page.locator('#waits .waits-line').filter({ hasText: what })
+const quick = (page: Page, what: string) => line(page, what).locator('.quick')
+const words = (company: Company) => company.sent.flatMap((sent) => (sent.send === 'word' ? [sent.word] : []))
+
+/** Writes down each answer. */
+function writes(company: Company) {
+  company.press = (sent) => {
+    if (sent.send === 'ask') return { ask: { sentence: 'An answer', mark: 'c4' } }
+    if (sent.send === 'word') return { said: { id: 'W-0001', sentence: 'An answer', undoable: false } }
+  }
+}
+
+// Breaks: open the first by itself; or leave the buttons out of the line.
+test('each that waits is one line with its yes and no, which unfolds at a press', async ({ company, page }, info) => {
+  await company.open('/#waits')
+  await expect(page.locator('#waits .waits-line')).toHaveCount(4)
+  await expect(page.locator('#waits .waits-line > [open]')).toHaveCount(0)
+  await expect(quick(page, 'Offer delivery').getByRole('button')).toHaveText(['yes', 'no'])
+  await page.screenshot({ path: info.outputPath('lines.png') })
+  await line(page, 'Offer delivery').locator('summary').click()
+  await expect(line(page, 'Offer delivery')).toContainText('One in five orders asks for a Sunday.')
+  await expect(quick(page, 'Offer delivery')).toBeHidden()
+})
+
+// Break: open the line at a press on its button, or leave what he said off it.
+test('"no" on the line is written down, and the line says so', async ({ company, page }) => {
+  writes(company)
+  await company.open('/#waits')
+  await rest(page)
+  await quick(page, 'Offer delivery').getByRole('button', { name: 'no' }).click()
+  await expect(line(page, 'Offer delivery').locator('summary strong')).toHaveText('You said no: Offer delivery on Sundays?')
+  await expect(quick(page, 'Offer delivery').getByRole('button')).toHaveText(['Change it'])
+  expect(words(company)).toMatchObject([{ says: 'answer', item: 1, text: 'no' }])
+  await expect(page.locator('#waits .waits-line > [open]')).toHaveCount(0)
+})
+
+// Breaks: cut the words of a line, by an ellipsis or after two lines; or stand a long task name beside them.
+for (const [where, width, height] of [['a phone', 390, 844], ['a laptop', 1440, 790]] as const) {
+  test(`on ${where} the whole question stands where its yes and no stand`, async ({ company, page }, info) => {
+    const [first] = company.answers['page.waits']!.items
+    first!.what = `${'Decide whether the ten shops get the new calendar on the same Sunday in June, '.repeat(3).slice(0, 192)} or not?`
+    expect(first!.what).toHaveLength(200)
+    const task = company.answers['page.tasks']!.tasks.find(({ id }) => id === first!.details!.task)!
+    task.title = 'The garden shop takes orders for each day of the week, on the phone and by letter'
+    await page.setViewportSize({ width, height })
+    writes(company)
+    await company.open('/#waits')
+    /** The lines of its words of which nothing is cut off or covered, and all of its lines. */
+    const seen = () => line(page, first!.what).locator('summary strong').evaluate((words) => {
+      const range = document.createRange()
+      range.selectNodeContents(words)
+      const box = words.getBoundingClientRect()
+      const lines = [...range.getClientRects()]
+      const whole = lines.filter(({ left, right, top, bottom }) =>
+        left >= box.left - 1 && right <= box.right + 1 && top >= box.top - 1 && bottom <= box.bottom + 1 &&
+        [left + 2, right - 2].every((x) => words.contains(document.elementFromPoint(x, (top + bottom) / 2))))
+      return { whole: whole.length, lines: lines.length }
+    })
+    const all = async () => {
+      const { whole, lines } = await seen()
+      expect(lines).toBeGreaterThan(1)
+      expect(whole).toBe(lines)
+      const [words, its] = [line(page, first!.what).locator('summary strong'), line(page, first!.what)]
+      expect((await words.boundingBox())!.width).toBeGreaterThan((await its.boundingBox())!.width / 2)
+    }
+    await expect(quick(page, first!.what).getByRole('button')).toHaveText(['yes', 'no'])
+    await all()
+    await page.screenshot({ path: info.outputPath('whole.png') })
+    await rest(page)
+    await quick(page, first!.what).getByRole('button', { name: 'no' }).click()
+    await expect(line(page, first!.what).locator('summary strong')).toHaveText(`You said no: ${first!.what}`)
+    await all()
+    await page.screenshot({ path: info.outputPath('answered.png') })
+  })
+}
+
+// Break: leave the button that changes the answer inside.
+test('an answer is changed on its line', async ({ company, page }) => {
+  writes(company)
+  await company.open('/#waits')
+  await rest(page)
+  await quick(page, 'Offer delivery').getByRole('button', { name: 'no' }).click()
+  await expect(quick(page, 'Offer delivery').getByRole('button')).toHaveText(['Change it'])
+  await rest(page)
+  await quick(page, 'Offer delivery').getByRole('button', { name: 'Change it' }).click()
+  await expect(quick(page, 'Offer delivery').getByRole('button')).toHaveText(['yes', 'no'])
+  await expect(page.locator('#waits .waits-line > [open]')).toHaveCount(0)
+})
+
+// Break: let "Change it" take a tap in its first moment.
+test('two quick taps on "no" leave the answer', async ({ company, page }) => {
+  writes(company)
+  await page.clock.install({ time: '2026-05-04T08:15:00Z' })
+  await company.open('/#waits')
+  const no = quick(page, 'Offer delivery').getByRole('button', { name: 'no' })
+  await expect(no).toBeVisible()
+  const box = (await no.boundingBox())!
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  const point = [box.x + box.width / 2, box.y + box.height / 2] as const
+  await page.mouse.click(...point)
+  const words = line(page, 'Offer delivery').locator('summary strong')
+  await expect.poll(async () => {
+    await page.clock.runFor(20)
+    return words.textContent()
+  }, { intervals: [20] }).toBe('You said no: Offer delivery on Sundays?')
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent, point)).toBe('Change it')
+  await page.mouse.click(...point)
+  await page.clock.runFor(100)
+  await expect(words).toHaveText('You said no: Offer delivery on Sundays?')
+  await page.clock.runFor(600)
+  await page.mouse.click(...point)
+  await expect(words).toHaveText('Offer delivery on Sundays?')
+})
+
+// Break: leave the line closed.
+test('an answer other than yes and no is changed where the others stand', async ({ company, page }) => {
+  const [first] = company.answers['page.waits']!.items
+  first!.details!.choices.forEach((choice, i) => { choice.say = ['In June', 'In July'][i]! })
+  first!.answered = { at: '2026-05-04T08:00:00Z', words: 'In June.' }
+  await company.open('/#waits')
+  await expect(line(page, 'Offer delivery').locator('summary strong')).toHaveText('You said In June: Offer delivery on Sundays?')
+  await rest(page)
+  await quick(page, 'Offer delivery').getByRole('button', { name: 'Change it' }).click()
+  await expect(line(page, 'Offer delivery').getByRole('button', { name: 'Another answer' })).toBeVisible()
+})
+
+// Breaks: offer on the line an answer that ends a decision; or a button whose notes nobody has read.
+test('what has to be read first is not on the line', async ({ company, page }) => {
+  const [first, second] = company.answers['page.waits']!.items
+  first!.details!.choices[0]!.ends = 'earlier'
+  const stand = second!.stand
+  if (stand?.is !== 'ready') throw new Error('it has a button')
+  stand.shown.notes = ['A check has failed.']
+  await company.open('/#waits')
+  await expect(quick(page, 'Offer delivery').getByRole('button')).toHaveText(['no'])
+  await expect(quick(page, 'Merge the calendar').locator('.press')).toHaveCount(0)
+  await line(page, 'Merge the calendar').locator('summary').click()
+  await expect(line(page, 'Merge the calendar')).toContainText('A check has failed.')
+  await expect(line(page, 'Merge the calendar').locator('.press')).toBeVisible()
+})
+
+// Breaks: keep the button of a line whose commit changed; or leave it out also once its item was unfolded.
+test('a commit that changed while the list stands open takes the button off its line until the item is unfolded', async ({ company, page }) => {
+  const { items } = company.answers['page.waits']!
+  const second = items[1]!
+  if (second.stand?.is !== 'ready') throw new Error('it has a button')
+  await company.open('/#waits')
+  const press = quick(page, 'Merge the calendar').locator('.press')
+  await expect(press).toBeVisible()
+  second.stand = { ...structuredClone(second.stand), mark: 'a902' }
+  company.move('waits')
+  await expect(press).toHaveCount(0)
+  await line(page, 'Merge the calendar').locator('summary').click()
+  await expect(line(page, 'Merge the calendar').locator('.ask .press')).toHaveAttribute('data-mark', 'a902')
+  await line(page, 'Merge the calendar').locator('summary').click()
+  await expect(press).toHaveAttribute('data-mark', 'a902')
+  expect(company.sent).toEqual([])
+})
+
+// Break: take a press at once after the line moved.
+test('a tap on a line that has just moved away sends nothing for the one that took its place', async ({ company, page }) => {
+  writes(company)
+  await page.clock.install({ time: '2026-05-04T08:15:00Z' })
+  const waits = company.answers['page.waits']!
+  const [first] = waits.items
+  waits.items = [first!, { ...structuredClone(first!), n: 7, mark: 'e7', what: 'Paint the door blue?' }]
+  // The first answer loads its form, so what was sent by then says less than whether the tap got through.
+  await page.addInitScript(() => {
+    const taps: (string | null)[] = []
+    document.addEventListener('click', ({ target }) => taps.push((target as Element).textContent))
+    Object.assign(window, { taps })
+  })
+  await company.open('/#waits')
+  const no = quick(page, 'Offer delivery').getByRole('button', { name: 'no' })
+  await expect(no).toBeVisible()
+  const box = (await no.boundingBox())!
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  waits.items = waits.items.slice(1)
+  company.move('waits')
+  await expect.poll(async () => {
+    await page.clock.runFor(20)
+    return page.locator('#waits .waits-line').first().textContent()
+  }, { intervals: [20] }).toContain('Paint the door blue?')
+  const point = [box.x + box.width / 2, box.y + box.height / 2] as const
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent, point)).toBe('no')
+  await page.mouse.click(...point)
+  await page.clock.runFor(200)
+  expect(await page.evaluate(() => (window as unknown as { taps: string[] }).taps)).toEqual([])
+  await page.clock.runFor(600)
+  await page.mouse.click(...point)
+  await expect.poll(() => words(company)).toMatchObject([{ item: 7, text: 'no' }])
+})
+
+// Break: draw each link to one address.
+test('one address has one link, the button before the words', async ({ company, page }) => {
+  const second = company.answers['page.waits']!.items[1]!
+  second.stand = null
+  await company.open('/#waits')
+  await line(page, 'Merge the calendar').locator('summary').click()
+  const links = line(page, 'Merge the calendar').getByRole('link')
+  await expect(links).toHaveText(['Merge acme/site/pull/12'])
+  await expect(line(page, 'Merge the calendar').locator('ol')).toContainText('acme/site/pull/12')
+})
+
+// Break: draw each link to one address on the card.
+test('on the card too, one address has one link', async ({ company, page }) => {
+  const second = company.answers['page.waits']!.items[1]!
+  second.stand = null
+  await company.open(`/#task/${second.details!.task}/needs`)
+  const item = page.locator('#card section.ask').filter({ hasText: second.what })
+  await item.locator('summary').click()
+  await expect(item).toContainText(second.details!.undo)
+  await expect(item.locator('a[href="https://github.com/acme/site/pull/12"]')).toHaveText(['Merge acme/site/pull/12'])
+  await expect(item.locator('details')).toContainText('acme/site/pull/12')
+})

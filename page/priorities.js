@@ -1,6 +1,7 @@
 // The orbits in words: each task and the orbit it is on. Another choice moves the task at once and shows what follows.
 
 import { called, el } from './dom.js'
+import { keeps } from './fresh.js'
 import { nameOf } from './named.js'
 import { after, firstTasks, ORBITS } from './orbits.js'
 import { waiting } from './waiting.js'
@@ -36,6 +37,8 @@ export function priorities(place, open, send) {
   const written = new Set()
   /** The latest move. @type {Move | undefined} */
   let last
+  // The offer to send it again, with the word as it was.
+  keeps(() => last?.is === 'lost')
   /** One word goes after the other, so the latest choice is the one that stands. @type {Promise<void>} */
   let line = Promise.resolve()
   /** @type {Map<string, ReturnType<typeof make>>} */

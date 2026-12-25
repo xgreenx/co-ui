@@ -1,9 +1,8 @@
-// Buttons that take no tap for a moment after they came or moved: it was meant for what stood there before.
+// Buttons that take no tap for a moment after they came or moved: it was meant for what stood there before. One that
+// sends nothing by itself has `data-opens` and takes each tap.
 
 import { SETTLES, stands, takes } from './dom.js'
 
-/** How long after a tick what moves was moved by it, ms. */
-const TICKED = 200
 /** How far an edge slips while the button still stands under the finger, px. */
 const SLIP = 4
 
@@ -19,24 +18,29 @@ export function still(places) {
   const names = new WeakMap()
   /** Whether some stood already: those that are there from the start take a tap at once. */
   let looked = false
-  /** When he last ticked a box here: he sees what that moves, and a tick sends nothing. */
-  let ticked = -Infinity
   for (const place of places) {
+    // He sees what a tick of his moves or names anew, and a tick sends nothing. By now it is drawn.
     place.addEventListener('change', ({ target }) => {
-      if (target instanceof HTMLInputElement && target.type === 'checkbox') ticked = performance.now()
+      if (target instanceof HTMLInputElement && target.type === 'checkbox') look(true)
     })
     place.addEventListener('click', (event) => {
-      const button = event.target instanceof Element && event.target.closest('.button')
-      if (!button || !event.detail || takes(spots, names.get(button) ?? '')) return
+      const button = event.target instanceof Element && /** @type {HTMLElement | null} */ (event.target.closest('.button'))
+      const name = (button && names.get(button)) || ''
+      if (!button || 'opens' in button.dataset || !event.detail || takes(spots, name)) return
       event.preventDefault()
       event.stopPropagation()
+      // It shows that it took nothing, and is whole again once it takes a tap.
+      const left = SETTLES - performance.now() + (spots.get(name)?.since ?? 0)
+      button.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: Math.max(left, 0), easing: 'ease-in' })
     }, true)
   }
-  return () => {
+  return () => look(false)
+
+  /** @param {boolean} his whether a tick of his drew what stands here now */
+  function look(his) {
     /** @type {Map<string, number>} */
     const seen = new Map()
     const gone = new Set(spots.keys())
-    const his = performance.now() - ticked < TICKED
     for (const place of places)
       for (const button of /** @type {NodeListOf<HTMLElement>} */ (place.querySelectorAll('.button'))) {
         const words = `${button.closest('[id]')?.id ?? ''} ${(button.querySelector('b') ?? button).textContent}`
@@ -50,8 +54,8 @@ export function still(places) {
         const { offsetWidth, offsetHeight } = button
         if (!offsetHeight) continue
         gone.delete(name)
-        if (looked && !spots.has(name)) spots.set(name, { what: '', since: performance.now() - (his ? SETTLES : 0) })
         const ready = his && takes(spots, name)
+        if (looked && !spots.has(name)) spots.set(name, { what: '', since: performance.now() })
         const spot = spots.get(name)
         const was = spot?.what.split(' ').map(Number) ?? []
         const edges = [x, y, x + offsetWidth, y + offsetHeight]

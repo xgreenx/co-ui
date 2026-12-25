@@ -168,7 +168,8 @@ test('typed words that are none of its answers stand under the item, which stays
   await page.reload()
   await expect(item).toContainText('You wrote: And in July?')
   await expect(yes).toBeVisible()
-
+  // What loads last moves the buttons, and a tap at once was meant for what stood there.
+  await rest(page)
   await type('Yes. ')
   await expect(item).toContainText('You answered: Yes.')
   await expect(item).not.toContainText('You wrote')
@@ -470,6 +471,10 @@ test('a late answer leaves the form that was opened meanwhile', async ({ company
   }
   await company.open('/#task/T-0001')
   const tile = page.locator('#card .needs')
+  await tile.getByRole('button', { name: 'Another answer' }).click()
+  await dialog(page).getByRole('textbox').fill('only')
+  await press(page, 'Not now')
+  await rest(page)
   await tile.locator('.advise').click()
   await expect.poll(() => words(company)).toHaveLength(1)
   await page.keyboard.press('Escape')

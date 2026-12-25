@@ -135,12 +135,16 @@ test('at home the page asks once', async ({ company, page }) => {
   expect(company.challenged.length).toBe(1)
 })
 
-// Break: ask only for the one that stands open at the first draw, and one that the owner opens himself has none.
-test('an item opened by hand is asked for as it opens', async ({ company, page }) => {
+// Breaks: ask only for the one that stands open at the first draw, and one that the owner opens himself has none; or let
+// the line press what takes the passkey, which says there by its title alone what it does.
+test('an item that takes the passkey is asked for as it is opened by hand, and has no button on its line', async ({ company, page }) => {
   await device(page, true)
   merge(company)
   company.challenge = () => 'AQID'
   await company.open('/#waits')
+  await expect(page.locator('#waits summary', { hasText: 'Merge the calendar' })).toBeVisible()
+  await expect(page.locator('#waits .quick .press')).toHaveCount(0)
+  expect(company.challenged).toEqual([])
   await page.locator('#waits summary', { hasText: 'Merge the calendar' }).click()
   await expect.poll(() => company.challenged).toEqual([{ send: 'press', item: 2, mark: MARK }])
 })
