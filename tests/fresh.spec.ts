@@ -161,8 +161,7 @@ test.describe('in the space', () => {
   test.use({ deep: true })
 
   // Breaks: leave `away()` out of `keeps` in main.js, compare in it with `seenWhole`, or leave out `all.inside()`.
-  test('a planet or a system he looks at stays before him, and the whole loads anew', async ({ company, page, isMobile }) => {
-    test.skip(isMobile, 'the space opens where a mouse points')
+  test('a planet or a system he looks at stays before him, and the whole loads anew', async ({ company, page }) => {
     test.slow()
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.clock.install()
