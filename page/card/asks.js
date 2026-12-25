@@ -1,6 +1,6 @@
 // What waits on the owner in full, on a page of the card and in its talk.
 
-import { el, ending, linked, swap } from '../dom.js'
+import { el, ending, fill, linked, swap } from '../dom.js'
 import { single } from '../links.js'
 import { row, yes } from '../say/ways.js'
 import { answer, opens, whole } from '../waiting.js'
@@ -59,11 +59,7 @@ export function questions(acts, says, title) {
     place,
     /** @param {Wait[]} own @param {Parts} parts */
     show(own, parts) {
-      const now = each.show(own, parts).map((one) => one.place)
-      for (const old of [...place.children]) if (!now.some((one) => one === old)) old.remove()
-      now.forEach((one, i) => {
-        if (place.children[i] !== one) place.insertBefore(one, place.children[i] ?? null)
-      })
+      fill(place, each.show(own, parts).map((one) => one.place))
     },
     /** Leads to one of them. @param {string | undefined} key */
     to: (key) => key !== undefined && each.place(key)?.scrollIntoView({ block: 'start' }),

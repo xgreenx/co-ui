@@ -37,16 +37,33 @@ async function enter(page: Page) {
   await page.keyboard.up('v')
 }
 
-/** Moves the pointer across the sky until it means a crystal, skipping `avoid` where given. */
+/**
+ * Moves the pointer up the sky until it means a crystal, skipping `avoid` where given, and then to the middle of where it
+ * does: crystals drift, and one met at its rim is gone by the press.
+ */
 const crystal = (page: Page, avoid?: { x: number; y: number; width: number; height: number }) =>
   page.locator('.space-sky').evaluate((sky, box) => {
     const canvas = sky.querySelector('canvas')!
     const { left, top, right, bottom } = canvas.getBoundingClientRect()
-    for (let y = top + 70; y < bottom - 70; y += 8) for (let x = left + 12; x < right - 60; x += 8) {
-      if (box && x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height) continue
-      if (document.elementFromPoint(x, y) !== canvas) continue
+    const means = (x: number, y: number) => {
+      if (box && x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height) return false
+      if (document.elementFromPoint(x, y) !== canvas) return false
       canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true, pointerType: 'mouse' }))
-      if (sky.classList.contains('space-crystal')) return { x, y }
+      return sky.classList.contains('space-crystal')
+    }
+    /** The middle of what `hits` says from `from` on, both ways. */
+    const middle = (from: number, hits: (at: number) => boolean) => {
+      let [low, high] = [from, from]
+      while (from - low < 24 && hits(low - 1)) low--
+      while (high - from < 24 && hits(high + 1)) high++
+      return Math.round((low + high) / 2)
+    }
+    for (let y = bottom - 70; y > top + 70; y -= 8) for (let x = left + 12; x < right - 60; x += 8) {
+      if (!means(x, y)) continue
+      const over = middle(x, (at) => means(at, y))
+      const down = middle(y, (at) => means(over, at))
+      const across = middle(over, (at) => means(at, down))
+      if (means(across, down)) return { x: across, y: down }
     }
     return null
   }, avoid)

@@ -1,6 +1,7 @@
 // The only file that sends what the owner presses or says, and the files that go with it.
 
 import { keeps } from './fresh.js'
+import { answered } from './stumble.js'
 
 /** A press is answered before its act ends, but GitHub is read first, for a list item by item; the server waits 60 s. */
 const PRESS_MS = 65_000
@@ -28,8 +29,10 @@ async function counted(sends) {
  * @param {Sent} sent
  * @param {string} [signed] what his passkey says to it
  */
-const posted = (path, sent, signed) =>
-  fetch(path, {
+function posted(path, sent, signed) {
+  // From the request to its answer: the wait for the passkey stands before it.
+  const since = performance.now()
+  return fetch(path, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -38,7 +41,8 @@ const posted = (path, sent, signed) =>
     },
     body: JSON.stringify(sent),
     signal: AbortSignal.timeout(PRESS_MS),
-  })
+  }).finally(() => answered(sent.send, performance.now() - since))
+}
 
 /** Sends what the owner presses, and gives the answer; it throws when there is none. A browser whose pass is gone signs in anew. @type {(...sent: Parameters<typeof posted>) => Promise<any>} */
 async function post(...sent) {
