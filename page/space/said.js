@@ -5,6 +5,7 @@ import { day, el } from '../dom.js'
 import { within } from '../map/camera.js'
 import { read, reading } from '../source.js'
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DynamicDrawUsage, Points, ShaderMaterial, Vector3 } from '../three/three.js'
+import { PRESS } from './hands.js'
 import { colour } from './look/square.js'
 import { numbers } from './numbers.js'
 
@@ -40,7 +41,6 @@ const MOUSE = 24
 const FINGER = 44
 /** Between a star and its words. */
 const BESIDE = 18
-const PRESS = 6
 
 /** From 0 at `a` to 1 at `b`, slow at both. @param {number} a @param {number} b @param {number} x */
 function ease(a, b, x) {

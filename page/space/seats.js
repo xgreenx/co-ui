@@ -1,13 +1,14 @@
 // Where each planet stands: at a distance and a height of its own, near the line of its orbit, in pairs, loose groups and
 // wide gaps. All go round at one pace, so what fits at one moment fits at every other, but for what the camera does to it.
 
+import { ORBITS } from '../orbits.js'
 import { numbers } from './numbers.js'
 import { HALF } from './view.js'
 
 /** @import { Orbit } from '../answers.js' */
 
 /** The orbits from the sun outwards; the unplaced stand with the later ones. */
-const GROUPS = /** @type {const} */ (['now', 'next', 'later'])
+const GROUPS = ORBITS.map(([orbit]) => orbit)
 
 /** @typedef {{ angle: number, distance: number, height: number }} Seat height: over the plane */
 /** @typedef {{ at: Map<string, Seat>, lines: number[], belt: number }} Seats lines: how far each orbit's line is from the sun, 0 without one; belt: between the last two */
