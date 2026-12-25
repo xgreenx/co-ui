@@ -58,7 +58,7 @@ test('a page left open loads the new one by itself, once, and stands where it st
 })
 
 // Breaks: leave `name` out of the toggle in waits.js, or out of its `hashchange`; use `pushState` in it; let
-// `back()` in fresh.js return where the page stood at its top.
+// `back()` in fresh.js return where the page stood at its top, or end once the page stands there.
 test('the question he reads unfolded stands open again after the load, and "back" leaves the page as before', async ({ company, page }) => {
   await page.setViewportSize({ width: 393, height: 340 })
   await page.clock.install()
@@ -92,8 +92,17 @@ test('the question he reads unfolded stands open again after the load, and "back
   await page.evaluate(() => (location.hash = '#waits'))
   await expect(page).toHaveURL(/#waits\/1$/)
   await page.evaluate(() => scrollTo(0, 0))
+  // The browser tells of the new page's place before the list is read, which then brings the question into sight.
+  const read = Promise.withResolvers<void>()
+  company.held['page.waits'] = read.promise
   installs(company)
   await loads(page)
+  await expect(page.locator('#waits')).toContainText('Reading what waits for you')
+  await page.evaluate(() => new Promise((told) => {
+    addEventListener('scroll', told, { once: true })
+    dispatchEvent(new Event('scroll'))
+  }))
+  read.resolve()
   await expect(page).toHaveURL(/#waits\/1$/)
   await expect(line).toHaveAttribute('open')
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
