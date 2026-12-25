@@ -1,0 +1,180 @@
+// The cards of the planets: where each stands at the right of its planet, how wide it may be, and when the whole is
+// measured anew for them.
+
+import { standing } from '../map/planet.js'
+import { letters, spots } from './marks.js'
+import { CARD, EDGE, measure, past } from './seats.js'
+import { titles } from './titles.js'
+
+/** @import { Thing } from './hands.js' */
+/** @import { names, Named } from './names.js' */
+/** @import { Body } from './space.js' */
+/** @import { said } from './said.js' */
+/** @import { seated } from './seats.js' */
+/** @import { thumb } from './thumb.js' */
+/** @import { Title } from './titles.js' */
+/** @import { view } from './view.js' */
+
+/** So long the room must hold still before the whole is measured anew. */
+const SETTLES_MS = 150
+/** For so many seconds a card keeps its width. */
+const STRETCH = 12
+/** So far up or down the card of the one he points at goes, where a sign stands in its way, px. */
+const ASIDE = [0, ...Array.from({ length: 10 }, (_, i) => [-4 * (i + 1), 4 * (i + 1)]).flat()]
+
+/**
+ * @param {ReturnType<typeof view>} V
+ * @param {{
+ *   sky: HTMLElement, over: HTMLElement[], sun: Thing, sunTitle: HTMLElement, bodies: Map<string, Body>,
+ *   beside: HTMLElement[], crewNames: ReturnType<typeof names>, ask: () => void, lap: number, near: number,
+ * }} space lap: seconds for a whole round; near: from this radius on the screen a planet is large, px
+ * @param {() => {
+ *   named: boolean, turned: number, pointed: Body | undefined, told: string | undefined, came: string | undefined, order: Body[],
+ *   spread: ReturnType<typeof seated> | undefined, thumbs: ReturnType<typeof thumb>, decided: ReturnType<typeof said>,
+ * }} now what of the space changes, or comes after the cards
+ */
+export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, ask, lap, near }, now) {
+  const covers = (all = over) => all.filter((one) => one.offsetWidth).map(box)
+  /** How far what stays over the space reaches down from its top, and up from its foot; an open menu soon goes. */
+  function edges(boxes = covers(over.filter((one) => !one.closest(':popover-open')))) {
+    const high = boxes.filter(({ y, bottom }) => y + bottom < V.size.h)
+    const low = boxes.filter((one) => !high.includes(one))
+    return { top: Math.max(0, ...high.map(({ bottom }) => bottom)), foot: Math.max(0, ...low.map(({ y }) => V.size.h - y)) }
+  }
+
+  let setTitles = titles()
+  /** From where the whole is seen, and how wide a card may be there. */
+  let measured = ''
+  /** What the number at the right edge covers there, px. */
+  let aside = 0
+  /** @type {Omit<ReturnType<typeof measure>, 'cards'> & Partial<ReturnType<typeof measure>>} */
+  let seenWhole = { far: 0, slant: 0, x: 0, z: 0 }
+  /** The timer of a room that changes, and whether it has settled since the last measure. */
+  let settling = 0
+  let settled = false
+  /** How far all had turned when the cards got their widths. */
+  let widened = 0
+  /** What was written over the last picture. @type {ReturnType<typeof setTitles>} */
+  let written = []
+
+  /** The room that one over the space takes. @param {HTMLElement} one */
+  function box(one) {
+    const { x, y, right, bottom } = one.getBoundingClientRect()
+    const { x: left, y: top } = sky.getBoundingClientRect()
+    return { x: x - left - 6, y: y - top - 6, right: right - left + 6, bottom: bottom - top + 6 }
+  }
+
+  /** The signs, and the cards where they are asked for: always at the right, and those that find no room are left out. With a
+   * card come the names of those at its planet. @param {(Named & { place: string | null })[]} fliers the members in the picture */
+  function write(fliers) {
+    const { named, turned, pointed, told, came, order, thumbs, decided } = now()
+    if (named && Math.abs(turned - widened) > (STRETCH / lap) * 2 * Math.PI) widen()
+    const { w, h } = V.size
+    /** @param {Thing} thing */
+    const inside = ({ seen, x, y }) => seen && x > 0 && x < w && y > 0 && y < h
+    const focused = document.activeElement
+    const byDepth = order.toSorted((a, b) => a.deep - b.deep)
+    /** @param {Body} one */
+    const first = (one) => one === pointed || one.id === told || one.id === came || one.title === focused
+    /** @param {Body} one @returns {Title} */
+    const card = (one) => {
+      const whole = first(one)
+      const shown = inside(one) && (named || whole)
+      one.title.classList.toggle('space-all', whole)
+      const [, line] = one.title.children
+      const says = whole || one.tall ? standing(one.task, one.asks) : ''
+      if (line.textContent !== says) line.textContent = says
+      // Beside a large one there is no room left: its card stands over its edge.
+      const x = one.px > near ? Math.min(one.x + past(one.px), w - V.room.right - aside - CARD.most - EDGE) : one.x + past(one.px)
+      const y = one.y + (named ? one.down : 0)
+      const spots = (whole ? ASIDE : [0]).map((by) => ({ x, y: y + by, up: 0.5, side: 1 }))
+      // Its whole words may be wider than what the window has at its right: then left of it, else under it.
+      if (whole) spots.push(...ASIDE.map((by) => ({ x: one.x - past(one.px), y: y + by, up: 0.5, side: -1 })), { x: w - V.room.right - aside - EDGE, y: one.y + past(one.px), up: 0, side: -1 })
+      return { element: one.title, spots: shown ? spots : [], always: shown && whole, whole, gives: whole }
+    }
+    const head = covers()
+    const { top } = edges(head)
+    // On the sun's edge at its upper left, where a planet has its sign: in its middle it would hide a small star.
+    const brim = sun.px * Math.SQRT1_2
+    const shown = [
+      ...spots(byDepth, inside, { right: w - V.room.right, top }),
+      ...letters(byDepth, inside),
+      ...byDepth.filter(first).map(card),
+      { element: sunTitle, spots: inside(sun) ? [{ x: sun.x - brim, y: sun.y - brim, up: 0.5, side: 0 }] : [], always: true },
+      ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks).map(card),
+      ...crewNames(fliers.filter(({ place }) => named || (place !== null && place === pointed?.id)), V),
+    ]
+    const covered = [...head, ...covers([...beside, thumbs.element])]
+    // No card is cut by the window's edge; the eye tells how many found no room.
+    written = setTitles(shown, [...covered, { x: w, y: 0, right: Infinity, bottom: h }, { x: -Infinity, y: 0, right: 0, bottom: h }])
+    if (named) thumbs.left(order.filter((one) => inside(one) && one.title.classList.contains('space-unseen')).length)
+    decided.write(covered, edges(head))
+  }
+
+  /** Measures once the room has held still and no flight is on: it takes longer than a picture. */
+  function settle() {
+    if (!seenWhole.cards) return limits()
+    clearTimeout(settling)
+    settled = false
+    settling = window.setTimeout(() => {
+      settling = 0
+      settled = true
+      ask()
+    }, SETTLES_MS)
+  }
+  /** Measures now what waits to be measured. */
+  function fresh() {
+    if (settling || settled) limits()
+  }
+  function limits() {
+    const { spread } = now()
+    clearTimeout(settling)
+    settling = 0
+    settled = false
+    if (!spread || V.size.w < 2) return
+    const { top, foot } = edges()
+    const right = V.size.w - V.room.right
+    const room = { w: V.wide(), h: V.size.h, top, foot, right: Math.max(0, ...covers(beside).filter((one) => one.right >= right && one.y < V.size.h * 0.7).map((one) => right - one.x)), touch: matchMedia('(hover: none)').matches }
+    const from = JSON.stringify([room, ...spread.at])
+    if (from === measured) return
+    measured = from
+    aside = room.right
+    seenWhole = measure(spread, (id) => /** @type {Body} */ (bodies.get(id)), room)
+    widen()
+    V.limit.far = seenWhole.far * 1.3
+  }
+
+  /** Gives each card the room that it has for the next moments. */
+  function widen() {
+    if (!seenWhole.cards) return
+    const { turned, order } = now()
+    const cards = seenWhole.cards(turned, ((STRETCH + 3) / lap) * 2 * Math.PI)
+    for (const one of order) {
+      const { wide, down, tall } = cards.get(one.id) ?? { wide: CARD.most, down: 0, tall: false }
+      one.title.style.setProperty('--card', `${wide}px`)
+      one.down = down
+      one.tall = tall
+    }
+    widened = turned
+    setTitles = titles()
+  }
+
+  return {
+    edges,
+    write,
+    settle,
+    fresh,
+    limits,
+    widen,
+    /** Whether the room has held still since the last measure. */
+    settled: () => settled,
+    /** From where the whole is seen, as last measured. */
+    whole: () => seenWhole,
+    /** What was written over the last picture. */
+    written: () => written,
+    /** Measures anew at the next chance: another system is shown. */
+    anew: () => void (measured = ''),
+    /** Stops the measure that waits for the room. */
+    stop: () => clearTimeout(settling),
+  }
+}
