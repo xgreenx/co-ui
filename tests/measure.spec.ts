@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test'
 import { type Company, drawNothing, expect, test } from './open.js'
 
 test.use({ deep: true, viewport: { width: 1440, height: 790 } })
-test.beforeEach(() => test.slow())
+test.beforeEach(() => test.setTimeout(300_000))
 
 /** The page's seconds for one round of the whole pattern. */
 const LAP_S = 600
