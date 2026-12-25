@@ -11,6 +11,8 @@ const LONGEST_WAIT_MS = 75_000
 
 /** The sum of the server's files, as the first answer named it. @type {string | null} */
 let first = null
+/** The sum of the server's files, once an answer named it. */
+export const pageSum = () => first
 /** Hears of each answer from a server with other files than those this page came from. */
 let changed = () => {}
 /** @param {() => void} hears */

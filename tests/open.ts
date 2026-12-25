@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { test as base, type Page } from '@playwright/test'
-import type { AskedWord, AtDoor, DockerAsked, Freeing, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, Switched } from '../page/answers.js'
+import type { AskedWord, AtDoor, DockerAsked, Freeing, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, Stumbles, Switched } from '../page/answers.js'
 import list from '../page/page.json' with { type: 'json' }
 import { type Answers, marks, sample } from './answers.js'
 
@@ -35,6 +35,10 @@ export class Company {
   hears = true
   /** What came with each press as the word of the passkey. */
   signed: unknown[] = []
+  /** The lists of faults the page told of, as they came. */
+  stumbles: Stumbles[] = []
+  /** The status that answers a list of faults. */
+  stumbled = 204
   /** What the page asked for before a press. */
   challenged: Sent[] = []
   /** What the passkey signs for a press; null at home, none where nobody answers. */
@@ -115,6 +119,10 @@ export class Company {
         this.signed.push(signed && JSON.parse(Buffer.from(signed, 'base64url').toString()))
         const json = await this.press(sent)
         return (json ? route.fulfill({ json }) : route.fulfill({ status: 503 })).catch(() => {})
+      }
+      if (url.pathname === '/stumble') {
+        this.stumbles.push(route.request().postDataJSON())
+        return route.fulfill({ status: this.stumbled }).catch(() => {})
       }
       if (url.pathname === '/files') {
         if (route.request().headers()['press-pass'] !== this.pass) return route.fulfill({ status: 403 })

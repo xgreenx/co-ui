@@ -233,6 +233,26 @@ export interface Shown {
   failed?: string | null
 }
 
+/** What `POST /stumble` takes: the page's faults by kind and place, never a text. */
+export interface Stumbles {
+  /** The sum of the server's files, once the page has one. */
+  page?: string
+  stumbles: Stumble[]
+}
+
+/** A place in one of the page's own scripts: its path from the page's folder. */
+export interface Place { file: string; line: number; column: number }
+
+/** One kind of fault at one place, and how often it came. */
+export type Stumble =
+  | { kind: 'error'; name?: string; at?: Place; times: number }
+  /** A promise nobody caught. */
+  | { kind: 'promise'; times: number }
+  /** The space's picture was lost. */
+  | { kind: 'picture'; times: number }
+  /** A press answered after more than a second; `ms` is the longest wait. */
+  | { kind: 'slow'; press: Sent['send']; ms: number; times: number }
+
 /** What the page sends; each names the item it is about. */
 export type Sent =
   | ({ send: 'press' } & Press)
