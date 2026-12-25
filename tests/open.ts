@@ -191,6 +191,12 @@ export class Company {
     this.moved = Promise.withResolvers()
   }
 
+  /** The server starts anew: its marks count from their beginning again. */
+  starts() {
+    this.marks = { ...marks, started: new Date(Date.parse(this.marks.started) + 60_000).toISOString() }
+    this.move()
+  }
+
   /** The routes asked for since the last call, without the wait itself. */
   reads() {
     return this.asked.splice(0).filter((name) => name !== 'page.follow')
