@@ -181,8 +181,38 @@ const noDepth = () => {
 }
 
 /** Where a processor draws, the space takes seconds: a test that needs it asks for it, the others stand over the lists. */
+/** What Chromium answers now and then on a busy machine, whatever the page shows. */
+const NO_PICTURE = 'Unable to capture screenshot'
+
+/**
+ * Takes a picture, a second time where the browser could not. One that is written to a file is for a person to look at:
+ * the test goes on without it, and `missed` hears of it. One that the test reads itself has to be there.
+ */
+export const pictures = (take: Page['screenshot'], missed: (path: string) => void): Page['screenshot'] => async (options) => {
+  const failed = (error: unknown) => {
+    if (!`${error}`.includes(NO_PICTURE)) throw error
+  }
+  try {
+    return await take(options)
+  } catch (error) {
+    failed(error)
+  }
+  try {
+    return await take(options)
+  } catch (error) {
+    failed(error)
+    if (!options?.path) throw error
+    missed(options.path)
+    return Buffer.alloc(0)
+  }
+}
+
 export const test = base.extend<{ company: Company; deep: boolean }>({
   deep: [false, { option: true }],
+  page: async ({ page }, use, info) => {
+    page.screenshot = pictures(page.screenshot.bind(page), (path) => info.annotations.push({ type: 'no picture', description: path }))
+    await use(page)
+  },
   company: async ({ page, deep }, use) => {
     await use(new Company(page, deep))
   },
