@@ -3,7 +3,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 import { type Company, drawNothing, expect, rest, test } from './open.js'
-import { writing } from './talk.js'
+import { grown, writing } from './talk.js'
 
 test.beforeEach(({}, info) => test.skip(info.project.name === 'android', 'its finger has no down and up of its own here'))
 
@@ -61,6 +61,7 @@ test('"Merge" on the card', async ({ company, page }) => {
 test('"Send" in the chat', async ({ company, page }) => {
   const { text, send } = await writing(company, page)
   await text.fill('It works.')
+  await grown(page)
   await holds(company, page, send)
   await page.mouse.up()
   await expect.poll(() => company.sent.flatMap((sent) => (sent.send === 'word' ? [sent.word] : []))).toMatchObject([{ text: 'It works.' }])

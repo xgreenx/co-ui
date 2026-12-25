@@ -161,7 +161,8 @@ for (const [where, deep, opens] of [
       const send = dialog(page).getByRole('button', { name: 'Send', exact: true })
       await send.click()
       await expect(dialog(page)).toContainText('Nothing went out.')
-      await page.clock.runFor(5_000)
+      // In one step: the space behind would draw each frame of it.
+      await page.clock.fastForward(5_000)
       back()
       await send.click()
       await expect(dialog(page).locator('.goes')).toBeVisible()

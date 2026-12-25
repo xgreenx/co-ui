@@ -27,8 +27,6 @@ export { walk } from './walk.js'
 
 export { beside } from './beside.js'
 
-export { STAYS } from './card/first.js'
-
 export { rest } from './card/rest.js'
 
 // The style comes with the script: a card is never drawn without it.
@@ -79,7 +77,7 @@ export function card(place, acts, says, close, turned, step) {
   const chat = button('bubble glass', 'Chat', () => step.open('chat'), icon('chat'), mark)
   const unread = el('p', 'tile glass unread', 'What waits for you can’t be read right now.')
   const home = el('div', 'home', top, ...[status, needs, decisions, pieces, team, features].map((one) => one.place), unread)
-  const first = urgent(needs, home, acts, says, turned, () => at === 'chat')
+  const first = urgent(needs, home, acts, says, turned)
 
   const back = button('round glass', 'Back', step.shut, icon('back'))
   const asking = questions(acts, says, back)
@@ -154,13 +152,11 @@ export function card(place, acts, says, close, turned, step) {
     page.style.animation = ''
     if (!at) return
     const from = at === 'chat' ? chat : { status, needs, decisions, spec: features, parts: pieces, team }[at].opener
-    const talked = at === 'chat'
     at = undefined
     page.hidden = true
     home.inert = drop.hidden = chat.hidden = false
     // The tile of an answered question may be gone.
     ;(from.checkVisibility() ? from : title).focus({ preventScroll: true })
-    if (talked) first.again()
   }
 
   /** @param {Task} task @param {Parts} parts */
@@ -198,7 +194,7 @@ export function card(place, acts, says, close, turned, step) {
     const talk = within ? `Chat of ${within}` : 'Chat'
     chat.ariaLabel = left ? `${talk}, ${left} ${left === 1 ? 'question waits' : 'questions wait'} for you` : talk
     unread.hidden = waits !== null
-    home.classList.toggle('calm', !own.length && waits !== null)
+    home.classList.toggle('calm', !first.stands() && waits !== null)
     asking.show(own, parts)
     waiting = own.length
 
@@ -254,8 +250,6 @@ export function card(place, acts, says, close, turned, step) {
       if (at === 'chat') words.opened({ key })
       if (at === 'needs') asking.to(key)
     },
-    /** Whether a page of it is open. */
-    reads: () => !!at,
     /** No text of a task that may no longer be shown stays in the page. */
     clear() {
       first.clear()

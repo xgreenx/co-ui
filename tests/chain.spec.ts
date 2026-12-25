@@ -217,7 +217,7 @@ test('a lit chain is brighter than the other lines, and no picture makes room fo
   expect(seen).toMatchObject({ same: true, shown: [true, false], length: 0 })
 })
 
-// Breaks: let every piece shine; or let a finished piece shine as the others step back.
+// Breaks: let every piece shine; or in bodies.js give a finished piece the planet of its kind.
 test('the pieces of the chain shine and the others step back', async ({ company, page }) => {
   big(company)
   await company.open()
@@ -240,6 +240,7 @@ test('the pieces of the chain shine and the others step back', async ({ company,
     shape.close()
     return all
   }, company.answers['page.tasks'])
-  const none = { a: 1, b: 1, c: 1, d: 0.15 }
+  // The finished one is a dead world, which never shines.
+  const none = { a: 1, b: 1, c: 1 }
   expect(shone).toEqual([none, { ...none, c: 0.4 }, none])
 })
