@@ -323,6 +323,25 @@ test('while the browser asks for the microphone the page says so, and the next p
   expect(heard).toMatchObject({ ended: 0, pieces: [] })
 })
 
+// Break: tell of the browser's question whatever came first, and a recording already ended says it waits.
+test('a question the browser tells of after the press that ended the wait goes unsaid', async ({ page }) => {
+  const heard = await speaking(page, { text: 'Merge it.' })
+  await page.evaluate(() => {
+    const state: { tell: () => void } = { tell: () => {} }
+    Object.assign(window, { state })
+    MediaDevices.prototype.getUserMedia = () => new Promise(() => {})
+    const told = new Promise<{ state: string }>((tell) => (state.tell = () => tell({ state: 'prompt' })))
+    Object.defineProperty(navigator, 'permissions', { value: { query: () => told } })
+  })
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await page.getByRole('button', { name: 'Stop and write' }).click()
+  await expect(page.getByRole('button', { name: 'Speak' })).toHaveAttribute('aria-pressed', 'false')
+  await expect.poll(() => heard.stopped).toBe(1)
+  await page.evaluate(() => (Reflect.get(window, 'state') as { tell: () => void }).tell())
+  await page.evaluate(() => new Promise((later) => setTimeout(later, 100)))
+  await expect(page.locator('.told')).toHaveText('')
+})
+
 // Break: stop the microphone only once the text came, and it stays on while the server writes.
 test('the microphone is off while the server writes', async ({ page }) => {
   const heard = await speaking(page, { text: 'Merge it.' })

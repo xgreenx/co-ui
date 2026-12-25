@@ -214,8 +214,10 @@ export function speak(text, told, counts = () => true) {
         const asking = navigator.mediaDevices.getUserMedia({ audio: SOUND })
         // A microphone given after the press that ended the wait goes off at once.
         void asking.then((late) => late === stream || hushed(late, undefined), () => {})
+        // The browser's state may come after the wait ended, which it then leaves unsaid.
+        let waits = true
         void navigator.permissions?.query({ name: /** @type {PermissionName} */ ('microphone') }).then(
-          (mic) => mic.state === 'prompt' && !stream && (told.textContent = ASKS),
+          (mic) => waits && mic.state === 'prompt' && (told.textContent = ASKS),
           () => {},
         )
         stream = await Promise.race([
@@ -223,7 +225,7 @@ export function speak(text, told, counts = () => true) {
           pressed.then(() => {
             throw new Unasked()
           }),
-        ])
+        ]).finally(() => (waits = false))
         if (told.textContent === ASKS) told.textContent = ''
         await context.audioWorklet.addModule(new URL('pieces.js', import.meta.url))
         pieces = new AudioWorkletNode(context, 'pieces')
