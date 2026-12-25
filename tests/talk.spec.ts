@@ -185,6 +185,8 @@ test('a talk without an answer says so and is read again', async ({ company, pag
   await expect(page.locator('#card')).toContainText('The talk has no answer now.')
   company.answers['page.talk'] = talk
   await page.getByRole('button', { name: 'Read again' }).click()
+  // The press may have scrolled the button into view, and an answer waits for the end of a scroll.
+  await page.clock.runFor(200)
   await expect(page.locator('#card .log li:is(.yours, .theirs)')).toHaveCount(6)
   await page.clock.resume()
   // What was read stays when a later answer does not come.
