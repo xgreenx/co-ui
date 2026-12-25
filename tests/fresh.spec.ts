@@ -68,9 +68,10 @@ test('a card, a text that is being written and a press on its way hold the new p
   await expect(old(page)).toHaveCount(1)
   // So is a press whose answer is still to come, and one that got none and can be sent again.
   const lost = Promise.withResolvers<undefined>()
-  company.press = () => lost.promise
+  const asked = { ask: { sentence: 'To Later', mark: 'c4' } }
+  company.press = (sent) => (sent.send === 'ask' ? asked : lost.promise)
   await page.locator('#priorities .orbits select').first().selectOption('Later')
-  await expect.poll(() => company.sent.length).toBe(1)
+  await expect.poll(() => company.sent.length).toBe(2)
   await page.evaluate(() => {
     document.getElementById('begun')!.remove()
     ;(document.activeElement as HTMLElement).blur()
@@ -82,8 +83,7 @@ test('a card, a text that is being written and a press on its way hold the new p
   await expect(again).toBeVisible()
   await page.clock.runFor(3 * LEFT_ALONE)
   await expect(old(page)).toHaveCount(1)
-  company.press = (sent) =>
-    sent.send === 'ask' ? { ask: { sentence: 'To Later', mark: 'c4' } } : { said: { id: 'W-0001', sentence: 'To Later', undoable: true } }
+  company.press = () => ({ said: { id: 'W-0001', sentence: 'To Later', undoable: true } })
   await again.click()
   await expect(page.locator('#priorities aside')).toContainText('Moved.')
   await expect.poll(async () => {

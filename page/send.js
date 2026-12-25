@@ -7,17 +7,14 @@ const PRESS = 'press'
 
 /** How many presses and files are on their way. */
 let going = 0
-/** The last of them got no answer: the page offers to send it again. */
+/** The last word got no answer: it may be written down, and the page offers to send it again. */
 let unanswered = false
 export const busy = () => going > 0 || unanswered
 /** @param {string} path @param {RequestInit} asks */
 async function posted(path, asks) {
   going++
-  unanswered = true
   try {
-    const answer = await fetch(path, asks)
-    unanswered = !answer.ok
-    return answer
+    return await fetch(path, asks)
   } finally {
     going--
   }
@@ -33,6 +30,8 @@ async function posted(path, asks) {
  * @param {string} [signed] what his passkey says to it
  */
 async function post(path, sent, signed) {
+  const word = sent.send === 'word'
+  if (word) unanswered = true
   const answer = await posted(path, {
     method: 'POST',
     headers: {
@@ -45,6 +44,7 @@ async function post(path, sent, signed) {
   })
   if (answer.status === 403) location.replace('/door.html')
   if (!answer.ok) throw new Error(`press: ${answer.status}`)
+  if (word) unanswered = false
   return answer.json()
 }
 
