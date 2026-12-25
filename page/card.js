@@ -13,6 +13,7 @@ import { slider } from './glass.js'
 import { held } from './held.js'
 import { another, called, el, style } from './dom.js'
 import { plan, said } from './source.js'
+import { pieceOf } from './space/inner.js'
 import { talk } from './talk.js'
 import { listed } from './waiting.js'
 
@@ -117,6 +118,8 @@ export function card(place, acts, says, close, turned, step) {
   let waiting = 0
   /** @type {string | undefined} */
   let id
+  /** The name of the task whose piece stands on it; none for a task. Until a piece has a chat of its own, the task's chat is there. @type {string | undefined} */
+  let within
 
   /** @param {Name} which @param {boolean} [anew] whether it stood open until the card was read anew, so the chat stays where he read */
   function open(which, anew) {
@@ -125,7 +128,7 @@ export function card(place, acts, says, close, turned, step) {
     const [box, whole] = [from.getBoundingClientRect(), home.getBoundingClientRect()]
     page.style.transformOrigin = `${box.x + box.width / 2 - whole.x}px ${box.y + box.height / 2 - whole.y}px`
     page.className = `page glass ${which}`
-    name.textContent = TITLES[which]
+    name.textContent = which === 'chat' && within ? `Chat of ${within}` : TITLES[which]
     body.replaceChildren(...inside[which])
     page.hidden = false
     home.inert = drop.hidden = true
@@ -134,7 +137,7 @@ export function card(place, acts, says, close, turned, step) {
     body.scrollTop = 0
     if (which === 'chat') words.opened(first.left() && !anew ? first.asks() : undefined)
     if (which === 'needs') asking.to(first.asks())
-    if (which === 'status' && id) stands.opened(id)
+    if (which === 'status' && id && !pieceOf(id)) stands.opened(id)
     back.focus({ preventScroll: true })
   }
 
@@ -165,34 +168,41 @@ export function card(place, acts, says, close, turned, step) {
       list.fold()
       shut()
     }
+    // What is read or said goes to the task of a piece: the server knows no piece's own.
+    const of = pieceOf(task.id)?.task
+    const about = of ?? task.id
+    const big = parts.tasks?.tasks.find((one) => one.id === of)
+    within = of && (big ? called(big) : of)
     title.textContent = called(task)
-    share.place.hidden = !task.filled
-    sub.textContent = task.filled ? `${task.filled.done} of ${task.filled.all} pieces done` : ''
+    share.place.hidden = !task.filled || !!within
+    sub.textContent = within ? `A piece of ${within}` : task.filled ? `${task.filled.done} of ${task.filled.all} pieces done` : ''
     if (task.filled) share.fill(task.filled.done / task.filled.all)
+    pieces.place.hidden = !!within
 
     const own = listed(waits).filter((wait) => wait.task === task.id)
     const on = [...new Set(task.rows.flatMap((row) => row.owners))]
     const busy = new Set(on.filter((name) => members?.members.find((member) => member.name === name)?.state === 'working'))
     first.show(own)
     const left = first.left()
-    stands.show(task, parts, own, left, busy)
+    stands.show(task, parts, own, left, busy, !!within)
     mark.textContent = left ? `${left}` : ''
     mark.hidden = !left
-    chat.ariaLabel = left ? `Chat, ${left} ${left === 1 ? 'question waits' : 'questions wait'} for you` : 'Chat'
+    const talk = within ? `Chat of ${within}` : 'Chat'
+    chat.ariaLabel = left ? `${talk}, ${left} ${left === 1 ? 'question waits' : 'questions wait'} for you` : talk
     unread.hidden = waits !== null
     home.classList.toggle('calm', !own.length && waits !== null)
     asking.show(own, parts)
     waiting = own.length
 
     // Another plan may have pieces of the same names.
-    if (takes.show(task.id)) {
+    if (takes.show(about)) {
       crew.another()
       list.another()
     }
     crew.show(task, parts, on.length)
-    list.show(task)
+    if (!within) list.show(task)
     taken.show(task)
-    words.show(task.id, (before, signal) => said(task.id, before, signal), (text) => ({ says: 'about', task: task.id, text }), asked.show(own, parts))
+    words.show(about, (before, signal) => said(about, before, signal), (text) => ({ says: 'about', task: about, text }), asked.show(own, parts))
   }
 
   return {

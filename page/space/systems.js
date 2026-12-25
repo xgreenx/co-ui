@@ -18,6 +18,7 @@ export function space(place, open, head, lost, look) {
     returned: () => head.returned?.(!!shape.away?.()),
     into: head.into,
     comes: (task) => shape.comes?.(task),
+    stand: head.pieces,
   })
   /** @type {Shape} */
   const shape = drawn(place, (task, page) => void all.press(task, page), {
@@ -32,6 +33,7 @@ export function space(place, open, head, lost, look) {
     ...shape,
     update: (parts) => void all.update(parts),
     away: () => all.inside() || !!shape.away?.(),
+    piece: all.piece,
     into: (task) => void all.into(task),
     whole() {
       all.out()

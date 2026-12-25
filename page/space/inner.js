@@ -101,9 +101,10 @@ export function inner(task, rows) {
  * @param {(task: string) => void} [does.went] he goes into a task
  * @param {() => void} [does.returned] he is in no task after all: its pieces did not come, or he turned back before
  * @param {(task?: string) => void} [does.comes] whose pieces are on their way, or none's
+ * @param {() => void} [does.stand] the pieces of a task stand anew, and a card may name one of them
  * @param {string} [does.into] the task he was in before the page loaded anew
  */
-export function systems({ show, read, open, went, returned, comes, into }) {
+export function systems({ show, read, open, went, returned, comes, stand, into }) {
   /** @type {Parts | undefined} */
   let company
   /** The task whose inside is shown, or was asked for last. @type {string | undefined} */
@@ -131,13 +132,15 @@ export function systems({ show, read, open, went, returned, comes, into }) {
     if (!company) return
     const task = company.tasks?.tasks.find(({ id }) => id === inside)
     if (!task || !rows) return show(company)
-    if (pieces?.of !== task || pieces.rows !== rows) pieces = { of: task, rows, tasks: { tasks: inner(task, rows), unread: 0 } }
+    const fresh = pieces?.of !== task || pieces.rows !== rows
+    const made = fresh ? (pieces = { of: task, rows, tasks: { tasks: inner(task, rows), unread: 0 } }) : /** @type {NonNullable<typeof pieces>} */ (pieces)
     const asks = asksOf(company.waits, task.id)
     const sun = { asks, says: called(task), pieces: task.filled?.all ?? 0, press: () => open(task.id, asks ? 'needs' : undefined) }
     const its = lit === undefined ? undefined : chained(lit)
     // A piece that ended lets its chain go.
     lit = its?.of
-    show({ ...company, mail: null, system: task.id, sun, tasks: pieces.tasks, chain: its })
+    show({ ...company, mail: null, system: task.id, sun, tasks: made.tasks, chain: its })
+    if (fresh) stand?.()
   }
   /** @param {string} id @param {boolean} [again] he was in it already */
   async function enter(id, again) {

@@ -26,9 +26,9 @@ function big(company: Company) {
   company.answers['page.rows'] = { rows: ROWS }
 }
 
-// Breaks: open the card at the first press; let Escape lead out while a chain is lit; let a press on the empty space keep
-// it; or let Z only let go of it.
-test('a press on a planet lights it, a second one opens the card, and Escape lets go before it leads out', async ({ company, page }) => {
+// Breaks: let the chain take the press, so that no card opens; let Escape lead out while a chain is lit; let a press on
+// the empty space keep it; or let Z only let go of it.
+test('a press on a planet lights it and opens its card, and Escape lets go before it leads out', async ({ company, page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 1280, height: 800 })
   big(company)
@@ -36,21 +36,25 @@ test('a press on a planet lights it, a second one opens the card, and Escape let
   const title = (id: string) => page.locator(`.space-title[data-task="${id}"]`)
   const walls = title('T-0001/Walls')
   const whole = page.locator('.space-title.space-all:not(.space-unseen)')
-  const card = page.locator('dialog.card')
+  const card = page.locator('.deck #card-title')
   const sky = page.locator('.space-sky')
   await expect(sky.locator('canvas')).toBeVisible()
   await page.evaluate(drawNothing)
-  /** Flies into the task, and tells where the planet stands there. */
-  const into = async () => {
-    await title('T-0001').focus()
-    await page.keyboard.press('Enter')
-    await expect(walls).toBeAttached()
+  /** Where the planet stands now: a card flies to its planet. */
+  const measure = async () => {
     await names(page)
     await expect(page.locator('.space-title[data-task="T-0001/Walls"]:not(.space-unseen)')).toBeVisible()
     await rest(page)
     const { x, y, height } = (await walls.boundingBox())!
     await page.keyboard.up('v')
     return { x: x - BESIDE, y: y + height / 2 }
+  }
+  /** Flies into the task, and tells where the planet stands there. */
+  const into = async () => {
+    await title('T-0001').focus()
+    await page.keyboard.press('Enter')
+    await expect(walls).toBeAttached()
+    return measure()
   }
   let planet = await into()
   const press = async (at: { x: number, y: number }) => {
@@ -63,10 +67,27 @@ test('a press on a planet lights it, a second one opens the card, and Escape let
   const step = () => page.evaluate(() => history.state as unknown)
   expect(await step()).toEqual({ inside: 'T-0001' })
 
+  /** Closes the card by "back", which leads to the inside again, and lets the space have the keys and the pointer. */
+  const shut = async () => {
+    await page.goBack()
+    await expect(card).toBeHidden()
+    expect(await step()).toEqual({ inside: 'T-0001' })
+    // The card flew to its planet: Z brings the whole system into sight again.
+    await sky.focus()
+    await page.keyboard.press('z')
+    await expect(walls).toBeAttached()
+    await rest(page)
+    planet = await measure()
+    await sky.focus()
+  }
+
   await press(planet)
   await expect(whole).toContainText('The Walls')
-  await expect(card).toBeHidden()
-  await sky.focus()
+  await expect(card).toHaveText('The Walls')
+  // The card's step lies over that of the way in.
+  expect(await step()).toEqual({ card: true, inside: 'T-0001' })
+  await shut()
+  await expect(whole).toContainText('The Walls')
   await page.keyboard.press('Escape')
   await expect(whole).toHaveCount(0)
   await expect(walls).toBeAttached()
@@ -74,6 +95,7 @@ test('a press on a planet lights it, a second one opens the card, and Escape let
 
   await press(planet)
   await expect(whole).toContainText('The Walls')
+  await shut()
   await press({ x: 4, y: 400 })
   await expect(whole).toHaveCount(0)
   expect(await step()).toEqual({ inside: 'T-0001' })
@@ -81,6 +103,7 @@ test('a press on a planet lights it, a second one opens the card, and Escape let
   // The whole system is in sight, so Z leads out of it, whatever is lit.
   await press(planet)
   await expect(whole).toContainText('The Walls')
+  await shut()
   await page.keyboard.press('z')
   await expect(walls).not.toBeAttached()
   planet = await into()
@@ -88,8 +111,7 @@ test('a press on a planet lights it, a second one opens the card, and Escape let
 
   await press(planet)
   await expect(whole).toContainText('The Walls')
-  await press(planet)
-  await expect(card).toBeVisible()
+  await expect(card).toHaveText('The Walls')
 })
 
 // Breaks: let C only light a chain; or let it ask for the marked planet alone.
