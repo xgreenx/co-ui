@@ -54,6 +54,8 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
   let settled = false
   /** How far all had turned when the cards got their widths. */
   let widened = 0
+  /** Whether new widths wait for the next picture. */
+  let due = false
   /** What was written over the last picture. @type {ReturnType<typeof setTitles>} */
   let written = []
 
@@ -68,7 +70,7 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
    * card come the names of those at its planet. @param {(Named & { place: string | null })[]} fliers the members in the picture */
   function write(fliers) {
     const { named, turned, pointed, told, came, order, begun, thumbs, decided } = now()
-    if (named && Math.abs(turned - widened) > (STRETCH / lap) * 2 * Math.PI) widen()
+    if (due || (named && Math.abs(turned - widened) > (STRETCH / lap) * 2 * Math.PI)) give()
     const { w, h } = V.size
     /** @param {Thing} thing */
     // Before `begin` the eye stands nowhere yet, and what it sees lies in a corner.
@@ -146,8 +148,16 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
     V.limit.far = seenWhole.far * 1.3
   }
 
-  /** Gives each card the room that it has for the next moments. */
+  /** Gives each card new room at the next picture: a width changed between two pictures would show the cards where they
+   * stood with the old one, over each other. */
   function widen() {
+    if (!seenWhole.cards) return
+    due = true
+    ask()
+  }
+  /** Gives each card the room that it has for the next moments. */
+  function give() {
+    due = false
     if (!seenWhole.cards) return
     const { turned, order } = now()
     const cards = seenWhole.cards(turned, ((STRETCH + 3) / lap) * 2 * Math.PI)
