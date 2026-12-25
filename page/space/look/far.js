@@ -7,7 +7,8 @@ import { colour, MIXED } from './square.js'
 
 /** @import { Far } from '../look.js' */
 
-const MOST = 256
+/** So many are drawn: more than any task has pieces. */
+const MOST = 1024
 /** The least radius of a light that names none, px. */
 const LEAST = 3
 

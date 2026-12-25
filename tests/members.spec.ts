@@ -3,9 +3,10 @@
 import { expect, test } from '@playwright/test'
 import type { Act, Parts, Standing } from '../page/answers.js'
 import { crowd as flown, hides } from '../page/space/crowd.js'
+import { far as lights } from '../page/space/look/far.js'
 import { members, SEEN } from '../page/space/members.js'
 import { LASTS, trails } from '../page/space/trails.js'
-import { Group, PerspectiveCamera, Vector3 } from '../page/three/three.js'
+import { Group, PerspectiveCamera, type Points, Vector3 } from '../page/three/three.js'
 
 const NOW = Date.parse('2026-05-04T10:00:00Z')
 const planets = new Map([['T-0001', { x: 300, y: 0, z: 0 }], ['T-0002', { x: -300, y: 0, z: 0 }]])
@@ -137,6 +138,19 @@ test('one whose planet goes flies on from where it was', () => {
   expect(Math.hypot(next!.at.x - at.x, next!.at.z - at.z)).toBeLessThan(10)
   const home = after(all, LANDED).Ada!.at
   expect(wide(home)).toBeCloseTo(SUNS, 3)
+})
+
+// Break: `MOST` of 256 in `far.js`.
+test('of 300 pieces far away the last has a light too, as large as it was asked for', () => {
+  const all = lights()
+  const pieces = Array.from({ length: 300 }, (_, i) => ({ at: { x: i, y: 0, z: 0 }, px: 1, tone: '#ffffff', light: 1, least: i === 299 ? SEEN : undefined }))
+  all.frame(pieces, new PerspectiveCamera(), 750, 0)
+  const { geometry } = all.object as Points
+  expect(geometry.drawRange.count).toBe(300)
+  expect(geometry.getAttribute('position').getX(299)).toBe(299)
+  expect(geometry.getAttribute('size').getX(299)).toBe(SEEN)
+  expect(geometry.getAttribute('size').getX(0)).toBeLessThan(SEEN)
+  all.close()
 })
 
 // Breaks: give `least` 32 px for each planet; or leave those at work out of `busy`.
