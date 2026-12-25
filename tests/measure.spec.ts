@@ -20,8 +20,8 @@ const MISSING_AT_ONCE = 3
 const MISSING_MOMENTS = 10
 
 /**
- * `many` tasks: a fifth now, a quarter next, the rest later, each with a name of two words. As in the company, 11 of 40
- * are planets without subtasks and the others small systems of three to eight.
+ * `many` tasks: a fifth now, a quarter next, the rest later, each with a name of two words. A quarter are planets without
+ * subtasks and the others small systems of three to eight.
  */
 function tasks(company: Company, many: number) {
   const answer = company.answers['page.tasks']!
