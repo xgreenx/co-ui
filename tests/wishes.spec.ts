@@ -77,7 +77,7 @@ test('wishes are read while their view is open, and a link keeps the focus', asy
   await expect(link).toBeFocused()
   company.answers['page.wishes']!.unread = 1
   company.move('store')
-  await expect(page.locator('#wishes')).toContainText('1 plan can’t be read: what stands in them is shown as last written.')
+  await expect(page.locator('#wishes')).toContainText('1 plan can’t be read: what stands in it is shown as last written.')
 })
 
 test('an empty list and one without an answer say so', async ({ company, page }) => {

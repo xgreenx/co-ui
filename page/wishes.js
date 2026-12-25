@@ -84,7 +84,7 @@ export function wishes(place) {
     if (!wishes) return [el('p', 'none quiet', wishes === null ? 'What you asked for can’t be read right now.' : 'Reading what you asked for…')]
     const { wishes: all, unread } = wishes
     const late = unread
-      ? [el('p', 'late', `${unread} ${unread === 1 ? 'plan' : 'plans'} can’t be read: what stands in them is shown as last written.`)]
+      ? [el('p', 'late', `${unread} ${unread === 1 ? 'plan' : 'plans'} can’t be read: what stands in ${unread === 1 ? 'it' : 'them'} is shown as last written.`)]
       : []
     if (!all.length) return [...late, el('p', 'none quiet', 'Nothing is on the list.')]
     const shown = all.filter((wish) => !only || word(wish) === only)

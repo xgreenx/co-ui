@@ -4,7 +4,7 @@ test('the versions of both networks stand side by side', async ({ company, page 
   await company.open()
   await company.see('Versions')
   const view = page.getByRole('region', { name: 'Versions' })
-  await expect(view.getByRole('heading')).toHaveText('2 of 4 differ between testnet and mainnet, 1 not known')
+  await expect(view.getByRole('heading')).toHaveText('2 of 4 are not the same everywhere, 1 not known')
   await expect(view.locator('tbody tr')).toHaveText([
     'shop1.4.01.4.0',
     /^timetabletestnet is ahead by 2 releasesmay stay so until 1 Jun: the new stops open in June, dev-2 acme\/site\/pull\/92\.2\.02\.0\.0$/,
