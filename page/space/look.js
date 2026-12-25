@@ -70,6 +70,7 @@
 /**
  * @typedef {object} Look
  * @property {(of: { id: string, seed: number, radius?: number }) => Planet} planet
+ * @property {(of: { id: string, seed: number, pieces: number }) => Planet} [system] a task that has pieces of its own
  * @property {() => Far} far whole up to `FULL` px of radius, gone at `GONE`
  * @property {(of: { radius: number }) => Sky} sky
  * @property {() => Flock} flock

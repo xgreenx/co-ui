@@ -22,7 +22,7 @@ const HEIGHT = 45
 /** How steep the plane is seen there. */
 const [SIN, COS] = [0.56, 0.83]
 /** What is tried until all find a place: how much of the height, and how wide a card is free at every moment, px. */
-const WIDE = 30
+const WIDE = 40
 const STEPS = [[1, WIDE], [1, WIDE / 2], [0.6, WIDE / 2], [0.3, 0]]
 /** So many stand beside another one, at up to so many times the least distance. */
 const TOGETHER = 0.6

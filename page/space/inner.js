@@ -6,11 +6,11 @@ import { waiting } from '../waiting.js'
 
 /** @import { Orbit, Parts, PlanRow, Task } from '../answers.js' */
 
-/** From so many open pieces a press flies into a task; the card of a smaller one shows them all. */
-const BIG = 4
+/** From so many pieces, done or open, a task is a system of its own: a press flies into it. */
+const BIG = 2
 
 /** @param {Task} task */
-export const big = ({ rows }) => rows.length >= BIG
+export const big = ({ filled }) => (filled?.all ?? 0) >= BIG
 
 /** What stands between a task's id and its piece's in the id of a planet. */
 const OF = '/'
