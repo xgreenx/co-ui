@@ -165,7 +165,7 @@ test('an unsent text keeps its files when the form is closed', async ({ company,
   await expect(rows).toContainText('notes.txt')
   await form.getByRole('button', { name: 'Send', exact: true }).click()
   await form.getByRole('button', { name: 'Close' }).click()
-  await expect(page.locator('#waits details[open]')).toContainText('You answered: a file')
+  await expect(page.locator('#waits details[open]')).toContainText('You wrote: a file')
 })
 
 test('a piece of a table is pasted as its text, not as its picture', async ({ company, page }) => {

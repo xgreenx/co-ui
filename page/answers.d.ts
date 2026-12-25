@@ -172,8 +172,10 @@ export interface Item {
   stand: Stand | null
   /** Set while GitHub has yet to tell of the button: it stands as the item has it, without what GitHub adds. */
   unread?: boolean
-  /** What the owner answered to it, null for words the page may not show; none while it is open, as it is again once it is written anew. */
+  /** Which of its answers the owner gave, null for words the page may not show; none while it is open, as it is again once it is written anew. */
   answered?: { at: string; words: string | null }
+  /** The last thing the owner wrote to it that is none of its answers, such as a question back: it leaves the item open. */
+  wrote?: { at: string; words: string | null }
   /** Set where it asks a question of a task, which the first answer ends: nothing is left to change then. */
   question?: boolean
 }

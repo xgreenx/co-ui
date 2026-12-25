@@ -16,9 +16,11 @@ export function el(tag, className, ...children) {
   return made
 }
 
-/** Loads the style of a script that the page starts without. @param {string} href @returns {Promise<void>} */
-export const style = (href) =>
-  new Promise((done, failed) => {
+/** The styles that came, or are on their way. @type {Map<string, Promise<void>>} */
+const styles = new Map()
+/** Loads the style of a script that the page starts without, once. @param {string} href @returns {Promise<void>} */
+export function style(href) {
+  const one = styles.get(href) ?? new Promise((done, failed) => {
     const sheet = el('link', '')
     sheet.rel = 'stylesheet'
     sheet.href = href
@@ -26,6 +28,10 @@ export const style = (href) =>
     sheet.addEventListener('error', failed)
     document.head.append(sheet)
   })
+  styles.set(href, one)
+  one.catch(() => styles.delete(href))
+  return one
+}
 
 /**
  * Draws a place anew. The keyboard stays at the button or link with the same words; where that is gone it goes to one

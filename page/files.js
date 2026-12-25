@@ -2,7 +2,7 @@
 
 import { el } from './dom.js'
 import { inSight } from './say/words.js'
-import { bytes } from './source.js'
+import { bytes } from './send.js'
 
 /** @import { Attached } from './answers.js' */
 
