@@ -730,7 +730,7 @@ export interface Parts {
   /** The system that these are the planets of; none for the company's own. */
   system?: string
   /** What stands in its middle; none for what waits on the owner. */
-  sun?: { asks: number; says: string; press: () => void }
+  sun?: { asks: number; says: string; pieces: number; press: () => void }
   tasks?: Tasks | null
   switches?: Switches | null
   waits?: Waits | null
@@ -751,7 +751,7 @@ export interface Parts {
   /** Whose planets the space shows: a task's, for its pieces; none for the company's. */
   system?: string
   /** What stands in the middle; without it, what waits on the owner. */
-  sun?: { asks: number; says: string; press: () => void }
+  sun?: { asks: number; says: string; pieces: number; press: () => void }
 }
 
 /** The kinds to delete, each with the mark of the names that were read. */

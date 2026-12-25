@@ -31,7 +31,7 @@ await style('space.css')
 /** @import { Parts, Shape, Task, Tasks } from '../answers.js' */
 /** @import { Put } from './carry.js' */
 /** @import { Thing } from './hands.js' */
-/** @import { Look, Planet } from './look.js' */
+/** @import { Look, Planet, Star } from './look.js' */
 /** @import { Title } from './titles.js' */
 
 /**
@@ -42,6 +42,9 @@ await style('space.css')
  *   painted: boolean,
  * }} Body down: how far under its planet's middle its card stands, px; angle: without what the orbit has turned; orbit: its number from the sun; painted: or being painted
  */
+
+/** A number of a task's own, the same each time. @param {string} id */
+const seedOf = (id) => [...id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 7)
 
 /** Seconds for a whole round, on every ring. */
 const LAP = 600
@@ -153,6 +156,8 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
   const kept = new Map()
   /** Which system it is; none for the company's own. @type {string | undefined} */
   let system
+  /** The star of the system that is shown; none for the company's own. @type {Star | undefined} */
+  let star
   /** What stands in the middle in place of what waits on him. @type {Parts['sun']} */
   let middle
   let outer = 0
@@ -337,6 +342,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       clock += dt * calm
       turned += ((dt * calm) / LAP) * 2 * Math.PI
       heaven.time(clock)
+      star?.time(clock)
       beat(order, clock)
     }
     travel(travels() ? dt : 0)
@@ -431,7 +437,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
 
   /** @param {Task} task */
   function body(task) {
-    const seed = [...task.id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 7)
+    const seed = seedOf(task.id)
     const planet = look.system && big(task) ? look.system({ id: task.id, seed, pieces: task.filled?.all ?? 0 }) : look.planet({ id: task.id, seed, radius: PLANET })
     const title = el('button', 'space-title')
     title.type = 'button'
@@ -538,6 +544,15 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     whole(true)
     const one = order.find(({ id }) => id === carded)
     if (one) fly(one)
+  }
+
+  /** Puts the star of the system that is shown into the middle, or the company's own sun. */
+  function centre() {
+    star?.object.removeFromParent()
+    star?.close()
+    star = system && middle ? look.star?.({ id: system, seed: seedOf(system), pieces: middle.pieces, radius: SUN }) : undefined
+    if (star) scene.add(star.object)
+    heaven.sun.visible = !star
   }
 
   /** Paints and compiles what is new before it is drawn. */
@@ -657,6 +672,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
         measured = ''
       }
       middle = parts.sun
+      if (other) centre()
       asksAll = middle ? middle.asks : waiting(waits).length + (waits?.hidden ?? 0)
       count.textContent = asksAll ? `${asksAll}` : ''
       sunTitle.ariaLabel = middle ? middle.says : !waits ? 'What waits on you' : asksAll ? `${asksAll} ${asksAll === 1 ? 'waits' : 'wait'} on you` : 'Nothing waits on you'
@@ -714,6 +730,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       clearTimeout(behind)
       for (const one of [...bodies.values()]) drop(one)
       heaven.close()
+      star?.close()
       small.close()
       decided.close()
       carried.close()
