@@ -242,6 +242,41 @@ test('the microphone is off while the server writes', async ({ page }) => {
   await expect(page.getByRole('textbox')).toHaveValue('Merge it.')
 })
 
+// Break: let the kept sound outlive its "Drop it", and a field cleared by a send still offers to send it again.
+test('a field cleared takes the kept sound with its offer to send it again', async ({ page }) => {
+  const heard = await speaking(page, { refused: 'The program did not answer.' })
+  await page.evaluate(async (file) => {
+    const { field } = await import(file)
+    const own = field('Write here')
+    document.body.replaceChildren(own.place, own.tools)
+    Object.assign(window, { own })
+  }, '/say/field.js')
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Stop and write' }).click()
+  await expect(page.getByRole('button', { name: 'Send again' })).toBeEnabled()
+  await page.evaluate(() => Reflect.get(window, 'own').clear())
+  await expect(page.getByRole('button', { name: 'Speak' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Drop it' })).toHaveCount(0)
+})
+
+// Break: ask the kept sound alone in `keeps`, and a question that is gone holds the new page back for good.
+test('sound kept by a button that is gone holds no new page back', async ({ page }) => {
+  await page.clock.install()
+  const heard = await speaking(page, { refused: 'The program did not answer.' })
+  await page.evaluate(() => { document.documentElement.dataset.old = 'yes' })
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Stop and write' }).click()
+  await expect(page.getByRole('button', { name: 'Send again' })).toBeEnabled()
+  await page.evaluate(() => document.body.replaceChildren())
+  await page.evaluate(async (file) => (await import(file)).fresh()(), '/fresh.js')
+  await expect(async () => {
+    await page.clock.fastForward(21_000)
+    await expect(page.locator('html[data-old]')).toHaveCount(0, { timeout: 3_000 })
+  }).toPass({ timeout: 30_000 })
+})
+
 test('a server that will not listen ends the recording at once', async ({ page }) => {
   const heard = await speaking(page, { text: 'unused' }, { refused: 'Another recording is on its way.' })
   await page.getByRole('button', { name: 'Speak' }).click()

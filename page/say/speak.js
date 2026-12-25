@@ -98,8 +98,15 @@ export function speak(text, told) {
     told.textContent = ''
     shows('Speak')
   })
+  // The kept sound lives as long as its "Drop it" stands: a field cleared or a question gone takes both.
+  new MutationObserver(() => {
+    if (kept.length > 0 && !drop.isConnected) {
+      kept = []
+      shows('Speak')
+    }
+  }).observe(told, { childList: true })
   // A new page would end the recording, and the text with it, or drop the sound kept to send again.
-  keeps(() => !!on || kept.length > 0)
+  keeps(() => button.isConnected && (!!on || (kept.length > 0 && drop.isConnected)))
   // A button whose card closed or was swiped on has no size left, and ends its recording as if pressed: the text goes
   // into the field. Scrolled out of the window, it keeps its size and records on.
   new ResizeObserver(([seen]) => {
@@ -227,7 +234,10 @@ export function speak(text, told) {
     }
   }
 
-  button.addEventListener('click', () => (on ? on.end() : void record()))
+  button.addEventListener('click', () => {
+    if (kept.length > 0 && !drop.isConnected) kept = []
+    on ? on.end() : void record()
+  })
   shows('Speak')
   return button
 }
