@@ -2,6 +2,7 @@
 // field's own, to be read and changed. Nothing is sent by itself.
 
 import { el, once } from '../dom.js'
+import { keeps } from '../fresh.js'
 import { svg } from '../svg.js'
 
 /** @import { Refused } from '../answers.js' */
@@ -65,6 +66,8 @@ export function speak(text, told) {
   button.addEventListener('keydown', once)
   /** @type {Recording | undefined} */
   let on
+  // A new page would end the recording, and the text with it.
+  keeps(() => !!on)
 
   /** @param {'Speak' | 'Stop and write' | 'Writing\u2026'} now */
   function shows(now) {

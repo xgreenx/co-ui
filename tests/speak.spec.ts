@@ -98,6 +98,25 @@ test('a press records, the next writes the text into the field, to be changed', 
   ])
 })
 
+// Break: leave `keeps` out of speak.js, and the page loads anew in the middle of a recording.
+test('a recording holds the new page back until its text came', async ({ page }) => {
+  await page.clock.install()
+  await speaking(page, { text: 'Merge it.' })
+  await page.evaluate(() => { document.documentElement.dataset.old = 'yes' })
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect(page.getByRole('button', { name: 'Stop and write' })).toBeVisible()
+  await page.evaluate(async () => (await import('/fresh.js')).fresh()())
+  for (let time = 0; time < 3; time++) await page.clock.fastForward(21_000)
+  await expect(page.locator('html[data-old]')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Stop and write' }).click()
+  await expect(page.getByRole('textbox')).toHaveValue('Merge it.')
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  await expect(async () => {
+    await page.clock.fastForward(21_000)
+    await expect(page.locator('html[data-old]')).toHaveCount(0, { timeout: 3_000 })
+  }).toPass({ timeout: 30_000 })
+})
+
 test('no speech heard says so and leaves the field as it was', async ({ page }) => {
   await speaking(page, { text: '' })
   await page.getByRole('button', { name: 'Speak' }).click()
