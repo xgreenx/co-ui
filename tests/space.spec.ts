@@ -782,14 +782,11 @@ test('a thin limb far away is as wide as a dot, and as much fainter', async ({ c
 
 /** How red and how blue the middle of the sun is, each against the third colour. */
 async function hue(page: Page) {
-  // Its number stands in it.
   const { x, y, width, height } = (await page.locator('.space-sun').boundingBox())!
-  const [side, off] = [8, 2]
-  const from = { x: x - off - side, y: y - off - side }
-  const [w, h] = [width + 2 * (off + side), height + 2 * (off + side)]
-  // One pixel for each point, also where the window has more.
-  const picture = await page.screenshot({ clip: { ...from, width: w, height: h }, scale: 'css' })
-  const places = [[w / 2, side], [w / 2, h - side], [side, h / 2], [w - side, h / 2]].map(([x, y]) => [x! - side / 2, y! - side / 2])
+  const side = 8
+  // One pixel for each point, also where the window has more; the number stands in the sun, so it is left out.
+  const picture = await page.screenshot({ clip: { x, y, width, height }, scale: 'css', style: '.space-titles { visibility: hidden }' })
+  const places = [[width / 2, side], [width / 2, height - side], [side, height / 2], [width - side, height / 2]].map(([x, y]) => [x! - side / 2, y! - side / 2])
   return page.evaluate(async ({ from, places, side }) => {
     const image = await createImageBitmap(new Blob([Uint8Array.from(atob(from), (one) => one.charCodeAt(0))]))
     const canvas = new OffscreenCanvas(image.width, image.height)
