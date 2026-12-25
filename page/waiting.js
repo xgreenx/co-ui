@@ -31,8 +31,7 @@ export const known = (waits, open) => ({
  * What waits on him, without what he answered or pressed.
  * @param {Asked | null | undefined} waits
  */
-export const waiting = (waits) =>
-  listed(waits).filter((wait) => !wait.answered && (waits?.settled ? !waits.settled.has(wait.key) : opens()(wait)))
+export const waiting = (waits) => listed(waits).filter(({ key, answered }) => !answered && !waits?.settled?.has(key))
 
 /** How many wait on him at one task. @param {Asked | null | undefined} waits @param {string} task */
 export const asksOf = (waits, task) => waiting(waits).filter((wait) => wait.task === task).length
