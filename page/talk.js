@@ -245,7 +245,7 @@ export function talk(send) {
     sign.hidden = !unseen.size
     sign.textContent = `${unseen.size} new below`
     const first = tops.findIndex(([, , ends]) => ends > from)
-    edge = first < 0 ? undefined : cut(/** @type {HTMLElement} */ (lines.get(tops[first][0])?.line), from)
+    edge = first < 0 ? undefined : cut(shows(tops[first][0]), from)
     // While the talk is on its way to where he left it, it stands nowhere yet.
     if (!id || opens || !held || first < 0) return
     const near = tops.slice(first)
@@ -272,11 +272,16 @@ export function talk(send) {
   /** Measures where each line stands. */
   function measure() {
     tall = log.scrollHeight
-    tops = [...lines].map(([key, { line }]) => {
+    // Until the first answer the questions stand alone.
+    const stands = lines.size ? [...lines].map(([key, { line }]) => /** @type {const} */ ([key, line])) : asks.map(({ place }) => /** @type {const} */ ([place, place]))
+    tops = stands.map(([key, line]) => {
       const at = top(line)
       return [key, at, at + line.offsetHeight]
     })
   }
+
+  /** What stands in the log for `key`, if anything does. @param {string | HTMLElement} key */
+  const shows = (key) => lines.get(key)?.line ?? (key instanceof HTMLElement && log.contains(key) ? key : undefined)
 
   /** Puts back what he sees where something above it grew, shrank, came or went. */
   function keep() {
@@ -288,7 +293,7 @@ export function talk(send) {
     const seen = tops.filter(([, begins, ends]) => begins < from + clientHeight && ends > from)
     // What he pressed, then what is cut at the upper edge: he reads on from there, whatever grows below it.
     for (const [key, was] of [...(hand ? [hand] : []), ...(edge && from === stood ? [edge] : []), ...seen]) {
-      const one = lines.get(key)?.line ?? (key instanceof HTMLElement && log.contains(key) ? key : undefined)
+      const one = shows(key)
       if (!one) continue
       const moved = top(one) - was
       // Less is what rounding leaves, and a write would end a scroll that goes on.
@@ -308,7 +313,7 @@ export function talk(send) {
 
   log.addEventListener('scroll', () => (log.scrollHeight === tall ? look() : keep()), { passive: true })
   // Once he scrolls himself, neither the first answer nor his own sentence moves anything.
-  for (const moves of ['wheel', 'touchmove']) {
+  for (const moves of ['wheel', 'touchmove', 'keydown', 'pointerdown']) {
     log.addEventListener(moves, () => {
       opens = false
       sentence = undefined
@@ -319,6 +324,8 @@ export function talk(send) {
     look()
     if (target instanceof HTMLElement) hand = [target, top(target)]
   }, { capture: true })
+  // What the page changes is made good before it is drawn; a picture that comes, or a window that turns, right after.
+  new MutationObserver(keep).observe(log, { subtree: true, childList: true, characterData: true, attributeFilter: ['class', 'hidden', 'open'] })
   const grows = new ResizeObserver(keep)
   grows.observe(log)
 

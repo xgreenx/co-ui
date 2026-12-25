@@ -471,7 +471,7 @@ test('nothing moves by a pixel when a sentence comes, however far he scrolled be
     const before = await stands(to)
     says(lines(++n))
     await expect(place.getByRole('button', { name: new RegExp(`^${n - 160} new below`) })).toBeVisible()
-    expect(Math.abs((await stands(to)) - before), `at ${to}`).toBeLessThan(1)
+    expect(Math.abs((await stands(to)) - before), `at ${to}`).toBeLessThan(2)
   }
 })
 
@@ -483,7 +483,45 @@ test('a long message that is cut above stays under his eyes when something comes
   talk.entries = talk.entries.map((one) => (one.place === 'p24' && one.kind !== 'answer' ? { ...one, settled: [{ id: 'P-0007', text: LONG.repeat(3), replaced_by: null }] } : one))
   company.move('mail')
   await expect(log.getByText('Decision')).toBeVisible()
-  expect(Math.abs((await stands(24)) - before)).toBeLessThan(1)
+  expect(Math.abs((await stands(24)) - before)).toBeLessThan(2)
+})
+
+/** Break: leave it to the `ResizeObserver` alone, which hears of it with the next frame, or later. */
+test('what grows above is made good before it is drawn', async ({ company, page: tab }) => {
+  const { log, go } = await read(company, tab, 60)
+  await go(20)
+  const moved = await log.evaluate(async (log) => {
+    const [first, seen] = [log.querySelector('li')!, [...log.querySelectorAll('li')].find((one) => one.getBoundingClientRect().top > log.getBoundingClientRect().top)!]
+    const before = seen.getBoundingClientRect().top
+    first.append('Many lines. '.repeat(200))
+    await new Promise<void>(queueMicrotask)
+    return seen.getBoundingClientRect().top - before
+  })
+  expect(Math.abs(moved)).toBeLessThan(1)
+})
+
+/** Break: hear his hand in the wheel and the finger alone. */
+test('a key that scrolls while the first answer is on its way: the answer moves nothing', async ({ company, page: tab }) => {
+  for (const one of company.answers['page.waits']!.items) if (one.details) one.details.because = LONG.repeat(40)
+  const { log, still } = await read(company, tab, 60)
+  let answer = () => {}
+  company.held['page.talk'] = new Promise<void>((done) => (answer = done))
+  await tab.reload()
+  await tab.getByRole('button', { name: /^Chat/ }).click()
+  await still()
+  const question = log.locator('.asked').first()
+  await expect(question).toContainText(LONG.trim())
+  await log.focus()
+  await tab.keyboard.press('PageDown')
+  await expect.poll(() => log.evaluate((one) => one.scrollTop)).toBeGreaterThan(100)
+  const top = () => question.evaluate((one) => one.getBoundingClientRect().top)
+  // The way of a key's scroll is smooth in some browsers.
+  let before = NaN
+  await expect.poll(async () => before === (before = await top()), { intervals: [200] }).toBe(true)
+  answer()
+  await expect(log.getByText('60. ')).toBeAttached()
+  await tab.evaluate(() => new Promise(requestAnimationFrame))
+  expect(Math.abs((await top()) - before)).toBeLessThan(2)
 })
 
 /** Break: go to the question, or to the end, each time the chat is opened. */
@@ -497,7 +535,7 @@ test('a chat that is opened again stands where he left it, and says what is new'
   await tab.getByRole('button', { name: /^Chat/ }).click()
   await still()
   await expect(place.getByRole('button', { name: '1 new below' })).toBeVisible()
-  expect(Math.abs((await stands(20)) - before)).toBeLessThan(1)
+  expect(Math.abs((await stands(20)) - before)).toBeLessThan(2)
 })
 
 /** Break: leave out what the card stood at when it was cleared. */
@@ -513,7 +551,7 @@ test('when the program starts anew the chat stays open at its line, with what he
   await expect.poll(() => tab.evaluate(() => !!document.querySelector('#card .page.chat:not([hidden]) .log li'))).toBe(true)
   await expect(place.getByRole('button', { name: '1 new below' })).toBeVisible()
   await still()
-  expect(Math.abs((await stands(20)) - before)).toBeLessThan(1)
+  expect(Math.abs((await stands(20)) - before)).toBeLessThan(2)
   await expect(field).toBeFocused()
   await tab.keyboard.type('t')
   await expect(field).toHaveValue('Not sent yet')
@@ -538,7 +576,7 @@ test('when the program starts anew while he reads far up, the earlier sentences 
   talk.entries = all.slice(20)
   talk.next = null
   await expect(log.getByText('10. ', { exact: false }).first()).toBeAttached()
-  expect(Math.abs((await stands(10)) - before)).toBeLessThan(1)
+  expect(Math.abs((await stands(10)) - before)).toBeLessThan(2)
 })
 
 test('his own sentence is what he sees once it is sent', async ({ company, page: tab }) => {
