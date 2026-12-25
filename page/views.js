@@ -93,12 +93,9 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
         sending,
         acts.stand,
       )
-      const list = waits(place, acts, several, says)
+      const list = waits(place, acts, { place: several, ...lists }, says)
       return {
-        update(parts) {
-          lists.update(parts.waits)
-          list.update(parts, named())
-        },
+        update: (parts) => list.update(parts, named()),
         show: list.show,
       }
     },

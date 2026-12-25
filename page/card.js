@@ -40,7 +40,7 @@ let spoken
  * @param {ReturnType<typeof ways>} says
  * @param {() => void} close
  * @param {() => void} turned another question stands on it
- * @param {{ open: (page: Name) => void, shut: () => void }} step a page of it opens by a step that "back" takes again
+ * @param {{ open: (page: Name) => void, shut: () => void, on: () => (() => void) | undefined }} step a page of it opens by a step that "back" takes again; `on` leads to a question on another card, where one waits
  */
 export function card(place, acts, says, close, turned, step) {
   const title = el('h2', '')
@@ -76,7 +76,7 @@ export function card(place, acts, says, close, turned, step) {
   const chat = button('bubble glass', 'Chat', () => step.open('chat'), icon('chat'), mark)
   const unread = el('p', 'tile glass unread', 'What waits for you can’t be read right now.')
   const home = el('div', 'home', top, ...[status, needs, decisions, pieces, team, features].map((one) => one.place), unread)
-  const first = urgent(needs, home, acts, says, turned)
+  const first = urgent(needs, home, acts, says, turned, step.on)
 
   const back = button('round glass', 'Back', step.shut, icon('back'))
   const asking = questions(acts, says, back)
@@ -151,6 +151,8 @@ export function card(place, acts, says, close, turned, step) {
     const from = at === 'chat' ? chat : { status, needs, decisions, spec: features, parts: pieces, team }[at].opener
     at = undefined
     page.hidden = true
+    asking.left()
+    asked.left()
     home.inert = drop.hidden = chat.hidden = false
     // The tile of an answered question may be gone.
     ;(from.checkVisibility() ? from : title).focus({ preventScroll: true })
@@ -225,9 +227,9 @@ export function card(place, acts, says, close, turned, step) {
     fold,
     /** Whether something waits on the owner. */
     asked: () => !!first.left(),
-    /** Shows this page of it, or the tiles; false for the page of what waits once nothing stands there any more. @param {Name} [which] */
+    /** Shows this page of it, or the tiles; false for the page of what waits where nothing stands there. An open one stays. @param {Name} [which] */
     turn(which) {
-      if (which === 'needs' && !waiting) return false
+      if (which === 'needs' && !waiting && at !== which) return false
       if (!which) shut()
       else if (which !== at) open(which)
       return true

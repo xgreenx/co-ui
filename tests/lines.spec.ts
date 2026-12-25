@@ -33,7 +33,7 @@ test('"no" on the line is written down, and the line says so', async ({ company,
   await rest(page)
   await quick(page, 'Offer delivery').getByRole('button', { name: 'no' }).click()
   await expect(line(page, 'Offer delivery').locator('summary strong')).toHaveText('You said no: Offer delivery on Sundays?')
-  await expect(quick(page, 'Offer delivery').getByRole('button')).toHaveText(['Change it'])
+  await expect(line(page, 'Offer delivery').getByRole('button')).toHaveText(['Change it'])
   expect(words(company)).toMatchObject([{ says: 'answer', item: 1, text: 'no' }])
   await expect(page.locator('#waits .waits-line > [open]')).toHaveCount(0)
 })
@@ -84,7 +84,7 @@ test('an answer that he began to change is open after a reload too, until he kee
   first!.answered = { at: '2026-05-04T10:00:00Z', words: 'no' }
   await company.open('/#waits')
   await rest(page)
-  await quick(page, 'Offer delivery').getByRole('button', { name: 'Change it' }).click()
+  await line(page, 'Offer delivery').getByRole('button', { name: 'Change it' }).click()
   await expect(quick(page, 'Offer delivery').getByRole('button')).toHaveText(['yes', 'no'])
   await line(page, 'Offer delivery').locator('summary').click()
   const keeps = page.locator('#waits-1').getByRole('button', { name: 'Keep my answer' })
@@ -103,37 +103,55 @@ test('an answer is changed on its line', async ({ company, page }) => {
   await company.open('/#waits')
   await rest(page)
   await quick(page, 'Offer delivery').getByRole('button', { name: 'no' }).click()
-  await expect(quick(page, 'Offer delivery').getByRole('button')).toHaveText(['Change it'])
+  await expect(line(page, 'Offer delivery').getByRole('button')).toHaveText(['Change it'])
   await rest(page)
-  await quick(page, 'Offer delivery').getByRole('button', { name: 'Change it' }).click()
+  await line(page, 'Offer delivery').getByRole('button', { name: 'Change it' }).click()
   await expect(quick(page, 'Offer delivery').getByRole('button')).toHaveText(['yes', 'no'])
   await expect(page.locator('#waits .waits-line > [open]')).toHaveCount(0)
 })
 
-// Break: let "Change it" take a tap in its first moment.
-test('two quick taps on "no" leave the answer', async ({ company, page }) => {
-  writes(company)
-  await page.clock.install({ time: '2026-05-04T08:15:00Z' })
-  await company.open('/#waits')
-  const no = quick(page, 'Offer delivery').getByRole('button', { name: 'no' })
-  await expect(no).toBeVisible()
-  const box = (await no.boundingBox())!
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
-  const point = [box.x + box.width / 2, box.y + box.height / 2] as const
-  await page.mouse.click(...point)
-  const words = line(page, 'Offer delivery').locator('summary strong')
-  await expect.poll(async () => {
-    await page.clock.runFor(20)
-    return words.textContent()
-  }, { intervals: [20] }).toBe('You said no: Offer delivery on Sundays?')
-  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent, point)).toBe('Change it')
-  await page.mouse.click(...point)
-  await page.clock.runFor(100)
-  await expect(words).toHaveText('You said no: Offer delivery on Sundays?')
-  await page.clock.runFor(600)
-  await page.mouse.click(...point)
-  await expect(words).toHaveText('Offer delivery on Sundays?')
-})
+// Breaks: stand "Change it" where the answer stood; let the lines move up; or put a new one between them.
+for (const opened of [false, true])
+  test(`a hand that rests where it answered ${opened ? 'an open' : 'a'} line answers nothing else`, async ({ company, page }) => {
+    writes(company)
+    await page.clock.install({ time: '2026-05-04T08:15:00Z' })
+    const waits = company.answers['page.waits']!
+    const [first] = waits.items
+    const more = (n: number) => ({ ...structuredClone(first!), n, mark: `${n}`.repeat(64), what: `Offer delivery in town ${n}?` })
+    waits.items = [first!, more(7), more(8)]
+    await company.open(opened ? '/#waits/1' : '/#waits')
+    const its = line(page, 'Offer delivery on Sundays?')
+    const no = its.getByRole('button', { name: 'no', exact: !opened }).last()
+    await expect(no).toBeVisible()
+    await page.clock.runFor(1_000)
+    await no.scrollIntoViewIfNeeded()
+    const box = (await no.boundingBox())!
+    const again = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await again()
+    await expect(its.locator('summary strong')).toHaveText('You said no: Offer delivery on Sundays?')
+    const top = async () => (await line(page, 'Offer delivery in town 7?').boundingBox())!.y
+    const stood = await top()
+    for (const wait of [500, 1_500, 2_000, 1_000]) {
+      await page.clock.runFor(wait)
+      await again()
+    }
+    waits.items = [more(9), more(7), more(8)]
+    company.move('waits')
+    await expect(line(page, 'town 9')).toHaveCount(1)
+    const all = await page.locator('#waits .waits-line summary strong').allTextContents()
+    expect(all.at(-1)).toContain('town 9')
+    expect(all.slice(0, 3)).toEqual(['You said no: Offer delivery on Sundays?', 'Offer delivery in town 7?', 'Offer delivery in town 8?'])
+    expect(Math.abs((await top()) - stood)).toBeLessThan(2)
+    for (const wait of [100, 500, 2_000]) {
+      await page.clock.runFor(wait)
+      await again()
+    }
+    expect(words(company)).toMatchObject([{ says: 'answer', item: 1, text: 'no' }])
+    // Once he has left the view, the list is as it was read.
+    await page.evaluate(() => { location.hash = 'priorities' })
+    await expect(its).toHaveCount(0)
+    await expect(page.locator('#waits .waits-line').first()).toContainText('town 9')
+  })
 
 // Break: leave the line closed.
 test('an answer other than yes and no is changed where the others stand', async ({ company, page }) => {
@@ -143,7 +161,7 @@ test('an answer other than yes and no is changed where the others stand', async 
   await company.open('/#waits')
   await expect(line(page, 'Offer delivery').locator('summary strong')).toHaveText('You said In June: Offer delivery on Sundays?')
   await rest(page)
-  await quick(page, 'Offer delivery').getByRole('button', { name: 'Change it' }).click()
+  await line(page, 'Offer delivery').getByRole('button', { name: 'Change it' }).click()
   await expect(line(page, 'Offer delivery').getByRole('button', { name: 'Another answer' })).toBeVisible()
 })
 
