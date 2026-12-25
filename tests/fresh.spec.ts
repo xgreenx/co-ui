@@ -57,6 +57,18 @@ test('a page left open loads the new one by itself, once, and stands where it st
   await expect(old(page)).toHaveCount(1)
 })
 
+// Break: leave `lifted()` out of `quiet` in fresh.js.
+test('a finger that rests on the page keeps it until it leaves', async ({ company, page }) => {
+  await open(company, page, '/#priorities')
+  await page.mouse.move(100, 200)
+  installs(company)
+  await page.mouse.down()
+  await leaves(page, 3)
+  await expect(old(page)).toHaveCount(1)
+  await page.mouse.up()
+  await loads(page)
+})
+
 // Breaks: leave `name` out of the toggle in waits.js, or out of its `hashchange`; use `pushState` in it; let
 // `back()` in fresh.js return where the page stood at its top, end once the page
 // stands there, or go on in another view.
