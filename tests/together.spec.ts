@@ -71,6 +71,24 @@ test('all are chosen at once, stand there in full, and one press sends them', as
   await page.screenshot({ path: info.outputPath('runs.png') })
 })
 
+/** Break: note what a tick changed with the next look instead of at once. */
+test('a button that a tick names anew takes the press at once, however late the page is drawn', async ({ company, page }) => {
+  three(company)
+  company.press = () => pressed({ is: 'runs' }, listed, listed, listed)
+  await company.open('/#waits')
+  await expect(several(page).getByRole('button')).toBeDisabled()
+  await rest(page)
+  await page.evaluate(() => {
+    const [box] = [...document.querySelectorAll('label')].filter((label) => label.textContent?.includes('All of them'))
+    box!.click()
+    // The browser draws nothing before this has ended.
+    const until = performance.now() + 300
+    while (performance.now() < until);
+  })
+  await several(page).getByRole('button', { name: 'Run all 3' }).click()
+  await expect.poll(() => company.sent.length).toBe(1)
+})
+
 test('a read that changes nothing here leaves the boxes and buttons in place', async ({ company, page }) => {
   three(company)
   await company.open('/#waits')
