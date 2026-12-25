@@ -141,7 +141,7 @@ export function card(place, acts, says, close, turned, step) {
     fold()
     chat.hidden = which === 'chat'
     body.scrollTop = stood ?? 0
-    if (which === 'chat') words.opened(first.left() && stood === undefined ? first.asks() : undefined)
+    if (which === 'chat') words.opened({ anew: stood !== undefined })
     if (which === 'needs' && stood === undefined) asking.to(first.asks())
     if (which === 'status' && id) stands.opened(id)
     if (stood === undefined) back.focus({ preventScroll: true })
@@ -247,7 +247,7 @@ export function card(place, acts, says, close, turned, step) {
     /** @param {string} key */
     ask(key) {
       first.ask(key)
-      if (at === 'chat') words.opened(key)
+      if (at === 'chat') words.opened({ key })
       if (at === 'needs') asking.to(key)
     },
     /** Whether a page of it is open. */

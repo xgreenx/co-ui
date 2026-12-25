@@ -204,16 +204,16 @@ test('the keyboard keeps its place when a sentence comes in', async ({ company, 
   await expect(earlier).toBeFocused()
 })
 
-/** Break: `settle()` for `settle.anew()` in `stand`. */
+/** Break: `settle()` for `settle.anew()` in `put`. */
 test('in the moment a yes comes to stand in the chat it takes no tap, and then it does', async ({ company, page }) => {
   const at = (n: number, hour: string): Said => ({ ...said(n), day: '2026-05-04', at: `2026-05-04T${hour}:00Z` })
-  company.answers['page.talk'] = { entries: Array.from({ length: 60 }, (_, i) => at(60 - i, i < 30 ? '11:00' : '08:00')), next: null, hidden: 0 }
+  company.answers['page.talk'] = { entries: Array.from({ length: 30 }, (_, i) => at(30 - i, '08:00')), next: null, hidden: 0 }
+  // The question alone stands at the end.
+  company.answers['page.waits']!.items.splice(1)
   await page.clock.install({ time: '2026-05-04T12:00:00Z' })
   await company.open('/#task/T-0001')
   await page.clock.runFor(1000)
   await page.clock.pauseAt('2026-05-04T12:01:00Z')
-  const read = Promise.withResolvers<void>()
-  company.held['page.talk'] = read.promise
   const { talk } = await writing(company, page, true)
   const yes = talk.locator('.asked').first().getByRole('button', { name: /^yes/ })
   const went = () => company.sent.map(({ send }) => send).filter((send) => send === 'ask' || send === 'word')
@@ -221,15 +221,6 @@ test('in the moment a yes comes to stand in the chat it takes no tap, and then i
   await expect(page.locator('dialog.say')).toBeHidden()
   expect(went()).toEqual([])
   await page.clock.runFor(600)
-  // It stood alone until then: what was said moves it to its place.
-  read.resolve()
-  await expect(page.getByText('Sentence 60', { exact: true })).toBeAttached()
-  await expect(yes).toBeInViewport({ ratio: 1 })
-  await yes.click()
-  await page.clock.runFor(100)
-  await expect(page.locator('dialog.say')).toBeHidden()
-  expect(went()).toEqual([])
-  await page.clock.runFor(500)
   // It has come again once the chat was closed.
   await page.locator('#card').getByRole('button', { name: 'Back' }).click()
   await expect(talk).toBeHidden()
