@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { Ready, Stand } from '../page/answers.js'
 import { sample } from './answers.js'
-import { type Company, expect, rest, test } from './open.js'
+import { type Company, expect, hurry, rest, test } from './open.js'
 
 const AT = '2026-05-04T11:00:00Z'
 const RUN = 'https://github.com/acme/site/actions/runs/7'
@@ -325,6 +325,7 @@ test('what the list says of a press by its answer stands over that answer', asyn
 })
 
 test('while the list has no answer either, nothing can be pressed again', async ({ company, page }) => {
+  await hurry(page)
   await company.open('/#waits/2')
   await expect(button(page)).toHaveText('Merge')
   const list = Promise.withResolvers<void>()

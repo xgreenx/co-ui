@@ -6,6 +6,7 @@ header { display: flex; flex-wrap: wrap; align-items: center; justify-content: s
 header p { margin: 0; }
 /* What a narrow window folds behind one button stands in the row of a wide one. */
 .rest { display: contents; color: inherit; }
+#unread a { color: inherit; }
 #more { margin-right: auto; }
 #count, #eye { order: 1; }
 .rest > * { order: 2; }

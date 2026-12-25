@@ -128,13 +128,14 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     },
   })
   const deck = cards(V, { sky, over, sun, sunTitle, bodies: planets.all, beside, crewNames, ask, lap: LAP, near: NEAR }, () => ({
-    named: by.named, turned: pictures.turned, pointed: by.pointed, told, came: trip.came, chain, order: planets.order, spread: planets.spread, begun,
+    named: by.named, turned: pictures.turned, pointed: by.pointed, told, came: trip.came, chain, order: planets.order, spread: planets.spread, begun, drawn: paint.settled(),
     thumbs: by.thumbs, decided, coming,
   }))
   const trip = flight(V, still, planets, deck, { large: NEAR, moved, returned })
   const { fly, whole } = trip
   const by = steer(place, sky, layer, V, still, {
     sun, planets, crew, floor, deck, trip, pictures, beside, large: NEAR, inside: () => system !== undefined, middle: () => middle,
+    shining: () => ({ stars: decided, belt: learned }),
   }, { open, put, move, moves, out, press, letGo, went }, signal)
 
   const decided = said(sky, layer, V, (task) => planets.all.get(task), (task) => called(/** @type {Body} */ (planets.all.get(task)).task), by.meant, moved)

@@ -25,10 +25,22 @@ const NONE = 'The text did not come'
 /** What it tells where the page keeps its sound: the next press sends it again. */
 const AGAIN = 'The text did not come: press Send again, and what you said goes once more.'
 /** What it tells where a piece of the sound was lost on the way, so the text ends early. */
-const CUT = 'A piece of what you said was lost on the way: the text may end early.'
+const CUT = 'A piece of what you said was lost on the way, so the text may end early: press Send again, and the whole goes once more.'
+
+/** What it tells once a newer recording took the room of its sound. */
+const GONE = 'The sound of an earlier recording made room for a newer one.'
+
+/** A sound kept to send again, and what lets it go. @typedef {{ bytes: number, go: () => void }} Kept */
+/** Those of every field and draft of the page, the oldest first: together no more than one recording takes. @type {Set<Kept>} */
+const sounds = new Set()
+
+/** What it tells while the browser asks whether the page may use the microphone. */
+const ASKS = 'The browser asks whether this page may use the microphone: answer it there, or press again to stop.'
 
 /** Why the server gave no text, in its own words. */
 class Declined extends Error {}
+/** The second press came while the browser still asked for the microphone. */
+class Unasked extends Error {}
 
 /** A recording the server listens to, or why it does not. @typedef {{ recording: string } | Refused} Listening */
 /** The text the server heard, empty where it heard no speech. @typedef {{ text: string } | Refused} Heard */
@@ -90,12 +102,27 @@ export function speak(text, told, counts = () => true) {
   /** @type {Recording | undefined} */
   let on
 
-  /** The sound of the last recording whose text did not come: the next press sends it again. @type {ArrayBuffer[]} */
+  /** The sound of the last recording whose text did not come whole: the next press sends it again. @type {ArrayBuffer[]} */
   let kept = []
+  /** @type {Kept} */
+  const own = {
+    bytes: 0,
+    go() {
+      forget()
+      told.textContent = GONE
+      shows('Speak')
+    },
+  }
+  function forget() {
+    kept = []
+    sounds.delete(own)
+  }
+  /** The text that came of a part of the kept sound: the whole one takes its place. */
+  let part = ''
   const drop = el('button', 'button', 'Drop it')
   drop.type = 'button'
   drop.addEventListener('click', () => {
-    kept = []
+    forget()
     told.textContent = ''
     shows('Speak')
   })
@@ -104,7 +131,7 @@ export function speak(text, told, counts = () => true) {
   const offered = () => drop.parentNode === told
   new MutationObserver(() => {
     if (kept.length > 0 && !offered()) {
-      kept = []
+      forget()
       shows('Speak')
     }
   }).observe(told, { childList: true })
@@ -127,6 +154,10 @@ export function speak(text, told, counts = () => true) {
   /** @param {string} words */
   function put(words) {
     if (!words) return void (told.textContent = 'No speech was heard.')
+    const at = part ? text.value.indexOf(part) : -1
+    // A part that he changed, or that stands there twice, stays: the whole text then joins at the cursor.
+    if (at >= 0 && at === text.value.lastIndexOf(part)) text.setSelectionRange(at, at + part.length)
+    part = ''
     const { selectionStart: from, selectionEnd: to, value } = text
     const before = from && !/\s$/.test(value.slice(0, from)) ? ' ' : ''
     text.setRangeText(before + words, from, to, 'end')
@@ -149,8 +180,9 @@ export function speak(text, told, counts = () => true) {
   async function record() {
     told.textContent = ''
     const sound = kept
-    kept = []
+    forget()
     const again = sound.length > 0
+    if (!again) part = ''
     /** @type {() => void} */
     let end = () => {}
     const pressed = again ? Promise.resolve() : new Promise((/** @type {(_: void) => void} */ came) => (end = came))
@@ -166,11 +198,38 @@ export function speak(text, told, counts = () => true) {
     let recording = ''
     // Whether a piece of the sound did not reach the server.
     let lost = false
+    /** Holds the sound for the next press, and says `why`. @param {string} why */
+    const keep = (why) => {
+      kept = sound
+      told.replaceChildren(why, ' ', drop)
+      own.bytes = sound.reduce((all, piece) => all + piece.byteLength, 0)
+      sounds.add(own)
+      const all = () => [...sounds].reduce((sum, { bytes }) => sum + bytes, 0)
+      for (const old of sounds) if (all() > MOST) old.go()
+    }
     try {
       /** @type {AudioWorkletNode | undefined} */
       let pieces
       if (context) {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: SOUND })
+        const asking = navigator.mediaDevices.getUserMedia({ audio: SOUND })
+        // A microphone given after the press that ended the wait goes off at once. The press decides: this runs before
+        // the race below hands the microphone over.
+        let unasked = false
+        void asking.then((late) => unasked && hushed(late, undefined), () => {})
+        // The browser's state may come after the wait ended, which it then leaves unsaid.
+        let waits = true
+        void navigator.permissions?.query({ name: /** @type {PermissionName} */ ('microphone') }).then(
+          (mic) => waits && mic.state === 'prompt' && (told.textContent = ASKS),
+          () => {},
+        )
+        stream = await Promise.race([
+          asking,
+          pressed.then(() => {
+            unasked = true
+            throw new Unasked()
+          }),
+        ]).finally(() => (waits = false))
+        if (told.textContent === ASKS) told.textContent = ''
         await context.audioWorklet.addModule(new URL('pieces.js', import.meta.url))
         pieces = new AudioWorkletNode(context, 'pieces')
         context.createMediaStreamSource(stream).connect(pieces)
@@ -223,13 +282,17 @@ export function speak(text, told, counts = () => true) {
       if (!recording) void started.then((listening) => 'recording' in listening && unheard(listening.recording), () => {})
       const text = recording ? await rescued(recording) : undefined
       if (text !== undefined) {
-        put(text)
-        if (lost) told.textContent = CUT
+        // Of two texts that both lost a piece, the longer one stays.
+        const longer = text.length > part.length
+        if (!lost || longer) put(text)
+        if (lost) {
+          if (longer) part = text
+          keep(CUT)
+        }
       } else if (denied) told.textContent = 'The microphone is not allowed on this page.'
-      else if (sound.length > 0) {
-        kept = sound
-        told.replaceChildren(AGAIN, ' ', drop)
-      } else told.textContent = error instanceof Declined ? `${NONE}: ${error.message}` : `${NONE}.`
+      else if (error instanceof Unasked) told.textContent = ''
+      else if (sound.length > 0) keep(AGAIN)
+      else told.textContent = error instanceof Declined ? `${NONE}: ${error.message}` : `${NONE}.`
     } finally {
       hushed(stream, context)
       on = undefined
@@ -238,7 +301,7 @@ export function speak(text, told, counts = () => true) {
   }
 
   button.addEventListener('click', () => {
-    if (kept.length > 0 && !offered()) kept = []
+    if (kept.length > 0 && !offered()) forget()
     on ? on.end() : void record()
   })
   shows('Speak')
