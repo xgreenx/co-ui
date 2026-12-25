@@ -1522,12 +1522,12 @@ async function finger(page: Page, way: 'at once' | 'rests' | 'goes over' | 'lift
   }, [way, from, to] as const)
 }
 
-/** Until a member lies in the finger: they move, so where one was a moment ago nobody may be. */
+/** Until a member lies in the finger: they move, so where one was a moment ago nobody may be, or a planet. */
 const rests = (page: Page) =>
   expect(async () => {
     await finger(page, 'is lost')
     await finger(page, 'rests')
-    await expect(page.locator('.space-carry')).toBeVisible({ timeout: 1000 })
+    await expect(page.locator('.space-carry')).toContainText('let go on a task', { timeout: 1000 })
   }).toPass()
 
 // Breaks: take a member as the finger comes down; let a finger that rests take none; mean a planet before it is pulled; put the member there
