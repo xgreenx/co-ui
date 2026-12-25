@@ -24,6 +24,11 @@ const styles = new Map()
 /** Loads the style of a script that the page starts without, once. @param {string} href @returns {Promise<void>} */
 export function style(href) {
   const one = styles.get(href) ?? new Promise((done, failed) => {
+    // Chromium asks for a sheet that doesn't count yet last of all; asked for ahead, it comes at once.
+    const ahead = el('link', '')
+    ahead.rel = 'preload'
+    ahead.as = 'style'
+    ahead.href = href
     const sheet = el('link', '')
     sheet.rel = 'stylesheet'
     sheet.href = href
@@ -34,7 +39,7 @@ export function style(href) {
       done()
     })
     sheet.addEventListener('error', failed)
-    document.head.append(sheet)
+    document.head.append(ahead, sheet)
   })
   styles.set(href, one)
   one.catch(() => styles.delete(href))
