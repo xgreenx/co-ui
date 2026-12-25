@@ -475,8 +475,9 @@ test('what grows above is made good before it is drawn', async ({ company, page:
   expect(Math.abs(moved)).toBeLessThan(1)
 })
 
-/** Breaks, each in turn: hear his hand in the wheel and the finger alone; draw an answer at once (WebKit and Firefox). */
-test('a key that scrolls while the first answer is on its way: the answer moves nothing', async ({ company, page: tab }) => {
+/** Breaks, each in turn: hear his hand in the wheel and the finger alone; draw an answer at once (WebKit and Firefox);
+ * count the rest from the key on. */
+for (const late of [0, 400]) test(`a key that scrolls while the first answer is on its way${late ? ', its first picture late' : ''}: the answer moves nothing`, async ({ company, page: tab }) => {
   for (const one of company.answers['page.waits']!.items) if (one.details) one.details.because = LONG.repeat(40)
   const { log, still } = await read(company, tab, 60)
   let answer = () => {}
@@ -500,6 +501,9 @@ test('a key that scrolls while the first answer is on its way: the answer moves 
   expect((await top()) - down).toBeGreaterThan(50)
   // The key alone holds the answer back, not the scroll before it.
   await tab.waitForTimeout(1500)
+  await tab.evaluate((late) => addEventListener('keydown', () => {
+    for (const end = performance.now() + late; performance.now() < end;);
+  }, { once: true }), late)
   await tab.keyboard.press('PageDown')
   answer()
   await expect(log.getByText('60. ')).toBeAttached()
