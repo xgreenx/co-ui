@@ -715,9 +715,11 @@ test('behind another window the space draws nothing once it stands', async ({ co
     document.hasFocus = () => front
     const place = document.body.appendChild(document.createElement('div'))
     place.style.cssText = 'position:fixed;inset:0;width:1600px;height:1000px'
-    const sky = (of: { radius: number }) => ({ ...plain.sky(of), paint: () => new Promise(() => {}) })
+    const sky = (of: { radius: number }) => ({ ...plain.sky(of), paint: undefined })
     const shape = space(place, () => {}, { sight: place, over: [], beside: [], put: () => {} }, () => {}, { ...plain, sky })
     shape.update(parts)
+    // A planet changes its orbit in the picture only once it is drawn itself.
+    while (place.querySelector('canvas')!.ariaBusy !== 'false') await new Promise((done) => later(done, 5))
     const opened = await stands()
     front = true
     window.dispatchEvent(new Event('focus'))
@@ -727,8 +729,8 @@ test('behind another window the space draws nothing once it stands', async ({ co
     front = false
     window.dispatchEvent(new Event('blur'))
     const left = await stands()
-    // The planet he is close to goes to another orbit.
-    const moved = parts.tasks!.tasks.map((task) => ({ ...task, orbit: task.orbit === 'later' ? 'now' as const : 'later' as const }))
+    // The planet he is close to goes further out.
+    const moved = parts.tasks!.tasks.map((task) => ({ ...task, orbit: task.orbit === 'now' ? 'later' as const : task.orbit }))
     shape.update({ ...parts, tasks: { ...parts.tasks!, tasks: moved } })
     const carried = await stands()
     shape.close()
