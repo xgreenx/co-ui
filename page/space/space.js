@@ -69,6 +69,8 @@ const BACK = 0.4
 const SETTLES_MS = 150
 /** For so many seconds a card keeps its width. */
 const STRETCH = 12
+/** So far up or down the card of the one he points at goes, where a sign stands in its way, px. */
+const ASIDE = [0, ...Array.from({ length: 10 }, (_, i) => [-4 * (i + 1), 4 * (i + 1)]).flat()]
 /** From this one he travels with it: more than any planet has with the whole in sight. */
 const COMPANY = 60
 const STEP_OUT = 34
@@ -220,8 +222,11 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     const low = boxes.filter((one) => !high.includes(one))
     return { top: Math.max(0, ...high.map(({ bottom }) => bottom)), foot: Math.max(0, ...low.map(({ y }) => V.size.h - y)) }
   }
+  /** The task that the keys came to: its planet has its card. @type {string | undefined} */
+  let came
   function whole(quick = false) {
     fresh()
+    came = undefined
     flown = seenWhole
     const { far, slant, x, z } = flown
     V.fly(null, { far, slant, x, z, still: quick || still.matches })
@@ -306,8 +311,6 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   )
 
   /** What the keys do, and a phone's buttons. */
-  /** The task that the keys came to: its planet has its card. @type {string | undefined} */
-  let came
   const steer = {
     /** Shows a card beside each planet, or none. @param {boolean} shown */
     cards(shown) {
@@ -323,7 +326,6 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     whole() {
       fresh()
       const was = at(seenWhole)
-      came = undefined
       whole()
       return was
     },
@@ -496,10 +498,9 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       // Beside a large one there is no room left: its card stands over its edge.
       const x = one.px > NEAR ? Math.min(one.x + past(one.px), w - V.room.right - CARD.most - EDGE) : one.x + past(one.px)
       const y = one.y + (named ? one.down : 0)
-      /** @type {Title['spots']} */
-      const spots = [{ x, y, up: 0.5, side: 1 }]
+      const spots = (whole ? ASIDE : [0]).map((by) => ({ x, y: y + by, up: 0.5, side: 1 }))
       // Its whole words may be wider than what the window has at its right: then left of it, else under it.
-      if (whole) spots.push({ x: one.x - past(one.px), y, up: 0.5, side: -1 }, { x: w - V.room.right - EDGE, y: one.y + past(one.px), up: 0, side: -1 })
+      if (whole) spots.push(...ASIDE.map((by) => ({ x: one.x - past(one.px), y: y + by, up: 0.5, side: -1 })), { x: w - V.room.right - EDGE, y: one.y + past(one.px), up: 0, side: -1 })
       return { element: one.title, spots: shown ? spots : [], always: shown && whole, whole }
     }
     const head = covers()
@@ -507,9 +508,9 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     // On the sun's edge at its upper left, where a planet has its sign: in its middle it would hide a small star.
     const brim = sun.px * Math.SQRT1_2
     const shown = [
-      ...byDepth.filter(first).map(card),
       ...spots(byDepth, inside, { right: w - V.room.right, top }),
       ...letters(byDepth, inside),
+      ...byDepth.filter(first).map(card),
       { element: sunTitle, spots: inside(sun) ? [{ x: sun.x - brim, y: sun.y - brim, up: 0.5, side: 0 }] : [], always: true },
       ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks).map(card),
       ...crewNames(fliers.filter(({ place }) => named || (place !== null && place === pointed?.id)), V),

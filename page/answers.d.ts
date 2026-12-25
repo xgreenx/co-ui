@@ -626,15 +626,13 @@ export interface Standing {
 }
 
 /**
- * What happened once: a member flies to a task, one speaks to others or to the owner (null), a task or one of its pull
- * requests changes. The same event has the same `id` in every answer.
+ * What happened once: a member flies to a task, one speaks to others or to the owner (null), a pull request of a task
+ * merges. The same event has the same `id` in every answer.
  */
 export type Act = { id: string; at: string } & (
   | { act: 'fly'; who: string; task: string }
   | { act: 'say'; from: string; to: (string | null)[]; what: Moved['kind']; task: string | null }
-  | { act: 'planet'; task: string; what: 'born' | 'stepped' | 'blocked' | 'freed' }
-  | { act: 'planet'; task: string; what: 'moved'; orbit: Orbit }
-  | { act: 'moon'; task: string; pr: string; what: 'linked' | 'approved' | 'returned' | 'open' | 'merged' | 'closed' }
+  | { act: 'moon'; task: string; pr: string; what: 'merged' }
 )
 
 /** `page.deploys`: a task's deployments that go on, the one that started last first, then the last one that ended. */

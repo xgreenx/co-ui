@@ -1,7 +1,9 @@
 // Where the planets stand round the sun.
 
 import { expect, test } from '@playwright/test'
-import { seated } from '../page/space/seats.js'
+import { measure, past, seated } from '../page/space/seats.js'
+import { HALF } from '../page/space/view.js'
+import { PerspectiveCamera, Vector3 } from '../page/three/three.js'
 
 const ORBITS = ['now', 'next', 'later', null] as const
 const tasks = (many: number) => Array.from({ length: many }, (_, i) => ({ id: `T-${1000 + i}`, orbit: ORBITS[i % 4]! }))
@@ -40,3 +42,47 @@ test('a planet keeps its place as others come and go, and leaves it for another 
     expect(Math.cos(is.angle - was.angle), id).toBeCloseTo(1, 9)
   }
 })
+
+/** The height of a card, and how far a sign reaches from its planet's middle, px. */
+const HIGH = 20
+const SIGN = 21
+
+// Breaks, each in turn, in seats.js: free 20 px in place of `WIDE`; take 60 for `MEET`; leave the point the view looks at
+// out of `seen`; leave the marks out of `over`, or the letters out of `under`.
+for (const [many, w, h, least] of [[39, 1440, 790, 0], [60, 1440, 790, 2], [60, 1280, 720, 2]] as const) {
+  test(`of ${many} cards in ${w} by ${h} at most ${least} find no place at any moment of a round`, () => {
+    const all = tasks(many)
+    const spread = seated(all, radius)
+    const marked = new Set(all.filter((_, i) => i % 5 === 0).map(({ id }) => id))
+    const written = new Set(all.filter((_, i) => i % 5 === 2).map(({ id }) => id))
+    const planet = (id: string) => ({ radius: radius(id), mark: { hidden: !marked.has(id) }, mail: written.has(id) })
+    const { far, slant, x, z, cards } = measure(spread, planet, { w, h, top: 72, foot: 72, right: 60 })
+    const eye = new PerspectiveCamera((2 * Math.atan(HALF) * 180) / Math.PI, w / h, 1, far * 3)
+    eye.position.set(x, far * Math.sin(slant), z + far * Math.cos(slant))
+    eye.lookAt(x, 0, z)
+    eye.updateMatrixWorld()
+    /** Who finds no place, by the moment: the signs stand first, then card by card. */
+    const missing: string[][] = []
+    const step = 0.13
+    for (let turned = 0; turned < 2 * Math.PI; turned += step) {
+      const room = cards(turned, step)
+      for (const now of [turned, turned + step]) {
+        const seen = [...spread.at].map(([id, { angle, distance, height }]) => {
+          const at = new Vector3(Math.cos(angle + now) * distance, height, Math.sin(angle + now) * distance).project(eye)
+          return { id, mid: ((at.x + 1) * w) / 2, row: ((1 - at.y) * h) / 2 }
+        })
+        const taken = seen.filter(({ id }) => marked.has(id) || written.has(id)).map(({ id, mid, row }) =>
+          ({ left: mid - SIGN, right: mid, top: marked.has(id) ? row - SIGN : row, bottom: written.has(id) ? row + SIGN : row }))
+        missing.push(seen.flatMap(({ id, mid, row }) => {
+          const { wide, down } = room.get(id)!
+          const left = mid + past((radius(id) * h) / 2 / HALF / far)
+          const card = { left, right: left + wide, top: row + down - HIGH / 2, bottom: row + down + HIGH / 2 }
+          if (card.right > w || taken.some((it) => card.left < it.right && it.left < card.right && card.top < it.bottom && it.top < card.bottom)) return [id]
+          taken.push(card)
+          return []
+        }))
+      }
+    }
+    expect(missing.filter(({ length }) => length > least)).toEqual([])
+  })
+}
