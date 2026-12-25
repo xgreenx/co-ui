@@ -631,6 +631,8 @@ export interface Standing {
   state: 'work' | 'wait' | 'rest'
   task: string | null
   to: string | null
+  /** The other of the two while one waits for the other's answer; `hosts` for the one who asked. */
+  meets: { whom: string, hosts: boolean } | null
 }
 
 /**

@@ -25,12 +25,35 @@ test('a member is at work, waits for the last it asked, or rests', () => {
     ask(1, 'dev-2', 'dev-1'),
     ask(1, 'dev-3', 'rev-1', { state: 'parked' }),
   ]
-  expect(standings({ members }, all, { asks, messages: [], more: false })).toEqual([
-    { name: 'dev-1', role: 'developer', state: 'work', task: 'T-0004', to: null },
-    { name: 'dev-2', role: 'developer', state: 'wait', task: 'T-0001', to: 'rev-1' },
-    { name: 'dev-3', role: 'developer', state: 'rest', task: 'T-0004', to: null },
-    { name: 'rev-1', role: 'reviewer', state: 'rest', task: null, to: null },
+  expect(standings({ members }, all, { asks, messages: [], more: false }, Date.parse(at(1)))).toEqual([
+    { name: 'dev-1', role: 'developer', state: 'work', task: 'T-0004', to: null, meets: null },
+    { name: 'dev-2', role: 'developer', state: 'wait', task: 'T-0001', to: 'rev-1', meets: null },
+    { name: 'dev-3', role: 'developer', state: 'rest', task: 'T-0004', to: null, meets: null },
+    { name: 'rev-1', role: 'reviewer', state: 'rest', task: null, to: null, meets: null },
   ])
+})
+
+/** Breaks, each in turn: let a review, a parked ask or one of the last minute bring two together; pair the newest ask
+ * first; or let one be in two meetings. */
+test('who asks and who is asked meet at the task of the first', () => {
+  const { tasks } = sample()['page.tasks']
+  const [task] = tasks
+  const rows = [{ ...task.rows[0], owners: ['dev-1'] }, { ...task.rows[0], owners: ['dev-3', 'dev-4'] }]
+  const all = { tasks: [{ ...task, id: 'T-0004', rows }], unread: 0 }
+  const members = ['dev-1', 'dev-2', 'dev-3', 'dev-4', 'rev-1']
+    .map((name): Member => ({ name, role: 'developer', state: 'working', since: at(0) }))
+  /** Who meets whom after some minutes; a star marks who asked. */
+  const met = (asks: OpenAsk[], minute = 4) =>
+    standings({ members }, all, { asks, messages: [], more: false }, Date.parse(at(minute)))
+      .flatMap(({ name, meets }) => (meets ? [`${name}${meets.hosts ? '*' : ''} ${meets.whom}`] : []))
+  const first = ask(1, 'dev-1', 'dev-2')
+  expect(met([first])).toEqual(['dev-1* dev-2', 'dev-2 dev-1'])
+  expect(met([first], 1), 'at once').toEqual([])
+  expect(met([{ ...first, review: true }]), 'a review').toEqual([])
+  expect(met([{ ...first, state: 'parked' }]), 'parked').toEqual([])
+  expect(met([ask(1, 'dev-2', 'dev-1')]), 'who asks has no planet').toEqual([])
+  expect(met([ask(3, 'dev-3', 'dev-2'), first, ask(2, 'dev-4', 'rev-1')]))
+    .toEqual(['dev-1* dev-2', 'dev-2 dev-1', 'dev-4* rev-1', 'rev-1 dev-4'])
 })
 
 /** Break: send the one who assigns instead of the one assigned, or fly for a session without a name. */

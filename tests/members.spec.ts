@@ -14,7 +14,7 @@ const spot = (task: string | null) => {
   return at && { at, radius: task === null ? 90 : 10 }
 }
 const stands = (name: string, task: string | null, more: Partial<Standing> = {}): Standing =>
-  ({ name, role: 'gardener', state: 'work', task, to: null, ...more })
+  ({ name, role: 'gardener', state: 'work', task, to: null, meets: null, ...more })
 const fly = (who: string, task: string, seconds = 0): Act =>
   ({ id: `${who} ${task} ${seconds}`, at: new Date(NOW - seconds * 1000).toISOString(), act: 'fly', who, task })
 
@@ -204,4 +204,37 @@ test('a trail fades where it was laid once its member rests, and the way at rest
   expect(longest(again)).toBeLessThan(0.5)
   expect(Math.max(...again.flat())).toBeCloseTo(9.1, 3)
   expect(seen(LASTS + 1, true)).toEqual([])
+})
+
+// Breaks, each in turn: leave the host's place out of `goal`; give a guest any free seat; send it off without `worked`.
+test('two who meet stay side by side at the planet of the one who asked, and part after the answer', () => {
+  const all = crowd(stands('Ada', null), stands('Bo', 'T-0002'), stands('Cy', 'T-0001'))
+  const meeting = [
+    stands('Ada', 'T-0001', { state: 'wait', to: 'Bo', meets: { whom: 'Bo', hosts: true } }),
+    stands('Bo', 'T-0002', { meets: { whom: 'Ada', hosts: false } }),
+    stands('Cy', 'T-0001'),
+  ]
+  all.stand(meeting)
+  const apart = ({ Ada, Bo }: ReturnType<typeof after>) => Math.hypot(Ada!.at.x - Bo!.at.x, Ada!.at.y - Bo!.at.y, Ada!.at.z - Bo!.at.z)
+  let shown = after(all, LANDED)
+  for (let i = 0; i < 5; i++) {
+    expect(far(shown.Ada!, 'T-0001')).toBeLessThan(30)
+    expect(apart(shown)).toBeGreaterThan(5)
+    expect(apart(shown)).toBeLessThan(10)
+    shown = after(all, 10)
+  }
+  all.stand([stands('Ada', 'T-0001', { state: 'rest' }), stands('Bo', 'T-0002'), stands('Cy', 'T-0001')])
+  shown = after(all, LANDED)
+  expect(far(shown.Bo!, 'T-0002')).toBeLessThan(30)
+  expect(far(shown.Ada!, 'T-0001')).toBeLessThan(30)
+})
+
+test('a guest at the same planet comes beside its host, also with the movement off', () => {
+  const all = crowd(stands('Ada', 'T-0001'), stands('Bo', 'T-0001'))
+  all.stand([
+    stands('Bo', 'T-0001', { meets: { whom: 'Ada', hosts: false } }),
+    stands('Ada', 'T-0001', { meets: { whom: 'Bo', hosts: true } }),
+  ])
+  const shown = Object.fromEntries(all.step(0, true).map((one) => [one.name, one.at]))
+  expect(Math.hypot(shown.Ada!.x - shown.Bo!.x, shown.Ada!.z - shown.Bo!.z)).toBeLessThan(10)
 })
