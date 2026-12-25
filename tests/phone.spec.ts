@@ -89,6 +89,8 @@ test('what he types stays in sight above the buttons and the keyboard, and so do
   await dialog(page).evaluate((one) => one.scrollTo(0, 0))
   await text.pressSequentially(' or later')
   await above(text)
+  // He reads the question again before he sends.
+  await dialog(page).evaluate((one) => one.scrollTo(0, 0))
   await dialog(page).getByRole('button', { name: 'Send' }).click()
   await expect(dialog(page)).toContainText('Written down as')
   await above(dialog(page).locator('.goes'))
