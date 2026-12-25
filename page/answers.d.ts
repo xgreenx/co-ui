@@ -742,6 +742,10 @@ export interface Parts {
   runs?: TestRuns | null
   titles?: MergeTitles | null
   look?: PageLook | null
+  /** Whose planets the space shows: a task's, for its pieces; none for the company's. */
+  system?: string
+  /** What stands in the middle; without it, what waits on the owner. */
+  sun?: { asks: number; says: string; press: () => void }
 }
 
 /** The kinds to delete, each with the mark of the names that were read. */

@@ -39,9 +39,9 @@ test('a press flies into a big task and opens a small one, and the way out leads
   const seen: string[] = []
   let answer: (rows: PlanRow[] | null) => void = () => {}
   const all = systems({
-    show: (parts, task) => seen.push(`${task?.id ?? 'company'}: ${parts.tasks?.tasks.length}`),
+    show: ({ system, tasks }) => seen.push(`${system ?? 'company'}: ${tasks?.tasks.length}`),
     read: () => new Promise((resolve) => { answer = resolve }),
-    open: (task, piece) => seen.push(`card ${task} ${piece ?? ''}`.trim()),
+    open: (task, page) => seen.push(`card ${task} ${page ?? ''}`.trim()),
   })
   await all.update({ tasks } as Parts)
   await all.press(second.id)
@@ -51,8 +51,9 @@ test('a press flies into a big task and opens a small one, and the way out leads
   answer(ROWS)
   await entered
   await all.press(`${first.id}/Piece 4`)
+  await all.press(first.id, 'needs')
   expect(all.out()).toBe(true)
-  expect(seen).toEqual(['company: 2', `card ${second.id}`, `${first.id}: 27`, `card ${first.id} Piece 4`, 'company: 2'])
+  expect(seen).toEqual(['company: 2', `card ${second.id}`, `${first.id}: 27`, `card ${first.id}`, `card ${first.id} needs`, 'company: 2'])
 
   const left = all.press(first.id)
   all.out()

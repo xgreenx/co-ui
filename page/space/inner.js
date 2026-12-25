@@ -1,6 +1,9 @@
 // The inside of a big task: its pieces as planets round the task, by the same rules as the tasks round the company.
 // Inmost what is under way or can begin, further out what waits for another piece, outmost what is finished.
 
+import { called } from '../dom.js'
+import { waiting } from '../waiting.js'
+
 /** @import { Orbit, Parts, PlanRow, Task } from '../answers.js' */
 
 /** From so many open pieces a press flies into a task; the card of a smaller one shows them all. */
@@ -60,9 +63,9 @@ export function inner(task, rows) {
 /**
  * Shows the company's tasks or the pieces of one of them in `space`, which knows neither from the other.
  * @param {object} does
- * @param {(parts: Parts, task?: Task) => void} does.show the planets to show, and the task that is their sun
+ * @param {(parts: Parts) => void} does.show the planets to show, and what is their sun
  * @param {(task: string) => Promise<PlanRow[] | null>} does.read all rows of a task's plan
- * @param {(task: string, piece?: string) => void} does.open the card of a task, at one of its pieces
+ * @param {(task: string, page?: 'needs') => void} does.open the card of a task
  */
 export function systems({ show, read, open }) {
   /** @type {Parts | undefined} */
@@ -76,7 +79,9 @@ export function systems({ show, read, open }) {
     if (!company) return
     const task = company.tasks?.tasks.find(({ id }) => id === inside)
     if (!task || !rows) return show(company)
-    show({ ...company, tasks: { tasks: inner(task, rows), unread: 0 } }, task)
+    const asks = waiting(company.waits).filter((wait) => wait.task === task.id).length
+    const sun = { asks, says: called(task), press: () => open(task.id, asks ? 'needs' : undefined) }
+    show({ ...company, system: task.id, sun, tasks: { tasks: inner(task, rows), unread: 0 } })
   }
   /** @param {string} id */
   async function enter(id) {
@@ -95,21 +100,23 @@ export function systems({ show, read, open }) {
   return {
     /** @param {Parts} parts */
     async update(parts) {
+      const same = company?.tasks === parts.tasks
       company = parts
       const task = inside
-      if (task && rows) {
+      if (task && !parts.tasks?.tasks.some(({ id }) => id === task)) inside = rows = undefined
+      else if (task && rows && !same) {
         const came = await read(task)
         if (inside === task && came) rows = came
       }
       draw()
     },
-    /** A press or Enter on a planet. @param {string} id */
-    async press(id) {
+    /** A press or Enter on a planet; with a page, on the sign at it. @param {string} id @param {'needs'} [page] */
+    async press(id, page) {
       const piece = pieceOf(id)
-      if (piece) return open(piece.task, piece.piece)
+      if (piece) return open(piece.task)
       const task = company?.tasks?.tasks.find((one) => one.id === id)
-      if (task && big(task)) await enter(id)
-      else open(id)
+      if (task && big(task) && !page) await enter(id)
+      else open(id, page)
     },
     /** Back to the company; whether there was a way out. */
     out() {
