@@ -83,6 +83,32 @@ test('a press takes the sign off its planet and one off the sun before the list 
   await expect(signs).toHaveCount(1)
 })
 
+// Breaks, each in turn: leave `coming` out of `letters` in marks.js; let a second press read the pieces again in inner.js.
+test('Enter on a big task shows at its planet that the pieces are on their way, until they stand', async ({ company, page }, info) => {
+  let come = () => {}
+  company.held['page.rows'] = new Promise((done) => { come = done })
+  company.answers['page.mail'] = { ...company.answers['page.mail']!, tasks: [{ task: 'T-0004', unread: 2 }] }
+  await company.open()
+  await enter(page, true)
+  const sign = page.getByRole('img', { name: 'Its pieces are on their way' })
+  await expect(sign).toBeHidden()
+  company.reads()
+  await title(page, 'T-0004').focus()
+  await page.keyboard.press('Enter')
+  await expect(sign).toHaveCSS('opacity', '1')
+  await page.keyboard.press('Enter')
+  // At its planet, in the place of the letter there.
+  await expect(page.locator('.space-mail')).toHaveCSS('opacity', '0')
+  const [dots, card] = [(await sign.boundingBox())!, (await title(page, 'T-0004').boundingBox())!]
+  expect(card.x - dots.x).toBeGreaterThan(0)
+  expect(card.x - dots.x).toBeLessThan(120)
+  await page.screenshot({ path: info.outputPath('coming.png') })
+  expect(company.reads().filter((route) => route === 'page.rows')).toHaveLength(1)
+  come()
+  await expect(page.locator('.space-title[data-task^="T-0004/"]').first()).toBeAttached()
+  await expect(sign).toBeHidden()
+})
+
 test('the head lies over the space, the buttons about the company in one bar at the bottom left', async ({ company, page }) => {
   await company.open()
   const { width, height } = page.viewportSize()!
@@ -347,7 +373,7 @@ test('the way into a big task is one step, which "back" and Escape each undo', a
   for (const out of [() => page.goBack(), () => page.keyboard.press('Escape')]) {
     await title(page, task!.id).press('Enter')
     await expect(title(page, task!.id)).toBeHidden()
-    expect(await state(page)).toEqual({ inside: true })
+    expect(await state(page)).toEqual({ inside: task!.id })
     await out()
     await expect(title(page, task!.id)).toBeAttached()
     await expect.poll(() => state(page)).toBeNull()

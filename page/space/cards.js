@@ -31,7 +31,7 @@ const ASIDE = [0, ...Array.from({ length: 10 }, (_, i) => [-4 * (i + 1), 4 * (i 
  * }} space lap: seconds for a whole round; near: from this radius on the screen a planet is large, px
  * @param {() => {
  *   named: boolean, turned: number, pointed: Body | undefined, told: string | undefined, came: string | undefined, chain: Chain | undefined, order: Body[],
- *   spread: ReturnType<typeof seated> | undefined, begun: boolean, thumbs: ReturnType<typeof thumb>, decided: ReturnType<typeof said>,
+ *   spread: ReturnType<typeof seated> | undefined, begun: boolean, thumbs: ReturnType<typeof thumb>, decided: ReturnType<typeof said>, coming: { task: string | undefined, sign: HTMLElement },
  * }} now what of the space changes, or comes after the cards
  */
 export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, ask, lap, near }, now) {
@@ -70,7 +70,7 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
   /** The signs, and the cards where they are asked for: always at the right, and those that find no room are left out. With a
    * card come the names of those at its planet. @param {(Named & { place: string | null })[]} fliers the members in the picture */
   function write(fliers) {
-    const { named, turned, pointed, told, came, chain, order, begun, thumbs, decided } = now()
+    const { named, turned, pointed, told, came, chain, order, begun, thumbs, decided, coming } = now()
     if (due || (named && Math.abs(turned - widened) > (STRETCH / lap) * 2 * Math.PI)) give()
     const { w, h } = V.size
     /** @param {Thing} thing */
@@ -103,7 +103,7 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
     const brim = sun.px * Math.SQRT1_2
     const shown = [
       ...spots(byDepth, inside, { right: w - V.room.right, top }),
-      ...letters(byDepth, inside),
+      ...letters(byDepth, inside, coming),
       ...byDepth.filter(first).map(card),
       { element: sunTitle, spots: inside(sun) ? [{ x: sun.x - brim, y: sun.y - brim, up: 0.5, side: 0 }] : [], always: true },
       ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks).map(card),

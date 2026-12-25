@@ -19,7 +19,7 @@ import { keys } from './keys.js'
 import { FULL, GONE } from './look.js'
 import { chipless } from './look/chip.js'
 import { plain } from './look/plain.js'
-import { beat, letter, mark, marked } from './marks.js'
+import { beat, dots, letter, mark, marked } from './marks.js'
 import { names } from './names.js'
 import { painting } from './painting.js'
 import { pull } from './pull.js'
@@ -73,8 +73,6 @@ const STEP_OUT = 34
 const NEARLY = 90
 /** The radius of a planet: a task without pieces. */
 const PLANET = 40
-/** A pointer this close to its middle means a planet, however small it is, px. */
-const LEAST = 20
 /** Dots a point, each way: at most, and where a processor draws. */
 const SHARPEST = 1.35
 const COARSE = 0.5
@@ -92,11 +90,12 @@ const SLOW_PICTURE_MS = 20
  * @param {HTMLElement} place
  * @param {(task: string, page?: 'needs') => void} open
  * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, move?: Move, moves?: ReturnType<typeof underWay>,
- *   out?: () => boolean, press?: (id: string) => boolean, letGo?: () => boolean, went?: () => void, returned?: () => void }} head the window of what changes the view, what lies
+ *   out?: () => boolean, press?: (id: string) => boolean, letGo?: () => boolean, went?: (task?: string) => void, returned?: (still?: boolean) => void, into?: string }} head the window of what changes the view, what lies
  *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; put puts a member on a task, move a task on another orbit; moves are those under way;
  *   out leads from the inside of a task back to the company, and says whether there was a way; press hears of a press on
  *   the planet itself, and says whether that did all there is to do; letGo lets a lit chain go, and says whether one was
- *   lit; went hears that he goes closer to something, returned that the whole is in sight again
+ *   lit; went hears that he goes closer to something, or into a task, returned that the whole is in sight again, or still
+ *   not, but he is in no task; into is the task he was in before the page loaded anew
  * @param {(canvas: HTMLCanvasElement) => void} lost the browser took its 3D away; the canvas hears when it is back
  * @param {Look} [look]
  * @returns {Shape}
@@ -127,7 +126,8 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     if (middle) middle.press()
     else pressed.next()
   })
-  const layer = el('div', 'space-titles', sunTitle)
+  const coming = { task: /** @type {string | undefined} */ (undefined), sign: dots() }
+  const layer = el('div', 'space-titles', sunTitle, coming.sign)
   /** The task that a playback tells of: its planet alone shines. An ended one is told at the sun. @type {string | undefined} */
   let told
   /** The pieces that shine while the others step back. @type {Chain | undefined} */
@@ -211,7 +211,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     moved()
   }
   const deck = cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, ask, lap: LAP, near: NEAR }, () => ({
-    named, turned, pointed, told, came, chain, order, spread, begun, thumbs, decided,
+    named, turned, pointed, told, came, chain, order, spread, begun, thumbs, decided, coming,
   }))
   /** The whole as he last flew to it: new tasks measure another one, and leave the view where it is. */
   let flown = deck.whole()
@@ -272,6 +272,13 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     V,
     {
       things: () => [sun, ...order],
+      // Pointed at, a planet has its card, with the whole name.
+      point(thing) {
+        const next = thing === sun ? undefined : /** @type {Body | null} */ (thing) ?? undefined
+        if (next === pointed) return
+        pointed = next
+        moved()
+      },
       press(thing) {
         if (thing === sun && middle) middle.press()
         else if (thing === sun && thing.px > NEAR) location.hash = '#waits'
@@ -348,7 +355,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
   }
 
   /** Whether a planet or a member is meant at a place of the screen. @param {{ x: number, y: number }} q @param {boolean} finger */
-  const meant = (q, finger) => !!carried.under(q, finger) || [sun, ...order].some((one) => one.seen && Math.hypot(one.x - q.x, one.y - q.y) < Math.max(LEAST, one.px))
+  const meant = (q, finger) => !!carried.under(q, finger) || !!hand.at(q)
   const decided = said(sky, layer, V, (task) => bodies.get(task), (task) => called(/** @type {Body} */ (bodies.get(task)).task), meant, moved)
   decided.show(chooser?.decisions() ?? true)
   scene.add(decided.object)
@@ -672,15 +679,6 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     },
     { signal },
   )
-  // Pointed at, a planet has its card, with the whole name.
-  sky.addEventListener('pointermove', (event) => {
-    const { x, y } = sky.getBoundingClientRect()
-    const on = event.pointerType === 'mouse' && !event.buttons ? order.filter((one) => one.seen && Math.hypot(one.x + x - event.clientX, one.y + y - event.clientY) < Math.max(LEAST, one.px)) : []
-    const next = on.sort((a, b) => a.deep - b.deep)[0]
-    if (next === pointed) return
-    pointed = next
-    moved()
-  }, { signal })
   renderer.domElement.addEventListener('webglcontextlost', () => lost(renderer.domElement), { signal })
 
   return {
@@ -728,6 +726,11 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
       V.cover(covers, held)
       deck.settle()
       moved()
+    },
+    comes(task) {
+      coming.task = task
+      coming.sign.hidden = !task
+      ask()
     },
     away: () => begun && !at(flown),
     whole,
