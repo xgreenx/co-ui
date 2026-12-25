@@ -34,6 +34,7 @@ export function sky({ radius }) {
     const alone = chipless(renderer)
     gas.object.visible = !alone
     others.object.visible = !alone
+    guest.object.visible = !alone
     await fire.paint(renderer, alone ? COARSE_FIRE : FIRE)
     if (!alone) await gas.paint(renderer, CLOUDS)
   }
