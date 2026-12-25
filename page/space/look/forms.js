@@ -49,10 +49,12 @@ export const FORMS = /** @satisfies {Partial<Record<Kind, Form>>} */ ({
   // Balls whose ground tells them apart.
   craters: form({
     share: 0.95,
+    // Four holes so large that they cut its edge, whichever side it shows.
+    shape: 'float s = length(p) - 1.; s = max(s, .50 - length(p - vec3(.96, .42, .59))); s = max(s, .46 - length(p - vec3(-.72, .60, -.74))); s = max(s, .52 - length(p - vec3(-.36, -.90, .71))); return max(s, .48 - length(p - vec3(.42, -.48, -1.02)));',
     air: 'vec3(.7)', haze: [0, 0, 40],
     paint: `${HOLES} return vec4(layers(p * 2., 5), deep, rim, layers(p * 9., 4));`,
     high: 'vec4 c = look(p); return c.z * .8 - c.y * .9 + c.w * .15;',
-    lit: 'vec4 c = look(n); ground = mix(vec3(.30, .31, .34), vec3(.62, .62, .64), c.x); ground = mix(ground, vec3(.055, .06, .08), c.y * .9); ground = mix(ground, vec3(.98), c.z * .85); bump = .05;',
+    lit: 'vec4 c = look(n); ground = mix(vec3(.15, .12, .10), vec3(.40, .33, .27), c.x); ground = mix(ground, vec3(.05, .04, .035), c.y * .9); ground = mix(ground, vec3(.78, .68, .56), c.z * .8); bump = .05;',
   }),
   desert: form({
     air: 'vec3(1., .72, .45)', haze: [0.5, 0.4, 28], lean: [0.35, -0.1],
@@ -68,9 +70,9 @@ export const FORMS = /** @satisfies {Partial<Record<Kind, Form>>} */ ({
     lit: 'vec4 c = look(n); ground = mix(vec3(.02, .30, .38), vec3(.95, .93, .80), c.x) * (.75 + .45 * c.y);',
   }),
   halves: form({
-    air: 'vec3(.6, .85, 1.)', haze: [0.3, 0.3, 30], lean: [0.05, 1.05],
+    air: 'vec3(1., .85, .7)', haze: [0.3, 0.3, 30], lean: [0.05, 1.05],
     paint: 'vec3 w = bent(p * 3., 5); return vec4(smoothstep(-.03, .03, p.y + w.y * .5), layers(p * 5., 5), ridges(p * 4., 5), 0.);',
-    lit: 'vec4 c = look(n); ground = mix(vec3(.01, .22, .34), vec3(.94, .92, .84), c.x) * (.65 + .5 * c.y); bump = .04;',
+    lit: 'vec4 c = look(n); ground = mix(vec3(.36, .15, .06), vec3(.97, .93, .82), c.x) * (.65 + .5 * c.y); bump = .04;',
   }),
   rivers: form({
     air: 'vec3(.55, .55, 1.)', haze: [0.5, 0.4, 26],
@@ -78,10 +80,10 @@ export const FORMS = /** @satisfies {Partial<Record<Kind, Form>>} */ ({
     lit: 'vec4 c = look(n); ground = mix(vec3(.05, .05, .20), vec3(.16, .17, .46), c.x * .6 + c.z * .4); ground = mix(ground, vec3(.75, .92, 1.), c.y); shine = c.y * .8; bump = .04;',
   }),
   scales: form({
-    air: 'vec3(.85, .75, 1.)', haze: [0.35, 0.3, 26],
-    paint: 'vec2 c = cells(p * 2.1); return vec4(smoothstep(.05, .16, c.x), c.y, smoothstep(.05, .5, c.x), layers(p * 9., 4));',
+    air: 'vec3(.85, .9, .7)', haze: [0.35, 0.3, 26],
+    paint: 'vec2 c = cells(p * 1.8); return vec4(smoothstep(.09, .24, c.x), c.y, smoothstep(.05, .5, c.x), layers(p * 9., 4));',
     high: 'return look(p).z * .8;',
-    lit: 'vec4 c = look(n); ground = mix(vec3(.42, .30, .72), vec3(.88, .80, 1.), c.y) * (.6 + .5 * c.z); ground = mix(vec3(.03, .01, .07), ground, c.x); bump = .06; shine = .3;',
+    lit: 'vec4 c = look(n); ground = mix(vec3(.24, .27, .10), vec3(.62, .62, .36), c.y) * (.6 + .5 * c.z); ground = mix(vec3(.02, .02, .01), ground, c.x); bump = .06; shine = .3;',
   }),
   crown: form({
     reach: 1.9, lean: [0.25, -0.25], air: 'vec3(.5, .5, 1.)', haze: [0.5, 0.35, 24],
@@ -97,21 +99,21 @@ export const FORMS = /** @satisfies {Partial<Record<Kind, Form>>} */ ({
       }`,
   }),
   storm: form({
-    air: 'vec3(1., .85, .7)', haze: [0.45, 0.35, 34], lean: [1.0, 0.2], spin: 0.03,
-    paint: 'float r = acos(clamp(p.y, -1., 1.)), a = atan(p.z, p.x) + r * 5.2 + (layers(p * 3., 4) - .5) * 1.1; return vec4(.5 + .5 * sin(a * 2.), r / 3.2, layers(p * 6., 5), 0.);',
+    air: 'vec3(1., .85, .7)', haze: [0.45, 0.35, 34], lean: [0.8, -0.6], spin: 0.03,
+    paint: 'float r = acos(clamp(p.y, -1., 1.)), a = atan(p.z, p.x) + r * 3.1 + (layers(p * 3., 4) - .5) * .9; return vec4(.5 + .5 * sin(a * 2.), r / 3.2, layers(p * 6., 5), 0.);',
     high: 'return 0.;',
-    lit: 'vec4 c = look(n); float r = c.y * 3.2; ground = mix(vec3(.33, .12, .16), vec3(1., .82, .66), smoothstep(.25, .75, c.x)) * (.8 + .35 * c.z); ground = mix(ground, vec3(.10, .02, .05), 1. - smoothstep(.06, .16, r));',
+    lit: 'vec4 c = look(n); float r = c.y * 3.2; ground = mix(vec3(.33, .12, .16), vec3(1., .82, .66), smoothstep(.25, .75, c.x)) * (.8 + .35 * c.z); ground = mix(ground, vec3(.10, .02, .05), 1. - smoothstep(.14, .24, r));',
   }),
   spots: form({
-    air: 'vec3(1., .9, .4)', haze: [0.3, 0.3, 26],
+    air: 'vec3(1., .9, .4)', haze: [0.3, 0.3, 26], lean: [0.9, -0.7],
     paint: `${HOLES} return vec4(layers(p * 3., 5), deep, rim, layers(p * 6. + 3., 4));`,
     lit: 'vec4 c = look(n); ground = mix(vec3(.72, .55, .05), vec3(.98, .90, .42), c.x); ground = mix(ground, vec3(1., .97, .85), c.z * .7); ground = mix(ground, vec3(.06, .03, .015), c.y); bump = .02;',
   }),
   sash: form({
-    air: 'vec3(1., .75, .5)', haze: [0.4, 0.35, 30], lean: [0.1, -1.0],
-    paint: 'float y = p.y + (layers(p * 3., 4) - .5) * .10; return vec4(smoothstep(.30, .35, abs(y)), layers(p * vec3(2., 8., 2.), 5), 0., 0.);',
+    air: 'vec3(1., .7, .9)', haze: [0.4, 0.35, 30], lean: [0.1, -0.7],
+    paint: 'float y = p.y + (layers(p * 3., 4) - .5) * .10; return vec4(smoothstep(.24, .28, abs(y)), layers(p * vec3(2., 8., 2.), 5), 0., 0.);',
     high: 'return 0.;',
-    lit: 'vec4 c = look(n); ground = mix(vec3(.05, .16, .22), vec3(1., .60, .34), c.x) * (.8 + .35 * c.y);',
+    lit: 'vec4 c = look(n); ground = mix(vec3(1., .92, .80), vec3(.40, .09, .30), c.x) * (.8 + .35 * c.y);',
   }),
   bubble: form({
     air: 'vec3(.55, .85, 1.)', haze: [0, 0, 40], reach: 1.1, high: 'return 0.;',
@@ -143,7 +145,7 @@ export const FORMS = /** @satisfies {Partial<Record<Kind, Form>>} */ ({
   hoop: form({
     reach: 2.0, lean: [0.1, 1.25], air: 'vec3(.4, .7, 1.)', haze: [0.6, 0.4, 30], high: 'return 0.;',
     lit: 'vec4 c = look(n); ground = mix(vec3(.03, .10, .42), vec3(.12, .34, .82), c.x);',
-    rings: [{ way: 'vec3(0., 1., 0.)', wide: 1.95, dust: 'float g = 0.; g += 1. - smoothstep(.02, .035, abs(r - 1.5)); g += 1. - smoothstep(.02, .035, abs(r - 1.7)); g += 1. - smoothstep(.02, .035, abs(r - 1.9)); return vec4(vec3(.85, .95, 1.), min(1., g));' }],
+    rings: [{ way: 'vec3(0., 1., 0.)', wide: 1.95, dust: 'return vec4(vec3(.85, .95, 1.), smoothstep(1.5, 1.54, r) * (1. - smoothstep(1.84, 1.88, r)));' }],
   }),
   cross: form({
     reach: 2.0, lean: [0.2, 0.1], haze: [0.2, 0.2, 40], air: 'vec3(1., .7, .9)', high: 'return 0.;',
@@ -165,7 +167,7 @@ export const FORMS = /** @satisfies {Partial<Record<Kind, Form>>} */ ({
     rings: [{ way: 'vec3(0., 1., 0.)', wide: 3.05, dust: 'float s = look(normalize(vec3(cos(a + r * .6), r * .5 - .8, sin(a + r * .6)))).x; float g = smoothstep(1.35, 1.7, r) * (1. - smoothstep(1.9, 3.0, r)); return vec4(mix(vec3(1., .66, .62), vec3(.50, .24, .62), smoothstep(1.5, 2.8, r)), g * (.35 + .9 * s));' }],
   }),
   rubble: form({
-    reach: 2.1, lean: [0.1, 0.2], air: 'vec3(.8, 1., .9)', haze: [0.4, 0.3, 30],
+    reach: 2.1, lean: [0.45, 0.2], air: 'vec3(.8, 1., .9)', haze: [0.4, 0.3, 30],
     lit: 'vec4 c = look(n); ground = mix(vec3(.16, .20, .30), vec3(.42, .50, .64), c.x); bump = .04;',
     rings: [{ way: 'vec3(0., 1., 0.)', wide: 2.05, dust: 'float b = a + time * .05, f = look(normalize(vec3(cos(b), .2, sin(b)))).x + (look(normalize(vec3(cos(b), r - 1.2, sin(b)))).z - .5) * .8; float g = smoothstep(1.35, 1.5, r) * (1. - smoothstep(1.8, 2.0, r)) * smoothstep(.46, .58, f); return vec4(vec3(1., .84, .42) * (.6 + f), g);' }],
   }),
