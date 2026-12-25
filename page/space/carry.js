@@ -28,8 +28,9 @@ const SWELL = 1.6
  * @param {ReturnType<typeof crowd>} crew
  * @param {() => Aim[]} planets
  * @param {Put} [put] without it nobody can be taken
+ * @param {(one: Aim) => boolean} [pulls] whether a hand can pull this planet: at its middle the hand means the planet, not who circles it
  */
-export function carry(sky, V, crew, planets, put) {
+export function carry(sky, V, crew, planets, put, pulls = () => false) {
   const words = el('span', 'space-carry')
   words.ariaLive = 'polite'
   const ring = el('span', 'space-aim')
@@ -44,6 +45,8 @@ export function carry(sky, V, crew, planets, put) {
   let over
   /** @type {HTMLElement[]} */
   let covered = []
+  /** Whether the line is somebody else's. */
+  let lent = false
   const spot = new Vector3()
 
   /** @param {{ x: number, y: number }} q */
@@ -78,7 +81,7 @@ export function carry(sky, V, crew, planets, put) {
       const box = title.getBoundingClientRect()
       return box.left < line.right && box.right > line.left && box.top < line.bottom && box.bottom > line.top
     }
-    const now = held ? planets().flatMap(({ title }) => (title && (title === below || lies(title)) ? [title] : [])) : []
+    const now = held || lent ? planets().flatMap(({ title }) => (title && (title === below || lies(title)) ? [title] : [])) : []
     for (const title of covered) if (!now.includes(title)) title.classList.remove('space-covered')
     for (const title of now) title.classList.add('space-covered')
     covered = now
@@ -93,6 +96,15 @@ export function carry(sky, V, crew, planets, put) {
     const half = words.offsetWidth / 2 + 8
     const at = Math.min(Math.max(x, half), Math.max(V.size.w - half, half))
     words.style.transform = `translate(${at}px, ${Math.max(y - OVER[touch ? 'touch' : 'mouse'], 24)}px) translate(-50%, -50%)`
+  }
+
+  /** Tells for a moment that nothing went out. @param {{ x: number, y: number }} q @param {boolean} touch */
+  function failed(q, touch) {
+    say('The form did not load. Load the page again', q, touch)
+    telling = window.setTimeout(() => {
+      telling = 0
+      words.hidden = true
+    }, TOLD_MS)
   }
 
   /** Says whom the pointer would take where it rests: members fly on, and the view turns. */
@@ -110,11 +122,13 @@ export function carry(sky, V, crew, planets, put) {
     /** @type {string | undefined} */
     let best
     let least = 1
+    const nearest = Math.min(...planets().filter((one) => one.seen && pulls(one)).map((one) => Math.hypot(one.x - x, one.y - y)))
     for (const { name, at } of crew.shown()) {
       const seen = V.seen(at)
       if (seen.deep < V.eye.near) continue
-      const away = Math.hypot(seen.x - x, seen.y - y) / Math.max(TAKES[touch ? 'touch' : 'mouse'], MEMBER * seen.unit)
-      if (away >= least) continue
+      const px = Math.hypot(seen.x - x, seen.y - y)
+      const away = px / Math.max(TAKES[touch ? 'touch' : 'mouse'], MEMBER * seen.unit)
+      if (away >= least || px > nearest) continue
       best = name
       least = away
     }
@@ -160,7 +174,7 @@ export function carry(sky, V, crew, planets, put) {
     /** Draws the ring round the planet it is held over, which goes on along its orbit. */
     frame() {
       if (over) offer()
-      if (held || covered.length) cover()
+      if (held || lent || covered.length) cover()
       const aim = held?.aim
       ring.hidden = !aim
       if (!aim) return
@@ -179,13 +193,23 @@ export function carry(sky, V, crew, planets, put) {
       if (!lets || !aim || !put) return
       const { x, y, task } = aim
       if (await put(name, task)) return
-      say('The form did not load. Load the page again', { x, y }, touch)
-      telling = window.setTimeout(() => {
-        telling = 0
-        words.hidden = true
-      }, TOLD_MS)
+      failed({ x, y }, touch)
     },
     busy: () => !!held,
+    /** The line at the hand, for a planet in it. */
+    line: {
+      /** @param {string} text @param {{ x: number, y: number }} q @param {boolean} touch */
+      say(text, q, touch) {
+        lent = true
+        say(text, q, touch)
+      },
+      hush() {
+        lent = false
+        words.hidden = true
+        cover()
+      },
+      failed,
+    },
     /** @param {Thing} thing */
     drop(thing) {
       if (held?.aim === thing) held.aim = undefined
