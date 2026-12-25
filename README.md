@@ -12,6 +12,10 @@ A page for the browser of a company's owner: the open tasks, who is on them, who
   - **`samples.ts`** holds the same answers, where the types check them.
 - **`three/`** packs the parts of three.js that the page uses into `page/three/three.js`.
 
+## Open it
+
+`co` brings a made-up company to look at: follow "Build" and "Try it" in [its README](https://github.com/xgreenx/co#build), up to the open page. It needs a Mac.
+
 ## Work on it
 
 Node 26 or later:
@@ -19,7 +23,7 @@ Node 26 or later:
 ```sh
 npm ci
 npm run check
-npx playwright install chromium webkit
+npx playwright install chromium webkit firefox
 npm test
 ```
 

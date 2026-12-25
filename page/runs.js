@@ -1,4 +1,4 @@
-// The test runs on one line of time: GitHub's checks of the open requests, then this Mac's queue, and how the last ones
+// The test runs on one line of time: GitHub's checks of the open requests, then this computer's queue, and how the last ones
 // ended.
 
 import { called, clock, el, moment, prLink, swap } from './dom.js'
@@ -244,11 +244,11 @@ export function runs(place, open) {
       ...(open.length ? [el('h3', '', 'On GitHub'), el('ol', '', ...open.map((one) => tested(one, whose(one), span)))] : []),
       ...(queue.length
         ? [
-            el('h3', '', 'On this Mac'),
+            el('h3', '', 'On this computer'),
             el('ol', '', ...run.map((one) => queued(one, 0, span)), ...wait.map((one, n) => queued(one, n, span))),
           ]
         : []),
-      ...(here ? [] : [el('p', 'quiet', 'This Mac’s own queue can’t be read right now.')]),
+      ...(here ? [] : [el('p', 'quiet', 'This computer’s own queue can’t be read right now.')]),
       ...ends(lines.toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at)).map(({ line }) => line)),
       ...(free.length
         ? [el('h3', '', 'Needed checks passed, the rest still runs'), el('ol', 'ended', ...free.map((one) => aside(one, now)))]

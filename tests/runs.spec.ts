@@ -17,7 +17,7 @@ test.beforeEach(({ page }) => page.clock.install({ time: '2026-05-04T10:20:00Z' 
 test('it tells what goes, what waits, and how the last ones ended', async ({ company, page }, info) => {
   await company.open('/#runs')
   await expect(view(page).getByRole('heading').first()).toHaveText('2 tests are running, 2 wait')
-  await expect(view(page).getByRole('heading', { level: 3 })).toHaveText(['On GitHub', 'On this Mac', 'Ended', 'Needed checks passed, the rest still runs'])
+  await expect(view(page).getByRole('heading', { level: 3 })).toHaveText(['On GitHub', 'On this computer', 'Ended', 'Needed checks passed, the rest still runs'])
   const request = line(page, 'Show three buses at each stop')
   await expect(request.getByRole('link')).toHaveAttribute('href', 'https://github.com/acme/app/pull/7')
   await expect(request.getByRole('paragraph')).toHaveText([
@@ -76,5 +76,5 @@ test('it says that nothing runs', async ({ company, page }) => {
   says(company, { requests: [], here: null })
   await company.open('/#runs')
   await expect(view(page).getByRole('heading')).toHaveText(['No test is running'])
-  await expect(view(page)).toContainText('This Mac’s own queue can’t be read right now.')
+  await expect(view(page)).toContainText('This computer’s own queue can’t be read right now.')
 })

@@ -19,10 +19,10 @@ export function machine(place, { turn }) {
     place.hidden = !quiet
     if (!quiet) return place.replaceChildren()
     place.replaceChildren(
-      el('span', 'quiet', quiet.since ? `This Mac builds one thing at a time since ${moment(quiet.since)}` : 'This Mac builds at full speed'),
+      el('span', 'quiet', quiet.since ? `This computer builds one thing at a time since ${moment(quiet.since)}` : 'This computer builds at full speed'),
       quiet.since
         ? turn('Build at full speed', 'What already runs continues.', { says: 'quiet', on: false })
-        : turn('Build slowly, keep the Mac free', 'One build at a time, on the slow cores. What already runs continues.', { says: 'quiet', on: true }),
+        : turn('Build slowly, keep the computer free', 'One build at a time, on the slow cores. What already runs continues.', { says: 'quiet', on: true }),
     )
   }
 }

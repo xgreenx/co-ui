@@ -46,7 +46,7 @@ const line = ({ pr, by, since, reason }, title) =>
     'li',
     '',
     el('strong', '', prLink(pr, title)),
-    el('p', '', ...linked(reason ?? 'The reason is hidden on this page; ask the manager.')),
+    el('p', '', ...linked(reason ?? `The reason is hidden on this page; ask the ${nameOf('manager')}.`)),
     el('p', 'quiet', `${title ? `${which(pr)}, put` : 'Put'} on hold by ${by ? nameOf(by) : 'a member'}, ${moment(since)}`),
   )
 
@@ -131,11 +131,11 @@ export function merges(place, press, expect) {
       ...(note ? [el('p', 'late', note)] : []),
       el('h2', '', all ? `On hold: ${all}` : 'Nothing is on hold'),
       ...(holds.length ? [el('ul', '', ...holds.map((held) => line(held, titleOf(held.pr))))] : []),
-      ...(hidden ? [el('p', 'quiet', `${hidden} of them hidden on this page; ask the manager.`)] : []),
+      ...(hidden ? [el('p', 'quiet', `${hidden} of them hidden on this page; ask the ${nameOf('manager')}.`)] : []),
       ...(merged.length || unseen ? [el('h2', '', `Merges by itself, last ${merged_days} days`)] : []),
       ...(merged.length ? [el('ul', '', ...merged.map((one) => outcome(one, titleOf(one.pr))))] : []),
-      ...(more ? [el('p', 'quiet', `${more} more merged; ask the manager.`)] : []),
-      ...(unseen ? [el('p', 'quiet', `${unseen} more hidden on this page; ask the manager.`)] : []),
+      ...(more ? [el('p', 'quiet', `${more} more merged; ask the ${nameOf('manager')}.`)] : []),
+      ...(unseen ? [el('p', 'quiet', `${unseen} more hidden on this page; ask the ${nameOf('manager')}.`)] : []),
     ]
   }
 
