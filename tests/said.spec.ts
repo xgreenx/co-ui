@@ -2,7 +2,7 @@
 
 import type { Page } from '@playwright/test'
 import type { OwnerSaid } from '../page/answers.js'
-import { drawNothing, expect as soon, test, turn } from './open.js'
+import { drawNothing, expect as soon, names, test, turn } from './open.js'
 
 test.use({ viewport: { width: 900, height: 600 } })
 test.beforeEach(() => test.slow())
@@ -18,7 +18,9 @@ const ten = Array.from({ length: 10 }, (_, i) => one(20 - i, null))
 async function enter(page: Page) {
   await page.evaluate(drawNothing)
   await turn(page, '3D')
+  await names(page)
   await expect(page.locator('.space-title[data-task="T-0001"]:not(.space-unseen)')).toBeVisible()
+  await page.keyboard.up('v')
 }
 
 /** Goes over the whole sky with the pointer until it means a star. */
