@@ -45,7 +45,7 @@ export function crowd(flock, pods, spot) {
   /** Who is in the last picture. @type {Flier[]} */
   let shown = []
   /** @type {Set<string | null>} */
-  let busy = new Set()
+  let visited = new Set()
   /** @type {Parts} */
   let parts = {}
   /** @type {Life} */
@@ -71,8 +71,8 @@ export function crowd(flock, pods, spot) {
     object,
     paint: flock.paint,
     shown: () => shown,
-    /** The planets somebody works at. */
-    busy: () => busy,
+    /** The places somebody is at, at work or at rest, or on the way to. */
+    visited: () => visited,
     hold: all.hold,
     /** @param {Parts} now */
     update(now) {
@@ -105,7 +105,7 @@ export function crowd(flock, pods, spot) {
       zoom = (height / 2) * eye.projectionMatrix.elements[5]
       eyes.copy(eye.position)
       const fliers = all.step(dt, still)
-      busy = new Set(fliers.flatMap(({ state, place }) => (state === 'rest' ? [] : [place])))
+      visited = new Set(fliers.map(({ place }) => place))
       const drawn = fliers.filter(({ at }) => !balls.some((ball) => hides(ball, at, eye.position)))
       shown = drawn
       const kinds = parts.look?.creatures ?? {}

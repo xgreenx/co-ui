@@ -153,8 +153,8 @@ test('of 300 pieces far away the last has a light too, as large as it was asked 
   all.close()
 })
 
-// Breaks: give `least` 32 px for each planet; or leave those at work out of `busy`.
-test('for a whole round from far away, each member at work flies close round a planet that is drawn', () => {
+// Breaks: give `least` 32 px for each planet; or leave those at rest out of `visited`.
+test('for a whole round from far away, each member, at work or at rest, flies close round a planet that is drawn', () => {
   const HEIGHT = 750
   const eye = new PerspectiveCamera(40, 1.6, 1, 1e6)
   eye.position.set(0, 6000, 12_000)
@@ -171,12 +171,16 @@ test('for a whole round from far away, each member at work flies close round a p
     spot,
   )
   const row = (id: string, owner: string) => ({ id, rows: [{ id: 'Beds', owners: [owner] }] })
-  const staff = ['Ada', 'Bo'].map((name) => ({ name, role: null, state: 'working' }))
-  all.update({ members: { members: staff }, tasks: { tasks: [row('T-0001', 'Ada'), row('T-0002', 'Bo')] } } as unknown as Parts)
+  const tasks = { tasks: [row('T-0001', 'Ada'), row('T-0002', 'Bo')] }
+  const staff = (bo: string) => ({ members: { members: [{ name: 'Ada', role: null, state: 'working' }, { name: 'Bo', role: null, state: bo }] }, tasks }) as unknown as Parts
+  all.update(staff('working'))
+  all.frame(1 / 20, false, [], eye, HEIGHT, 0)
+  // Who has just ended a turn stays at its planet for a while.
+  all.update(staff('idle'))
   for (let i = 0; i < 60 * 20; i++) {
     const { drawn } = all.frame(1 / 20, false, [], eye, HEIGHT, i / 20)
-    expect(drawn).toHaveLength(2)
-    expect([...all.busy()].sort()).toEqual(['T-0001', 'T-0002'])
+    expect(drawn.map(({ rests }) => rests)).toEqual([false, true])
+    expect([...all.visited()].sort()).toEqual(['T-0001', 'T-0002'])
     for (const { at, place } of drawn) {
       const [one, body] = [pixel(at), pixel(planets.get(place!)!)]
       expect(Math.hypot(one.x - body.x, one.y - body.y)).toBeLessThan(4 * SEEN)

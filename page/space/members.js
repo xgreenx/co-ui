@@ -61,7 +61,7 @@ const CLOSER = 0.3
 const COMES = 3
 /** The radius of a ring: in the radii of what it goes round. */
 export const RING = { planet: 2.1, sun: 2.2 }
-/** The least radius on the screen of a planet that somebody works at, px. */
+/** The least radius on the screen of a planet that somebody is at, px. */
 export const SEEN = 6
 /** The least radius of the ring round a planet far away, px: close enough to a small one that it is seen to be its middle. @param {number} px the planet's radius */
 export const least = (px) => Math.min(32, 3 * Math.max(px, SEEN))
