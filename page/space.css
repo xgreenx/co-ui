@@ -97,4 +97,5 @@ body:has(.space:not([hidden])) #count:has(b) { display: none; }
 .space-thumb { display: none; position: absolute; left: max(0.75rem, env(safe-area-inset-left)); bottom: max(0.75rem, env(safe-area-inset-bottom)); gap: 0.6rem; }
 .space-thumb .button { width: 3.75rem; height: 3.75rem; border-radius: 50%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 @media (hover: none) { .space-thumb { display: flex; } }
+.space-thumb b { position: absolute; bottom: 100%; margin-bottom: 0.4rem; font-size: 1rem; }
 .space-thumb svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
