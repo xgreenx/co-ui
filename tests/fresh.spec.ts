@@ -33,7 +33,7 @@ async function open(company: Company, page: Page, path: string) {
 }
 
 // Breaks: leave `changed()` out of `read` in source.js; leave `back()` out of main.js; leave the first sum out of the
-// comparison, and the page loads again and again.
+// comparison, and the page loads again and again; in Safari, end at the first `scrollTo`.
 test('a page left open loads the new one by itself, once, and stands where it stood', async ({ company, page }) => {
   await page.setViewportSize({ width: 393, height: 340 })
   await open(company, page, '/#priorities')
@@ -77,7 +77,7 @@ test('a card, a text that is being written and a press on its way hold the new p
   await leaves(page, 3)
   await expect(old(page)).toHaveCount(1)
   // So is a press on its way, in both its steps, and one that got no answer and can be sent again.
-  const asked = Promise.withResolvers<object>()
+  const asked = Promise.withResolvers<{ ask: { sentence: string, mark: string } }>()
   const lost = Promise.withResolvers<undefined>()
   company.press = (sent) => (sent.send === 'ask' ? asked.promise : lost.promise)
   await page.locator('#priorities .orbits select').first().selectOption('Later')
