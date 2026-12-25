@@ -663,6 +663,28 @@ test('a key that scrolls while the first answer is on its way: the answer moves 
   await expect.poll(async () => Math.abs((await top()) - down)).toBeLessThan(2)
 })
 
+/** Break: leave `run()` out of what hears the log scroll. */
+test('an answer that comes in the middle of a long scroll is drawn after its end', async ({ company, page: tab }) => {
+  const { log, says } = await read(company, tab, 60)
+  // As a finger's throw goes on: no key, no wheel and no finger any more.
+  const thrown = log.evaluate(async (one) => {
+    let drawn = false
+    new MutationObserver(() => (drawn = true)).observe(one, { childList: true, subtree: true })
+    for (let i = 0; !('ends' in window); i++) {
+      one.scrollTop = 100 + (i % 2) * 4
+      await new Promise(requestAnimationFrame)
+    }
+    return drawn
+  })
+  const came = tab.waitForResponse((answer) => answer.url().includes('page.talk'))
+  says(lines(61))
+  await (await came).finished()
+  await tab.waitForTimeout(400)
+  await tab.evaluate(() => Object.assign(window, { ends: true }))
+  expect(await thrown).toBe(false)
+  await expect(log.getByText('61. ')).toBeAttached()
+})
+
 /** Break: go to the end each time the chat is opened. */
 test('a chat that is opened again stands where he left it, and says what is new', async ({ company, page: tab }) => {
   // Where a question waits the chat opens at that.
