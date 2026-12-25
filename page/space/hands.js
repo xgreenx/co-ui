@@ -33,7 +33,8 @@ import { within } from '../map/camera.js'
  * @property {ReturnType<typeof pull>} pull takes a planet to another orbit
  */
 
-const PRESS = 6
+/** A press that moves this far, px, is a drag. */
+export const PRESS = 6
 /** From this radius on the screen a planet is large enough for the hand. */
 const LARGE = 14
 const FINGER = 20

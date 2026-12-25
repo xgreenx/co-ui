@@ -4,7 +4,6 @@
 import { aligned, flown, long, ring, soft } from './way.js'
 
 /** @import { Act, Standing } from '../answers.js' */
-/** @import { Seat } from './way.js' */
 
 /** @typedef {{ x: number, y: number, z: number }} Spot */
 /**
@@ -58,8 +57,10 @@ const WIDER = 0.14
 /** Who asks the owner something comes so much closer to the sun, over so many seconds. */
 const CLOSER = 0.3
 const COMES = 3
+/** The radius of a ring: in the radii of what it goes round, and at least so many px for a planet far away. */
+export const RING = { planet: 2.1, sun: 2.2, px: 32 }
 /** How far from a body its first ring is, in its radii; the sun's is `null`. @param {string | null} place @param {{ radius: number }} body */
-const usual = (place, { radius }) => radius * (place === null ? 2.2 : 2.1)
+const usual = (place, { radius }) => radius * (place === null ? RING.sun : RING.planet)
 
 /**
  * @param {(task: string | null) => { at: Spot, radius: number } | undefined} spot where a task's planet is now; the sun for null
