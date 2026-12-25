@@ -39,7 +39,7 @@ body:has(.space:not([hidden])).stopped #say > .quiet { color: var(--you); font-w
   :root[data-card=left] body .rest { left: calc(var(--card-share) + 0.9rem); }
 }
 main:has(> .space:not([hidden])) { display: grid; grid-template-rows: minmax(0, 1fr); flex: 1; padding: 0; }
-.space { position: relative; min-height: 26rem; overflow: hidden; background: #05070c; color: var(--ink); color-scheme: dark; }
+.space { position: relative; overflow: hidden; background: #05070c; color: var(--ink); color-scheme: dark; }
 .space > .none { position: absolute; inset: auto 0 5rem; margin: 0; }
 .space-sky { position: absolute; inset: 0; overflow: hidden; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; }
 .space-sky canvas { position: absolute; inset: 0; }

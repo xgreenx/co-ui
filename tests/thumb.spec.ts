@@ -104,10 +104,24 @@ test('"back" shows the whole again and stays on the page', async ({ company, pag
   await page.goBack()
   await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
   await expect(named(page)).toHaveCount(0)
-  // A card opened there, by the sign, closes first.
+  // From among the pieces of a big task too, in one step.
   await page.locator('.space-sun').tap()
   await expect(named(page)).toHaveCount(1)
-  await named(page).locator('em').tap()
+  await named(page).tap()
+  await expect(page.locator('.space-title[data-task="T-0001"]')).toHaveCount(0)
+  await page.goBack()
+  await expect(page.locator('.space-title[data-task="T-0001"]')).toHaveCount(1)
+  await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
+})
+
+// Break: leave `if (state?.card) return` and the step below a card out of main.js: the whole comes with the card's end.
+test('"back" closes a card first, and leads out of the space after it', async ({ company, page }) => {
+  // Without pieces a press on a planet opens its card.
+  for (const task of company.answers['page.tasks']!.tasks) delete task.filled
+  await enter(page, company)
+  await page.locator('.space-sun').tap()
+  await expect(named(page)).toHaveCount(1)
+  await named(page).tap()
   await expect(page.locator('dialog.card')).toBeVisible()
   await page.goBack()
   await expect(page.locator('dialog.card')).toBeHidden()
@@ -136,4 +150,12 @@ test('the number that waits is first seen at the sun, never in a corner', async 
   const { width } = page.viewportSize()!
   expect(Math.min(...seen)).toBeGreaterThan(width / 4)
   expect(Math.max(...seen)).toBeLessThan((width * 3) / 4)
+})
+
+// Break: give `.space` in space.css a height of its own, `min-height: 26rem`.
+test('on its side the phone shows the whole space, with both buttons', async ({ company, page }) => {
+  await page.setViewportSize({ width: 734, height: 343 })
+  await enter(page, company)
+  for (const name of ['Names, while held', 'The whole']) await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0)
 })
