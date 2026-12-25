@@ -272,7 +272,7 @@ void main() {
      * @param {number} dots a px
      * @param {{ x: number, y: number, px: number }} sun
      * @param {Box[]} words what is written over the space
-     * @returns {boolean} whether the next picture is wanted at once
+     * @returns {boolean} whether the next picture is wanted at once; never while its seconds stand
      */
     frame(seconds, dots, sun, words) {
       const dt = Math.max(0, seconds - clock)
@@ -319,7 +319,7 @@ void main() {
       }
       place.needsUpdate = light.needsUpdate = true
       geometry.setDrawRange(0, count)
-      return falls.length > 0 || comes || stars.some(({ born }) => born && seconds - born < FLASH)
+      return dt > 0 && (falls.length > 0 || comes || stars.some(({ born }) => born && seconds - born < FLASH))
     },
     close() {
       off.abort()

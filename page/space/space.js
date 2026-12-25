@@ -334,6 +334,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     },
     /** The tasks in which something waits on him, from the sun outwards and round it. */
     asking: () => order.filter((one) => one.asks).sort((a, b) => a.goal.distance - b.goal.distance || a.goal.angle - b.goal.angle).map(({ id }) => id),
+    marked: () => came,
     open,
   }
   const pressed = keys(sky, { ...steer, out: () => void out?.() }, signal)
@@ -437,7 +438,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       one.planet.group.position.copy(one.seenAt)
       one.planet.group.updateMatrixWorld()
       one.planet.move(one.touch.state)
-      if (one === company && one.goal.distance - one.distance > 1) lively = true
+      if (travels() && one === company && one.goal.distance - one.distance > 1) lively = true
     }
     if (!lively) join()
     floor.frame(V.at, renderer.getPixelRatio(), company && { x: company.at.x, z: company.at.z, wide: company.radius * company.reach })
@@ -496,11 +497,13 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     }
     const head = covers()
     const { top } = edges(head)
+    // On the sun's edge at its upper left, where a planet has its sign: in its middle it would hide a small star.
+    const brim = sun.px * Math.SQRT1_2
     const shown = [
       ...spots(byDepth, inside, { right: w - V.room.right, top }),
       ...letters(byDepth, inside),
       ...byDepth.filter(first).map(card),
-      { element: sunTitle, spots: inside(sun) ? [{ x: sun.x, y: sun.y, up: 0.5, side: 0 }] : [], always: true },
+      { element: sunTitle, spots: inside(sun) ? [{ x: sun.x - brim, y: sun.y - brim, up: 0.5, side: 0 }] : [], always: true },
       ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks).map(card),
       ...crewNames(fliers.filter(({ place }) => named || (place !== null && place === pointed?.id)), V),
     ]
