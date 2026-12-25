@@ -3,6 +3,7 @@
 
 import type { Page } from '@playwright/test'
 import { bend } from '../page/space/look/creatures/herd.js'
+import { SUNS } from '../page/space/look/suns.js'
 import { Vector3 } from '../page/three/three.js'
 import { drawNothing, expect as soon, look, names, plain, tab, test } from './open.js'
 
@@ -170,12 +171,57 @@ test('the chip gets one new program at a time, and none at the first way to a pl
   await company.open()
   await enter(page, true)
   await page.waitForFunction(() => (window as unknown as { whole(): boolean }).whole())
+  await expect(page.locator('.space-sky canvas')).toHaveAttribute('aria-busy', 'false')
   const before = await programs()
   const { x, y } = await planet(page, 'T-0001')
   await page.mouse.click(x, y)
   await expect(page.locator('.space-title[data-task]:not(.space-unseen)')).toHaveCount(1)
   expect(await programs()).toBe(before)
   expect(await page.evaluate(() => (window as unknown as { most(): number }).most())).toBe(1)
+})
+
+// Break: have the space wait for its planets, or draw a planet that has no ground yet.
+test('the space stands before its planets, whose lights stand for them meanwhile', async ({ company, page }) => {
+  plain(company)
+  await company.open()
+  const seen = await page.evaluate(async (tasks) => {
+    const [{ space }, { plain }] = await Promise.all(['/space/space.js', '/space/look/plain.js'].map((file) => import(file)))
+    const place = document.body.appendChild(document.createElement('div'))
+    place.style.cssText = 'position:fixed;inset:0;width:1600px;height:1000px'
+    // Whether a picture was drawn on the screen: what is drawn ahead goes into one dot.
+    let whole = false
+    const draw = WebGL2RenderingContext.prototype.drawElements
+    WebGL2RenderingContext.prototype.drawElements = function (...what) {
+      if (!this.getParameter(this.FRAMEBUFFER_BINDING) && !this.isEnabled(this.SCISSOR_TEST)) whole = true
+      draw.apply(this, what)
+    }
+    let paint = () => {}
+    const painted = new Promise<void>((done) => { paint = done })
+    const shown: { visible: boolean }[] = []
+    let lights: number[] = []
+    const planet = (of: object) => {
+      const one = { ...plain.planet(of), paint: () => painted }
+      shown.push(one.group)
+      return one
+    }
+    const far = () => {
+      const one = plain.far()
+      return { ...one, frame: (of: { px: number }[], ...rest: unknown[]) => { lights = of.map(({ px }) => px); one.frame(of, ...rest) } }
+    }
+    const shape = space(place, () => {}, { sight: place, over: [], beside: [], put: () => {} }, () => {}, { ...plain, planet, far })
+    shape.update({ tasks })
+    const canvas = place.querySelector('canvas')!
+    const until = async (what: () => boolean) => { while (!what()) await new Promise((done) => requestAnimationFrame(done)) }
+    await until(() => whole)
+    const before = { drawn: shown.filter(({ visible }) => visible).length, lights: lights.filter((px) => px <= 3).length }
+    paint()
+    await until(() => canvas.ariaBusy === 'false')
+    await until(() => shown.some(({ visible }) => visible))
+    const after = shown.filter(({ visible }) => visible).length
+    shape.close()
+    return { before, after: after > 0 }
+  }, company.answers['page.tasks'])
+  expect(seen).toEqual({ before: { drawn: 0, lights: 5 }, after: true })
 })
 
 test('after a pause the wheel goes on to the same planet', async ({ company, page }) => {
@@ -411,7 +457,7 @@ test('a planet that went and came back is painted again', async ({ company, page
     const after: number[] = []
     for (const answer of [tasks, tasks, undefined, tasks]) {
       shape.update({ tasks: answer })
-      await new Promise((done) => setTimeout(done))
+      while (place.querySelector('canvas')!.ariaBusy === 'true') await new Promise((done) => setTimeout(done))
       after.push(count)
     }
     shape.close()
@@ -781,14 +827,15 @@ test('a thin limb far away is as wide as a dot, and as much fainter', async ({ c
 
 /** How red and how blue the middle of the sun is, each against the third colour. */
 async function hue(page: Page) {
-  // Its number stands in it.
   const { x, y, width, height } = (await page.locator('.space-sun').boundingBox())!
-  const [side, off] = [8, 2]
-  const from = { x: x - off - side, y: y - off - side }
-  const [w, h] = [width + 2 * (off + side), height + 2 * (off + side)]
+  const side = 8
+  // The number stands in the sun, so the words are left out; the page takes no style that a picture brings along.
+  const words = (visibility: 'hidden' | '') => page.locator('.space-titles').evaluate((it: HTMLElement, to) => { it.style.visibility = to }, visibility)
+  await words('hidden')
   // One pixel for each point, also where the window has more.
-  const picture = await page.screenshot({ clip: { ...from, width: w, height: h }, scale: 'css' })
-  const places = [[w / 2, side], [w / 2, h - side], [side, h / 2], [w - side, h / 2]].map(([x, y]) => [x! - side / 2, y! - side / 2])
+  const picture = await page.screenshot({ clip: { x, y, width, height }, scale: 'css' })
+  await words('')
+  const places = [[width / 2, side], [width / 2, height - side], [side, height / 2], [width - side, height / 2]].map(([x, y]) => [x! - side / 2, y! - side / 2])
   return page.evaluate(async ({ from, places, side }) => {
     const image = await createImageBitmap(new Blob([Uint8Array.from(atob(from), (one) => one.charCodeAt(0))]))
     const canvas = new OffscreenCanvas(image.width, image.height)
@@ -819,6 +866,27 @@ for (const { kept, gold } of [
     }).toBe(true)
   })
 }
+
+// Breaks: in space.js leave the company's sun visible beside the star of a system; draw no star; or keep the star on the
+// way out.
+test('a system has its own star in its middle, and the way out brings the usual sun back', async ({ company, page }) => {
+  const [task] = company.answers['page.tasks']!.tasks
+  task!.filled = { done: 0, all: 30 }
+  await page.addInitScript((id) => localStorage.setItem('suns', JSON.stringify({ [id]: 'redGiant' })), task!.id)
+  await company.open()
+  await enter(page, true)
+  const is = (wanted: 'red' | 'blue') => expect.poll(async () => {
+    const { red, blue, light } = await hue(page)
+    return light > 150 && (wanted === 'red' ? red > 1.1 && blue < 1 : blue > 1.1 && red < 1)
+  }).toBe(true)
+  await is('blue')
+  await title(page, task!.id).press('Enter')
+  await expect(title(page, task!.id)).toBeHidden()
+  await is('red')
+  await page.keyboard.press('Escape')
+  await expect(seen(page, task!.id)).toBeVisible()
+  await is('blue')
+})
 
 // Breaks: have `passes()` in tint.js make new uniforms in place of the old: the shaders keep the old ones. Leave out the
 // line on `:popover-open` in hands.js: in Safari the panel stays.
@@ -959,27 +1027,35 @@ test('in a narrow window the window of the view leaves three fifths of the space
   await page.screenshot({ path: info.outputPath('phone.png') })
 })
 
-test('the words are read over the brightest cloud', async ({ company, page }) => {
+// Break: leave the ground of the number out, or let its sun shine through it.
+test('the words are read over the brightest cloud, and the number that waits on each sun', async ({ company, page }) => {
   await company.open()
   await enter(page)
   await page.keyboard.press('d')
-  const faint = await page.evaluate(() => {
+  const suns = Object.values(SUNS).map(({ tone }) => [1, 3, 5].map((at) => Number.parseInt(tone.slice(at, at + 2), 16)))
+  const faint = await page.evaluate((suns) => {
     const cloud = [134, 217, 202]
+    // The brightest of the company's own sun.
+    suns.push([232, 244, 255])
     const parts = (colour: string) => (colour.match(/[\d.]+/g) ?? []).map(Number)
     const light = (colour: number[]) => {
       const [r, g, b] = colour.map((one) => (one / 255 <= 0.04045 ? one / 255 / 12.92 : ((one / 255 + 0.055) / 1.055) ** 2.4))
       return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05
     }
-    const words = document.querySelectorAll('.space-title[data-task]')
-    return [...words].flatMap((one) => {
+    const all = [
+      ...[...document.querySelectorAll('.space-title[data-task]')].map((one) => ({ one, behind: cloud })),
+      ...suns.map((behind) => ({ one: document.querySelector('.space-sun b')!, behind })),
+    ]
+    return all.flatMap(({ one, behind }) => {
       const [r = 0, g = 0, b = 0, much = 1] = parts(getComputedStyle(one).backgroundColor)
-      const ground = [r, g, b].map((one, i) => one * much + cloud[i]! * (1 - much))
+      const ground = [r, g, b].map((one, i) => one * much + behind[i]! * (1 - much))
       const { color, fontSize } = getComputedStyle(one)
-      const apart = light(parts(color)) / light(ground)
+      const [dark, bright] = [light(parts(color)), light(ground)].sort((a, b) => a - b)
+      const apart = bright! / dark!
       // Large signs are read at less.
       return apart < (parseFloat(fontSize) >= 24 ? 3 : 4.5) ? [`${one.textContent} ${apart.toFixed(2)}`] : []
     })
-  })
+  }, suns)
   expect(faint).toEqual([])
 })
 
