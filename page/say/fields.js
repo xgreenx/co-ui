@@ -70,7 +70,7 @@ export function fields(send, find) {
       } })
     }
     typed.set(key, answered?.at)
-    // Once he answered it elsewhere, or it left the list, nothing leads back to what he typed here.
+    // Once he answered it elsewhere, or it left the list, what he typed here is old: it holds no new page back.
     const own = text(`answer ${key}`, 'Your answer', () => {
       const now = find(key)
       return now === null || (!!now && now.answered?.at === typed.get(key))
