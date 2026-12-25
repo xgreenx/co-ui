@@ -106,6 +106,28 @@ test.describe('on a laptop', () => {
     await expect(edge(page)).toBeHidden()
   })
 
+  /** Breaks: hear the keys in a field too; or close at the first card. */
+  test('in the walk the arrow keys lead to the next card and back', async ({ company, page }) => {
+    await company.open()
+    await page.locator('#needs').click()
+    const stands = async (name: string) => {
+      await expect(page.locator('#card').getByRole('heading', { name })).toBeVisible()
+      await expect(page.locator('#card .stage')).not.toHaveAttribute('inert')
+    }
+    await stands('Garden shop')
+    await page.keyboard.press('ArrowLeft')
+    await stands('Garden shop')
+    await page.keyboard.press('ArrowRight')
+    await stands('Bus times')
+    await page.keyboard.press('ArrowLeft')
+    await stands('Garden shop')
+    await page.locator('#card .bubble').click()
+    await page.locator('#card textarea').fill('Two')
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(700)
+    await stands('Chat')
+  })
+
   /** Break: leave the card as a pane where no space stands behind it. */
     test.describe('without 3D', () => {
       test.use({ deep: false })
@@ -141,6 +163,53 @@ test.describe('on a phone', () => {
     await expect(card(page)).toBeVisible()
     expect((await box(page, '#card')).x).toBe(0)
     await swipe(200, 20)
+    await expect(page.locator('#card')).toBeHidden()
+  })
+
+  /** Breaks: let `step` in walk.js end at the next question of the same card; move the whole window in place of the stage; leave `held` out. */
+  test('in the walk a swipe leads to the next card and back, and on the first one to the right it closes', async ({ company, page }) => {
+    const waits = company.answers['page.waits']!
+    const [first] = waits.items
+    const third = { ...structuredClone(first!), n: 10, mark: 'e10' }
+    third.details!.task = 'T-0002'
+    waits.items = [first!, { ...structuredClone(first!), n: 9, mark: 'e9', what: 'Offer delivery on Mondays?' }, third]
+    waits.blockers = []
+    waits.hidden = 0
+    await company.open()
+    await page.locator('#needs').click()
+    const bar = page.getByRole('navigation', { name: 'What waits for you' })
+    const stands = async (name: string) => {
+      await expect(page.locator('#card').getByRole('heading', { name })).toBeVisible()
+      await expect(page.locator('#card .stage')).not.toHaveAttribute('inert')
+      await expect.poll(() => page.evaluate(() => document.querySelector('#card .stage')!.getAnimations().length)).toBe(0)
+    }
+    /** Where the card and the bar stand while the finger is down, px from their place. */
+    const swipe = (right: number, lifts = true) =>
+      page.evaluate(([right, lifts]) => {
+        const card = document.querySelector('#card')!
+        const finger = (type: string, x: number) =>
+          card.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: 300 }))
+        finger('pointerdown', 200)
+        for (const part of [0.25, 0.5, 1]) finger('pointermove', 200 + right * part)
+        const at = ['#card .stage', '#card .walk'].map((one) => Math.round(document.querySelector(one)!.getBoundingClientRect().x))
+        finger(lifts ? 'pointerup' : 'pointercancel', 200 + right)
+        return at
+      }, [right, lifts] as const)
+    await stands('Garden shop')
+    expect(await swipe(-60)).toEqual([-60, 0])
+    await stands('Garden shop')
+    expect(await swipe(-150, false)).toEqual([-150, 0])
+    await stands('Garden shop')
+    await swipe(-150)
+    await stands('Bus times')
+    await expect(bar).toContainText('3 of 3')
+    // Nothing comes after the last one.
+    expect(await swipe(-150)).toEqual([0, 0])
+    await stands('Bus times')
+    expect(await swipe(150)).toEqual([150, 0])
+    await stands('Garden shop')
+    await expect(bar).toContainText('1 of 3')
+    expect(await swipe(150)).toEqual([150, 150])
     await expect(page.locator('#card')).toBeHidden()
   })
 
