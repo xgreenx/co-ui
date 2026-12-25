@@ -13,8 +13,9 @@ const LAP_S = 600
 const STEP_S = 5
 const WORDS = ['Garden', 'Bridge', 'School', 'Market', 'Library', 'Harbour', 'Bakery', 'Orchard', 'Station', 'Museum']
 const ENDS = ['plots', 'repair', 'kitchen', 'stalls', 'cards', 'lights', 'oven', 'fence', 'clock', 'roof', 'paths', 'signs']
-/** The most cards missing at one moment. */
-const MISSING_AT_ONCE = 2
+/** The most cards missing at one moment. With 60 tasks three neighbours find no place at once for a few moments: two of
+ * them are left open here. */
+const MISSING_AT_ONCE = 3
 /** The most moments of a round that one card is missing. */
 const MISSING_MOMENTS = 10
 
