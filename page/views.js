@@ -30,6 +30,14 @@ const LISTS = /** @type {const} */ (['waits', 'priorities'])
 /** A script whose style comes beside it. @template T @param {Promise<T>} script @param {string} href */
 export const styled = async (script, href) => (await Promise.all([script, style(href)]))[0]
 
+/** Scrolls the row of tabs, which a narrow window does not hold, until this one stands whole in it. @param {HTMLElement} tab */
+function bring(tab) {
+  const bar = tab.parentElement
+  if (!bar) return
+  const before = Math.max(0, Math.min(bar.clientWidth / 3, (bar.clientWidth - tab.offsetWidth) / 2))
+  bar.scrollBy({ left: tab.getBoundingClientRect().left - bar.getBoundingClientRect().left - before })
+}
+
 /** What stands in the place of a script that did not load. */
 export function again() {
   const button = el('button', 'button', 'Load the page again')
@@ -222,6 +230,14 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
   fold()
   arrange()
 
+  // Numbers come into the row of tabs, and beside it, once they are read.
+  const row = new ResizeObserver(() => {
+    const open = VIEWS.map(([, link]) => byId(link)).find((tab) => tab.ariaCurrent)
+    if (open) bring(open)
+  })
+  for (const [, link] of VIEWS) row.observe(byId(link))
+  row.observe(byId(VIEWS[0][1]).parentElement ?? document.body)
+
   /** Shows the view that the address names; a card opens over the view that stands. */
   function drawView() {
     const name = location.hash.slice(1).split('/')[0]
@@ -234,8 +250,7 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
       const tab = byId(link)
       const opens = place === view && !tab.ariaCurrent
       tab.ariaCurrent = place === view ? 'page' : null
-      // In a narrow window the row of tabs is wider than the window.
-      if (opens) tab.parentElement?.scrollTo({ left: tab.offsetLeft - tab.parentElement.offsetLeft - tab.parentElement.clientWidth / 3 })
+      if (opens) bring(tab)
     }
     void load(view)
     if (lists.length) for (const name of LISTS) void load(name)
