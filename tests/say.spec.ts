@@ -423,11 +423,15 @@ test('the red tile takes one answer after the other, and asks none again', async
   await tile.getByRole('button', { name: 'Another answer' }).click()
   await dialog(page).getByRole('textbox').fill('only tulips')
   await press(page, 'Send')
-  await expect(tile).toContainText('You answered: only tulips')
+  await expect(tile).toContainText('You wrote: only tulips')
+  await expect(tile).toContainText('Needs you')
+  await tile.getByRole('button', { name: /^no/ }).press('Enter')
+  await expect(tile).toContainText('You answered: no')
   await expect(page.getByRole('button', { name: 'Chat', exact: true })).toBeVisible()
   expect(words(company).map(({ word }) => word)).toEqual([
     { says: 'answer', item: 1, mark: first.mark, text: 'yes' },
     { says: 'answer', item: 8, mark: '8'.repeat(64), text: 'only tulips' },
+    { says: 'answer', item: 8, mark: '8'.repeat(64), text: 'no' },
   ])
   second.mark = '9'.repeat(64)
   company.move('waits')
