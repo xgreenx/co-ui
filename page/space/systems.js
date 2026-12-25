@@ -16,7 +16,7 @@ export function space(place, open, head, lost, look) {
     went: head.went,
   })
   /** @type {Shape} */
-  const shape = drawn(place, (task, page) => void all.press(task, page), { ...head, out: all.out }, lost, look)
+  const shape = drawn(place, (task, page) => void all.press(task, page), { ...head, out: all.out, press: all.light, letGo: all.letGo }, lost, look)
   return {
     ...shape,
     update: (parts) => void all.update(parts),
