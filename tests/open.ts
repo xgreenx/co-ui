@@ -154,7 +154,7 @@ export class Company {
     await this.page.goto(`http://page.test${path}`, { waitUntil: this.missing ? 'commit' : 'load' })
     // An open item moves its buttons while the page still loads.
     if (/#waits\/\d/.test(path) && this.answers['page.waits']?.items.length) {
-      await this.page.locator('#waits .button').first().waitFor({ timeout: 3_000 }).catch(() => {})
+      await this.page.locator('#waits details[open] .button').first().waitFor({ timeout: 3_000 }).catch(() => {})
       await rest(this.page)
     }
   }
