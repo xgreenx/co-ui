@@ -208,7 +208,7 @@ test('a trail fades where it was laid once its member rests, and the way at rest
 
 // Breaks, each in turn: leave the host's place out of `goal`; give a guest any free seat; send it off without `worked`.
 test('two who meet stay side by side at the planet of the one who asked, and part after the answer', () => {
-  const all = crowd(stands('Ada', 'T-0001'), stands('Bo', 'T-0002'), stands('Cy', 'T-0001'))
+  const all = crowd(stands('Ada', null), stands('Bo', 'T-0002'), stands('Cy', 'T-0001'))
   const meeting = [
     stands('Ada', 'T-0001', { state: 'wait', to: 'Bo', meets: { whom: 'Bo', hosts: true } }),
     stands('Bo', 'T-0002', { meets: { whom: 'Ada', hosts: false } }),
