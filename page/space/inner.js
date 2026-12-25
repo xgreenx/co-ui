@@ -29,22 +29,25 @@ const open = (rows) => rows.filter(({ state }) => state === 'waiting' || state =
 const blocked = ({ after, elsewhere }, ahead) =>
   after.some((id) => ahead.has(id)) || elsewhere.some(({ state }) => state === 'waiting' || state === 'held')
 
+/** Each step from an open piece to an open one that waits for it. @param {PlanRow[]} rows all of the plan @returns {Chain['steps']} */
+export function steps(rows) {
+  const all = open(rows)
+  const ids = new Set(all.map(({ id }) => id))
+  return all.flatMap(({ id, after }) => (id === null ? [] : after.filter((from) => ids.has(from)).map((from) => /** @type {[string, string]} */ ([from, id]))))
+}
+
 /**
  * The open pieces that `of` waits for and those that wait for it, the whole way; none where nothing open comes before
  * or after it.
- * @param {string} of @param {PlanRow[]} rows all of the plan @returns {Chain | undefined}
+ * @param {string} of @param {Chain['steps']} all each step of the plan @returns {Chain | undefined}
  */
-export function chain(of, rows) {
-  const all = open(rows)
-  const ids = new Set(all.map(({ id }) => id))
-  if (!ids.has(of)) return undefined
-  const steps = all.flatMap(({ id, after }) => (id === null ? [] : after.filter((from) => ids.has(from)).map((from) => /** @type {[string, string]} */ ([from, id]))))
+export function chain(of, all) {
   /** All steps that lead on from `of`, one way. @param {0 | 1} here @param {0 | 1} there */
   const walk = (here, there) => {
     // What it finds joins the round it goes, each piece once.
     const reached = new Set([of])
-    for (const one of reached) for (const step of steps) if (step[here] === one) reached.add(step[there])
-    return steps.filter((step) => reached.has(step[here]))
+    for (const one of reached) for (const step of all) if (step[here] === one) reached.add(step[there])
+    return all.filter((step) => reached.has(step[here]))
   }
   const its = [...new Set([...walk(1, 0), ...walk(0, 1)])]
   return its.length ? { of, pieces: new Set(its.flat()), steps: its } : undefined
@@ -112,33 +115,32 @@ export function systems({ show, read, open, went, returned, comes, into }) {
   let rows
   /** The planet of the piece whose chain is lit. @type {string | undefined} */
   let lit
-  /** The planets of the pieces, made once for each answer. @type {{ of: Task, rows: PlanRow[], tasks: Tasks } | undefined} */
+  /** The planets of the pieces, made once for each answer. @type {{ of: Task, rows: PlanRow[], tasks: Tasks, steps: Chain['steps'] } | undefined} */
   let pieces
 
   const tell = () => comes?.(rows ? undefined : inside)
 
   /** The chain of a planet inside, by planets. @param {string} planet @returns {Chain | undefined} */
   function chained(planet) {
-    const at = pieceOf(planet)
-    const its = at && at.task === inside && rows ? chain(at.piece, rows) : undefined
-    if (!at || !its) return undefined
-    /** @param {string} piece */
-    const to = (piece) => `${at.task}${OF}${piece}`
-    return { of: planet, pieces: new Set([...its.pieces].map(to)), steps: its.steps.map(([a, b]) => [to(a), to(b)]) }
+    return pieces && rows ? chain(planet, pieces.steps) : undefined
   }
   function draw() {
     tell()
     if (!company) return
     const task = company.tasks?.tasks.find(({ id }) => id === inside)
     if (!task || !rows) return show(company)
-    if (pieces?.of !== task || pieces.rows !== rows) pieces = { of: task, rows, tasks: { tasks: inner(task, rows), unread: 0 } }
+    if (pieces?.of !== task || pieces.rows !== rows) {
+      /** @param {string} piece */
+      const planet = (piece) => `${task.id}${OF}${piece}`
+      pieces = { of: task, rows, tasks: { tasks: inner(task, rows), unread: 0 }, steps: steps(rows).map(([from, to]) => [planet(from), planet(to)]) }
+    }
     const asks = asksOf(company.waits, task.id)
     const sun = { asks, says: called(task), pieces: task.filled?.all ?? 0, press: () => open(task.id, asks ? 'needs' : undefined) }
     const its = lit === undefined ? undefined : chained(lit)
     // A piece that ended lets its chain go.
     lit = its?.of
     const members = company.members && here(company.members, task, pieces.tasks.tasks, company.tasks?.tasks ?? [])
-    show({ ...company, members, mail: null, system: task.id, sun, tasks: pieces.tasks, chain: its })
+    show({ ...company, members, mail: null, system: task.id, sun, tasks: pieces.tasks, chain: its, steps: pieces.steps })
   }
   /** @param {string} id @param {boolean} [again] he was in it already */
   async function enter(id, again) {
