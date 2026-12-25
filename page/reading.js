@@ -83,15 +83,21 @@ export function reader(page) {
       old = began
     })
 
-  /** The members' names when the messages held were read, once they are known. @type {string | undefined} */
-  let called
+  /** Whether a member has another name than in the messages held. */
+  let renamed = false
+  /** @param {Parts['members']} members */
+  const names = (members) => JSON.stringify(members?.members.map(({ name }) => name).sort())
 
   /** Reads the messages after those held; all of them once a member has another name. @param {AbortSignal} signal */
   async function messages(signal) {
-    const names = parts.members ? JSON.stringify(parts.members.members.map(({ name }) => name).sort()) : called
-    const answer = await lately(signal, called && names !== called ? null : parts.traffic)
-    called = names
-    return answer
+    const whole = renamed
+    renamed = false
+    try {
+      return await lately(signal, whole ? null : parts.traffic)
+    } catch (error) {
+      renamed ||= whole
+      throw error
+    }
   }
 
   /** Settles once the page knows what the roles are called: no other part is drawn before. */
@@ -122,6 +128,7 @@ export function reader(page) {
     // What was read before stays without an answer, but for the list of what waits: an old one shows no press.
     const now = answer ?? (part === 'waits' ? null : (parts[part] ?? null))
     const same = !PARTS.some(([one]) => one === part) && JSON.stringify(now) === JSON.stringify(parts[part])
+    if (part === 'members' && answer && parts.members) renamed ||= names(/** @type {Parts['members']} */ (answer)) !== names(parts.members)
     if (!same) parts = { ...parts, [part]: now }
     if (part === 'look') learn(parts.look?.names ?? {})
     page.draw()
