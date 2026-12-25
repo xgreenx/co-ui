@@ -5,16 +5,17 @@ import { expect, test } from './open.js'
 /** What only the company that wrote the page would say. */
 const FOREIGN = /\bmanager\b|team-lead|Telegram|\bMac\b/
 
-/** The elements that reach past the window, or whose words are cut off without a way to read them. */
+/** What reaches past the window's right side: an element, or words that run out of one. */
 const outside = () =>
   [...(document.querySelector('dialog[open]') ?? document.body).querySelectorAll<HTMLElement>('*')]
     .filter((one) => one.checkVisibility() && one.getBoundingClientRect().right > innerWidth + 1)
     .filter((one) => {
-      // What lies in a list that is scrolled sideways can be brought in.
-      for (let at = one.parentElement; at; at = at.parentElement) if (getComputedStyle(at).overflowX !== 'visible') return false
+      // What lies in a list that is scrolled sideways can be brought in. The page itself scrolls, which counts for nothing here.
+      for (let at = one.parentElement; at && at !== document.documentElement; at = at.parentElement) if (getComputedStyle(at).overflowX !== 'visible') return false
       return true
     })
     .map((one) => `${one.tagName} ${one.className} ${one.textContent?.slice(0, 60)}`)
+    .concat(document.documentElement.scrollWidth > innerWidth ? [`the page is ${document.documentElement.scrollWidth} wide`] : [])
 
 // Break: set the names of the orbits only when the view is made.
 test('the orbits take the company’s names also when these come last', async ({ company, page }) => {
@@ -47,7 +48,7 @@ for (const [name, make, orbits] of [
         await expect(place, view).toBeVisible()
         await expect(place, `${view} says something where nothing stands`).toHaveText(/\p{L}{2}/u)
         expect.soft(await page.locator('body').innerText(), view).not.toMatch(FOREIGN)
-        expect.soft(await page.evaluate(outside), `${view} at ${width}`).toEqual([])
+        await expect.soft.poll(() => page.evaluate(outside), `${view} at ${width}`).toEqual([])
       }
       await page.evaluate(() => { location.hash = 'priorities' })
       await expect(page.locator('#priorities h2 span:first-child').filter({ visible: true })).toContainText(name.includes('200') ? [...orbits, 'Not placed yet'] : orbits)
@@ -56,7 +57,7 @@ for (const [name, make, orbits] of [
       await expect(card).toBeVisible()
       await expect(card).toContainText(make()['page.tasks'].tasks[0]!.title!)
       expect.soft(await card.innerText(), 'card').not.toMatch(FOREIGN)
-      expect.soft(await page.evaluate(outside), `card at ${width}`).toEqual([])
+      await expect.soft.poll(() => page.evaluate(outside), `card at ${width}`).toEqual([])
     }
   })
 }
