@@ -37,7 +37,7 @@ export function reached(lines) {
 
 /**
  * The orbit that the hand means, by its number; none while it is still at the planet's own.
- * @param {number[]} lines of all orbits @param {number} own @param {number} from how far from the sun the planet is @param {number} to how far the hand is
+ * @param {number[]} lines of all orbits @param {number} own @param {number} from how far from the sun the hand took the planet @param {number} to how far it is now
  */
 export function meant(lines, own, from, to) {
   // Outside the last orbit and inside the first the hand means that one.
@@ -45,7 +45,7 @@ export function meant(lines, own, from, to) {
   const off = (/** @type {number} */ line) => Math.abs(line - hand)
   const at = lines.reduce((best, line, i) => (off(line) < off(lines[best]) ? i : best), own)
   if (at === own) return undefined
-  // A planet may stand far off its orbit's line, on another one's even, so what counts is how far the hand went from it:
+  // A planet may stand far off its orbit's line, on another one's even, so what counts is how far the hand went:
   // a part of the way between the two orbits, and of the room in which the hand is nearest to the one it means.
   const inside = (Math.max(0, ...lines.filter((line) => line < lines[at])) + lines[at]) / 2
   const outside = (Math.min(...lines.filter((line) => line > lines[at])) + lines[at]) / 2
@@ -63,7 +63,7 @@ export function meant(lines, own, from, to) {
  * @param {(one: Pulled, to: Orbit, at: { x: number, z: number, line: number }, q: { x: number, y: number }) => void} does.move
  */
 export function pull(V, floor, { lines, say, hush, move }) {
-  /** @type {{ one: Pulled, touch: boolean, q: { x: number, y: number }, to: number | undefined, all: number[] } | undefined} */
+  /** @type {{ one: Pulled, touch: boolean, q: { x: number, y: number }, from: number, to: number | undefined, all: number[] } | undefined} */
   let held
   const plane = new Plane(new Vector3(0, 1, 0), 0)
   const spot = new Vector3()
@@ -75,10 +75,10 @@ export function pull(V, floor, { lines, say, hush, move }) {
   /** Holds the planet under the hand where that means another orbit, and answers whether it does. */
   function place() {
     if (!held) return false
-    const { one, q, all } = held
+    const { one, q, from, all } = held
     const own = ORBITS.findIndex(([orbit]) => orbit === (one.task.orbit ?? 'later'))
     const here = under(q)
-    held.to = here ? meant(all, own, Math.hypot(one.at.x, one.at.z), Math.hypot(here.x, here.z)) : undefined
+    held.to = here ? meant(all, own, from, Math.hypot(here.x, here.z)) : undefined
     floor.aim(all, held.to)
     if (!here || held.to === undefined) return false
     one.touch?.hold(by.copy(here).sub(one.at))
@@ -101,10 +101,12 @@ export function pull(V, floor, { lines, say, hush, move }) {
   return {
     /** Whether a hand can pull it to another orbit from here. @param {Thing | null} thing @returns {thing is Pulled} */
     can: (thing) => !!thing && 'task' in thing && !!thing.touch && thing.px < FILLS && !!lines()?.some(Boolean),
-    /** @param {Pulled} one @param {boolean} touch a finger */
-    take(one, touch) {
+    /** @param {Pulled} one @param {boolean} touch a finger @param {{ x: number, y: number }} q */
+    take(one, touch, q) {
       const now = lines()
-      if (now) held = { one, touch, q: { x: one.x, y: one.y }, to: undefined, all: reached(now) }
+      // The planet stands over the plane or under it, the hand goes on it: both ends of its way are measured there.
+      const { x, z } = under(q) ?? one.at
+      if (now) held = { one, touch, q, from: Math.hypot(x, z), to: undefined, all: reached(now) }
     },
     /** Answers whether the hand means another orbit; else the planet only gives. @param {{ x: number, y: number }} q */
     move(q) {
