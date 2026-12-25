@@ -153,6 +153,23 @@ for (const opened of [false, true])
     await expect(page.locator('#waits .waits-line').first()).toContainText('town 9')
   })
 
+// Break: draw the list without looking at what lies under the pointer.
+test('the button under the pointer stays there when a line above it grows', async ({ company, page }) => {
+  await page.setViewportSize({ width: 1000, height: 500 })
+  const waits = company.answers['page.waits']!
+  const [first] = waits.items
+  waits.items = Array.from({ length: 14 }, (_, i) => ({ ...structuredClone(first!), n: 20 + i, mark: `${i % 10}`.repeat(64), what: `Offer delivery in town ${i + 1}?` }))
+  await company.open('/#waits')
+  const no = quick(page, 'in town 9?').getByRole('button', { name: 'no' })
+  await no.scrollIntoViewIfNeeded()
+  await no.hover()
+  const before = (await no.boundingBox())!.y
+  waits.items[6]!.what = `${waits.items[6]!.what} ${'It costs a second van and a driver on each Sunday of the year. '.repeat(4)}`
+  company.move('waits')
+  await expect(line(page, 'in town 7?').locator('summary strong')).toContainText('a second van')
+  await expect.poll(async () => Math.abs((await no.boundingBox())!.y - before)).toBeLessThan(2)
+})
+
 // Break: leave the line closed.
 test('an answer other than yes and no is changed where the others stand', async ({ company, page }) => {
   const [first] = company.answers['page.waits']!.items
