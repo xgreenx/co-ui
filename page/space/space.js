@@ -11,6 +11,7 @@ import { carry } from './carry.js'
 import { crowd } from './crowd.js'
 import { ground } from './ground.js'
 import { hands } from './hands.js'
+import { big } from './inner.js'
 import { keys } from './keys.js'
 import { FULL, GONE } from './look.js'
 import { chipless, rested } from './look/chip.js'
@@ -413,7 +414,8 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
   /** @param {Task} task */
   function body(task) {
     const seed = [...task.id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 7)
-    const planet = look.planet({ id: task.id, seed })
+    const pieces = task.filled?.all ?? 0
+    const planet = look.system && big(task) ? look.system({ id: task.id, seed, pieces }) : look.planet({ id: task.id, seed })
     const title = el('button', 'space-title')
     title.type = 'button'
     title.dataset.task = task.id

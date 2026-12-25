@@ -34,7 +34,7 @@ test('a task has as many planets as open pieces, and a faint one for each finish
 // Breaks: show the pieces that come after he has left; or open the card of a big task.
 test('a press flies into a big task and opens a small one, and the way out leads back to the company', async () => {
   const tasks = company()
-  const [first, second] = [large(tasks.tasks[0]!), { ...tasks.tasks[1]!, rows: [] }]
+  const [first, second] = [large(tasks.tasks[0]!), { ...tasks.tasks[1]!, rows: [], filled: { done: 0, all: 1 } }]
   tasks.tasks = [first, second]
   const seen: string[] = []
   let answer: (rows: PlanRow[] | null) => void = () => {}
