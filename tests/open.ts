@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { test as base, type Page } from '@playwright/test'
 import type { AskedWord, AtDoor, DockerAsked, Freeing, Moves, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, Switched } from '../page/answers.js'
+import { SETTLES } from '../page/dom.js'
 import list from '../page/page.json' with { type: 'json' }
 import { type Answers, marks, sample } from './answers.js'
 
@@ -162,8 +163,8 @@ export class Company {
     if (this.inside) await this.page.addInitScript((pass) => localStorage.setItem('press', pass), this.pass)
     // Safari's page is not loaded while a script it asked for is on its way.
     await this.page.goto(`http://page.test${path}`, { waitUntil: this.missing ? 'commit' : 'load' })
-    // An open item moves its buttons while the page still loads.
-    if (/#waits\/\d/.test(path) && this.answers['page.waits']?.items.length) {
+    // What waits moves its buttons while the page still loads.
+    if (/#waits/.test(path) && this.answers['page.waits']?.items.length) {
       await this.page.locator('#waits .button').first().waitFor({ timeout: 3_000 }).catch(() => {})
       await rest(this.page)
     }
@@ -229,8 +230,21 @@ export const test = base.extend<{ company: Company; deep: boolean }>({
   },
 })
 
-/** Lets the buttons stand where they are for long enough to take a press. */
-export const rest = (page: Page) => page.waitForTimeout(600)
+/** Waits until each button has stood where it is for long enough to take a press, by the page's own clock. */
+export const rest = (page: Page) =>
+  page.evaluate((long) => new Promise<void>((done) => {
+    let [was, since] = ['', 0]
+    const look = () => {
+      const now = Array.from(document.querySelectorAll('.button'), (one) => {
+        const { x, y, width, height } = one.getBoundingClientRect()
+        return [x, y, width, height].map(Math.round)
+      }).join()
+      if (now !== was) [was, since] = [now, performance.now()]
+      if (performance.now() - since > long) done()
+      else requestAnimationFrame(look)
+    }
+    look()
+  }), SETTLES + 100)
 
 /** Presses a button in the window of what changes the view, and leaves the window open. */
 export async function look(page: Page, name: string) {
