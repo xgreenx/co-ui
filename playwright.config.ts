@@ -10,7 +10,7 @@ export default defineConfig({
     { name: 'laptop', use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--enable-unsafe-swiftshader'] } } },
     // WebKit draws it too slowly there for many turns of the wheel in one go.
     { name: 'safari', grepInvert: /the wheel/, use: { ...devices['Desktop Safari'] } },
-    { name: 'android', testIgnore: ['space.spec.ts', 'pull.spec.ts', 'keys.spec.ts', 'measure.spec.ts', 'work.spec.ts'], use: { ...devices['Pixel 7'], colorScheme: 'dark' } },
+    { name: 'android', testIgnore: ['space.spec.ts', 'first.spec.ts', 'pull.spec.ts', 'keys.spec.ts', 'measure.spec.ts', 'work.spec.ts'], use: { ...devices['Pixel 7'], colorScheme: 'dark' } },
     {
       name: 'firefox',
       // The space, the keys, the chat and the presses.

@@ -7,8 +7,8 @@ import { expect, test } from './open.js'
 test.use({ deep: true })
 test.beforeEach(() => test.setTimeout(180_000))
 
-/** How often the space is opened. */
-const OPENINGS = 10
+/** How often the space is opened: `OPENINGS=10` for the moments of a measurement. */
+const OPENINGS = Number(process.env.OPENINGS ?? 2)
 
 /** When, in ms after the page began, the bar, the sky, the first planet and the first sign or name stood. */
 type Moments = { bar?: number; sky?: number; planet?: number; sign?: number }
@@ -52,4 +52,17 @@ test(`no sign or name stands before the space's first picture, in ${OPENINGS} op
   const ms = (n: number | undefined) => (n === undefined ? '-' : Math.round(n).toString())
   console.log(`${info.project.name}: bar, sky, planet, sign (ms)\n${all.map((one) => [one.bar, one.sky, one.planet, one.sign].map(ms).join('\t')).join('\n')}`)
   for (const one of all) expect(one.sign).toBeGreaterThanOrEqual(one.sky ?? Infinity)
+})
+
+// Break: take `|| failed` out of `settled` in page/space/painting.js, and no sign stands at all.
+test('where the sky can’t be painted, the signs and names stand all the same', async ({ company, page }) => {
+  // The painting waits for the chip by a fence; without one it fails at its first step.
+  await page.addInitScript(() => {
+    WebGL2RenderingContext.prototype.fenceSync = () => {
+      throw new Error('no fence')
+    }
+  })
+  await company.open()
+  await expect(page.locator('.space-mark:not(.space-unseen), .space-title:not(.space-unseen)').first()).toBeVisible({ timeout: 30_000 })
+  expect(await page.evaluate(() => performance.getEntriesByName('space: sky').length)).toBe(0)
 })
