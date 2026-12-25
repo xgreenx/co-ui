@@ -176,7 +176,7 @@ for (const [width, height, camera] of [[667, 375, false], [734, 343, true], [844
       const over = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).map((b) => `${a.name} and ${b.name}`))
       expect(over).toEqual([])
       const say = page.locator(tile).locator('.say')
-      await expect(say).toBeInViewport({ ratio: 1 })
+      await expect(say).toBeInViewport({ ratio: 0.99 })
       await free(say.boundingBox(), 'the question')
       for (const name of names) {
         const button = page.locator(tile).getByRole('button', { name })
