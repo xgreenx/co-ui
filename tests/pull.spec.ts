@@ -299,6 +299,33 @@ test.describe('in the space', () => {
     expect(await off(there)).toBeLessThan(12)
   })
 
+  // Breaks: only `ask()` for a picture as the space comes back, in space.js; or measure the room while it is hidden, in cards.js.
+  test('a card stands in its place in the first picture after another view', async ({ company, page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await company.open()
+    await enter(page)
+    const card = page.locator('.space-title[data-task="T-0001"]')
+    await page.evaluate(() => (location.hash = '#priorities'))
+    await expect(card).toBeHidden()
+    // What comes meanwhile is laid out without a size.
+    company.answers['page.tasks']!.tasks[0]!.title = 'Garden shop, read anew'
+    company.move('store')
+    await expect(page.locator('#priorities')).toContainText('read anew')
+    await rest(page)
+    const first = await card.evaluate(async (one) => {
+      location.hash = ''
+      // The task after a picture sees what was painted.
+      const painted = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+      do await painted()
+      while (!one.getClientRects().length)
+      const { x, y } = one.getBoundingClientRect()
+      return { x, y }
+    })
+    await rest(page)
+    const { x, y } = (await card.boundingBox())!
+    expect(Math.hypot(x - first.x, y - first.y)).toBeLessThan(1)
+  })
+
   // Break: let the space keep its moves for itself.
   test('a planet let go on another orbit stands there in the list too, until its form closes with nothing written down', async ({ company, page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })

@@ -136,7 +136,8 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
     clearTimeout(settling)
     settling = 0
     settled = false
-    if (!spread || V.size.w < 2) return
+    // Hidden by another view, what lies over the space has no size either.
+    if (!spread || V.size.w < 2 || !sky.clientWidth) return
     const { top, foot } = edges()
     const right = V.size.w - V.room.right
     const room = { w: V.wide(), h: V.size.h, top, foot, right: Math.max(0, ...covers(beside).filter((one) => one.right >= right && one.y < V.size.h * 0.7).map((one) => right - one.x)), touch: matchMedia('(hover: none)').matches }

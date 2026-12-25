@@ -637,9 +637,12 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     renderer.setSize(w, h)
     deck.settle()
   }
-  // Another view hides the space, which then draws nothing.
+  /** Whether another view hides the space, which then draws nothing. */
+  let hides = false
   const sized = new ResizeObserver(() => {
-    if (!sky.clientWidth) {
+    const back = hides && sky.clientWidth > 0
+    hides = !sky.clientWidth
+    if (hides) {
       cancelAnimationFrame(frame)
       clearTimeout(timer)
       frame = timer = 0
@@ -648,7 +651,11 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     resize()
     if (order.length && !begun) begin()
     last = performance.now()
-    ask()
+    if (!back) return ask()
+    // Before the browser paints: hidden cards had no size, and stand elsewhere until a picture places them.
+    cancelAnimationFrame(frame)
+    deck.limits()
+    draw(last)
   })
   sized.observe(sky)
 
