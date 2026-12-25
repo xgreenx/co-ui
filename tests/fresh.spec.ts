@@ -109,7 +109,8 @@ test('the question he reads unfolded stands open again after the load, and "back
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
   // Another view stands where he takes it.
   await page.evaluate(() => (location.hash = '#priorities'))
-  await expect(line).toBeHidden()
+  await expect(page.locator('#priorities .orbits select').first()).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(150)
   await page.evaluate(() => scrollTo(0, 150))
   await page.waitForTimeout(300)
   expect(await page.evaluate(() => scrollY)).toBe(150)
