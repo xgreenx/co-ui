@@ -35,11 +35,14 @@ async function holds(page: Page, bare = true) {
 /** Nothing is lost by a load any more: it comes once nobody sees it, and no key stands on a button. */
 async function loads(page: Page) {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-  // Each time begins the load anew.
+  let begun = false
+  page.on('request', (request) => { begun ||= request.isNavigationRequest() })
   await expect(async () => {
     await covers(page, true)
-    await expect(old(page)).toHaveCount(0, { timeout: 5_000 })
+    await expect.poll(() => begun, { timeout: 2_000 }).toBe(true)
   }).toPass({ timeout: 20_000 })
+  // A slow machine takes its time to load the space, and another cover would begin the load anew.
+  await expect(old(page)).toHaveCount(0, { timeout: 30_000 })
 }
 
 /** The server starts again with other files. */

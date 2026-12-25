@@ -469,7 +469,7 @@ function two(company: Company) {
   return { first, second }
 }
 
-test('the red tile merges at once beside its link, then the next one takes its place', async ({ company, page }, info) => {
+test('the red tile merges at once beside its link, and stays there', async ({ company, page }, info) => {
   await page.clock.install({ time: '2026-05-04T12:00:00Z' })
   two(company)
   company.press = () => pressed
@@ -484,18 +484,13 @@ test('the red tile merges at once beside its link, then the next one takes its p
   await expect(tile).toContainText('You pressed')
   await expect(page.getByRole('button', { name: 'Chat, 1 question waits for you' })).toBeVisible()
   await page.screenshot({ path: info.outputPath('pressed.png') })
-  await page.clock.runFor(1_600)
-  await expect(tile).toContainText('Merge the bill')
-  await expect(tile).not.toContainText('more')
-  // A press meant for the one before it falls on nothing.
-  await expect(tile.locator('.acts')).toHaveAttribute('inert')
-  await page.clock.runFor(500)
-  await tile.locator('.press').click()
-  await expect(tile).toContainText('It is on its way.')
-  expect(company.sent.map((sent) => sent.send === 'press' && [sent.item, sent.mark])).toEqual([[2, MARK], [7, 'c3d4']])
+  await page.clock.runFor(5_000)
+  await expect(tile).toContainText('Merge the calendar')
+  await expect(tile.locator('.press')).toHaveCount(0)
+  expect(company.sent.map((sent) => sent.send === 'press' && [sent.item, sent.mark])).toEqual([[2, MARK]])
 })
 
-test('one that is answered elsewhere gives its place to the next, which takes no press at first', async ({ company, page }) => {
+test('one that is answered elsewhere stays as over, and nothing takes its place', async ({ company, page }) => {
   await page.clock.install({ time: '2026-05-04T12:00:00Z' })
   const { second } = two(company)
   await company.open('/#task/T-0001')
@@ -504,12 +499,10 @@ test('one that is answered elsewhere gives its place to the next, which takes no
   await page.clock.pauseAt('2026-05-04T12:01:00Z')
   company.answers['page.waits']!.items = [second]
   company.move('waits')
-  await expect(tile).toContainText('Merge the bill')
-  await expect(tile.locator('.acts')).toHaveAttribute('inert')
-  await page.clock.runFor(500)
-  await expect(tile.locator('.acts')).not.toHaveAttribute('inert')
+  await expect(tile).toContainText('It no longer waits for you.')
+  await expect(tile).toContainText('Merge the calendar')
+  await expect(tile.locator('.press')).toHaveCount(0)
   company.answers['page.waits']!.items = []
   company.move('waits')
-  await expect(tile).toBeHidden()
   await expect(page.getByRole('button', { name: 'Chat', exact: true })).toBeVisible()
 })

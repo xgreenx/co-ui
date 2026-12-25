@@ -114,6 +114,8 @@
 /* The words open the page of the tile; what can be pressed lies over that. */
 .tile :is(.button, a) { position: relative; z-index: 1; }
 .acts { margin-top: 0.5rem; }
+/* A press where the answers stood doesn't reach the tile under it. */
+.acts.over { position: relative; z-index: 1; }
 .acts .act { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; }
 .acts :is(h4, li, section > p, .advice) { font-size: var(--t-small); font-weight: 500; }
 .acts :is(.act, ul) > :is(p, li), .acts ul { flex: 1 0 100%; }
