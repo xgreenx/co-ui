@@ -49,7 +49,8 @@ test('from wherever a planet stands, each other orbit is in reach, and a nudge t
   }
 })
 
-// Break: leave the words as they were while the view moves.
+// Breaks: leave the words as they were while the view moves; let a hand that went less than 16 px on the screen mean an
+// orbit, however far that is on the plane.
 test('the line at the hand names the orbit the task goes to, also where the view moved under a hand that rests', () => {
   const [task] = sample()['page.tasks']!.tasks
   const did: string[] = []
@@ -65,13 +66,14 @@ test('the line at the hand names the orbit the task goes to, also where the view
   })
   hand.take(one as never, false, { x: 0, y: 0 })
   far = 2000
+  hand.move({ x: 11, y: 11 })
   hand.move({ x: 20, y: 0 })
   hand.frame()
   far = 3000
   hand.frame()
   hand.frame()
   hand.end(true)
-  expect(did).toEqual(['To Next, Garden shop', 'To Later, Garden shop', 'later'])
+  expect(did).toEqual(['Pull it to another orbit, Garden shop', 'To Next, Garden shop', 'To Later, Garden shop', 'later'])
 })
 
 test.describe('in the space', () => {
@@ -188,8 +190,7 @@ test.describe('in the space', () => {
     await expect.poll(() => sent(company).at(-1)).toEqual({ says: 'undo', word: 'W-0001' })
   })
 
-  // Breaks: measure the hand's way from the planet's own place, over the plane or under it; let less than 16 px on the
-  // screen mean an orbit, which is a third of the way between two where five tasks stand.
+  // Break: measure the hand's way from the planet's own place, over the plane or under it, and let 0 px on the screen do.
   for (const more of [0, 35]) {
     test(`a nudge means no orbit, however high its planet stands, with ${more} tasks more`, async ({ company, page }) => {
       await page.setViewportSize({ width: 1440, height: 900 })
