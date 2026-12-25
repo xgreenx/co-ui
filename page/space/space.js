@@ -18,7 +18,7 @@ import { chipless, rested } from './look/chip.js'
 import { plain } from './look/plain.js'
 import { beat, letter, letters, mark, marked, spots } from './marks.js'
 import { said } from './said.js'
-import { CARD, measure, past, seated, SUN } from './seats.js'
+import { CARD, EDGE, measure, past, seated, SUN } from './seats.js'
 import { thumb } from './thumb.js'
 import { titles } from './titles.js'
 import { touch } from './touch.js'
@@ -52,6 +52,8 @@ const BY_KEY = 4
 /** How much the planet of a finished piece shines, and one that a playback doesn't tell of. */
 const DONE = 0.15
 const BACK = 0.4
+/** So long the room must hold still before the whole is measured anew. */
+const SETTLES_MS = 150
 /** For so many seconds a card keeps its width. */
 const STRETCH = 12
 /** From this one he travels with it: more than any planet has with the whole in sight. */
@@ -138,6 +140,9 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
   let measured = ''
   /** @type {Omit<ReturnType<typeof measure>, 'cards'> & Partial<ReturnType<typeof measure>>} */
   let seenWhole = { far: 0, slant: 0, x: 0, z: 0 }
+  /** The timer of a room that changes, and whether it has settled since the last measure. */
+  let settling = 0
+  let settled = false
   /** How far all had turned when the cards got their widths. */
   let widened = 0
 
@@ -193,6 +198,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     return { top: Math.max(0, ...high.map(({ bottom }) => bottom)), foot: Math.max(0, ...low.map(({ y }) => V.size.h - y)) }
   }
   function whole(quick = false) {
+    fresh()
     const { far, slant, x, z } = seenWhole
     V.fly(null, { far, slant, x, z, still: quick || still.matches })
     moved()
@@ -244,11 +250,15 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     cards(shown) {
       if (named === shown) return
       named = shown
-      if (shown) widen()
+      if (shown) {
+        fresh()
+        widen()
+      }
       moved()
     },
     /** Goes to where the whole system is in sight; answers whether it was so already. */
     whole() {
+      fresh()
       const { far, slant, x, z } = seenWhole
       const was = Math.abs(V.at.far / far - 1) < 0.02 && Math.abs(V.at.slant - slant) < 0.02 && Math.hypot(V.at.x - x, V.at.z - z) < NEARLY
       came = undefined
@@ -268,7 +278,13 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
   }
   const pressed = keys(sky, { ...steer, out: () => void out?.() }, signal)
   const thumbs = thumb({ cards: steer.cards, whole: () => { if (steer.whole()) out?.() } })
-  place.append(thumbs)
+  place.append(thumbs.element)
+  // Under a thumb the number beside the space leads on as well, for the sun may be out of sight by then.
+  for (const number of beside) {
+    number.addEventListener('click', (event) => {
+      if (!place.hidden && matchMedia('(hover: none)').matches && pressed.next()) event.stopImmediatePropagation()
+    }, { capture: true, signal })
+  }
 
   /** Whether a planet or a member is meant at a place of the screen. @param {{ x: number, y: number }} q @param {boolean} finger */
   const meant = (q, finger) => !!carried.under(q, finger) || [sun, ...order].some((one) => one.seen && Math.hypot(one.x - q.x, one.y - q.y) < Math.max(LEAST, one.px))
@@ -341,6 +357,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     }
     travel(travels() ? dt : 0)
     const flies = V.step(now, dt)
+    if (settled && !flies && !hand.busy()) limits()
     const recolours = chooser?.step(dt, still.matches)
     let lively = flies || hand.busy() || !!recolours
     look2d(sun)
@@ -406,7 +423,9 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     const card = (one) => {
       const shown = inside(one) && (named || first(one))
       one.title.classList.toggle('space-all', first(one))
-      return { element: one.title, spots: shown ? [{ x: one.x + past(one.px), y: one.y + (named ? one.down : 0), up: 0.5, side: 1 }] : [], always: shown && first(one) }
+      // Beside a large one there is no room left: its card stands over its edge.
+      const x = one.px > NEAR ? Math.min(one.x + past(one.px), w - V.room.right - CARD.most - EDGE) : one.x + past(one.px)
+      return { element: one.title, spots: shown ? [{ x, y: one.y + (named ? one.down : 0), up: 0.5, side: 1 }] : [], always: shown && first(one) }
     }
     const head = covers()
     const { top } = edges(head)
@@ -417,8 +436,10 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       { element: sunTitle, spots: inside(sun) ? [{ x: sun.x, y: sun.y, up: 0.5, side: 0 }] : [], always: true },
       ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks).map(card),
     ]
-    const covered = [...head, ...covers([...beside, thumbs])]
-    written = setTitles(shown, covered)
+    const covered = [...head, ...covers([...beside, thumbs.element])]
+    // No card is cut by the window's edge; the eye tells how many found no room.
+    written = setTitles(shown, [...covered, { x: w, y: 0, right: Infinity, bottom: h }])
+    if (named) thumbs.left(order.filter((one) => inside(one) && one.title.classList.contains('space-unseen')).length)
     decided.write(covered, edges(head))
   }
 
@@ -508,7 +529,25 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     prepare()
   }
 
+  /** Measures once the room has held still and no flight is on: it takes longer than a picture. */
+  function settle() {
+    if (!seenWhole.cards) return limits()
+    clearTimeout(settling)
+    settled = false
+    settling = window.setTimeout(() => {
+      settling = 0
+      settled = true
+      ask()
+    }, SETTLES_MS)
+  }
+  /** Measures now what waits to be measured. */
+  function fresh() {
+    if (settling || settled) limits()
+  }
   function limits() {
+    clearTimeout(settling)
+    settling = 0
+    settled = false
     if (!spread || V.size.w < 2) return
     const { top, foot } = edges()
     const right = V.size.w - V.room.right
@@ -591,7 +630,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     V.resize(w, h)
     renderer.setPixelRatio(Math.min(devicePixelRatio, sharp))
     renderer.setSize(w, h)
-    limits()
+    settle()
   }
   // Another view hides the space, which then draws nothing.
   const sized = new ResizeObserver(() => {
@@ -683,7 +722,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     cover(covers, held) {
       if (held) V.stop()
       V.cover(covers, held)
-      limits()
+      settle()
       moved()
     },
     card(id) {
@@ -712,6 +751,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       cancelAnimationFrame(frame)
       clearTimeout(timer)
       clearTimeout(behind)
+      clearTimeout(settling)
       for (const one of [...bodies.values()]) drop(one)
       heaven.close()
       small.close()

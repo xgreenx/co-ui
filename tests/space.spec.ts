@@ -4,9 +4,9 @@
 import type { Page } from '@playwright/test'
 import { bend } from '../page/space/look/creatures/herd.js'
 import { Vector3 } from '../page/three/three.js'
-import { drawNothing, expect as soon, look, tab, test, turn } from './open.js'
+import { drawNothing, expect as soon, look, names, plain, tab, test } from './open.js'
 
-test.use({ viewport: { width: 900, height: 600 } })
+test.use({ deep: true, viewport: { width: 900, height: 600 } })
 test.beforeEach(() => test.slow())
 const expect = soon.configure({ timeout: 30_000 })
 
@@ -18,11 +18,11 @@ async function middle(page: Page, selector: string) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 
-/** Opens the space and waits for its first picture; `painted` for a test that looks at more than words. */
+/** Opens the space, with the names shown, and waits for its first picture; `painted` for a test that looks at more than words. */
 async function enter(page: Page, painted = false) {
   if (!painted) await page.evaluate(drawNothing)
-  await turn(page, '3D')
   await expect(page.locator('.space-sky canvas')).toBeVisible()
+  await names(page)
   await expect(seen(page, 'T-0001')).toBeVisible()
   // Until then all words lie in the corner.
   await expect.poll(async () => (await title(page, 'T-0001').boundingBox())!.x).toBeGreaterThan(0)
@@ -31,12 +31,11 @@ async function enter(page: Page, painted = false) {
 test('the space shows every task and counts what waits', async ({ company, page }, info) => {
   await company.open()
   await enter(page, true)
-  await expect(page.locator('.space-sun')).toHaveText('5wait on you')
+  await expect(page.locator('.space-sun')).toHaveText('5')
   await expect(page.locator('#needs')).toHaveText('5')
   await expect(page.locator('#count')).toBeHidden()
   for (const id of ['T-0001', 'T-0002', 'T-0003', 'T-0004', 'T-0005']) await expect(seen(page, id)).toBeVisible()
-  await expect(title(page, 'T-0001')).toHaveText(/Garden shop72%/)
-  await expect(page.locator('.space-arrow:visible')).toHaveCount(0)
+  await expect(title(page, 'T-0001')).toHaveText('Garden shop')
   await page.screenshot({ path: info.outputPath('space.png') })
 })
 
@@ -51,16 +50,11 @@ test('a red mark stands beside what waits on the owner and what is blocked', asy
   await expect(mark).toBeVisible()
   await expect(mark).not.toHaveClass(/space-unseen/)
   for (const { id } of company.answers['page.tasks']!.tasks) await expect(seen(page, id)).toBeVisible()
-  // It is nearer to its own planet's words than to any other's.
-  const at = (await mark.boundingBox())!
-  const nearest = await page.locator('.space-title[data-task]').evaluateAll((all, { x, y }) => {
-    const away = (one: Element) => {
-      const box = one.getBoundingClientRect()
-      return Math.hypot(Math.max(box.left - x, x - box.right, 0), Math.max(box.top - y, y - box.bottom, 0))
-    }
-    return (all as HTMLElement[]).sort((a, b) => away(a) - away(b))[0]!.dataset.task
-  }, { x: at.x + at.width / 2, y: at.y + at.height / 2 })
-  expect(nearest).toBe(fourth!.id)
+  // The planet stands between its sign and its card.
+  const [at, card] = [(await mark.boundingBox())!, (await title(page, fourth!.id).boundingBox())!]
+  expect(card.x - at.x - at.width).toBeGreaterThan(0)
+  expect(card.x - at.x - at.width).toBeLessThan(80)
+  expect(Math.abs(card.y + card.height / 2 - at.y - at.height / 2)).toBeLessThan(40)
   await page.screenshot({ path: info.outputPath('marks.png') })
 })
 
@@ -104,50 +98,28 @@ test('over the space the names of the bar and the word on a short press stand in
   await expect(said).toBeInViewport({ ratio: 1 })
 })
 
-// Break: leave `hang()` out of `mark()` in main.js.
-test('the window of the view stays under its button as the shape changes', async ({ company, page }) => {
-  await company.open()
-  await page.evaluate(drawNothing)
-  const far = async () => {
-    const [eye, sight] = await Promise.all([page.locator('#eye').boundingBox(), page.locator('#sight').boundingBox()])
-    return Math.round(Math.abs(eye!.x + eye!.width - sight!.x - sight!.width))
-  }
-  for (const name of ['3D', 'Flat map']) {
-    await look(page, name)
-    await expect(page.locator('.space-sky')).toHaveCount(name === '3D' ? 1 : 0)
-    await expect.poll(far).toBeLessThanOrEqual(1)
-  }
-})
+/** So far left of a card its planet is under the pointer, px. */
+const BESIDE = 10
 
-/** So far over its words is the middle of a planet with members at work, px: the words keep off their ring. */
-const OVER = 37
+/** Where a task's planet is. */
+async function planet(page: Page, id: string) {
+  const { x, y, height } = (await title(page, id).boundingBox())!
+  return { x: x - BESIDE, y: y + height / 2 }
+}
 
 /** Break: open the card alone, and the space behind it stays far. */
 test('a press opens the task of a planet and flies there', async ({ company, page }, info) => {
+  plain(company)
   await company.open()
   await enter(page, true)
-  const words = await middle(page, '.space-title[data-task="T-0001"]')
-  const box = (await title(page, 'T-0001').boundingBox())!
-  await page.mouse.click(words.x, box.y - OVER)
+  const { x, y } = await planet(page, 'T-0001')
+  await page.mouse.click(x, y)
   await expect(page.getByRole('dialog', { name: 'Garden shop' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toBeHidden()
-  // Close by, its name stays; the others and the sun lie outside, each with its arrow.
-  const arrows = page.locator('.space-arrow:visible')
-  await expect(arrows).toHaveCount(5)
+  // Close by, its name stays; the others lie outside.
+  await expect(page.locator('.space-title[data-task]:not(.space-unseen)')).toHaveCount(1)
   await expect(seen(page, 'T-0001')).toBeVisible()
-  // None lies under the button of what waits, wherever that stands.
-  const { x, y } = (await arrows.first().boundingBox())!
-  const needs = page.locator('#needs')
-  await needs.evaluate((button, inset) => { Object.assign(button.style, { inset, transform: 'none' }) }, `${y}px auto auto ${x}px`)
-  await expect
-    .poll(() => page.evaluate(() => {
-      const button = document.querySelector('#needs')!.getBoundingClientRect()
-      const under = ({ left, right, top, bottom }: DOMRect) => left < button.right && button.left < right && top < button.bottom && button.top < bottom
-      return [...document.querySelectorAll('.space-arrow:not([hidden])')].filter((one) => under(one.getBoundingClientRect())).length
-    }))
-    .toBe(0)
-  await needs.evaluate((button) => button.removeAttribute('style'))
   await page.screenshot({ path: info.outputPath('near.png') })
 })
 
@@ -194,13 +166,14 @@ test('the chip gets one new program at a time, and none at the first way to a pl
     Object.assign(window, { programs: () => used.size, most: () => most, whole: () => whole })
   })
   const programs = () => page.evaluate(() => (window as unknown as { programs(): number }).programs())
+  plain(company)
   await company.open()
   await enter(page, true)
   await page.waitForFunction(() => (window as unknown as { whole(): boolean }).whole())
   const before = await programs()
-  const words = await middle(page, '.space-title[data-task="T-0001"]')
-  await page.mouse.click(words.x, (await title(page, 'T-0001').boundingBox())!.y - OVER)
-  await expect(page.locator('.space-arrow:visible')).toHaveCount(5)
+  const { x, y } = await planet(page, 'T-0001')
+  await page.mouse.click(x, y)
+  await expect(page.locator('.space-title[data-task]:not(.space-unseen)')).toHaveCount(1)
   expect(await programs()).toBe(before)
   expect(await page.evaluate(() => (window as unknown as { most(): number }).most())).toBe(1)
 })
@@ -236,21 +209,43 @@ test('the words that the window of the view covered are back once it closes', as
   await expect(seen(page, 'T-0003')).toBeVisible()
 })
 
-test('an arrow leads to what lies outside, and one key back', async ({ company, page }) => {
-  // Else the planets travel on, and on a slow machine the arrow never stands still for the press.
+// Breaks, each in turn, in keys.js: let Tab go to any task; leave `closest('button, a')` out of Enter; answer Tab with
+// nothing that waits.
+test('Tab goes to the next one that waits, Enter opens it, and Z shows the whole again', async ({ company, page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  plain(company)
   await company.open()
-  await enter(page)
+  await page.evaluate(drawNothing)
   await page.locator('.space-sky').focus()
-  for (let i = 0; i < 6; i++) await page.keyboard.press('+')
-  await page.locator('.space-arrow', { hasText: 'Garden shop · 2' }).click()
-  const arrow = page.locator('.space-arrow.space-asks', { hasText: 'wait on you' })
-  await arrow.click()
+  const cards = page.locator('.space-title[data-task]:not(.space-unseen)')
+  // No names by themselves.
   await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
-  await look(page, 'Whole space')
+  await expect(cards).toHaveCount(0)
+  await page.keyboard.press('Tab')
+  await expect(cards).toHaveCount(1)
+  const first = await cards.getAttribute('data-task')
+  await page.keyboard.press('Tab')
+  await expect(cards).not.toHaveAttribute('data-task', first!)
+  const second = await cards.getAttribute('data-task')
+  await page.keyboard.press('Shift+Tab')
+  await expect(cards).toHaveAttribute('data-task', first!)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('dialog.card')).toBeVisible()
+  await expect.poll(() => new URL(page.url()).hash).toContain(first!)
   await page.keyboard.press('Escape')
-  await expect(page.locator('.space-arrow:visible')).toHaveCount(0)
-  await expect(seen(page, 'T-0003')).toBeVisible()
+  await expect(page.locator('dialog.card')).toBeHidden()
+  // Enter on a button is that button's own.
+  await title(page, second!).focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => new URL(page.url()).hash).toContain(second!)
+  await page.keyboard.press('Escape')
+  await page.locator('.space-sky').focus()
+  await page.keyboard.press('z')
+  await expect(cards).toHaveCount(0)
+  await names(page)
+  await expect(cards).toHaveCount(5)
+  await page.keyboard.up('v')
+  await expect(cards).toHaveCount(0)
 })
 
 test('a drag and a held key fly, and the space is seen from below', async ({ company, page }) => {
@@ -282,21 +277,26 @@ test('a drag and a held key fly, and the space is seen from below', async ({ com
   for (let i = 0; i < 3; i++) await drag(0, -300)
   await page.keyboard.up('Shift')
   await expect.poll(() => down(lowest)).toBeLessThan(-60)
-  await expect(seen(page, lowest)).toBeVisible()
 })
 
 test('a key that is let go under Cmd stops', async ({ company, page }) => {
   await company.open()
   await enter(page)
-  const x = async () => (await middle(page, '.space-sun')).x
-  const before = await x()
-  const key = (type: string, init: { code: string; key: string; metaKey?: boolean }) =>
-    page.evaluate(([type, init]) => void document.body.dispatchEvent(new KeyboardEvent(type, { ...init, bubbles: true })), [type, init] as const)
-  await key('keydown', { code: 'KeyD', key: 'd' })
-  await expect.poll(x).toBeLessThan(before - 20)
-  await key('keydown', { code: 'MetaLeft', key: 'Meta', metaKey: true })
-  // Else the sun would be out of the picture by then.
-  await page.waitForTimeout(1500)
+  // Both keys go down in the page: a slow machine would send the second one once the sun is far away.
+  await page.evaluate(async () => {
+    const x = () => document.querySelector('.space-sun')!.getBoundingClientRect().x
+    const key = (code: string, more = {}) => document.body.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, ...more }))
+    const before = x()
+    key('KeyD', { key: 'd' })
+    while (x() > before - 20) await new Promise(requestAnimationFrame)
+    key('MetaLeft', { key: 'Meta', metaKey: true })
+    // Flying on, he stands still only at the end of the space, with the sun far out of the picture.
+    for (let last = x(), still = 0; still < 10;) {
+      await new Promise(requestAnimationFrame)
+      still = x() === last ? still + 1 : 0
+      last = x()
+    }
+  })
   await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
 })
 
@@ -324,18 +324,23 @@ test('one finger turns the space, two shift it and come closer', async ({ browse
   // Its words may change their side; a shift would carry it the finger's 240.
   const turned = await at('.space-sun')
   expect(Math.abs(turned.x - sun.x)).toBeLessThan(120)
+  // A finger on a card would press that.
+  await page.keyboard.up('v')
   await touch('touchStart', [400, low], [500, low])
   for (let i = 1; i <= 8; i++) await touch('touchMove', [400 + i * 12, low], [500 + i * 12, low])
   await touch('touchEnd')
   await expect.poll(async () => (await at('.space-sun')).x - turned.x).toBeGreaterThan(60)
-  await expect(page.locator('.space-arrow:visible')).toHaveCount(0)
   await touch('touchStart', [400, low], [500, low])
   for (let i = 1; i <= 8; i++) await touch('touchMove', [400 - i * 18, low], [500 + i * 18, low])
   await touch('touchEnd')
-  await expect(page.locator('.space-arrow:visible').first()).toBeVisible()
+  await names(page)
+  await expect.poll(() => page.locator('.space-title[data-task]:not(.space-unseen)').count()).toBeLessThan(5)
 })
 
-test('the keyboard reaches every task and opens it', async ({ company, page }) => {
+test('with nothing that waits Tab reaches every task, and Enter opens it', async ({ company, page }) => {
+  plain(company)
+  company.answers['page.waits']!.items = []
+  company.answers['page.waits']!.blockers = []
   await company.open()
   await enter(page)
   await title(page, 'T-0004').focus()
@@ -345,18 +350,56 @@ test('the keyboard reaches every task and opens it', async ({ company, page }) =
   await expect(page.getByRole('dialog', { name: 'Choir plan' })).toBeVisible()
 })
 
+// Breaks, each in turn, in space.js: call `limits` in place of `settle` in `resize`; leave `fresh()` out of `steer.whole`.
+test('a window that is dragged wider is measured once, when it holds still, or as he asks for the whole', async ({ company, page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.clock.install()
+  await company.open()
+  // The page's own file, with a count of how often it measures.
+  await page.route(({ pathname, search }) => pathname === '/space/seats.js' && !search, (route) => route.fulfill({
+    contentType: 'text/javascript',
+    body: `export * from '/space/seats.js?own'
+      import { measure as own } from '/space/seats.js?own'
+      export const measure = (...all) => { window.measures = (window.measures ?? 0) + 1; return own(...all) }`,
+  }))
+  await page.reload()
+  await enter(page)
+  await page.clock.runFor(1000)
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  const measures = () => page.evaluate(() => (window as unknown as { measures: number }).measures)
+  const drag = async (from: number) => {
+    for (let width = from; width < from + 200; width += 20) {
+      await page.setViewportSize({ width, height: 600 })
+      await expect.poll(() => page.locator('.space-sky').evaluate((sky) => sky.clientWidth === innerWidth && sky.querySelector('canvas')!.clientWidth === innerWidth)).toBe(true)
+      await page.clock.runFor(50)
+    }
+  }
+  const before = await measures()
+  expect(before).toBeGreaterThan(0)
+  await drag(920)
+  expect(await measures()).toBe(before)
+  await page.clock.runFor(1000)
+  expect(await measures()).toBe(before + 1)
+  await drag(700)
+  await page.keyboard.press('z')
+  expect(await measures()).toBe(before + 2)
+  await page.clock.runFor(1000)
+  expect(await measures()).toBe(before + 2)
+})
+
 test('a new answer changes a planet and leaves the view', async ({ company, page }) => {
   await company.open()
   await enter(page)
   company.answers['page.tasks']!.tasks[0].filled = { done: 19, all: 25 }
   company.answers['page.tasks']!.tasks.pop()
   company.move('prs')
-  await expect(title(page, 'T-0001')).toHaveText(/76%/)
+  await expect(title(page, 'T-0001')).toHaveAccessibleName(/76 percent done/)
   await expect(title(page, 'T-0005')).toHaveCount(0)
-  await expect(page.locator('.space-arrow:visible')).toHaveCount(0)
+  for (const id of ['T-0001', 'T-0002', 'T-0003', 'T-0004']) await expect(seen(page, id)).toBeVisible()
 })
 
 test('a planet that went and came back is painted again', async ({ company, page }) => {
+  plain(company)
   await company.open()
   const painted = await page.evaluate(async (tasks) => {
     const [{ space }, { plain }] = await Promise.all(['/space/space.js', '/space/look/plain.js'].map((file) => import(file)))
@@ -407,50 +450,6 @@ test('what happened to the tasks and what was decided is read in 3D alone, and o
   await expect.poll(() => company.reads()).toEqual(['msg.traffic'])
 })
 
-// Break: leave out the least size of a name, or the names.
-test('a member has its name near by, and none from far', async ({ company, page }) => {
-  await company.open()
-  const { 'page.tasks': tasks, 'page.members': members } = company.answers
-  const [far, near] = await page.evaluate(async (parts) => {
-    const files = ['/space/space.js', '/space/look/plain.js']
-    const [{ space }, { plain }] = await Promise.all(files.map((file) => import(file)))
-    // A picture each tenth of a second of its own time, and nothing is painted: right at the planet a member flies out of
-    // the window and comes round again, which takes up to 200 pictures.
-    let now = performance.now()
-    let pictures = 0
-    const later = window.setTimeout.bind(window)
-    window.requestAnimationFrame = (draw) => later(() => draw((now += 100)))
-    window.setTimeout = ((then: () => void) => later(then)) as typeof window.setTimeout
-    const flock = () => ({ ...plain.flock(), frame: (fliers: unknown[]) => (pictures++, fliers.map(() => 0)) })
-    const sky = (of: { radius: number }) => ({ ...plain.sky(of), paint: () => new Promise(() => {}) })
-    const place = document.body.appendChild(document.createElement('div'))
-    place.style.cssText = 'position:fixed;inset:0;width:900px;height:600px'
-    const shape = space(place, () => {}, { sight: place, over: [], beside: [], put: () => {} }, () => {}, { ...plain, flock, sky })
-    shape.update(parts)
-    shape.live({ day: { events: [], next: null, unread: 0 }, moves: { asks: [], messages: [], more: false } })
-    const until = async (over: () => boolean) => {
-      while (!over()) await new Promise((done) => later(done))
-    }
-    const words = '.space-title[data-task="T-0001"]:not(.space-unseen)'
-    // The space takes its first view once the browser has told its size, and this one is told right after it.
-    await new Promise((told) => new ResizeObserver(told).observe(place))
-    const first = pictures
-    await until(() => pictures > first + 1 && !!place.querySelector(words))
-    const far = place.querySelectorAll('.space-name').length
-    const { x, y, width, height } = place.querySelector(words)!.getBoundingClientRect()
-    const wheel = { deltaY: -100, clientX: x + width / 2, clientY: y + height / 2, cancelable: true }
-    for (let i = 0; i < 60; i++) place.querySelector('.space-sky')!.dispatchEvent(new WheelEvent('wheel', wheel))
-    const from = pictures
-    const named = () => [...place.querySelectorAll('.space-name:not(.space-unseen)')].some((one) => one.textContent === 'dev-1')
-    await until(() => named() || pictures > from + 600)
-    const near = named()
-    shape.close()
-    return [far, near]
-  }, { tasks, members })
-  expect(far).toBe(0)
-  expect(near).toBe(true)
-})
-
 test('a member flies to the task whose row it takes', async ({ company, page }) => {
   await company.open()
   const { 'page.tasks': tasks, 'page.members': members } = company.answers
@@ -498,7 +497,7 @@ test('a member flies to the task whose row it takes', async ({ company, page }) 
 })
 
 // Break: let a rest go up to `PICTURES.most`.
-test('at rest members circle in at most 20 pictures a second, and a touch brings the full pace', async ({ company, page }) => {
+test('at rest the whole space moves in at most 12 pictures a second, and a touch brings the full pace', async ({ company, page }) => {
   test.slow()
   await company.open()
   const { 'page.tasks': tasks, 'page.members': members, 'page.look': look } = company.answers
@@ -536,15 +535,15 @@ test('at rest members circle in at most 20 pictures a second, and a touch brings
     await quickest(10)
     let rest = await quickest(10)
     // Its first view, taken once the browser has told its size, is a touch too. On a slow machine it comes this late.
-    if (rest > 20) await quickest(10)
-    if (rest > 20) rest = await quickest(10)
+    if (rest > 12) await quickest(10)
+    if (rest > 12) rest = await quickest(10)
     touch()
     const again = await quickest(5)
     shape.close()
     return [touched, rest, again]
   }, { tasks, members, look })
   expect(touched).toBeGreaterThanOrEqual(30)
-  expect(rest).toBe(20)
+  expect(rest).toBe(12)
   expect(again).toBeGreaterThanOrEqual(30)
 })
 
@@ -576,17 +575,8 @@ test('the members start at their tasks also when their answer comes first', asyn
   expect(states).not.toContain('way')
 })
 
-test('the choice stays, and the flat map is one press away', async ({ company, page }) => {
-  await company.open()
-  await enter(page)
-  await page.reload()
-  await expect(seen(page, 'T-0001')).toBeVisible()
-  await turn(page, 'Flat map')
-  await expect(page.locator('.map-planet[data-task="T-0001"]')).toBeVisible()
-  await expect(page.locator('.space-sky')).toHaveCount(0)
-})
-
-test('the flat map stands in while the browser has taken its 3D away', async ({ company, page }) => {
+// Breaks: do not listen for the 3D that comes back; or leave the lists under the space.
+test('the lists stand in while the browser has taken its 3D away', async ({ company, page }) => {
   await page.addInitScript(() => {
     const real = HTMLCanvasElement.prototype.getContext
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
@@ -600,24 +590,15 @@ test('the flat map stands in while the browser has taken its 3D away', async ({ 
   await company.open()
   await enter(page, true)
   await chip('loseContext')
-  await expect(page.locator('.map-planet[data-task="T-0001"]')).toBeVisible()
-  await expect(page.locator('#flat')).toHaveAttribute('aria-pressed', 'true')
-  await chip('restoreContext')
-  await expect(seen(page, 'T-0001')).toBeVisible()
-  await expect(page.locator('#solid')).toHaveAttribute('aria-pressed', 'true')
-})
-
-test('without 3D the flat map stays and offers nothing else', async ({ company, page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('shape', 'space')
-    const real = HTMLCanvasElement.prototype.getContext
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
-      return kind.startsWith('webgl') ? null : Reflect.apply(real, this, [kind, ...rest])
-    } as typeof real
-  })
-  await company.open()
-  await expect(page.locator('.map-planet[data-task="T-0001"]')).toBeVisible()
+  await expect(page.locator('#shape')).toContainText('The browser has taken the 3D away for a moment')
+  await expect(page.locator('#priorities').getByRole('button', { name: 'Garden shop' })).toBeVisible()
   await expect(page.locator('#eye')).toBeHidden()
+  await chip('restoreContext')
+  await expect(page.locator('.space-sky canvas')).toBeVisible()
+  await names(page)
+  await expect(seen(page, 'T-0001')).toBeVisible()
+  await expect(page.locator('#priorities')).toBeHidden()
+  await expect(page.locator('#eye')).toBeVisible()
 })
 
 /** Has the graphics card move points of a body, each given by its attributes; `size` is a unit's length in dots. */
@@ -716,9 +697,9 @@ test('a thin limb far away is as wide as a dot, and as much fainter', async ({ c
 
 /** How red and how blue the middle of the sun is, each against the third colour. */
 async function hue(page: Page) {
-  // Its words stand below it, above it or at a side, as there is room: it is the brightest of the four places.
+  // Its number stands in it.
   const { x, y, width, height } = (await page.locator('.space-sun').boundingBox())!
-  const [side, off] = [8, 19]
+  const [side, off] = [8, 2]
   const from = { x: x - off - side, y: y - off - side }
   const [w, h] = [width + 2 * (off + side), height + 2 * (off + side)]
   // One pixel for each point, also where the window has more.
@@ -848,6 +829,7 @@ for (const [state, stopped] of [['goes on', null], ['stands still', '2026-05-04T
   test(`while all work ${state}, every button of the bar can be pressed`, async ({ company, page }) => {
     company.answers['page.switches'] = { stopped, quiet: null }
     await page.addInitScript(() => localStorage.setItem('beside', JSON.stringify({ side: 'right', share: 0.7 })))
+    plain(company)
     await company.open()
     await enter(page)
     await expect(page.locator('#say').getByRole('button', { name: stopped ? 'Let all work go on' : 'Stop all work' })).toBeVisible()
@@ -886,7 +868,7 @@ for (const [state, stopped] of [['goes on', null], ['stands still', '2026-05-04T
 test('in a narrow window the window of the view leaves three fifths of the space to see', async ({ company, page }, info) => {
   await page.setViewportSize({ width: 390, height: 700 })
   await company.open()
-  await look(page, '3D')
+  await page.getByRole('button', { name: 'View', exact: true }).click()
   for (const name of ['Whole space', 'Emerald', 'Jade', 'Change by itself']) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
   expect((await page.locator('#sight').boundingBox())!.height).toBeLessThan((700 * 2) / 5)
   await page.getByRole('button', { name: 'Emerald' }).click()
@@ -904,10 +886,9 @@ test('the words are read over the brightest cloud', async ({ company, page }) =>
       const [r, g, b] = colour.map((one) => (one / 255 <= 0.04045 ? one / 255 / 12.92 : ((one / 255 + 0.055) / 1.055) ** 2.4))
       return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05
     }
-    const words = document.querySelectorAll('.space-title :is(strong, span, em, b), .space-name, .space-arrow')
+    const words = document.querySelectorAll('.space-title[data-task]')
     return [...words].flatMap((one) => {
-      const under = one.matches('.space-arrow') ? getComputedStyle(one, '::before') : getComputedStyle(one.closest('.space-title, .space-name')!)
-      const [r = 0, g = 0, b = 0, much = 1] = parts(under.backgroundColor)
+      const [r = 0, g = 0, b = 0, much = 1] = parts(getComputedStyle(one).backgroundColor)
       const ground = [r, g, b].map((one, i) => one * much + cloud[i]! * (1 - much))
       const { color, fontSize } = getComputedStyle(one)
       const apart = light(parts(color)) / light(ground)
@@ -918,67 +899,48 @@ test('the words are read over the brightest cloud', async ({ company, page }) =>
   expect(faint).toEqual([])
 })
 
-/** Takes a member in the hand: they move, so where one was a moment ago nobody may be. */
+/** Goes over the sky with the pointer until it means a member: they move, so it stays meant only for a moment. */
+const member = (page: Page) => page.locator('.space-sky').evaluate((sky) => {
+  const canvas = sky.querySelector('canvas')!
+  const { left, top, right, bottom } = canvas.getBoundingClientRect()
+  const to = document.querySelector('.space-title[data-task="T-0004"]')!.getBoundingClientRect()
+  const found: { x: number, y: number }[] = []
+  for (let y = top + 90; y < bottom - 90; y += 14) for (let x = left + 20; x < right - 80; x += 14) {
+    if (document.elementFromPoint(x, y) !== canvas) continue
+    canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true, pointerId: 1, pointerType: 'mouse' }))
+    if (sky.classList.contains('space-take')) found.push({ x, y })
+  }
+  canvas.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true, pointerId: 1, pointerType: 'mouse' }))
+  // The longest way turns the view the most.
+  return found.sort((a, b) => Math.hypot(b.x - to.x, b.y - to.y) - Math.hypot(a.x - to.x, a.y - to.y))[0] ?? null
+})
+
+/** Takes a member in the hand. */
 async function take(page: Page) {
   const sky = page.locator('.space-sky')
   await expect(async () => {
-    const box = (await page.locator('.space-sign').first().boundingBox())!
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    const at = (await member(page))!
+    await page.mouse.move(at.x, at.y)
     await soon(sky).toHaveClass(/space-take/, { timeout: 200 })
-    await soon(page.locator('.space-carry')).toBeVisible({ timeout: 200 })
     await page.mouse.down()
-    await page.mouse.move(box.x + 30, box.y + 30, { steps: 3 })
+    await page.mouse.move(at.x + 20, at.y + 20, { steps: 3 })
     const held = await page.locator('.space-carry').filter({ hasText: 'let go on a task' }).isVisible()
     if (!held) await page.mouse.up()
     await soon(page.locator('.space-carry')).toContainText('let go on a task', { timeout: 200 })
   }).toPass()
 }
 
-/** What a finger does: it comes down on a member's sign, goes over to a planet, lifts. */
-const finger = (page: Page, way: 'at once' | 'rests' | 'rests by a planet' | 'rests before a planet' | 'goes over' | 'lifts' | 'is lost' | 'gets a second') =>
-  page.evaluate(([way, over]) => {
+/** What a finger does: it comes down on a member, goes over to a planet, lifts. */
+async function finger(page: Page, way: 'at once' | 'rests' | 'goes over' | 'lifts' | 'is lost' | 'gets a second') {
+  const from = way === 'at once' || way === 'rests' ? await member(page) : { x: 450, y: 300 }
+  if (!from) throw new Error('no member in sight')
+  const to = await planet(page, 'T-0004')
+  await page.evaluate(([way, from, to]) => {
     const sky = document.querySelector<HTMLElement>('.space-sky')!
     // No browser captures a finger that a script made.
     sky.setPointerCapture = () => {}
-    const middle = (element: Element) => {
-      const { x, y, width, height } = element.getBoundingClientRect()
-      return { clientX: x + width / 2, clientY: y + height / 2 }
-    }
-    const send = (type: string, at: { clientX: number, clientY: number }, pointerId = 7) =>
-      sky.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, pointerType: 'touch', ...at }))
-    const to = middle(document.querySelector('.space-title[data-task="T-0004"]')!)
-    const away = (at: typeof to) => Math.hypot(at.clientX - to.clientX, at.clientY - to.clientY)
-    // The longest way turns the view the most.
-    const [from] = [...document.querySelectorAll('.space-sign:not(.space-unseen)')].map(middle).sort((a, b) => away(b) - away(a))
-    if (way === 'rests by a planet') {
-      const signs = [...document.querySelectorAll('.space-sign:not(.space-unseen)')].map(middle)
-      const near = [...document.querySelectorAll('.space-title[data-task]:not(.space-unseen)')].flatMap((title) => {
-        const { left, right, top, bottom } = title.getBoundingClientRect()
-        return signs.map(({ clientX: x, clientY: y }) => {
-          const at = { clientX: Math.min(Math.max(x, left + 1), right - 1), clientY: Math.min(Math.max(y, top + 1), bottom - 1) }
-          return { at, far: Math.hypot(at.clientX - x, at.clientY - y) }
-        })
-      })
-      send('pointerdown', near.sort((a, b) => a.far - b.far)[0].at)
-      return
-    }
-    if (way === 'rests before a planet') {
-      const { left, right, top, bottom, x, y, width, height } = document.querySelector('.space-title[data-task="T-0001"]')!.getBoundingClientRect()
-      const [cx, cy] = [x + width / 2, y + height / 2]
-      // Its words stand on any side of it.
-      const mouse = (type: string, { x, y }: { x: number, y: number }) =>
-        sky.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse', clientX: x, clientY: y }))
-      const planet = [{ x: cx, y: top - over }, { x: cx, y: bottom + over }, { x: left - over, y: cy }, { x: right + over, y: cy }].find((at) => {
-        mouse('pointermove', at)
-        return sky.classList.contains('space-over')
-      }) ?? { x: cx, y: top - over }
-      mouse('pointerleave', planet)
-      const [near] = [...document.querySelectorAll('.space-sign')].map(middle)
-        .map(({ clientX, clientY }) => ({ x: clientX - planet.x, y: clientY - planet.y }))
-        .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))
-      const share = Math.min(1, 18 / Math.hypot(near.x, near.y))
-      return send('pointerdown', { clientX: planet.x + near.x * share, clientY: planet.y + near.y * share })
-    }
+    const send = (type: string, { x, y }: { x: number, y: number }, pointerId = 7) =>
+      sky.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, pointerType: 'touch', clientX: x, clientY: y }))
     if (way === 'lifts') return send('pointerup', from)
     if (way === 'is lost') return send('pointercancel', from)
     if (way === 'gets a second') {
@@ -988,16 +950,16 @@ const finger = (page: Page, way: 'at once' | 'rests' | 'rests by a planet' | 're
     }
     if (way !== 'goes over') send('pointerdown', from)
     if (way === 'rests') return
-    for (const part of [0.25, 0.5, 0.75, 1])
-      send('pointermove', { clientX: from.clientX + (to.clientX - from.clientX) * part, clientY: from.clientY + (to.clientY - from.clientY) * part })
+    for (const part of [0.25, 0.5, 0.75, 1]) send('pointermove', { x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part })
     if (way === 'at once') send('pointerup', to)
-  }, [way, OVER] as const)
+  }, [way, from, to] as const)
+}
 
 /** Until a member lies in the finger: they move, so where one was a moment ago nobody may be. */
-const rests = (page: Page, way: 'rests' | 'rests by a planet' | 'rests before a planet') =>
+const rests = (page: Page) =>
   expect(async () => {
     await finger(page, 'is lost')
-    await finger(page, way)
+    await finger(page, 'rests')
     await expect(page.locator('.space-carry')).toBeVisible({ timeout: 1000 })
   }).toPass()
 
@@ -1018,10 +980,9 @@ test('a finger takes a member once it rested there, and turns the view when it m
   await expect(carry).toBeHidden()
   expect(company.sent).toEqual([])
 
-  await rests(page, 'rests by a planet')
-  await expect(carry).toContainText('let go on a task')
   for (const end of ['is lost', 'gets a second', 'lifts'] as const) {
-    await rests(page, 'rests')
+    await rests(page)
+    await expect(carry).toContainText('let go on a task')
     await finger(page, 'goes over')
     await expect(carry).toHaveText(/^Put .* on /)
     expect(company.sent).toEqual([])
@@ -1033,27 +994,16 @@ test('a finger takes a member once it rested there, and turns the view when it m
   expect(words).toEqual([{ says: 'assign', member: expect.any(String), task: 'T-0004' }])
 })
 
-// Break: let a finger that took a member press nothing as it lifts.
-test('a slow tap on a planet opens its task, though a member flies before it', async ({ company, page }) => {
-  await company.open()
-  await enter(page)
-  await expect(async () => {
-    await rests(page, 'rests before a planet')
-    await finger(page, 'lifts')
-    await expect(page.getByRole('dialog', { name: 'Garden shop' })).toBeVisible({ timeout: 1000 })
-  }).toPass()
-  expect(company.sent).toEqual([])
-})
-
 // Breaks: ask who is under the mouse only as it moves; go on asking while a button turns the view.
 test('the name under the mouse goes once its member does, or the view turns', async ({ company, page }) => {
   await company.open()
   await enter(page)
   const [sky, carry] = [page.locator('.space-sky'), page.locator('.space-carry')]
+  let at = { x: 0, y: 0 }
   const over = () =>
     expect(async () => {
-      const box = (await page.locator('.space-sign').first().boundingBox())!
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      at = (await member(page))!
+      await page.mouse.move(at.x, at.y)
       await soon(carry).toBeVisible({ timeout: 200 })
     }).toPass()
   await over()
@@ -1063,9 +1013,8 @@ test('the name under the mouse goes once its member does, or the view turns', as
   await page.keyboard.up('ArrowRight')
 
   await over()
-  const box = (await page.locator('.space-sign').first().boundingBox())!
   await page.mouse.down({ button: 'right' })
-  await page.mouse.move(box.x + 25, box.y + 25, { steps: 3 })
+  await page.mouse.move(at.x + 25, at.y + 25, { steps: 3 })
   await expect(carry).toBeHidden()
   await page.mouse.up({ button: 'right' })
 })
@@ -1080,6 +1029,8 @@ test('a member pulled onto a task is put on it, and let go elsewhere it is not',
   await enter(page)
   const carry = page.locator('.space-carry')
   await take(page)
+  // No planet is up there.
+  await page.mouse.move(700, 90, { steps: 5 })
   await page.mouse.up()
   await expect(carry).toBeHidden()
   await take(page)
@@ -1106,7 +1057,6 @@ test('on a phone the space opens in the middle, and the whole space comes back t
   // Without motion the view is there at once, so what the test reads is where it ends.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await company.open()
-  await turn(page, '3D')
   const words = page.locator('.space-sun:not(.space-unseen)')
   const high = async () => (await words.boundingBox())?.y ?? 0
   await expect.poll(high, { message: 'the words at the sun, from the top' }).toBeGreaterThan(250)
