@@ -186,7 +186,7 @@ test('a talk without an answer says so and is read again', async ({ company, pag
   company.answers['page.talk'] = talk
   await page.getByRole('button', { name: 'Read again' }).click()
   // The press may have scrolled the button into view, and an answer waits for the end of a scroll.
-  await page.clock.runFor(200)
+  await page.clock.runFor(400)
   await expect(page.locator('#card .log li:is(.yours, .theirs)')).toHaveCount(6)
   await page.clock.resume()
   // What was read stays when a later answer does not come.
@@ -634,7 +634,7 @@ test('what grows above is made good before it is drawn', async ({ company, page:
   expect(Math.abs(moved)).toBeLessThan(1)
 })
 
-/** Breaks, each in turn: hear his hand in the wheel and the finger alone; draw an answer at once (WebKit and Firefox). */
+/** Breaks, each in turn: hear his hand in the wheel and the finger alone; draw an answer at once (WebKit). */
 test('a key that scrolls while the first answer is on its way: the answer moves nothing', async ({ company, page: tab }) => {
   for (const one of company.answers['page.waits']!.items) if (one.details) one.details.because = LONG.repeat(40)
   const { log, still } = await read(company, tab, 60)
@@ -658,8 +658,6 @@ test('a key that scrolls while the first answer is on its way: the answer moves 
   await goes('PageUp')
   expect((await top()) - down).toBeGreaterThan(50)
   await tab.keyboard.press('PageDown')
-  // Looks at each picture, so that the answer comes in the middle of the way.
-  await tab.waitForFunction(() => document.querySelector('#card .talk .log')!.scrollTop > 0)
   answer()
   await expect(log.getByText('60. ')).toBeAttached()
   await expect.poll(async () => Math.abs((await top()) - down)).toBeLessThan(2)

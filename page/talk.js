@@ -17,8 +17,8 @@ import { svg } from './svg.js'
 /** A member reads a word within seconds, or at the end of the step it is in. */
 const LATE_MS = 2 * 60_000
 
-/** How long the log stands still once a scroll is over. */
-const RESTS_MS = 150
+/** How long the log stands still once a scroll is over. WebKit may tell of one only a quarter of a second after the key. */
+const RESTS_MS = 300
 
 /** A `question` is none of them: it stands here with its buttons, as one that waits on him. */
 const KINDS = ['word', 'said', 'answer', 'note', 'merged']
@@ -246,7 +246,7 @@ export function talk(send, seen) {
   let sought
   /** How far down the page itself is taking the log, until it is there or he scrolls. @type {number | undefined} */
   let jump
-  /** Until the log has rested for a moment after a scroll. @type {ReturnType<typeof setTimeout> | undefined} */
+  /** Until the log has rested for a moment after a scroll, or after what may begin one. @type {ReturnType<typeof setTimeout> | undefined} */
   let runs
   /** What waits for that. @type {(() => void)[]} */
   let late = []
@@ -370,15 +370,18 @@ export function talk(send, seen) {
     else late.push(does)
   }
 
+  /** A scroll goes on, or his hand may begin one. */
+  function run() {
+    clearTimeout(runs)
+    runs = setTimeout(() => {
+      runs = undefined
+      for (const does of late.splice(0)) does()
+    }, RESTS_MS)
+  }
+
   log.addEventListener('scroll', () => {
     // Where the page itself put the log, `look` has noted it already.
-    if (log.scrollTop !== stood) {
-      clearTimeout(runs)
-      runs = setTimeout(() => {
-        runs = undefined
-        for (const does of late.splice(0)) does()
-      }, RESTS_MS)
-    }
+    if (log.scrollTop !== stood) run()
     if (log.scrollHeight === tall) look()
     else keep()
     if (jump === undefined) return
@@ -390,6 +393,7 @@ export function talk(send, seen) {
     log.addEventListener(moves, () => {
       opens = false
       sentence = jump = undefined
+      if (moves !== 'pointerdown') run()
     }, { passive: true })
   }
   document.addEventListener('visibilitychange', look)
