@@ -151,14 +151,15 @@ test('an address with a question opens it', async ({ company, page }) => {
   await expect(page.locator('#waits details[open]')).toContainText('We advise: the one by the sea')
 })
 
-test('an answered question leaves, and the open one and its focus stay', async ({ company, page }) => {
+test('a question off the list keeps its line and says so, and the open one and its focus stay', async ({ company, page }) => {
   await company.open('/#waits/2')
   const button = page.locator('#waits').getByRole('button', { name: 'Merge' })
   await button.focus()
   await expect(page.locator('#read')).toContainText('Read at')
   company.answers['page.waits']!.items.shift()
   company.move('waits')
-  await expect(page.locator('#waits details')).toHaveCount(3)
+  await expect(page.locator('#waits .waits-line').first()).toContainText('It no longer waits for you.')
+  await expect(page.locator('#waits details.ask')).toHaveCount(4)
   await expect(button).toBeFocused()
 })
 

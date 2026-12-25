@@ -73,3 +73,10 @@ export function still(places) {
     looked ||= spots.size > 0
   }
 }
+
+/** The place keeps the height that it has now, so that nothing moves up from below it; or takes its own again. @param {HTMLElement} place @param {boolean} [on] */
+export function holds(place, on = true) {
+  if (!on) return void place.style.removeProperty('min-height')
+  const { height } = getComputedStyle(place)
+  if (height !== 'auto') place.style.minHeight = height
+}

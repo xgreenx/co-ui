@@ -92,7 +92,7 @@ test('an answered card stays, and the bar leads on until nothing waits', async (
   await card(page).locator('.needs .advise').click()
   await expect(card(page).locator('.needs')).toContainText('You answered: yes')
   await expect(bar(page)).toContainText('Done')
-  await next(page).click()
+  await card(page).getByRole('button', { name: 'Next question' }).click()
   await expect(card(page).getByRole('heading', { name: 'Bus times' })).toBeVisible()
   await expect(bar(page)).toContainText('1 of 2')
   // The list has not heard of his answer yet.
@@ -368,4 +368,6 @@ test('a card that was opened by its name stays at the answered one once the chat
   await card(page).getByRole('button', { name: 'Back', exact: true }).click()
   await expect(card(page).locator('.needs .say')).toHaveText(SUNDAYS)
   await expect(card(page).locator('.needs')).toContainText('You answered: yes')
+  await card(page).getByRole('button', { name: 'Next question' }).click()
+  await expect(card(page).locator('.needs .say')).toHaveText(MONDAYS)
 })

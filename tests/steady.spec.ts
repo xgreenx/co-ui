@@ -1,5 +1,4 @@
-// Nothing but his own hand moves what he reads, nor takes the keyboard from it. Safari before 27 keeps no place by
-// itself, so the browser's own way to do so is off here.
+// Nothing but his own hand moves what he reads, nor takes the keyboard from it.
 
 import type { Locator, Page } from '@playwright/test'
 import { type Company, expect as soon, rest, test } from './open.js'
@@ -7,8 +6,6 @@ import { type Company, expect as soon, rest, test } from './open.js'
 const expect = soon.configure({ timeout: 10_000 })
 const WORDS = 'The calendar of the shop shows each day that an order may be driven, and a day that is closed stands grey in it until somebody opens it for a season. '
 
-/** The browser holds no place, as in Safari 26. */
-const bare = (company: Company) => { company.styled = (css) => `${css}\n* { overflow-anchor: none !important; }` }
 const words = (n: number) => `${n}: ${WORDS.slice(0, 60 + (n * 37) % 90)}`
 
 test.beforeEach(({ company }) => {
@@ -23,14 +20,16 @@ test.beforeEach(({ company }) => {
   task!.rows = Array.from({ length: 40 }, (_, i) => ({ ...structuredClone(task!.rows[0]!), id: `P${i + 1}`, label: `Piece ${words(i + 1)}` }))
 })
 
-/** Scrolls to one, and says how far it has moved since. */
-async function reads(page: Page, item: Locator) {
+/** Scrolls to one, with the pointer on it or away, and says how far it has moved since. */
+async function reads(page: Page, item: Locator, rests = false) {
   await expect(item).toBeAttached()
   await rest(page)
   await item.evaluate((it) => it.scrollIntoView({ block: 'center' }))
   await page.waitForTimeout(500)
   // A browser under load opens the card late, and it moves its lines while it grows.
   await page.evaluate(() => Promise.all([...document.querySelectorAll('#card .page')].flatMap((one) => one.getAnimations()).map(({ finished }) => finished)))
+  const { x, y, width, height } = (await item.boundingBox())!
+  await page.mouse.move(...(rests ? [x + width / 2, y + height / 2] as const : [1, 1] as const))
   const top = () => item.evaluate((it) => it.getBoundingClientRect().top)
   const was = await top()
   return async () => {
@@ -74,16 +73,23 @@ const HAPPENS: Record<string, (company: Company, page: Page) => unknown> = {
   },
 }
 
-// Breaks: make the change in `steady` alone, or let `lines` take the first two of `seen`; scroll in `update` of waits.js or in
-// `stay` of card.js; leave `minHeight` or, with the browser's own way, `overflowAnchor` out of `steadies`; draw the page's head outside of it.
-for (const own of [false, true])
+/** What happens between the edge and the line that his pointer rests on. */
+const NEARER: typeof HAPPENS = {
+  'the one above it grows': (company) => {
+    company.answers['page.waits']!.items[20]!.what += WORDS.repeat(3)
+    company.move('waits')
+  },
+}
+
+// Breaks: make the change in `steady` alone, or let `lines` take the first two of `seen`; leave `under` out of `steady`;
+// scroll in `update` of waits.js or in `stay` of card.js; leave `minHeight` out of `steadies`; draw the page's head outside of it.
+for (const rests of [false, true])
   for (const [where, { path, item }] of Object.entries(PLACES))
-    for (const [what, happens] of Object.entries(HAPPENS))
-      test(`${where} stands still as ${what}${own ? ', with what the browser does itself' : ''}`, async ({ company, page }) => {
-        if (!own) bare(company)
+    for (const [what, happens] of Object.entries(rests ? { ...HAPPENS, ...NEARER } : HAPPENS))
+      test(`${where} stands still as ${what}${rests ? ', under his pointer' : ''}`, async ({ company, page }) => {
         await company.open(path)
         if (where === "the card's page") await opens(page, 'Open Waits for you')
-        const stands = await reads(page, page.locator(item).filter({ hasText: 'Question 22:' }))
+        const stands = await reads(page, page.locator(item).filter({ hasText: 'Question 22:' }), rests)
         company.reads()
         await happens(company, page)
         await expect.poll(() => company.reads()).toContain('page.waits')
@@ -91,12 +97,11 @@ for (const own of [false, true])
       })
 
 // Break: leave the words out of `hold`.
-for (const own of [false, true])
-  test(`the pieces of a card stand still as the first one ends${own ? ', with what the browser does itself' : ''}`, async ({ company, page }) => {
-    if (!own) bare(company)
+for (const rests of [false, true])
+  test(`the pieces of a card stand still as the first one ends${rests ? ', under his pointer' : ''}`, async ({ company, page }) => {
     await company.open('/#task/T-0001')
     await opens(page, 'Open Pieces')
-    const stands = await reads(page, page.locator('#card .page .pieces > li').filter({ hasText: 'Piece 22:' }))
+    const stands = await reads(page, page.locator('#card .page .pieces > li').filter({ hasText: 'Piece 22:' }), rests)
     company.answers['page.tasks']!.tasks[0]!.rows.shift()
     company.reads()
     company.move('store')
@@ -106,7 +111,6 @@ for (const own of [false, true])
 
 // Break: leave `rested` out of source.js.
 test('news that comes while he scrolls waits until he rests', async ({ company, page }) => {
-  bare(company)
   await company.open('/#waits')
   const item = page.locator('#waits .waits-line').filter({ hasText: 'Question 22:' })
   await reads(page, item)
@@ -135,7 +139,6 @@ test('news that comes while he scrolls waits until he rests', async ({ company, 
 
 // Break: let the browser open it by itself.
 test('a question that he opens stays under his hand as the one above it folds', async ({ company, page }) => {
-  bare(company)
   await company.open('/#waits/3')
   const line = (n: number) => page.locator('#waits .waits-line').filter({ hasText: `Question ${n}:` })
   await expect(line(3).locator('details').first()).toHaveAttribute('open')

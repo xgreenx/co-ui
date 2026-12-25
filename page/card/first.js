@@ -1,7 +1,7 @@
 // The tile that waits on the owner: one question at a time, answered where it stands.
 
 import { SETTLES, el, ending, plainButton, swap } from '../dom.js'
-import { still } from '../still.js'
+import { holds, still } from '../still.js'
 import { opens } from '../waiting.js'
 import { pressed } from './asks.js'
 import { TITLES } from './tile.js'
@@ -11,8 +11,8 @@ import { TITLES } from './tile.js'
 /** @import { Wait } from '../waiting.js' */
 /** @import { tile } from './tile.js' */
 
-/** The tile that waits on the owner: one question at a time, answered where it stands. @param {ReturnType<typeof tile>} one @param {HTMLElement} home @param {ReturnType<typeof buttons>} acts @param {ReturnType<typeof ways>} says @param {() => void} turned */
-export function urgent(one, home, acts, says, turned) {
+/** The tile that waits on the owner: one question at a time, answered where it stands. @param {ReturnType<typeof tile>} one @param {HTMLElement} home @param {ReturnType<typeof buttons>} acts @param {ReturnType<typeof ways>} says @param {() => void} turned @param {() => (() => void) | undefined} on the way to a question on another card, where one waits */
+export function urgent(one, home, acts, says, turned, on) {
   const what = el('p', 'say')
   const why = el('p', 'why')
   const act = el('div', 'acts')
@@ -31,7 +31,7 @@ export function urgent(one, home, acts, says, turned) {
   /** The next open one takes the place, or the one named, and no press for a moment. @param {string} [key] */
   function turn(key) {
     const wait = own.find((one) => (key === undefined ? open(one) : one.key === key))
-    if (!wait || wait.key === at) return
+    if (!wait || wait === stood) return
     const before = at
     at = wait.key
     stood = wait
@@ -54,6 +54,13 @@ export function urgent(one, home, acts, says, turned) {
 
   const more = () => own.filter((other) => other !== stood && open(other)).length
 
+  /** By his own press alone: a question that came by itself would lie under the hand that answered the one before. */
+  function next() {
+    const it = plainButton('button', () => (more() ? ask() : on()?.()), 'Next question')
+    it.dataset.opens = ''
+    return it
+  }
+
   function draw() {
     const wait = stood
     if (!wait) return
@@ -70,17 +77,16 @@ export function urgent(one, home, acts, says, turned) {
     // One whose press is on its way or over takes no answer.
     const still = !over && open(wait) && !drawn?.some((part) => part.querySelector('.sent'))
     const all = el('div', '', ...(drawn ?? [...advice, ...(link && !over ? ending(link) : [])]), ...(still || said || over ? ways : []))
-    // Under the hand that answered, a press would open it again and the next one answer it anew: nothing stands there.
-    const change = said ? [...all.querySelectorAll('.given ~ .buttons')] : []
-    for (const one of change) one.remove()
-    if (still) act.style.removeProperty('min-height')
-    else act.style.minHeight ||= getComputedStyle(act).height
+    // Under the hand that answered nothing takes a press: what can still be done stands beside the title.
+    const after = still ? [] : [...all.querySelectorAll('.buttons')]
+    for (const one of after) one.remove()
+    holds(act, !still)
     act.classList.toggle('over', !still)
     swap(act, all, one.opener)
     const lands = over || !open(wait)
-    const beside = still ? says.later(wait, 'tile') : over ? [] : change
+    const beside = still ? says.later(wait, 'tile') : [...(over ? [] : after), ...(lands && (more() || on()) ? [next()] : [])]
     swap(one.aside, el('span', '', ...beside), one.opener)
-    one.more.textContent = more() ? `${more()} more` : ''
+    one.more.textContent = !lands && more() ? `${more()} more` : ''
     one.place.classList.toggle('landed', lands)
     if (!lands) one.call('needs', TITLES.needs)
     else one.call('landed', said ? 'Answered' : over ? 'Over' : 'You pressed')
@@ -118,9 +124,12 @@ export function urgent(one, home, acts, says, turned) {
     ask,
     /** @param {Wait[]} waits */
     show(waits) {
+      const lands = stood && (!own.includes(stood) || !open(stood))
       own = waits
       const here = own.find(({ key }) => key === at)
-      if (here) stood = here
+      // Asked anew after his answer, it is another question.
+      const anew = lands && here && open(here) && (here.what !== stood?.what || here.mark !== stood?.mark)
+      if (here && !anew) stood = here
       else if (!stood) {
         stood = own.find(open) ?? own[0]
         at = stood?.key
@@ -133,7 +142,7 @@ export function urgent(one, home, acts, says, turned) {
     clear() {
       at = stood = undefined
       own = []
-      act.style.removeProperty('min-height')
+      holds(act, false)
       act.inert = one.aside.inert = false
       one.body.classList.remove('comes')
     },
