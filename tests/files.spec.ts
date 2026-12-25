@@ -87,6 +87,7 @@ test('a sent picture stands in the talk, and any other file by its name', async 
   await page.screenshot({ path: info.outputPath('talk.png') })
 })
 
+// Break, in WebKit: leave `link.focus` out of files.js.
 test('the picture of an answer opens large, scrolls and is saved from there', async ({ company, page }, info) => {
   await company.open()
   const body = await page.screenshot()

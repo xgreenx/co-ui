@@ -67,6 +67,8 @@ function one(file) {
     // With one of these keys the browser opens a tab, a window or saves it.
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
+    // Safari gives a link that was pressed no focus, and the viewer gives it back where it was.
+    link.focus({ preventScroll: true })
     void import('./viewer.js').then(({ view }) => view(file, load), () => open(link.href, '_blank', 'noreferrer'))
   })
   seen(link, async () => {
