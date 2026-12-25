@@ -13,12 +13,6 @@ async function leaves(page: Page, times: number) {
   for (let time = 0; time < times; time++) await page.clock.fastForward(LEFT_ALONE)
 }
 
-/** The time runs until the page has loaded anew, and little further: the new load has its own limits. */
-const loadsAnew = (page: Page) => expect.poll(async () => {
-  await page.clock.fastForward(LEFT_ALONE / 4)
-  return old(page).count()
-}, { intervals: [50] }).toBe(0)
-
 /** The server starts again with other files. */
 function installs(company: Company) {
   company.sum = 'b'.repeat(64)
@@ -47,7 +41,8 @@ test('a page left open loads the new one by itself, once, and stands where it st
   installs(company)
   await page.clock.fastForward(LEFT_ALONE / 2)
   await expect(old(page)).toHaveCount(1)
-  await loadsAnew(page)
+  await leaves(page, 1)
+  await expect(old(page)).toHaveCount(0)
   await expect(page).toHaveURL(/#priorities$/)
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(150)
   await mark(page)
@@ -100,5 +95,6 @@ test('a card, a text that is being written and a press on its way hold the new p
   company.press = () => ({ said: { id: 'W-0001', sentence: 'To Later', undoable: true } })
   await again.click()
   await expect(page.locator('#priorities aside')).toContainText('Moved.')
-  await loadsAnew(page)
+  await leaves(page, 1)
+  await expect(old(page)).toHaveCount(0)
 })
