@@ -48,6 +48,8 @@ test('two planets close to each other: the one the hover lights is the one a pre
   for (const { x, y } of points) {
     await page.evaluate(() => Object.assign((window as unknown as { seen: { lit: string[], opened: string[] } }).seen, { lit: [], opened: [] }))
     await page.mouse.move(x, y)
+    // A move that comes together with the press is no hover any more.
+    await page.waitForFunction(() => (window as unknown as { seen: { lit: string[] } }).seen.lit.length)
     await page.mouse.down()
     await page.mouse.up()
     found.push(await page.evaluate(() => {
