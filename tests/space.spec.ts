@@ -3,6 +3,7 @@
 
 import type { Page } from '@playwright/test'
 import { bend } from '../page/space/look/creatures/herd.js'
+import { SUNS } from '../page/space/look/suns.js'
 import { Vector3 } from '../page/three/three.js'
 import { drawNothing, expect as soon, look, names, plain, tab, test } from './open.js'
 
@@ -458,6 +459,90 @@ test('what happened to the tasks and what was decided is read in 3D alone, and o
   expect(company.queries['page.day']).toMatch(/^\?since=\d{4}-\d\d-\d\dT\d\d%3A\d\d%3A\d\d%2B00%3A00$/)
   company.move('mail')
   await expect.poll(() => company.reads()).toEqual(['msg.traffic'])
+})
+
+// Break: put the name at a share of `MEMBER`.
+test('a name stands below the lowest part of its member', async ({ company, page }) => {
+  await company.open()
+  const below = await page.evaluate(async () => {
+    const names = '/space/names.js'
+    const { names: named }: typeof import('../page/space/names.js') = await import(names)
+    const V = { eye: { near: 0.1 }, size: { w: 900, h: 900 }, room: { left: 0, right: 0 }, seen: () => ({ x: 450, y: 450, deep: 50, unit: 20 }) }
+    const at = { x: 0, y: 0, z: 0 }
+    const [title] = named(document.body)([{ name: 'dev-1', at, reach: 3 }], V as never)
+    return title!.spots.find(({ up }) => up === 0)!.y
+  })
+  expect(below).toBeGreaterThanOrEqual(450 + 3 * 20)
+})
+
+// Break: round the emblem's place, or leave out `zIndex`.
+test('an emblem moves as its member does, behind the emblem of a nearer one', async ({ company, page }) => {
+  await company.open()
+  const [steps, order, gone] = await page.evaluate(async () => {
+    const file = '/space/signs.js'
+    const { signs }: typeof import('../page/space/signs.js') = await import(file)
+    const V = { eye: { near: 0.1 }, size: { w: 900, h: 900 }, seen: ({ x, y, z }: { x: number, y: number, z: number }) => ({ x, y, deep: z, unit: 20 }) }
+    const layer = document.body.appendChild(document.createElement('div'))
+    const draw = signs(layer)
+    const one = (name: string, x: number, z: number) => ({ name, at: { x, y: 400, z }, sign: 'crown', rests: false, close: 0 })
+    draw([one('a', 400, 50)], V as never, [])
+    const moves = layer.firstElementChild as HTMLElement
+    const left = () => Number(/translate\(([-\d.]+)px/.exec(moves.style.transform)![1])
+    const places = [400, 400.3, 400.6, 401.1].map((x) => {
+      draw([one('a', x, 50), one('b', 410, 40)], V as never, [])
+      return left() - x
+    })
+    const order = [...layer.children].map((sign) => Number((sign as HTMLElement).style.zIndex))
+    draw([one('b', 410, 40)], V as never, [])
+    return [places.map((place) => place - places[0]!), order, layer.childElementCount]
+  })
+  for (const step of steps) expect(Math.abs(step)).toBeLessThan(0.01)
+  expect(new Set(order)).toEqual(new Set([-1, -2]))
+  expect(gone).toBe(1)
+})
+
+// Breaks: give every emblem one size, or leave `lies` out.
+test('an emblem is small from far, and gives way to a sign or a word', async ({ company, page }) => {
+  await company.open()
+  await page.addStyleTag({ url: '/space.css' })
+  const [far, close, free, covered] = await page.evaluate(async () => {
+    const file = '/space/signs.js'
+    const { signs }: typeof import('../page/space/signs.js') = await import(file)
+    const layer = document.body.appendChild(document.createElement('div'))
+    const draw = signs(layer)
+    const member = { name: 'a', at: { x: 0, y: 0, z: 0 }, sign: 'crown', rests: false, close: 0 }
+    /** Its side where a length of 1 is `unit` px. */
+    const at = (unit: number, written: { x: number, y: number, right: number, bottom: number }[] = []) => {
+      draw([member], { eye: { near: 0.1 }, size: { w: 900, h: 900 }, seen: () => ({ x: 450, y: 450, deep: 50, unit }) } as never, written)
+      const sign = layer.firstElementChild!
+      return { wide: sign.getBoundingClientRect().width, unseen: sign.classList.contains('space-unseen') }
+    }
+    return [at(0.3), at(5), at(0.3, [{ x: 460, y: 440, right: 480, bottom: 460 }]), at(0.3, [{ x: 454, y: 440, right: 480, bottom: 460 }])]
+  })
+  expect(far!.wide).toBeCloseTo(12)
+  expect(close!.wide).toBeCloseTo(16)
+  expect([free!.unseen, covered!.unseen]).toEqual([false, true])
+})
+
+// Breaks: write the names at all times, or never; or leave out those at the planet pointed at.
+test('the members have their names while the cards are asked for, and those at a planet while it is pointed at', async ({ company, page }) => {
+  await company.open()
+  await enter(page)
+  const names = page.locator('.space-name')
+  await expect(page.locator('.space-name:not(.space-unseen)').first()).toBeVisible()
+  await expect(page.locator('.space-sign').first()).toBeAttached()
+  const planets = await Promise.all(company.answers['page.tasks']!.tasks.map(({ id }) => planet(page, id)))
+  await page.keyboard.up('v')
+  await expect(names).toHaveCount(0)
+  // Attached, not seen: a name may find no room.
+  await expect(async () => {
+    const named = async (at: { x: number, y: number }) => {
+      await page.mouse.move(at.x, at.y)
+      return names.first().waitFor({ state: 'attached', timeout: 2_000 }).then(() => true, () => false)
+    }
+    for (const at of planets) if (await named(at)) return
+    throw new Error('no planet names its members')
+  }).toPass({ timeout: 30_000 })
 })
 
 test('a member flies to the task whose row it takes', async ({ company, page }) => {
@@ -956,27 +1041,35 @@ test('in a narrow window the window of the view leaves three fifths of the space
   await page.screenshot({ path: info.outputPath('phone.png') })
 })
 
-test('the words are read over the brightest cloud', async ({ company, page }) => {
+// Break: leave the ground of the number out, or let its sun shine through it.
+test('the words are read over the brightest cloud, and the number that waits on each sun', async ({ company, page }) => {
   await company.open()
   await enter(page)
   await page.keyboard.press('d')
-  const faint = await page.evaluate(() => {
+  const suns = Object.values(SUNS).map(({ tone }) => [1, 3, 5].map((at) => Number.parseInt(tone.slice(at, at + 2), 16)))
+  const faint = await page.evaluate((suns) => {
     const cloud = [134, 217, 202]
+    // The brightest of the company's own sun.
+    suns.push([232, 244, 255])
     const parts = (colour: string) => (colour.match(/[\d.]+/g) ?? []).map(Number)
     const light = (colour: number[]) => {
       const [r, g, b] = colour.map((one) => (one / 255 <= 0.04045 ? one / 255 / 12.92 : ((one / 255 + 0.055) / 1.055) ** 2.4))
       return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05
     }
-    const words = document.querySelectorAll('.space-title[data-task]')
-    return [...words].flatMap((one) => {
+    const all = [
+      ...[...document.querySelectorAll('.space-title[data-task]')].map((one) => ({ one, behind: cloud })),
+      ...suns.map((behind) => ({ one: document.querySelector('.space-sun b')!, behind })),
+    ]
+    return all.flatMap(({ one, behind }) => {
       const [r = 0, g = 0, b = 0, much = 1] = parts(getComputedStyle(one).backgroundColor)
-      const ground = [r, g, b].map((one, i) => one * much + cloud[i]! * (1 - much))
+      const ground = [r, g, b].map((one, i) => one * much + behind[i]! * (1 - much))
       const { color, fontSize } = getComputedStyle(one)
-      const apart = light(parts(color)) / light(ground)
+      const [dark, bright] = [light(parts(color)), light(ground)].sort((a, b) => a - b)
+      const apart = bright! / dark!
       // Large signs are read at less.
       return apart < (parseFloat(fontSize) >= 24 ? 3 : 4.5) ? [`${one.textContent} ${apart.toFixed(2)}`] : []
     })
-  })
+  }, suns)
   expect(faint).toEqual([])
 })
 

@@ -230,6 +230,8 @@ export interface Shown {
 /** What the page sends; each names the item it is about. */
 export type Sent =
   | ({ send: 'press' } & Press)
+  /** Ends the press on an item that waits; one whose act began stays. */
+  | { send: 'take_back'; item: number }
   | ListSent
   | ({ send: 'free_disk' } & FreeDisk)
   | ({ send: 'docker' } & DockerWish)
