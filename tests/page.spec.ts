@@ -395,6 +395,20 @@ test('back closes the open page of the card first, each time, and forward opens 
   await expect(page).toHaveURL(/\/$/)
 })
 
+// Break: leave `leaving` out of what hears `cancel` in stage.js.
+test('two quick steps back close the page and the card', async ({ company, page }) => {
+  await company.open('/')
+  await page.evaluate(() => history.pushState({ card: true }, '', '#task/T-0001'))
+  await page.reload()
+  const card = page.locator('#card')
+  await card.getByRole('button', { name: 'Open Status' }).click()
+  await expect(card.locator('.page')).toContainText('Status')
+  // The second comes before the browser has gone the first one.
+  await card.evaluate((dialog) => { for (let i = 0; i < 2; i++) dialog.dispatchEvent(new Event('cancel', { cancelable: true })) })
+  await expect(card).toBeHidden()
+  await expect(page).toHaveURL(/\/$/)
+})
+
 for (const [width, height] of [[390, 664], [360, 560], [1280, 800]]) {
   test(`the card is one screen at ${width} by ${height}, however long its texts are`, async ({ company, page }, info) => {
     await page.setViewportSize({ width, height })

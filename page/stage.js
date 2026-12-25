@@ -255,6 +255,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
     void drawCard()
   }
 
+  /** Whether that step is on its way out: what closes next is the card. */
   let leaving = false
   /** Takes the step of the open page away, as "back" does; done once the page has heard of it. @returns {Promise<void>} */
   const leave = () =>
@@ -293,7 +294,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   /** Closes what is open over the card's tiles; whether anything was. */
   function inner() {
     if (shown?.fold()) return true
-    if (!history.state?.page) return false
+    if (!history.state?.page || leaving) return false
     void leave()
     return true
   }
@@ -318,7 +319,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
     event.preventDefault()
     // The gesture "back" of a phone comes without a key. A cancel that cannot be stopped closes the window; the card
     // comes up again once the step of its page is gone.
-    if (history.state?.page) void leave()
+    if (history.state?.page && !leaving) void leave()
     else if (!event.cancelable || !inner()) close()
   })
   dialog.addEventListener('click', (event) => {

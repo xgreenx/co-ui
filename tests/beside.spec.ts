@@ -90,7 +90,7 @@ test.describe('on a laptop', () => {
     await expect(edge(page)).toHaveAttribute('aria-valuenow', '42')
   })
 
-  /** Breaks: leave `leave()` out of `open` in stage.js; or the step closer out of `popstate` for a card in main.js. */
+  /** Break: leave `leave()` out of `open` in stage.js. */
   test('a card opened from a page of another takes its place, and one back leaves both', async ({ company, page }) => {
     plain(company)
     await page.emulateMedia({ reducedMotion: 'reduce' })
