@@ -170,12 +170,57 @@ test('the chip gets one new program at a time, and none at the first way to a pl
   await company.open()
   await enter(page, true)
   await page.waitForFunction(() => (window as unknown as { whole(): boolean }).whole())
+  await expect(page.locator('.space-sky canvas')).toHaveAttribute('aria-busy', 'false')
   const before = await programs()
   const { x, y } = await planet(page, 'T-0001')
   await page.mouse.click(x, y)
   await expect(page.locator('.space-title[data-task]:not(.space-unseen)')).toHaveCount(1)
   expect(await programs()).toBe(before)
   expect(await page.evaluate(() => (window as unknown as { most(): number }).most())).toBe(1)
+})
+
+// Break: have the space wait for its planets, or draw a planet that has no ground yet.
+test('the space stands before its planets, whose lights stand for them meanwhile', async ({ company, page }) => {
+  plain(company)
+  await company.open()
+  const seen = await page.evaluate(async (tasks) => {
+    const [{ space }, { plain }] = await Promise.all(['/space/space.js', '/space/look/plain.js'].map((file) => import(file)))
+    const place = document.body.appendChild(document.createElement('div'))
+    place.style.cssText = 'position:fixed;inset:0;width:1600px;height:1000px'
+    // Whether a picture was drawn on the screen: what is drawn ahead goes into one dot.
+    let whole = false
+    const draw = WebGL2RenderingContext.prototype.drawElements
+    WebGL2RenderingContext.prototype.drawElements = function (...what) {
+      if (!this.getParameter(this.FRAMEBUFFER_BINDING) && !this.isEnabled(this.SCISSOR_TEST)) whole = true
+      draw.apply(this, what)
+    }
+    let paint = () => {}
+    const painted = new Promise<void>((done) => { paint = done })
+    const shown: { visible: boolean }[] = []
+    let lights: number[] = []
+    const planet = (of: object) => {
+      const one = { ...plain.planet(of), paint: () => painted }
+      shown.push(one.group)
+      return one
+    }
+    const far = () => {
+      const one = plain.far()
+      return { ...one, frame: (of: { px: number }[], ...rest: unknown[]) => { lights = of.map(({ px }) => px); one.frame(of, ...rest) } }
+    }
+    const shape = space(place, () => {}, { sight: place, over: [], beside: [], put: () => {} }, () => {}, { ...plain, planet, far })
+    shape.update({ tasks })
+    const canvas = place.querySelector('canvas')!
+    const until = async (what: () => boolean) => { while (!what()) await new Promise((done) => requestAnimationFrame(done)) }
+    await until(() => whole)
+    const before = { drawn: shown.filter(({ visible }) => visible).length, lights: lights.filter((px) => px <= 3).length }
+    paint()
+    await until(() => canvas.ariaBusy === 'false')
+    await until(() => shown.some(({ visible }) => visible))
+    const after = shown.filter(({ visible }) => visible).length
+    shape.close()
+    return { before, after: after > 0 }
+  }, company.answers['page.tasks'])
+  expect(seen).toEqual({ before: { drawn: 0, lights: 5 }, after: true })
 })
 
 test('after a pause the wheel goes on to the same planet', async ({ company, page }) => {
@@ -411,7 +456,7 @@ test('a planet that went and came back is painted again', async ({ company, page
     const after: number[] = []
     for (const answer of [tasks, tasks, undefined, tasks]) {
       shape.update({ tasks: answer })
-      await new Promise((done) => setTimeout(done))
+      while (place.querySelector('canvas')!.ariaBusy === 'true') await new Promise((done) => setTimeout(done))
       after.push(count)
     }
     shape.close()
@@ -448,6 +493,90 @@ test('what happened to the tasks and what was decided is read in 3D alone, and o
   expect(company.queries['page.day']).toMatch(/^\?since=\d{4}-\d\d-\d\dT\d\d%3A\d\d%3A\d\d%2B00%3A00$/)
   company.move('mail')
   await expect.poll(() => company.reads()).toEqual(['msg.traffic'])
+})
+
+// Break: put the name at a share of `MEMBER`.
+test('a name stands below the lowest part of its member', async ({ company, page }) => {
+  await company.open()
+  const below = await page.evaluate(async () => {
+    const names = '/space/names.js'
+    const { names: named }: typeof import('../page/space/names.js') = await import(names)
+    const V = { eye: { near: 0.1 }, size: { w: 900, h: 900 }, room: { left: 0, right: 0 }, seen: () => ({ x: 450, y: 450, deep: 50, unit: 20 }) }
+    const at = { x: 0, y: 0, z: 0 }
+    const [title] = named(document.body)([{ name: 'dev-1', at, reach: 3 }], V as never)
+    return title!.spots.find(({ up }) => up === 0)!.y
+  })
+  expect(below).toBeGreaterThanOrEqual(450 + 3 * 20)
+})
+
+// Break: round the emblem's place, or leave out `zIndex`.
+test('an emblem moves as its member does, behind the emblem of a nearer one', async ({ company, page }) => {
+  await company.open()
+  const [steps, order, gone] = await page.evaluate(async () => {
+    const file = '/space/signs.js'
+    const { signs }: typeof import('../page/space/signs.js') = await import(file)
+    const V = { eye: { near: 0.1 }, size: { w: 900, h: 900 }, seen: ({ x, y, z }: { x: number, y: number, z: number }) => ({ x, y, deep: z, unit: 20 }) }
+    const layer = document.body.appendChild(document.createElement('div'))
+    const draw = signs(layer)
+    const one = (name: string, x: number, z: number) => ({ name, at: { x, y: 400, z }, sign: 'crown', rests: false, close: 0 })
+    draw([one('a', 400, 50)], V as never, [])
+    const moves = layer.firstElementChild as HTMLElement
+    const left = () => Number(/translate\(([-\d.]+)px/.exec(moves.style.transform)![1])
+    const places = [400, 400.3, 400.6, 401.1].map((x) => {
+      draw([one('a', x, 50), one('b', 410, 40)], V as never, [])
+      return left() - x
+    })
+    const order = [...layer.children].map((sign) => Number((sign as HTMLElement).style.zIndex))
+    draw([one('b', 410, 40)], V as never, [])
+    return [places.map((place) => place - places[0]!), order, layer.childElementCount]
+  })
+  for (const step of steps) expect(Math.abs(step)).toBeLessThan(0.01)
+  expect(new Set(order)).toEqual(new Set([-1, -2]))
+  expect(gone).toBe(1)
+})
+
+// Breaks: give every emblem one size, or leave `lies` out.
+test('an emblem is small from far, and gives way to a sign or a word', async ({ company, page }) => {
+  await company.open()
+  await page.addStyleTag({ url: '/space.css' })
+  const [far, close, free, covered] = await page.evaluate(async () => {
+    const file = '/space/signs.js'
+    const { signs }: typeof import('../page/space/signs.js') = await import(file)
+    const layer = document.body.appendChild(document.createElement('div'))
+    const draw = signs(layer)
+    const member = { name: 'a', at: { x: 0, y: 0, z: 0 }, sign: 'crown', rests: false, close: 0 }
+    /** Its side where a length of 1 is `unit` px. */
+    const at = (unit: number, written: { x: number, y: number, right: number, bottom: number }[] = []) => {
+      draw([member], { eye: { near: 0.1 }, size: { w: 900, h: 900 }, seen: () => ({ x: 450, y: 450, deep: 50, unit }) } as never, written)
+      const sign = layer.firstElementChild!
+      return { wide: sign.getBoundingClientRect().width, unseen: sign.classList.contains('space-unseen') }
+    }
+    return [at(0.3), at(5), at(0.3, [{ x: 460, y: 440, right: 480, bottom: 460 }]), at(0.3, [{ x: 454, y: 440, right: 480, bottom: 460 }])]
+  })
+  expect(far!.wide).toBeCloseTo(12)
+  expect(close!.wide).toBeCloseTo(16)
+  expect([free!.unseen, covered!.unseen]).toEqual([false, true])
+})
+
+// Breaks: write the names at all times, or never; or leave out those at the planet pointed at.
+test('the members have their names while the cards are asked for, and those at a planet while it is pointed at', async ({ company, page }) => {
+  await company.open()
+  await enter(page)
+  const names = page.locator('.space-name')
+  await expect(page.locator('.space-name:not(.space-unseen)').first()).toBeVisible()
+  await expect(page.locator('.space-sign').first()).toBeAttached()
+  const planets = await Promise.all(company.answers['page.tasks']!.tasks.map(({ id }) => planet(page, id)))
+  await page.keyboard.up('v')
+  await expect(names).toHaveCount(0)
+  // Attached, not seen: a name may find no room.
+  await expect(async () => {
+    const named = async (at: { x: number, y: number }) => {
+      await page.mouse.move(at.x, at.y)
+      return names.first().waitFor({ state: 'attached', timeout: 2_000 }).then(() => true, () => false)
+    }
+    for (const at of planets) if (await named(at)) return
+    throw new Error('no planet names its members')
+  }).toPass({ timeout: 30_000 })
 })
 
 test('a member flies to the task whose row it takes', async ({ company, page }) => {
