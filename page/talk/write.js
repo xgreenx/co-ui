@@ -10,15 +10,17 @@ import { svg } from '../svg.js'
 
 /**
  * @param {ReturnType<typeof sending>} send
+ * @param {(name: string) => boolean} goes whether the talk of this name can still be opened
  * @param {(name: string, id: string) => void} wrote hears which sentence of which talk was written down
  */
-export function writing(send, wrote) {
+export function writing(send, goes, wrote) {
   /** What was typed or picked in each talk and not sent, until the page is loaded again. @type {Map<string, HTMLElement[]>} */
   const drafts = new Map()
 
   /** The field below the talk named `name`. @param {string} name @param {(text: string) => Word} word */
   function writes(name, word) {
-    const own = field('Write here')
+    // His way to the text ends with its task: it holds no new page back then.
+    const own = field('Write here', () => goes(name))
     own.rows(1)
     const go = el('button', 'button advise', svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M12 19V5m-6 6 6-6 6 6' })))
     go.type = 'button'

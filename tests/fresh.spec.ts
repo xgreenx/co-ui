@@ -221,6 +221,35 @@ for (const [how, elsewhere] of [
     await loads(page)
   })
 
+// Breaks: leave `goes` out of `field` in talk/write.js; or let `lasts` in main.js go by a list that has no answer or lacks a task.
+test('what he typed to a task holds nothing back once the task has ended', async ({ company, page }) => {
+  await open(company, page, '/#task/T-0001')
+  await page.getByRole('button', { name: /^Chat/ }).click()
+  await page.getByRole('textbox', { name: 'Write here' }).fill('Half a line')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('dialog.card')).toBeHidden()
+  installs(company)
+  const tasks = company.answers['page.tasks']!
+  const others = tasks.tasks.filter(({ id }) => id !== 'T-0001')
+  const rows = page.locator('#priorities .orbits select')
+  const count = await rows.count()
+  // A list without an answer says nothing of his task, nor does one that lacks a task it couldn't read.
+  delete company.answers['page.tasks']
+  company.move('store')
+  await expect(page.locator('#lost')).toContainText('tasks')
+  await leaves(page, 3)
+  await expect(old(page)).toHaveCount(1)
+  company.answers['page.tasks'] = { ...tasks, tasks: others, unread: 1 }
+  company.move('store')
+  await expect(rows).toHaveCount(count - 1)
+  await leaves(page, 3)
+  await expect(old(page)).toHaveCount(1)
+  company.answers['page.tasks'] = { ...tasks, tasks: others, unread: 0 }
+  company.move('store')
+  await loads(page)
+})
+
 // Break: count only the two calls to the server in send.js.
 test('a press whose passkey is still asked for holds the new page back', async ({ company, page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'credentials', { value: { get: () => new Promise(() => {}) } }))
