@@ -51,7 +51,7 @@ function ran({ began, ended, free_before, free_after, went, stays, docker }, kin
 
 /**
  * @param {HTMLElement} place
- * @param {() => void} look measures the disk anew
+ * @param {() => Promise<void>} look has the disk measured anew
  * @param {(marks: string[]) => Promise<Freeing | Refused>} press
  * @param {(wish: DockerWish['wish']) => Promise<DockerAsked | Refused>} wish
  */
@@ -61,6 +61,8 @@ export function disk(place, look, press, wish) {
   /** What the owner ticked or unticked; every other kind stands as the answer has it. @type {Map<string, boolean>} */
   const ticks = new Map()
   let busy = false
+  /** Whether an ask to measure is on its way. */
+  let asks = false
   let note = ''
 
   const ticked = (/** @type {DiskKind} */ kind) => kind.things > 0 && (ticks.get(kind.kind) ?? kind.ticked)
@@ -105,6 +107,14 @@ export function disk(place, look, press, wish) {
     draw()
   }
 
+  async function measure() {
+    asks = true
+    draw()
+    await look()
+    asks = false
+    draw()
+  }
+
   /** @param {string} id @param {string} words @param {() => void} does @param {boolean} off */
   function act(id, words, does, off) {
     const made = button(words, does, id === 'free-disk')
@@ -117,7 +127,8 @@ export function disk(place, look, press, wish) {
 
   function drawn() {
     if (now === undefined) return [el('p', 'none quiet', 'Reading the disk…')]
-    const again = act('look-again', 'Look again', look, busy || runs() || !!now?.looking)
+    const measures = asks || !!now?.looking
+    const again = act('look-again', measures ? 'Measuring…' : 'Look again', () => void measure(), busy || runs() || measures)
     if (now === null) return [el('p', 'none quiet', 'The disk can’t be read right now.'), el('p', 'buttons', again)]
     const { looked_at, looking, failed, kinds, freeing, run, run_failed, docker_off, by_settings } = now
     const missed = failed && !looking ? [el('p', 'late', `The last measurement failed: ${failed}.`)] : []

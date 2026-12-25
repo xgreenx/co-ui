@@ -6,6 +6,8 @@ export interface Tasks {
   tasks: Task[]
   /** How many tasks are missing or lack a part, since a file can't be read. */
   unread: number
+  /** Those tasks, by id, where the daemon names them. */
+  unread_in?: string[]
 }
 
 export interface Task {

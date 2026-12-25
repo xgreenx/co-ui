@@ -23,8 +23,10 @@ test('it says how merging by itself stands and what is on hold', async ({ compan
   await expect(view(page)).toContainText('1 of them hidden on this page')
   await expect(view(page).getByRole('heading', { name: 'Merges by itself, last 7 days' })).toBeVisible()
   const merged = view(page).getByRole('listitem').filter({ hasText: 'Merged ' })
-  await expect(merged).toContainText(' by acme-merger as 5555555.')
-  await expect(merged.getByRole('link', { name: '5555555' })).toHaveAttribute('href', `https://github.com/acme/site/commit/${'5'.repeat(40)}`)
+  await expect(merged).toContainText(' by acme-merger: the commit.')
+  const commit = merged.getByRole('link', { name: 'the commit' })
+  await expect(commit).toHaveAttribute('href', `https://github.com/acme/site/commit/${'5'.repeat(40)}`)
+  await expect(commit).toHaveAttribute('title', '5'.repeat(40))
   await expect(merged).toContainText('28 of site, approved by rev-1 and lead-1')
   await expect(view(page)).toContainText('Didn’t merge, ')
   await expect(view(page)).toContainText('GitHub asks for one more approval.')
@@ -138,6 +140,26 @@ test('a press acts at once, and only the one that begins it asks for the passkey
   await button(page, 'Stop merging by itself').click()
   await expect(view(page)).toContainText('Nothing changed: it did not switch')
   await expect(button(page, 'Stop merging by itself')).toBeEnabled()
+})
+
+// Break: say nothing until the answer is there.
+test('both switches say at once that the press is on its way', async ({ company, page }) => {
+  const sent = 'Sent. Waiting for the answer…'
+  await company.open('/#merges')
+  for (const [name, to] of [['Stop merging by itself', 'off'], ['Let finished pull requests merge by themselves', 'on']] as const) {
+    const answer = Promise.withResolvers<void>()
+    company.press = async () => {
+      await answer.promise
+      says(company, { switched: { to, by: 'owner', at } })
+      return { self_merge: to }
+    }
+    await button(page, name).click()
+    await expect(view(page)).toContainText(sent)
+    await expect(button(page, name)).toBeDisabled()
+    answer.resolve()
+    await expect(view(page)).toContainText(`You turned it ${to}, `)
+    await expect(view(page)).not.toContainText(sent)
+  }
 })
 
 // Break: keep the line until the next press.
