@@ -113,8 +113,11 @@ export function prLink({ owner, repo, number }, title) {
 }
 
 /** @param {Pick<TaskPr, 'owner' | 'repo'>} pr @param {string} commit */
-export const commitLink = ({ owner, repo }, commit) =>
-  away(`${GITHUB}${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commit/${commit}`, commit.slice(0, 7))
+export function commitLink({ owner, repo }, commit) {
+  const link = away(`${GITHUB}${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commit/${commit}`, 'the commit')
+  link.title = commit
+  return link
+}
 
 /** An address on GitHub in a text, without the marks that close a quote, a bracket or a sentence behind it. */
 const ADDRESS = /(https:\/\/github\.com\/[^\s,;()[\]<>"'`*“”‘’]*[^\s,;()[\]<>"'`*“”‘’.:!?])/

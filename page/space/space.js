@@ -137,6 +137,7 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
   const { fly, whole } = trip
   const by = steer(place, sky, layer, V, still, {
     sun, planets, crew, floor, deck, trip, pictures, beside, large: NEAR, inside: () => system !== undefined, middle: () => middle,
+    shining: () => ({ stars: decided, belt: learned }),
   }, { open, put, move, moves, out, press, letGo, went }, signal)
 
   const decided = said(sky, layer, V, (task) => planets.all.get(task), (task) => called(/** @type {Body} */ (planets.all.get(task)).task), by.meant, moved)

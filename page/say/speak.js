@@ -34,8 +34,13 @@ const GONE = 'The sound of an earlier recording made room for a newer one.'
 /** Those of every field and draft of the page, the oldest first: together no more than one recording takes. @type {Set<Kept>} */
 const sounds = new Set()
 
+/** What it tells while the browser asks whether the page may use the microphone. */
+const ASKS = 'The browser asks whether this page may use the microphone: answer it there, or press again to stop.'
+
 /** Why the server gave no text, in its own words. */
 class Declined extends Error {}
+/** The second press came while the browser still asked for the microphone. */
+class Unasked extends Error {}
 
 /** A recording the server listens to, or why it does not. @typedef {{ recording: string } | Refused} Listening */
 /** The text the server heard, empty where it heard no speech. @typedef {{ text: string } | Refused} Heard */
@@ -206,7 +211,25 @@ export function speak(text, told, counts = () => true) {
       /** @type {AudioWorkletNode | undefined} */
       let pieces
       if (context) {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: SOUND })
+        const asking = navigator.mediaDevices.getUserMedia({ audio: SOUND })
+        // A microphone given after the press that ended the wait goes off at once. The press decides: this runs before
+        // the race below hands the microphone over.
+        let unasked = false
+        void asking.then((late) => unasked && hushed(late, undefined), () => {})
+        // The browser's state may come after the wait ended, which it then leaves unsaid.
+        let waits = true
+        void navigator.permissions?.query({ name: /** @type {PermissionName} */ ('microphone') }).then(
+          (mic) => waits && mic.state === 'prompt' && (told.textContent = ASKS),
+          () => {},
+        )
+        stream = await Promise.race([
+          asking,
+          pressed.then(() => {
+            unasked = true
+            throw new Unasked()
+          }),
+        ]).finally(() => (waits = false))
+        if (told.textContent === ASKS) told.textContent = ''
         await context.audioWorklet.addModule(new URL('pieces.js', import.meta.url))
         pieces = new AudioWorkletNode(context, 'pieces')
         context.createMediaStreamSource(stream).connect(pieces)
@@ -267,6 +290,7 @@ export function speak(text, told, counts = () => true) {
           keep(CUT)
         }
       } else if (denied) told.textContent = 'The microphone is not allowed on this page.'
+      else if (error instanceof Unasked) told.textContent = ''
       else if (sound.length > 0) keep(AGAIN)
       else told.textContent = error instanceof Declined ? `${NONE}: ${error.message}` : `${NONE}.`
     } finally {

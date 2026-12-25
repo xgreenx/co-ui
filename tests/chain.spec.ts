@@ -92,6 +92,35 @@ test('a press on a planet lights it, a second one opens the card, and Escape let
   await expect(card).toBeVisible()
 })
 
+// Breaks: let C only light a chain; or let it ask for the marked planet alone.
+test('C lights the chain of the planet that he is at, and lets it go', async ({ company, page }) => {
+  test.skip(test.info().project.name === 'android', 'a phone has no keys')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  big(company)
+  await company.open()
+  const title = (id: string) => page.locator(`.space-title[data-task="${id}"]`)
+  const whole = page.locator('.space-title.space-all:not(.space-unseen)')
+  await expect(page.locator('.space-sky canvas')).toBeVisible()
+  await page.evaluate(drawNothing)
+  await title('T-0001').focus()
+  await page.keyboard.press('Enter')
+  await expect(title('T-0001/Walls')).toBeAttached()
+  await title('T-0001/Walls').focus()
+  await page.keyboard.press('c')
+  await expect(whole).toContainText('The Walls')
+  await page.keyboard.press('c')
+  await title('T-0001/Walls').blur()
+  await expect(whole).toHaveCount(0)
+  await title('T-0001/Walls').focus()
+  await page.keyboard.press('c')
+  await title('T-0001/Walls').blur()
+  await expect(whole).toContainText('The Walls')
+  await page.keyboard.press('Escape')
+  await expect(whole).toHaveCount(0)
+  await expect(title('T-0001/Walls')).toBeAttached()
+})
+
 // Breaks: let every piece shine; or let a finished piece shine as the others step back.
 test('the pieces of the chain shine and the others step back', async ({ company, page }) => {
   big(company)
