@@ -30,6 +30,7 @@ test('the team is an emblem and a number for each kind, and its page says who ha
   await company.open('/#task/T-0001')
   const tile = page.locator('#card .team')
   await expect(tile.getByRole('img', { name: '2 developers, 1 reviewer' })).toHaveText('21')
+  await expect(tile.locator('.what em')).toHaveText('3')
   await expect(tile.locator('.sigil')).toHaveCount(2)
   await page.screenshot({ path: info.outputPath('tile.png') })
   await tile.getByRole('button', { name: 'Open Team' }).click({ position: { x: 20, y: 12 } })
