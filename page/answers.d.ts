@@ -747,6 +747,8 @@ export interface Parts {
   /** What stands in its middle; none for what waits on the owner. */
   sun?: { asks: number; says: string; pieces: number; press: () => void }
   tasks?: Tasks | null
+  /** The planets that shine while the others step back; without one, all shine. */
+  chain?: Chain
   switches?: Switches | null
   waits?: Asked | null
   members?: Members | null
@@ -764,6 +766,13 @@ export interface Parts {
   runs?: TestRuns | null
   titles?: MergeTitles | null
   look?: PageLook | null
+}
+
+/** A piece of a plan, those it waits for or holds up, the whole way, and each step from one to the one after it. */
+export interface Chain {
+  of: string
+  pieces: Set<string>
+  steps: [from: string, to: string][]
 }
 
 /** The kinds to delete, each with the mark of the names that were read. */
@@ -1043,6 +1052,8 @@ export interface Shape {
   cover?(covers: { left: number; right: number }, held: boolean): void
   /** The card of a task came, or without one, went; whether he is flown to its planet. */
   card?(task?: string): boolean
+  /** The pieces of a task are on their way, or without one, of none. */
+  comes?(task?: string): void
   /** Whether he stands anywhere but where all of the company is in sight. */
   away?(): boolean
   /** Shows all of the company again. */

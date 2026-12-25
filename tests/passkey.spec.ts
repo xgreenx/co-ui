@@ -57,7 +57,7 @@ test("a task's card asks for it before the click too", async ({ company, page })
   await expect.poll(() => company.challenged).toEqual([{ send: 'press', item: 2, mark: MARK }])
   open = false
   const card = page.getByRole('dialog', { name: 'Garden shop' })
-  await card.getByRole('button', { name: 'Open Needs you' }).click({ position: { x: 20, y: 12 } })
+  await card.getByRole('button', { name: 'Open Waits for you' }).click({ position: { x: 20, y: 12 } })
   await card.locator('.ask', { hasText: 'Merge the calendar' }).locator('.press').click()
   await expect.poll(() => company.signed).toEqual([SIGNED])
 })
@@ -163,7 +163,7 @@ test('with many on a card, each is asked for once', async ({ company, page }) =>
   await company.open('/#task/T-0001')
   await expect.poll(() => new Set(company.challenged.map((sent) => JSON.stringify(sent))).size).toBe(10)
   const card = page.getByRole('dialog', { name: 'Garden shop' })
-  await card.getByRole('button', { name: 'Open Needs you' }).click({ position: { x: 20, y: 12 } })
+  await card.getByRole('button', { name: 'Open Waits for you' }).click({ position: { x: 20, y: 12 } })
   waits.items[9].what = 'Another name'
   company.move('waits')
   await expect(card.locator('.asks')).toContainText('Another name')

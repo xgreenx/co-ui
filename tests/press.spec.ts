@@ -39,7 +39,7 @@ test('a pressed merge says what it waits for, and that it goes on by itself', as
   company.press = () => ({ ...pressed, waits: 'it conflicts with main' })
   await company.open('/#waits/2')
   await button(page).click()
-  await expect(open(page)).toContainText('It waits: it conflicts with main. It merges by itself then.')
+  await expect(open(page)).toContainText('It merges by itself after this: it conflicts with main.')
   await expect(open(page)).not.toContainText('It runs.')
   await expect(button(page)).toHaveCount(0)
   stand(company, pressed)
@@ -96,7 +96,7 @@ test('taking back without an answer says that the press may still wait', async (
   stand(company, waiting)
   await company.open('/#waits/2')
   await back(page).click()
-  await expect(open(page)).toContainText('That had no answer. The press may still wait.')
+  await expect(open(page)).toContainText('No answer came. It may not be taken back yet.')
   await expect(back(page)).toHaveCount(1)
 })
 
@@ -271,7 +271,7 @@ test('a press without an answer asks the list, and only what did not start is of
   await expect(button(page)).toHaveText('Merge')
   company.reads()
   await button(page).click()
-  await expect(open(page)).toContainText('The press had no answer. The list does not show it yet. It may still start.')
+  await expect(open(page)).toContainText('No answer came. It may still start: wait a moment before you press again.')
   expect(company.reads()).toEqual(['page.waits'])
   company.press = () => {
     merge(company).stand = pressed
@@ -327,7 +327,7 @@ test('while the list has no answer either, nothing can be pressed again', async 
   const list = Promise.withResolvers<void>()
   company.held['page.waits'] = list.promise
   await button(page).click()
-  await expect(page.locator('#waits')).toContainText('What waits on you has no answer now.', { timeout: 15_000 })
+  await expect(page.locator('#waits')).toContainText('What waits for you can’t be read right now.', { timeout: 15_000 })
   await expect(button(page)).toHaveCount(0)
   expect(company.sent).toHaveLength(1)
   merge(company).stand = pressed
@@ -343,7 +343,7 @@ test('each stand says itself, and a failed one can be pressed again', async ({ c
   const stands: [Stand, string][] = [
     [{ is: 'stopped', why: ['A check is red.'] }, 'A check is red.'],
     [{ is: 'listed', list: 4 }, 'It waits for its turn.'],
-    [{ is: 'unanswered', at: AT, link: RUN }, 'nothing says what became of it'],
+    [{ is: 'unanswered', at: AT, link: RUN }, 'We don’t know how it ended.'],
     [{ is: 'failed', at: AT, why: 'The branch moved.', link: RUN, next: null }, 'The branch moved.'],
   ]
   for (const [now, words] of stands) {
@@ -367,17 +367,17 @@ test('a held merge has its button, grey, with who holds it and why, until the ho
   const grey = open(page).getByRole('button', { name: 'On hold' })
   await expect(grey).toBeDisabled()
   await expect(button(page)).toHaveCount(0)
-  await expect(open(page)).toContainText(/lead-1 holds it since .*The index is missing\.It comes today\./)
+  await expect(open(page)).toContainText(/lead-1 put it on hold, .*The index is missing\.It comes today\./)
   await expect(open(page)).not.toContainText('This stops it too')
   await page.screenshot({ path: info.outputPath('held.png') })
   const part = 'https://github.com/acme/shop/pull/8'
   stand(company, { is: 'held', by: [{ ...by[0], part }], why: [] })
-  await expect(open(page)).toContainText(/lead-1 holds acme\/shop\/pull\/8, which it joins, since /)
+  await expect(open(page)).toContainText(/lead-1 put it on hold, .*, because of acme\/shop\/pull\/8, which merges together with it/)
   await expect(open(page).locator(`a[href="${part}"]`)).toBeVisible()
   stand(company, { is: 'held', by, why: ['A check is red.'] })
   await expect(open(page)).toContainText('This stops it tooA check is red.')
   stand(company, { is: 'held', by, why: [], failed: { at: AT, why: 'The branch moved.', link: RUN } })
-  await expect(open(page)).toContainText(/Its last press failed, .*The branch moved\./)
+  await expect(open(page)).toContainText(/The last try failed, .*The branch moved\./)
   await expect(open(page).locator(`a[href="${RUN}"]`)).toBeVisible()
   await expect(open(page)).not.toContainText('This stops it too')
   stand(company, { is: 'ready', ...free })
@@ -395,7 +395,7 @@ test('a merge with a conflict has its button, grey, with who fixes it, until the
   await page.screenshot({ path: info.outputPath('conflict.png') })
   stand(company, { is: 'conflict', by: 'dev-2', why: ['A check is red.'], failed: { at: AT, why: 'The branch moved.', link: RUN } })
   await expect(open(page)).toContainText('A check is red.')
-  await expect(open(page)).toContainText(/Its last press failed, .*The branch moved\./)
+  await expect(open(page)).toContainText(/The last try failed, .*The branch moved\./)
   stand(company, { is: 'ready', ...free })
   await expect(button(page)).toBeEnabled()
   await expect(grey).toHaveCount(0)
@@ -422,7 +422,7 @@ test('a button on the page of what waits acts at once and tells there what becam
   company.press = () => pressed
   await company.open('/#task/T-0001')
   const card = page.getByRole('dialog', { name: 'Garden shop' })
-  await card.getByRole('button', { name: 'Open Needs you' }).click({ position: { x: 20, y: 12 } })
+  await card.getByRole('button', { name: 'Open Waits for you' }).click({ position: { x: 20, y: 12 } })
   const ask = card.locator('.ask', { hasText: 'Merge the calendar' })
   const all = ask.locator('details')
   await expect(ask.locator('.press')).toBeVisible()
@@ -443,7 +443,7 @@ test('what changed while a card was open is marked on it, whatever the list show
   await company.open('/#waits/2')
   await expect(button(page)).toHaveText('Merge')
   await page.evaluate(() => { location.hash = 'task/T-0001' })
-  await page.getByRole('button', { name: 'Open Needs you' }).click({ position: { x: 20, y: 12 } })
+  await page.getByRole('button', { name: 'Open Waits for you' }).click({ position: { x: 20, y: 12 } })
   const ask = page.getByRole('dialog').locator('.ask', { hasText: 'Merge the calendar' })
   await expect(ask.locator('.press')).toBeVisible()
   await expect(ask).not.toContainText('This changed while it was open')
@@ -475,7 +475,7 @@ test('the red tile merges at once beside its link, then the next one takes its p
   await tile.locator('.press').click()
   await expect(tile).toContainText('It runs.')
   await expect(tile).toContainText('You pressed')
-  await expect(page.getByRole('button', { name: 'Chat, 1 question waits on you' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Chat, 1 question waits for you' })).toBeVisible()
   await page.screenshot({ path: info.outputPath('pressed.png') })
   await page.clock.runFor(1_600)
   await expect(tile).toContainText('Merge the bill')

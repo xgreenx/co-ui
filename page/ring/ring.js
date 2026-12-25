@@ -208,7 +208,7 @@ export function ring(place, open) {
     const reviews = links.asks.filter(({ review }) => review).length
     const questions = links.asks.length - reviews
     legend.replaceChildren(
-      ...(parts.waits ? [key('you', some(links.things, 'thing waits on you', 'things wait on you'), some(links.onOwner.length, 'member waits for your answer', 'members wait for your answer'))] : []),
+      ...(parts.waits ? [key('you', some(links.things, 'thing waits for you', 'things wait for you'), some(links.onOwner.length, 'member waits for your answer', 'members wait for your answer'))] : []),
       key('asks', some(questions, 'question waits', 'questions wait'), 'from who asked to who owes the answer'),
       key('review', some(reviews, 'review waits', 'reviews wait'), 'from the author to the reviewer'),
       key('wrote', `${links.more ? 'More than ' : ''}${some(links.written, 'message', 'messages')}`, `sent since ${moment(parts.traffic?.since ?? '')}`),

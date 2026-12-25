@@ -147,7 +147,7 @@ export function priorities(place, open, send, moves) {
         const was = real.find((one) => one.id === task.id)?.orbit
         name.textContent = called(task)
         signs.textContent = [
-          ...(asks ? [`${asks} ${asks === 1 ? 'waits' : 'wait'} on you`] : []),
+          ...(asks ? [`${asks} ${asks === 1 ? 'waits' : 'wait'} for you`] : []),
           ...(task.rows.some(({ owners }) => owners.length) ? [] : ['nobody on it']),
         ].join(' · ')
         row.classList.toggle('moved', last?.moving.id === task.id && last.is !== 'refused')

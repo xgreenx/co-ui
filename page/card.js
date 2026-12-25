@@ -17,7 +17,7 @@ import { row, yes } from './say/ways.js'
 import { still } from './still.js'
 import { svg } from './svg.js'
 import { talk } from './talk.js'
-import { answer, listed, missing, opens, whole } from './waiting.js'
+import { answer, listed, missing, numbered, opens, whole } from './waiting.js'
 import { walk } from './walk.js'
 
 /** @import { Parts, Row, Task } from './answers.js' */
@@ -37,7 +37,7 @@ const state = ({ owners, free_for, on_hold }) =>
   [...owners.map(nameOf), ...(on_hold ? [`on hold: ${on_hold}`] : []), ...(free_for ? [`free for a ${nameOf(free_for)}`] : [])].join(', ') || 'nobody'
 
 /** Who moves next on a pull request, in words. */
-const MOVES = { author: 'its author goes on', reviewers: 'waits for its reviewers', merge: 'ready to merge' }
+const MOVES = { author: 'its author works on it', reviewers: 'waits for its reviewers', merge: 'ready to merge' }
 
 /** So many lines a tile holds at most; a small one shows fewer. */
 const SHOWN = 6
@@ -58,7 +58,7 @@ const ICONS = {
 }
 /** @typedef {'status' | 'needs' | 'decisions' | 'parts' | 'team' | 'chat'} Name */
 /** @type {Record<Name, string>} */
-const TITLES = { status: 'Status', needs: 'Needs you', decisions: 'Your decisions', parts: 'Pieces', team: 'Team', chat: 'Chat' }
+const TITLES = { status: 'Status', needs: 'Waits for you', decisions: 'Your decisions', parts: 'Pieces', team: 'Team', chat: 'Chat' }
 
 /** @param {keyof typeof ICONS} name */
 const icon = (name) => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: ICONS[name] }))
@@ -167,11 +167,11 @@ function finished() {
     const { task, done } = /** @type {NonNullable<typeof of>} */ (of)
     return { done, ...(await plan(task, signal)) }
   }, ({ done, rows }) => {
-    const names = rows.filter((row) => row.state === 'done').map((row) => el('li', '', row.label ?? row.id ?? 'A piece not shown here'))
+    const names = rows.filter((row) => row.state === 'done').map((row) => el('li', '', row.label ?? row.id ?? 'A piece hidden on this page'))
     put(el('ul', 'pieces', ...names))
     stands = done
   }, () => {
-    if (stands === undefined) put(el('p', 'quiet', 'The plan has no answer now.'))
+    if (stands === undefined) put(el('p', 'quiet', 'The plan can’t be read right now.'))
   })
   function draw() {
     if (!all.place.open) reads.stop()
@@ -493,7 +493,7 @@ export function card(place, acts, says, close, turned) {
   }, icon('drop'))
   drop.ariaExpanded = 'false'
   const chat = button('bubble glass', 'Chat', () => open('chat'), icon('chat'), mark)
-  const unread = el('p', 'tile glass unread', 'What waits on you has no answer now.')
+  const unread = el('p', 'tile glass unread', 'What waits for you can’t be read right now.')
   const home = el('div', 'home', top, ...[status, needs, decisions, pieces, team].map((one) => one.place), unread)
   const first = urgent(needs, home, acts, says, turned, () => at === 'chat')
 
@@ -514,7 +514,7 @@ export function card(place, acts, says, close, turned) {
   rows.place.querySelector('h3')?.append(reading)
   const done = finished()
   const people = el('ul', 'mates')
-  const words = (spoken ??= talk(says.send, async (task, place) => (await import('./send.js')).seen(task, place)))
+  const words = (spoken ??= talk(says.send, says.goes, async (task, place) => (await import('./send.js')).seen(task, place)))
   let drawTeam = () => {}
   /** Counts the team's minutes on while the card is open. @type {ReturnType<typeof setInterval> | undefined} */
   let minutes
@@ -532,7 +532,7 @@ export function card(place, acts, says, close, turned) {
     drawTeam()
     drawPieces()
   }, () => {
-    if (!texts.size) reading.textContent = 'What each one says has no answer now.'
+    if (!texts.size) reading.textContent = 'What each one says can’t be read right now.'
   })
   let drawDeploys = () => {}
   const deploys = deployments(() => drawDeploys())
@@ -628,7 +628,7 @@ export function card(place, acts, says, close, turned) {
     const holding = task.blockers.find((blocker) => blocker.to && !own.some((wait) => wait.key === `${task.id}-${blocker.id}`))?.to
     drawDeploys = () => {
       const goes = deploys.now()
-      now.textContent = goes ? goes.name : task.paused ? 'Paused' : working ? 'In work' : left ? 'Waits for you' : 'Nobody at work on it'
+      now.textContent = goes ? goes.name : task.paused ? 'Paused' : working ? 'In work' : left ? 'Waits for you' : 'Nobody works on it now'
       aim.textContent = goes ? (goes.title === goes.name ? '' : goes.title) : [STEPS[task.step], ...(holding ? [`waits for ${nameOf(holding)}`] : [])].join(', ')
       aim.hidden = !aim.textContent
       status.more.textContent = goes?.place ?? ''
@@ -640,17 +640,17 @@ export function card(place, acts, says, close, turned) {
     drawDeploys()
     const underWay = task.rows.filter((row) => row.owners.some((owner) => busy.has(owner)))
     /** @param {Row} row */
-    const pieceName = (row) => row.label ?? row.id ?? 'A piece not shown here'
+    const pieceName = (row) => row.label ?? row.id ?? 'A piece hidden on this page'
     swap(doing, el('ul', '', ...(working ? underWay : []).slice(0, SHOWN).map((row) => el('li', '', el('span', '', pieceName(row)), el('small', '', row.owners.map(nameOf).join(', '))))))
 
     swap(rules, el('div', '',
       ...(task.paused ? [el('p', '', `Paused since ${moment(task.paused)}: nothing new starts in it.`)] : []),
-      ...(task.merges_without_owner ? [] : [el('p', '', 'Each of its requests waits for your yes.')]),
+      ...(task.merges_without_owner ? [] : [el('p', '', 'Each of its pull requests waits for your yes.')]),
     ))
     swap(turns, el('div', '', says.task(task, parts)), back)
     mark.textContent = left ? `${left}` : ''
     mark.hidden = !left
-    chat.ariaLabel = left ? `Chat, ${left} ${left === 1 ? 'question waits' : 'questions wait'} on you` : 'Chat'
+    chat.ariaLabel = left ? `Chat, ${left} ${left === 1 ? 'question waits' : 'questions wait'} for you` : 'Chat'
     unread.hidden = waits !== null
     home.classList.toggle('calm', !own.length && waits !== null)
     asking.show(own, parts)
@@ -688,11 +688,11 @@ export function card(place, acts, says, close, turned) {
     // Those on the owner stand on their own page, in full.
     const others = task.blockers
       .filter((blocker) => !own.some((wait) => wait.key === `${task.id}-${blocker.id}`))
-      .map(({ id, what, to }) => el('li', '', el('span', '', what ?? id ?? 'Not shown here'), el('span', 'quiet', to ? `waits for ${nameOf(to)}` : '')))
+      .map(({ id, what, to }) => el('li', '', el('span', '', what ?? id ?? 'Hidden on this page'), el('span', 'quiet', to ? `waits for ${nameOf(to)}` : '')))
     holds.fill(others.length ? [el('ul', 'pieces', ...others)] : [])
     prs.fill(task.prs.map((pr) => el('p', '', prLink(pr), el('span', 'quiet', ` ${MOVES[pr.move]}`))))
 
-    const taken = () => task.decisions.map((d) => el('li', '', el('span', '', d.text ?? `${d.id}, not shown here`), el('time', '', day(d.day))))
+    const taken = () => task.decisions.map((d) => el('li', '', el('span', '', ...(d.text === null ? numbered('Hidden on this page', d.id) : [d.text])), el('time', '', day(d.day))))
     decisions.more.textContent = task.decisions.length ? `${task.decisions.length}` : ''
     decisions.fill(task.decisions.length ? el('ul', 'some', ...taken().slice(0, SHOWN)) : el('p', 'quiet', 'None yet'))
     swap(decided, el('ul', '', ...(task.decisions.length ? taken() : [el('li', 'quiet', 'None yet')])))

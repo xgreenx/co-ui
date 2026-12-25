@@ -64,7 +64,7 @@ test('each kind has colours, and none is that of a sign', () => {
 test('a planet tells a voice its share, its orbit, its people and what waits', () => {
   const tasks = sample()['page.tasks']!.tasks
   learn({ 'dev-1': 'Ada' })
-  expect(spoken(tasks[0]!, 2)).toBe('Garden shop, 72 percent done, being built, on Now, on it: Ada, dev-2, rev-1, 2 wait on you')
+  expect(spoken(tasks[0]!, 2)).toBe('Garden shop, 72 percent done, being built, on Now, on it: Ada, dev-2, rev-1, 2 wait for you')
   expect(spoken(tasks[4]!, 0)).toBe('Choir plan, no plan to count, being looked into, not placed yet')
 })
 

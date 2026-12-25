@@ -24,7 +24,9 @@ import { within } from '../map/camera.js'
  * @typedef {object} Does
  * @property {() => Thing[]} things
  * @property {(thing: Thing) => void} press
+ * @property {(thing: Thing | null) => void} point what a mouse without a pressed button is over
  * @property {(thing: Thing) => void} fly
+ * @property {() => void} none a press on neither a planet nor a member
  * @property {(spot: Spot) => void} toward a flight to an empty place
  * @property {() => void} home
  * @property {() => void} back one step out
@@ -37,6 +39,7 @@ import { within } from '../map/camera.js'
 export const PRESS = 6
 /** From this radius on the screen a planet is large enough for the hand. */
 const LARGE = 14
+/** A pointer this close to a thing's middle means it, however small it is, px. */
 const FINGER = 20
 /** A finger that rests this long on a member or a planet takes it; one that moves sooner turns the view. */
 const TAKE_RESTS_MS = 200
@@ -114,8 +117,14 @@ export function hands(sky, V, does, close, signal) {
     return V.aim(x, y).intersectPlane(plane.setFromNormalAndCoplanarPoint(toViewer, thing.seenAt), out)
   }
 
-  /** What the pointer means: the nearest thing under it or close to it. @param {{ x: number, y: number }} q */
-  function meant({ x, y }) {
+  /**
+   * What the pointer means: the thing whose words it is on, else the thing under it or close to it whose middle is
+   * nearest, in its own size. Hover, press, drag and the wheel all ask this, so what lights up is what opens.
+   * @param {{ x: number, y: number }} q @param {EventTarget | null} [on] what the pointer is over
+   */
+  function at({ x, y }, on) {
+    const named = on instanceof Node && does.things().find(({ title }) => title?.contains(on))
+    if (named) return named
     /** @type {Thing | null} */
     let best = null
     let least = 1
@@ -146,8 +155,8 @@ export function hands(sky, V, does, close, signal) {
 
   /** The thing at the pointer or whose words are there, for the wheel. @param {{ x: number, y: number }} q @param {EventTarget | null} [on] */
   function around(q, on) {
-    const named = on instanceof Node && does.things().find(({ title }) => title?.contains(on))
-    if (named) return named
+    const under = at(q, on)
+    if (under) return under
     /** @type {Thing | null} */
     let to = null
     let least = NEAR_WHEEL
@@ -231,7 +240,7 @@ export function hands(sky, V, does, close, signal) {
     (event) => {
       if (event.button === 1 || (event.target instanceof Element && event.target.closest('a, button'))) return
       const q = inSky(event)
-      const thing = meant(q)
+      const thing = at(q, event.target)
       V.stop()
       sky.setPointerCapture(event.pointerId)
       fingers.set(event.pointerId, q)
@@ -302,8 +311,10 @@ export function hands(sky, V, does, close, signal) {
         down.last = q
       }
       feel(q)
-      sky.classList.toggle('space-over', !!(held ?? meant(q)))
+      const over = at(q, event.target)
+      sky.classList.toggle('space-over', !!(held ?? over))
       if (event.pointerType === 'touch') return
+      if (event.pointerType === 'mouse') does.point(event.buttons ? null : over)
       if (!down?.moved) does.carry.hover(q)
     },
     { signal },
@@ -323,11 +334,13 @@ export function hands(sky, V, does, close, signal) {
         // A finger that took a member or a planet and lifts before it pulled is a slow tap.
         const tapped = down && (!down.moved || ((does.carry.busy() || held) && !down.pulled))
         const pressed = tapped && end === 'pointerup' ? down?.thing : null
+        const empty = tapped && end === 'pointerup' && !down?.thing && !(down && does.carry.under(down.q, event.pointerType === 'touch'))
         free(end === 'pointerup' && !tapped)
         down = undefined
         void does.carry.end(end === 'pointerup')
         sky.classList.remove('space-held')
         if (pressed) does.press(pressed)
+        else if (empty) does.none()
         does.moved()
       },
       { signal },
@@ -348,7 +361,7 @@ export function hands(sky, V, does, close, signal) {
     (event) => {
       const q = inSky(event)
       const spot = V.under(q.x, q.y)
-      if (spot && !meant(q)) does.toward(spot)
+      if (spot && !at(q)) does.toward(spot)
     },
     { signal },
   )
@@ -402,6 +415,7 @@ export function hands(sky, V, does, close, signal) {
   signal.addEventListener('abort', () => clearTimeout(resting))
 
   return {
+    at,
     /** Whether a hand is on the space. */
     busy: () => !!held || !!down?.moved || does.carry.busy(),
     /** A planet that goes takes the hand's hold with it. @param {Thing} thing */

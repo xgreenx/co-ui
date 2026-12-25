@@ -3,8 +3,8 @@ import { expect, test } from './open.js'
 
 test('all that waits stands on one page, and one opens in full', async ({ company, page }, info) => {
   await company.open()
-  await page.getByRole('link', { name: 'Waits on you' }).click()
-  const list = page.getByRole('region', { name: 'Waits on you' })
+  await page.getByRole('link', { name: 'Waits for you' }).click()
+  const list = page.getByRole('region', { name: 'Waits for you' })
   await expect(list.locator('summary')).toHaveText([
     'Offer delivery on Sundays?Garden shop',
     'Merge the calendarGarden shop',
@@ -22,14 +22,22 @@ test('all that waits stands on one page, and one opens in full', async ({ compan
     'Close Sundays again; orders already placed are still driven.',
     'Garden shop, dev-1.',
     'Asked by lead-1 on',
-    'An answer helps: before June',
+    'We need it before June',
   ])
     await expect(open).toContainText(text)
-  await expect(list).toContainText('1 more waits whose words are not shown here.')
+  await expect(list).toContainText('1 more waits, hidden on this page.')
   await page.screenshot({ path: info.outputPath('waits.png'), fullPage: true })
   await page.goBack()
   await expect(page.getByRole('region', { name: 'Tasks' })).toBeVisible()
   await expect(page).toHaveURL('http://page.test/')
+})
+
+/** Break: hand `held` no items. */
+test('a question that another one waits for names it', async ({ company, page }) => {
+  const [asked, other] = company.answers['page.waits']!.items
+  asked.details!.holds = [{ wait: other.n }, { wait: 99 }]
+  await company.open('/#waits/1')
+  await expect(page.locator('#waits details[open]')).toContainText(`What waits for your answer“${other.what}”, another question.`)
 })
 
 /** Break: leave out what the answer ends, or what that decision kept for the owner. */
@@ -40,10 +48,10 @@ test('an answer that ends a decision says which', async ({ company, page }) => {
   second.ends = 'earlier'
   await company.open('/#waits/1')
   const open = page.locator('#waits details[open]')
-  await expect(open).toContainText('This ends P-0007: No delivery on Sundays.')
+  await expect(open).toContainText('This ends a decision of yours: No delivery on Sundays. P-0007')
   await expect(open).toContainText('This ends an earlier decision.')
   await expect(open.getByText('This ends')).toHaveCount(2)
-  await expect(open.getByText('no longer keeps')).toHaveText(['P-0007 then no longer keeps this for you: each new delivery day'])
+  await expect(open.getByText('no longer keeps')).toHaveText(['That decision then no longer keeps this for you: each new delivery day'])
 })
 
 /** Break: leave out why it came to the owner. */
@@ -52,8 +60,8 @@ test('a question that is the owner\'s to decide says why', async ({ company, pag
   first.details!.his = { decision: { id: 'P-0007', keeps: 'each new delivery day' } }
   second.details!.his = { topic: 'deploy' }
   await company.open('/#waits/1')
-  const list = page.getByRole('region', { name: 'Waits on you' })
-  await expect(list.getByText('P-0007 keeps this for you: each new delivery day')).toBeVisible()
+  const list = page.getByRole('region', { name: 'Waits for you' })
+  await expect(list.getByText('A decision of yours keeps this for you: each new delivery day')).toBeVisible()
   await list.getByText(second.what).click()
   await expect(list.getByText('You decide on deploy.')).toBeVisible()
 })
@@ -63,7 +71,7 @@ test('an act that is the owner\'s to do says what it is', async ({ company, page
   const [first] = company.answers['page.waits']!.items.filter(({ details }) => details)
   first.details!.his = { act: 'merge a change of the contracts' }
   await company.open('/#waits/1')
-  const list = page.getByRole('region', { name: 'Waits on you' })
+  const list = page.getByRole('region', { name: 'Waits for you' })
   await expect(list.getByText('This is yours to do: merge a change of the contracts')).toBeVisible()
 })
 
@@ -73,8 +81,8 @@ test('what is answered keeps its words and its place, and waits no more', async 
   asked.answered = { at: '2026-05-04T10:00:00Z', words: 'Yes, from June.' }
   await company.open()
   await expect(page.locator('#count')).toHaveText(/^4things? wait/)
-  await page.getByRole('link', { name: 'Waits on you' }).click()
-  const list = page.getByRole('region', { name: 'Waits on you' })
+  await page.getByRole('link', { name: 'Waits for you' }).click()
+  const list = page.getByRole('region', { name: 'Waits for you' })
   await expect(list.locator('details.ask > summary').first()).toHaveText('You said Yes, from June: Offer delivery on Sundays?Garden shop · answered')
   await list.getByText('Offer delivery on Sundays?').click()
   await expect(list.locator('details[open]')).toContainText('“Yes, from June.”')
@@ -91,9 +99,9 @@ test('what could not be read is said, and a question without advice says so', as
   waits.unread = 2
   waits.blockers[0].recommend = null
   await company.open('/#waits/T-0002-B1')
-  const list = page.getByRole('region', { name: 'Waits on you' })
-  await expect(list).toContainText('1 more waits whose words are not shown here. 2 tasks can’t be read, so more may wait.')
-  await expect(list.locator('details[open]')).toContainText('Nobody advises an answer')
+  const list = page.getByRole('region', { name: 'Waits for you' })
+  await expect(list).toContainText('1 more waits, hidden on this page. 2 tasks can’t be read, so more may wait.')
+  await expect(list.locator('details[open]')).toContainText('We have no advice here')
   await expect(list.locator('details[open]')).toContainText('Asked by dev-1 on')
 })
 
@@ -177,7 +185,7 @@ test('what is put off lies closed below, in no count, and comes back by itself',
   await company.open('/#waits')
   const list = page.locator('#waits')
   const later = list.locator('.later')
-  await expect(page.locator('#count')).toContainText('3things wait on you')
+  await expect(page.locator('#count')).toContainText('3things wait for you')
   await expect(list.locator('.ask')).toHaveCount(2)
   await expect(later.locator('summary')).toHaveText(/^2 put off, the next comes back at \d\d:00$/)
   await expect(later.getByText('Order new paper')).toBeHidden()
@@ -188,7 +196,7 @@ test('what is put off lies closed below, in no count, and comes back by itself',
   waits.items.push(paper)
   waits.later.shift()
   await page.clock.runFor(2 * 60 * 60_000)
-  await expect(page.locator('#count')).toContainText('4things wait on you')
+  await expect(page.locator('#count')).toContainText('4things wait for you')
   await expect(later.locator('summary')).toHaveText(/^1 put off/)
   await expect(later).toHaveAttribute('open', '')
 })
@@ -308,4 +316,27 @@ test('a merge that comes into an open item, or back into it, takes no tap in its
   await page.clock.runFor(600)
   await tap()
   await expect.poll(presses).toHaveLength(1)
+})
+
+/** Breaks: take the safe area out of `main` in frame.css; take the low window out of the rule there that puts the red number in the head. */
+test("on a phone's side no list lies under the camera, and the red number covers no answer", async ({ company, page, browserName }) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  // Only Chromium can be told of a camera at the edge.
+  const camera = browserName === 'chromium' ? 59 : 0
+  if (camera) await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { left: camera, right: camera, bottom: 21 } })
+  await company.open('/#waits')
+  for (const view of ['waits', 'missed', 'priorities', 'merges', 'runs', 'ring', 'roles', 'disk']) {
+    await page.evaluate((to) => (location.hash = to), view)
+    const list = page.locator(`main > #${view}`)
+    await expect(list).toBeVisible()
+    const { x, width } = (await list.boundingBox())!
+    expect(x, view).toBeGreaterThanOrEqual(camera)
+    expect(x + width, view).toBeLessThanOrEqual(844 - camera)
+  }
+  await page.evaluate(() => (location.hash = 'waits'))
+  const number = page.locator('#needs')
+  await expect(number).toBeVisible()
+  const [red, list] = [(await number.boundingBox())!, (await page.locator('#waits').boundingBox())!]
+  expect(red.x + red.width).toBeLessThanOrEqual(844 - camera)
+  expect(red.y + red.height).toBeLessThanOrEqual(list.y)
 })

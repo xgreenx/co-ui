@@ -31,3 +31,13 @@ export function stops(parts) {
     ...(many || missing(parts.waits).length ? [{ at: REST, many }] : []),
   ]
 }
+
+/**
+ * The first question on the card after the one at `at`, or on the card before it; none past the ends.
+ * @param {Stop[]} all @param {number} at @param {1 | -1} way @returns {Stop | undefined}
+ */
+export function nextCard(all, at, way) {
+  const here = all[at]?.at
+  const other = way > 0 ? all.slice(at + 1).find((one) => one.at !== here) : all.slice(0, at).findLast((one) => one.at !== here)
+  return other && all.find((one) => one.at === other.at)
+}

@@ -36,14 +36,14 @@ body:has(.space:not([hidden])).stopped #say > .quiet { color: var(--you); font-w
   /* What the card leaves is theirs, and it is too little for words. */
   :root[data-card] body .rest > .quiet { display: none; }
   :root[data-card] body .rest { max-width: calc(100% - var(--card-share) - var(--thumb, 0rem) - 1.8rem); }
-  :root[data-card=left] body .rest { left: calc(var(--card-share) + 0.9rem); }
+  :root[data-card=left] body .rest { left: calc(var(--card-share) + var(--thumb, 0rem) + 0.9rem); }
 }
 main:has(> .space:not([hidden])) { display: grid; grid-template-rows: minmax(0, 1fr); flex: 1; padding: 0; }
 .space { position: relative; overflow: hidden; background: #05070c; color: var(--ink); color-scheme: dark; }
 .space > .none { position: absolute; inset: auto 0 5rem; margin: 0; }
 .space-sky { position: absolute; inset: 0; overflow: hidden; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; }
 .space-sky canvas { position: absolute; inset: 0; }
-.space-over, .space-star { cursor: pointer; }
+.space-over, .space-star, .space-crystal { cursor: pointer; }
 .space-said { position: absolute; top: 0; left: 0; display: grid; gap: 0.35rem; width: max-content; max-width: min(20rem, calc(100% - 1rem)); padding: 0.7rem 0.9rem; border-radius: 0.8rem; background: rgb(5 7 12 / 0.9); box-shadow: inset 0 0 0 1px rgb(255 192 97 / 0.35); color: #eaf1f8; pointer-events: auto; }
 .space-said[hidden] { display: none; }
 .space-said time { color: #ffd18a; font-size: 0.875rem; }
@@ -80,6 +80,15 @@ button.space-title.space-all { z-index: 2; max-width: min(20rem, 100vw - 1rem); 
 .space-mark { position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 16px; height: 16px; color: #ff4a55; font-size: 1.05rem; font-style: normal; font-weight: 800; line-height: 1; text-shadow: 0 0 2px #000, 0 1px 3px #000; }
 .space-mail { position: absolute; top: 0; left: 0; width: 15px; height: 12px; pointer-events: none; }
 .space-mail svg { display: block; fill: #0b2a1a; stroke: #4be08a; stroke-width: 1.6; stroke-linejoin: round; filter: drop-shadow(0 0 3px #1fbf67); }
+.space-comes { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: 3px; box-sizing: border-box; height: 12px; padding: 0 4px; border-radius: 6px; background: #0b1c2ad9; box-shadow: 0 0 0 1px #cfe4f280; pointer-events: none; }
+.space-comes[hidden] { display: none; }
+.space-comes b { width: 4px; height: 4px; border-radius: 50%; background: #e6f3fb; }
+@media (prefers-reduced-motion: no-preference) {
+  .space-comes b { animation: space-comes 1.5s ease-in-out infinite; }
+  .space-comes b:nth-child(2) { animation-delay: 0.2s; }
+  .space-comes b:nth-child(3) { animation-delay: 0.4s; }
+}
+@keyframes space-comes { 50% { opacity: 0.25; } }
 .space-mark.space-asks { color: #fff; font-size: 0.7rem; text-shadow: none; }
 .space-asks.space-mark::before { content: ''; position: absolute; z-index: -1; inset: 1px; border-radius: 50%; background: #d3182a; box-shadow: 0 0 0 1.5px #fff, 0 0 0.6rem #ff2a35; scale: var(--beat); }
 .space-unseen { opacity: 0; pointer-events: none; }
@@ -92,6 +101,7 @@ body:has(.space:not([hidden])) #count:has(b) { display: none; }
 
 /* What a thumb has in place of the keys. */
 .space-thumb { display: none; position: absolute; left: max(0.75rem, env(safe-area-inset-left)); bottom: max(0.75rem, env(safe-area-inset-bottom)); gap: 0.6rem; }
+:root[data-card=left] .space-thumb { left: calc(var(--card-share) + max(0.75rem, env(safe-area-inset-left))); }
 .space-thumb .button { width: 3.75rem; height: 3.75rem; border-radius: 50%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 @media (hover: none) {
   .space-thumb { display: flex; }

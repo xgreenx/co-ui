@@ -2,6 +2,9 @@
 
 /** @import { Task, TaskPr } from './answers.js' */
 
+/** @param {string} id */
+export const byId = (id) => /** @type {HTMLElement} */ (document.getElementById(id))
+
 /**
  * @template {keyof HTMLElementTagNameMap} K
  * @param {K} tag
@@ -87,9 +90,6 @@ export function moment(at) {
   const today = then.toDateString() === new Date().toDateString()
   return today ? clock(then) : `${dayMonth.format(then)}, ${clock(then)}`
 }
-
-/** What somebody waits for: a moment, or words. @param {string} until */
-export const term = (until) => (/^\d{4}-\d\d-\d\dT/.test(until) ? `until ${moment(until)}` : `for ${until}`)
 
 /** The start of every address outside the page that it links. */
 const GITHUB = 'https://github.com/'

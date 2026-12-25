@@ -70,7 +70,7 @@ export function together(place, sends, look, redraw, sending, standOf) {
     busy = false
     if (answer && sent.send === 'press_list') chosen.clear()
     drop()
-    note = refused ? refusal(refused, what) : answer ? '' : 'The press had no answer. What started stands here.'
+    note = refused ? refusal(refused, what) : answer ? '' : 'No answer came. What started stands here.'
     redraw()
   }
 
@@ -116,16 +116,16 @@ export function together(place, sends, look, redraw, sending, standOf) {
     /** @param {Item} item @param {boolean} on */
     const choose = ({ n }, on) => (on ? chosen.set(n, /** @type {string} */ (markOf(n))) : chosen.delete(n))
     const many = chosen.size
-    const press = button('press-chosen', many ? (many === 1 ? 'Run it' : `Run all ${many}`) : 'Choose some first', () => void go(all(), takesPasskey()), true)
+    const press = button('press-chosen', many ? (many === 1 ? 'Do it' : `Do all ${many}`) : 'Choose some first', () => void go(all(), takesPasskey()), true)
     if (many && takesPasskey() && !busy) sends.expect(all())
     press.disabled ||= !many || many > MOST || [...chosen.keys()].some((n) => sending.has(n))
     return [
-      el('h2', '', 'Press several at once'),
+      el('h2', '', 'Do several at once'),
       box('choose-all', 'All of them', open.every(({ n }) => chosen.has(n)), (on) => open.forEach((item) => choose(item, on))),
       ...open.map((item) => {
         const { shown } = /** @type {Ready} */ (next(standOf(item.n)))
         const one = box(`choose-${item.n}`, `${item.what} (${shown.words})`, chosen.has(item.n), (on) => choose(item, on))
-        return chosen.has(item.n) ? el('div', 'chosen', one, ...(shown.failed ? [el('p', 'changed', `Its last press failed, ${moment(shown.failed)}.`)] : []), ...parts(shown)) : one
+        return chosen.has(item.n) ? el('div', 'chosen', one, ...(shown.failed ? [el('p', 'changed', `The last try failed, ${moment(shown.failed)}.`)] : []), ...parts(shown)) : one
       }),
       ...(many > 1 ? [el('p', 'quiet', 'They run one after the other, in this order; the first that fails stops the rest.')] : []),
       ...(many > MOST ? [el('p', 'quiet', `At most ${MOST} run in one list.`)] : []),
@@ -138,7 +138,7 @@ export function together(place, sends, look, redraw, sending, standOf) {
     const done = all.filter((item) => item.stand.is === 'done').length
     const stopped = stand.is === 'stopped' ? all.find(({ item }) => item === stand.item) : undefined
     stands(waits, list, stopped ? `${stopped.item} ${next(stopped.stand)?.mark ?? ''}` : '')
-    const goes = { runs: 'runs', stopped: 'stopped', ended: 'has ended' }[stand.is]
+    const goes = { runs: 'is running', stopped: 'stopped', ended: 'has ended' }[stand.is]
     const rows = all.map((one) => {
       const now = next(one.stand)
       const here = one === stopped
@@ -148,16 +148,16 @@ export function together(place, sends, look, redraw, sending, standOf) {
         el('strong', '', what(one.item)),
         el('span', 'quiet', ` ${one.words}`),
         ...(one.stand.is === 'ready' ? [el('h4', '', 'It has changed since you read it')] : said(one.stand)),
-        ...(here && now ? [el('h4', '', 'What going on does'), ...parts(now.shown)] : []),
+        ...(here && now ? [el('h4', '', 'What trying again does'), ...parts(now.shown)] : []),
         ...(here ? [ways(list, one.item, now)] : []),
       )
     })
     return el(
       'section',
       'act list',
-      el('h2', '', `Pressed together, ${moment(at)}: ${done} of ${all.length} done, it ${goes}`),
+      el('h2', '', `Several at once, ${moment(at)}: ${done} of ${all.length} done, it ${goes}`),
       el('ol', '', ...rows),
-      ...(stand.is === 'runs' ? [el('div', 'buttons', button(`end-${list}`, 'Start no more of it', () => void go({ send: 'end', list })))] : []),
+      ...(stand.is === 'runs' ? [el('div', 'buttons', button(`end-${list}`, 'Stop after this one', () => void go({ send: 'end', list })))] : []),
     )
   }
 
@@ -172,7 +172,7 @@ export function together(place, sends, look, redraw, sending, standOf) {
       now &&
       button(
         `go-on-${list}-${item}-${now.mark}`,
-        'Go on with it',
+        'Try this one again',
         () => {
           if (takes(waits, list)) void go(sent, now.shown.passkey)
         },
@@ -182,8 +182,8 @@ export function together(place, sends, look, redraw, sending, standOf) {
       'div',
       'buttons',
       ...[on()].filter((made) => made !== null),
-      button(`skip-${list}-${item}`, 'Leave it, run the rest', () => takes(waits, list) && void go({ send: 'skip', list, item })),
-      button(`end-${list}`, 'End the list', () => takes(waits, list) && void go({ send: 'end', list })),
+      button(`skip-${list}-${item}`, 'Skip this one, do the rest', () => takes(waits, list) && void go({ send: 'skip', list, item })),
+      button(`end-${list}`, 'Stop here, do none of the rest', () => takes(waits, list) && void go({ send: 'end', list })),
     )
     // What the buttons send tells them apart where their words are the same.
     made.dataset.item = `${item}`

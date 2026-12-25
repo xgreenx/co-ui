@@ -1,5 +1,5 @@
-// The measure of the space: with the cards shown, over a whole round, every red sign stands in the window, under no card
-// and no bar, and the cards are missing seldom: none over another, a bar or the red number most of the time.
+// The measure of the space: with the cards shown, over a whole round, every red sign and every card stands in the window,
+// under no other card and no bar.
 
 import type { Page } from '@playwright/test'
 import { type Company, drawNothing, expect, test } from './open.js'
@@ -13,12 +13,6 @@ const LAP_S = 600
 const STEP_S = 5
 const WORDS = ['Garden', 'Bridge', 'School', 'Market', 'Library', 'Harbour', 'Bakery', 'Orchard', 'Station', 'Museum']
 const ENDS = ['plots', 'repair', 'kitchen', 'stalls', 'cards', 'lights', 'oven', 'fence', 'clock', 'roof', 'paths', 'signs']
-/** The most cards missing at one moment. With 60 tasks three neighbours find no place at once for a few moments: two of
- * them are left open here. */
-const MISSING_AT_ONCE = 3
-/** The most moments of a round that one card is missing. */
-const MISSING_MOMENTS = 10
-
 /**
  * `many` tasks: a fifth now, a quarter next, the rest later, each with a name of two words. A quarter are planets without
  * subtasks and the others small systems of three to eight.
@@ -80,7 +74,7 @@ const faults = (page: Page) =>
 
 for (const many of [39, 60])
   /** Breaks: give the outer ring no room for the bar or the red number; or let two neighbours stand closer than the least distance. */
-  test(`with ${many} tasks every red sign stands and cards are seldom missing, over a whole round`, async ({ company, page }) => {
+  test(`with ${many} tasks every red sign and every card stands, over a whole round`, async ({ company, page }) => {
     tasks(company, many)
     await page.clock.install()
     await company.open()
@@ -89,26 +83,22 @@ for (const many of [39, 60])
     await page.clock.runFor(3000)
     await page.keyboard.down('v')
     const reds: string[] = []
-    const crowded: string[] = []
-    const missing = new Map<string, number>()
+    const cards: string[] = []
     let marks = 0
     for (let at = 0; at < LAP_S; at += STEP_S) {
-      // A hand on the space keeps the full pace.
-      await page.mouse.move(720 + (at % 2), 400)
+      // A hand on the space keeps the full pace. No planet comes to this corner: one under the pointer opens its card over others.
+      await page.mouse.move(40 + (at % 2), 100)
+      // The server ends each wait for news in time, else the page says that it has no connection.
+      company.move()
       await page.clock.runFor(STEP_S * 1000)
+      await expect(page.locator('.space-all')).toHaveCount(0)
       const now = await faults(page)
       marks = Math.max(marks, now.marks)
       reds.push(...now.reds.map((one) => `${one} at ${at} s`))
-      const cards = new Map(now.cards.map(({ card, why }) => [card, why]))
-      if (cards.size > MISSING_AT_ONCE) crowded.push(`${cards.size} at ${at} s: ${[...cards].map(([card, why]) => `${card} ${why}`).join(', ')}`)
-      for (const card of cards.keys()) missing.set(card, (missing.get(card) ?? 0) + 1)
+      cards.push(...now.cards.map(({ card, why }) => `${card} ${why} at ${at} s`))
     }
     await page.keyboard.up('v')
-    // What is still missing, card by card, for the mend that takes the bounds to zero.
-    test.info().annotations.push(...[...missing].map(([card, times]) => ({ type: 'missing', description: `${card}: ${times} of ${LAP_S / STEP_S}` })))
     expect(marks, 'the blocked tasks have red signs').toBe(Math.ceil(many / 5))
     expect.soft(reds).toEqual([])
-    expect.soft(crowded).toEqual([])
-    const long = [...missing].filter(([, times]) => times > MISSING_MOMENTS)
-    expect(long.map(([card, times]) => `${card} (${times} of ${LAP_S / STEP_S} moments)`)).toEqual([])
+    expect(cards).toEqual([])
   })

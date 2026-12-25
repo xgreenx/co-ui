@@ -2,22 +2,23 @@
 
 import { day, el, linked, swap } from './dom.js'
 import { reading } from './source.js'
+import { numbered } from './waiting.js'
 
 /** @import { Done, Outcome, Past } from './answers.js' */
 
 /** How what was asked of the owner ended. @type {Record<Exclude<Outcome['how'], 'ran'>, string>} */
 const ENDS = {
-  merged: 'merged',
-  closed: 'closed unmerged',
+  merged: 'it merged',
+  closed: 'it was closed without a merge',
   approved: 'you approved it',
   rejected: 'you rejected it',
-  removed: 'taken off your list',
+  removed: 'it was taken off your list',
   started: 'you started it',
-  published: 'published',
+  published: 'it was published',
 }
 
 /** @param {Outcome} ended */
-const end = (ended) => (ended.how === 'ran' ? `its run ended: ${ended.conclusion ?? 'nobody knows how'}` : ENDS[ended.how])
+const end = (ended) => (ended.how === 'ran' ? (ended.conclusion ? `it ran: ${ended.conclusion}` : 'it ran, and nobody knows how it ended') : ENDS[ended.how])
 
 /** What was done, and what became of it. @param {Done} entry @returns {[(Node | string)[], string]} */
 function told(entry) {
@@ -25,9 +26,9 @@ function told(entry) {
     case 'merged':
       return [linked(entry.pr), 'merged']
     case 'decided':
-      return [[entry.text ?? `${entry.id}, not shown here`], entry.replaced_by ? `you decided, replaced by ${entry.replaced_by}` : 'you decided']
+      return [entry.text === null ? numbered('A decision of yours that is hidden on this page', entry.id) : [entry.text], entry.replaced_by ? 'you decided, and replaced it later' : 'you decided']
     case 'asked':
-      return [[entry.text ?? `Item ${entry.n}, not shown here`], `asked of you: ${end(entry.ended)}`]
+      return [[entry.text ?? 'A question that is hidden on this page'], `we asked you, and ${end(entry.ended)}`]
   }
 }
 
@@ -70,7 +71,7 @@ export function past(read) {
       again.type = 'button'
       again.addEventListener('click', newest.again)
       further.hidden = true
-      return swap(body, el('div', '', el('p', 'quiet', held === null ? 'The history has no answer now.' : 'Reading the history…'), ...(held === null ? [again] : [])))
+      return swap(body, el('div', '', el('p', 'quiet', held === null ? 'The history can’t be read right now.' : 'Reading the history…'), ...(held === null ? [again] : [])))
     }
     const { entries, next, hidden } = held
     further.textContent = digs ? 'Reading…' : failed ? 'No answer. Read again' : 'Earlier'
@@ -78,7 +79,7 @@ export function past(read) {
     further.hidden = !next
     swap(body, el('div', '',
       entries.length ? el('ul', 'decided', ...entries.map(line)) : el('p', 'quiet', 'Nothing done yet.'),
-      ...(hidden ? [el('p', 'quiet', `${hidden} more not shown here.`)] : [])))
+      ...(hidden ? [el('p', 'quiet', `${hidden} more hidden on this page.`)] : [])))
   }
 
   async function older() {
