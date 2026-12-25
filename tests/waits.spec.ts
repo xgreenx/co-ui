@@ -215,7 +215,7 @@ test('a tap on an answer sends nothing when an item above grows and the merge mo
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
   const above = company.answers['page.waits']!.items.find(({ n }) => n === 1)!
   await expect(async () => {
-    above.what += ' In each town that has a driver.'
+    above.what += ' In each town.'
     const grown = above.what
     company.move('waits')
     await expect.poll(async () => {
