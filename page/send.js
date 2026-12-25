@@ -8,14 +8,13 @@ const PRESS = 'press'
 /** @import { AskedWord, Switched, Switching, DockerAsked, DockerWish, Freeing, ListSent, Press, PressedList, Picked, Refused, SaidWord, Sent, Stand, Stored, Word, WordSent } from './answers.js' */
 
 /**
- * Sends what the owner presses to `path`, and gives the answer; it throws when there is none. A browser whose pass is gone
- * signs in anew.
+ * Sends `sent` to `path` with the browser's pass.
  * @param {string} path
  * @param {Sent} sent
  * @param {string} [signed] what his passkey says to it
  */
-async function post(path, sent, signed) {
-  const answer = await fetch(path, {
+const posted = (path, sent, signed) =>
+  fetch(path, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -25,6 +24,10 @@ async function post(path, sent, signed) {
     body: JSON.stringify(sent),
     signal: AbortSignal.timeout(PRESS_MS),
   })
+
+/** Sends what the owner presses, and gives the answer; it throws when there is none. A browser whose pass is gone signs in anew. @type {(...sent: Parameters<typeof posted>) => Promise<any>} */
+async function post(...sent) {
+  const answer = await posted(...sent)
   if (answer.status === 403) location.replace('/door.html')
   if (!answer.ok) throw new Error(`press: ${answer.status}`)
   return answer.json()
@@ -90,6 +93,12 @@ export const askWord = (word, files = []) => send({ send: 'ask', word, ...(files
 
 /** The owner's word, with the mark of its sentence. @param {WordSent} sent @returns {Promise<SaidWord>} */
 export const say = (sent) => send({ send: 'word', ...sent })
+
+/** How far he has seen the talk of a task: `place` is that of its newest entry. He only reads, so nothing sends him to the door. @param {string} task @param {string} place */
+export async function seen(task, place) {
+  const { ok, status } = await posted('/press', { send: 'seen', task, place })
+  if (!ok) throw new Error(`seen: ${status}`)
+}
 
 /** A file may take minutes over a phone; the server waits ten. */
 const FILE_MS = 600_000
