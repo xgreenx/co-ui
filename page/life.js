@@ -70,31 +70,16 @@ function did(event) {
   /** @param {string | null} who @returns {Act[]} */
   const fly = (who) => (who ? [{ id: `${id} fly`, at, act: 'fly', who, task }] : [])
   switch (event.kind) {
-    case 'created':
-      return [{ id, at, act: 'planet', task, what: 'born' }]
-    case 'moved':
-      return [{ id, at, act: 'planet', task, what: 'moved', orbit: event.to }]
-    case 'stepped':
-      return [{ id, at, act: 'planet', task, what: 'stepped' }]
-    case 'blocked': {
-      /** @type {Act[]} */
-      const asks = by && event.to === OWNER ? [{ id: `${id} say`, at, act: 'say', from: by, to: [null], what: 'ask', task }] : []
-      return [{ id, at, act: 'planet', task, what: 'blocked' }, ...asks]
-    }
-    case 'resolved':
-      return [{ id, at, act: 'planet', task, what: 'freed' }]
+    case 'blocked':
+      return by && event.to === OWNER ? [{ id: `${id} say`, at, act: 'say', from: by, to: [null], what: 'ask', task }] : []
     case 'assigned':
       return fly(event.to)
     case 'taken':
-      return fly(by)
     case 'linked':
-      return [...fly(by), { id, at, act: 'moon', task, pr: event.pr, what: 'linked' }]
+    case 'judged':
+      return fly(by)
     case 'settled':
-      return [{ id, at, act: 'moon', task, pr: event.pr, what: event.state }]
-    case 'judged': {
-      const what = event.decision === 'approve' ? 'approved' : 'returned'
-      return [...fly(by), ...(event.pr ? [/** @type {Act} */ ({ id, at, act: 'moon', task, pr: event.pr, what })] : [])]
-    }
+      return event.state === 'merged' ? [{ id, at, act: 'moon', task, pr: event.pr, what: event.state }] : []
     default:
       return []
   }

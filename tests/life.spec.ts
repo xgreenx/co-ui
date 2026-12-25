@@ -45,41 +45,33 @@ test('who takes, links, judges or is given a task flies to it', () => {
   expect(flies({ ...event, kind: 'stepped', step: 'execution' })).toEqual([])
 })
 
-/** Break: show changes asked for as a yes, draw a moon for a verdict without a pull request, leave messages last, or
- * let an event's id depend on its place in the answer. */
-test('tasks, pull requests and messages change in the order they happened', () => {
+/** Break: show a closed pull request as merged, leave messages last, or let an event's id depend on its place in the
+ * answer. */
+test('members, merges and messages come in the order they happened', () => {
   const event = { task: 'T-0001', by: null }
   const events: Happened[] = [
-    { ...event, at: at(1), kind: 'created' },
-    { ...event, at: at(2), kind: 'moved', to: 'now' },
-    { ...event, at: at(4), kind: 'judged', pr: SHOP, decision: 'changes' },
-    { ...event, at: at(5), kind: 'judged', pr: null, decision: 'approve' },
-    { ...event, at: at(6), kind: 'settled', pr: SHOP, state: 'merged' },
+    { ...event, at: at(1), by: 'dev-1', kind: 'taken', row: null },
+    { ...event, at: at(2), kind: 'settled', pr: SHOP, state: 'closed' },
+    { ...event, at: at(4), kind: 'settled', pr: SHOP, state: 'open' },
+    { ...event, at: at(5), kind: 'settled', pr: SHOP, state: 'merged' },
   ]
   const messages = [{ id: 'M-1', at: at(3), from: 'dev-1', to: ['rev-1'], kind: 'ask' as const, re: null, task: null }]
   const shown = acts(events, messages)
   expect(shown).toMatchObject([
-    { at: at(1), act: 'planet', task: 'T-0001', what: 'born' },
-    { at: at(2), act: 'planet', task: 'T-0001', what: 'moved', orbit: 'now' },
+    { at: at(1), act: 'fly', who: 'dev-1', task: 'T-0001' },
     { at: at(3), act: 'say', from: 'dev-1', to: ['rev-1'], what: 'ask', task: null },
-    { at: at(4), act: 'moon', task: 'T-0001', pr: SHOP, what: 'returned' },
-    { at: at(6), act: 'moon', task: 'T-0001', pr: SHOP, what: 'merged' },
+    { at: at(5), act: 'moon', task: 'T-0001', pr: SHOP, what: 'merged' },
   ])
   const ids = shown.map((act) => act.id)
   expect(new Set(ids).size).toBe(ids.length)
   expect(acts(events.slice(3), []).map((act) => act.id)).toEqual(ids.slice(-1))
 })
 
-/** Break: send a blocker for a role to the owner, or give the light the planet's id. */
+/** Break: send a blocker for a role to the owner. */
 test('a blocker for the owner sends a light to the owner', () => {
   const blocked = (to: string): Happened => ({ at: at(1), task: 'T-0001', by: 'dev-1', kind: 'blocked', to })
-  const shown = acts([blocked('owner')], [])
-  expect(shown).toMatchObject([
-    { act: 'planet', task: 'T-0001', what: 'blocked' },
-    { act: 'say', from: 'dev-1', to: [null], what: 'ask' },
-  ])
-  expect(shown[0].id).not.toBe(shown[1].id)
-  expect(acts([blocked('team-lead')], [])).toMatchObject([{ act: 'planet', what: 'blocked' }])
+  expect(acts([blocked('owner')], [])).toMatchObject([{ act: 'say', from: 'dev-1', to: [null], what: 'ask' }])
+  expect(acts([blocked('team-lead')], [])).toEqual([])
 })
 
 /** Break: leave the member out of the id, or the number of an equal event. */
@@ -88,8 +80,8 @@ test('events of one second are told apart, the same way in every answer', () => 
   const taken = { at: at(1), task: 'T-0001', by: 'dev-1', kind: 'taken', row: null } as const
   const ids = (events: Happened[]) => acts(events, []).map(({ id }) => id)
   const both = ids([{ ...event, by: 'rev-1' }, { ...event, by: 'rev-2' }])
-  expect(new Set(both).size).toBe(4)
-  expect(ids([{ ...event, by: 'rev-2' }])).toEqual(both.slice(2))
+  expect(new Set(both).size).toBe(2)
+  expect(ids([{ ...event, by: 'rev-2' }])).toEqual(both.slice(1))
   const twice = ids([taken, taken])
   expect(new Set(twice).size).toBe(2)
   expect(ids([taken, taken])).toEqual(twice)
