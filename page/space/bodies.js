@@ -147,7 +147,7 @@ export function bodies(scene, layer, look, still, pictures, { moves, open, light
       const at = now.at.get(task.id)
       const one = all.get(task.id)
       if (!at || !one) return []
-      const orbit = ORBITS.findIndex(([name]) => name === task.orbit)
+      const orbit = ORBITS.findIndex((name) => name === task.orbit)
       one.orbit = orbit < 0 ? ORBITS.length : orbit
       if (one.pulled?.moving !== moves.of(one.id)) one.pulled = null
       one.goal = one.pulled?.goal ?? { ...at, angle: one.angle + turnTo(one.angle, at.angle) }

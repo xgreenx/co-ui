@@ -59,6 +59,9 @@ async function tools() {
     sending,
   )
   acts.update(reading.parts().waits?.items ?? [])
+  // Once the card or list that waited for these is drawn: a line that breaks before his first word or form would leave
+  // it nothing to go out with.
+  setTimeout(says.ready)
   return (hand = { acts, says: ways(says, draw, moves, lasts) })
 }
 

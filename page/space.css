@@ -21,9 +21,9 @@ body:has(.space:not([hidden])) #more { background: color-mix(in srgb, var(--base
 body:has(.space:not([hidden])) .under:popover-open { --solid: 94%; }
 body:has(.space:not([hidden])).stopped #say > .quiet { color: var(--you); font-weight: 600; }
 @media (min-width: 37.51rem) {
-  body:has(.space:not([hidden])) header { flex-wrap: nowrap; gap: 0.6rem; padding: 0.9rem; }
+  body:has(.space:not([hidden])) header { flex-wrap: nowrap; gap: 0.6rem; padding: max(0.9rem, env(safe-area-inset-top)) max(0.9rem, env(safe-area-inset-right)) 0.9rem max(0.9rem, env(safe-area-inset-left)); }
   body:has(.space:not([hidden])) #count { flex: none; }
-  body:has(.space:not([hidden])) .rest { position: fixed; inset: auto auto 0.9rem calc(var(--thumb, 0rem) + 0.9rem); display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; width: max-content; max-width: calc(100% - var(--thumb, 0rem) - 1.8rem); margin: 0; padding: 0.25rem 1.1rem 0.25rem 0.25rem; border: 0; overflow: visible; }
+  body:has(.space:not([hidden])) .rest { position: fixed; inset: auto auto max(0.9rem, env(safe-area-inset-bottom)) calc(var(--thumb, 0rem) + 0.9rem); display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; width: max-content; max-width: calc(100% - var(--thumb, 0rem) - 1.8rem); margin: 0; padding: 0.25rem 1.1rem 0.25rem 0.25rem; border: 0; overflow: visible; }
   /* The bar stands at the window's foot, so what its buttons say stands over it. */
   body:has(.space:not([hidden])) .rest :is(.icon span, .short) { inset: auto auto calc(100% + 0.6rem) 0; }
   body:has(.space:not([hidden])) .rest > .button { order: 0; padding-inline: 1rem; }

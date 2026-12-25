@@ -91,7 +91,7 @@ dialog.card, dialog.card :is(.body, .inside, .log) { touch-action: pan-y; }
 @media (min-width: 37.5rem) { dialog.card:has(.walk:not([hidden])) { height: min(53.75rem, 100dvh - 2rem); } }
 /* A phone on its side: all of the window between the camera and the other edge */
 @media (max-height: 30rem) and (min-width: 37.5rem) {
-  dialog.card, dialog.card:has(.walk:not([hidden])) { width: auto; height: 100dvh; margin: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); border-radius: 0; }
+  dialog.card, dialog.card:has(.walk:not([hidden])) { top: var(--from, 0); width: auto; height: var(--high, 100dvh); margin: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); border-radius: 0; }
 }
 dialog.card[open] { display: flex; flex-direction: column; }
 .stage { flex: 1; min-height: 0; border-radius: inherit; }

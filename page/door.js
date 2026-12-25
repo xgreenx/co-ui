@@ -18,7 +18,7 @@ const OUT = '/door/out'
 const ENDS = /** @type {const} */ ([
   ['here', 'Sign out here', 'This browser alone.'],
   ['all', 'Sign out everywhere', 'Every browser. If you started several things at once, those not begun yet won’t start.'],
-  ['page', 'Lock the page', 'Signs out every browser. Nobody can sign in over the internet until you ask the manager to open it again.'],
+  ['page', 'Lock the page', 'Signs out every browser. Nobody can sign in over the internet until you ask for it to be opened again.'],
 ])
 /** Where every address begins that a provider sends the browser back to. */
 const BACK = '/door/back/'
@@ -38,7 +38,7 @@ const MAKERS = new Map([
 /** Said where the browser has no passkeys at all, as one inside another app. */
 const NONE_HERE = 'This browser can’t use passkeys. Open the page in Safari.'
 /** Said at `/`, where only a passkey made before gets anybody in. */
-const FIRST = 'No passkey yet? Ask the manager to open the page for a first one.'
+const FIRST = 'No passkey yet? Ask in your chat for the page to be opened for a first one.'
 /** Where that number stands in what a device says of itself. */
 const MAKER = [37, 53]
 
@@ -130,7 +130,7 @@ async function ask(words, shown = [], { why = '', next = '' } = {}) {
     return place.replaceChildren(el('h1', '', title), ...lines, kinds(from, shown))
   }
   const closed = joins()
-    ? 'You can do this for ten minutes after you ask the manager for it.'
+    ? 'You can do this for ten minutes after you ask for it.'
     : 'The page can’t sign anybody in right now.'
   place.replaceChildren(el('h1', '', 'That can’t be done right now'), el('p', 'quiet', closed), button('Ask again', () => ask(words, shown, { why, next })))
 }
@@ -220,7 +220,7 @@ async function wait({ code, brought, until }) {
   const from = await start()
   if (mine !== turn) return
   place.replaceChildren(
-    el('h1', '', 'Type this code in the chat where you asked the manager to open the page'),
+    el('h1', '', 'Type this code in the chat where you asked for the page to be opened'),
     el('p', 'code', code),
     el('ul', '', ...brought.map((one) => el('li', '', named(one, from)))),
     el('p', 'quiet', `This code adds the ways to sign in listed here. Type it only if all of them are yours. Type it by hand before ${clock(new Date(until))}: a pasted code is refused. This page then opens by itself.`),

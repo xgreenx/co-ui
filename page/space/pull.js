@@ -2,6 +2,7 @@
 // orbit under the hand alight. Let go there, its task moves to that orbit.
 
 import { called } from '../dom.js'
+import { orbitOf } from '../named.js'
 import { ORBITS } from '../orbits.js'
 import { Plane, Vector3 } from '../three/three.js'
 
@@ -80,7 +81,7 @@ export function pull(V, floor, { lines, say, hush, move }) {
   function place() {
     if (!held) return false
     const { one, q, began, from, all } = held
-    const own = ORBITS.findIndex(([orbit]) => orbit === one.task.orbit)
+    const own = ORBITS.findIndex((orbit) => orbit === one.task.orbit)
     const here = under(q)
     held.to = here && Math.hypot(q.x - began.x, q.y - began.y) >= SHAKES ? meant(all, own, from, Math.hypot(here.x, here.z)) : undefined
     floor.aim(all, held.to)
@@ -93,7 +94,7 @@ export function pull(V, floor, { lines, say, hush, move }) {
   function tell() {
     if (!held) return
     const { one, to, q, touch } = held
-    say(to === undefined ? 'Pull it to another orbit' : `To ${ORBITS[to][1]}`, called(one.task), q, touch)
+    say(to === undefined ? 'Pull it to another orbit' : `To ${orbitOf(ORBITS[to])}`, called(one.task), q, touch)
   }
 
   function stop() {
@@ -132,7 +133,7 @@ export function pull(V, floor, { lines, say, hush, move }) {
       const { one, to, all, q } = held
       const here = lets && to !== undefined ? under(q) : null
       stop()
-      if (here && to !== undefined) move(one, ORBITS[to][0], { x: here.x, z: here.z, line: all[to] }, q)
+      if (here && to !== undefined) move(one, ORBITS[to], { x: here.x, z: here.z, line: all[to] }, q)
     },
     /** @param {Thing} thing */
     drop(thing) {
