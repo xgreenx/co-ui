@@ -173,7 +173,7 @@ const below = (page: Page, what: string) =>
     return Math.abs(one.getBoundingClientRect().top - round.getBoundingClientRect().top)
   })
 
-/** Breaks: open the chat at what waits longest; leave the chat where it is at "›"; turn the card under the chat; or stay at the answered one once the chat is closed. */
+/** Breaks: open the chat at what waits longest; leave the chat where it is at "›"; or turn the card under the chat. */
 test('the chat opens at the question that stands on the card, and goes with it to the next', async ({ company, page }, info) => {
   alike(company)
   await company.open()
@@ -235,4 +235,17 @@ test('a chat that is read anew stands at the same question, on the bar too', asy
   await expect(card(page).locator('.log .ask')).toHaveCount(2)
   await expect(bar(page)).toContainText('2 of 2')
   await expect.poll(() => below(page, MONDAYS)).toBeLessThan(20)
+})
+
+/** Break: stay at the answered one once the chat is closed. */
+test('a card that was opened by its name goes on once the chat is closed', async ({ company, page }) => {
+  alike(company)
+  await company.open('/#task/T-0001')
+  await card(page).getByRole('button', { name: /^Chat/ }).click()
+  await expect.poll(() => below(page, SUNDAYS)).toBeLessThan(20)
+  await rest(page)
+  await card(page).locator('.log .ask').filter({ hasText: SUNDAYS }).getByRole('button', { name: /^yes/ }).click()
+  await expect(card(page).locator('.log .ask.landed')).toHaveCount(1)
+  await card(page).getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(card(page).locator('.needs .say')).toHaveText(MONDAYS)
 })

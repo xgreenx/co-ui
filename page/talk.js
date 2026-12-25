@@ -233,8 +233,10 @@ export function talk(send, seen) {
   const unseen = new Set()
   /** What waits on the owner in it, the oldest first. @type {Asked[]} */
   let asks = []
-  /** The one of them that he came for, by its key. @type {string | undefined} */
+  /** The one of them to go to, by its key. @type {string | undefined} */
   let sought
+  /** The question that stood on the card when each talk was opened last. @type {Map<string, string>} */
+  const came = new Map()
   /** Whether it was just opened, so that its first answer still says where it stands. */
   let opens = false
   const earlier = el('button', 'button')
@@ -433,7 +435,7 @@ export function talk(send, seen) {
   /** @param {Asked} one */
   const waits = ({ place }) => place.parentElement ?? el('li', 'asked', place)
 
-  /** Goes to the question he came for; else where he left this talk in this visit; the first time to the oldest question that is open, else to the newest sentence. */
+  /** Goes to the question that is sought; else where he left this talk in this visit; the first time to the oldest question that is open, else to the newest sentence. */
   function stand() {
     const was = id === undefined ? undefined : left.get(id)
     const [key, below] = was?.lines.find(([one]) => lines.has(one)) ?? []
@@ -513,10 +515,11 @@ export function talk(send, seen) {
       draw()
       newest.again()
     },
-    /** Stands at one question, else where `stand` says. @param {string} [key] the question that stood on the card */
+    /** Stands at the question of the card, where it is another than when he opened this talk last; else where `stand` says. @param {string} [key] */
     opened(key) {
       opens = true
-      sought = key
+      sought = id !== undefined && came.get(id) !== key ? key : undefined
+      if (id !== undefined && key !== undefined) came.set(id, key)
       stand()
     },
     /** Reads what was said since. */
