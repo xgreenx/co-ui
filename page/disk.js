@@ -2,6 +2,8 @@
 
 import { docker } from './docker.js'
 import { button, el, moment, style } from './dom.js'
+import { absent } from './parts.js'
+import { single } from './press.js'
 
 /** @import { DiskKind, DiskLook, DiskRun, DockerAsked, DockerWish, Freeing, Parts, Refused } from './answers.js' */
 
@@ -60,10 +62,9 @@ export function disk(place, look, press, wish) {
   let now
   /** What the owner ticked or unticked; every other kind stands as the answer has it. @type {Map<string, boolean>} */
   const ticks = new Map()
-  let busy = false
+  const sends = single(() => draw())
   /** Whether an ask to measure is on its way. */
   let asks = false
-  let note = ''
 
   const ticked = (/** @type {DiskKind} */ kind) => kind.things > 0 && (ticks.get(kind.kind) ?? kind.ticked)
   const chosen = () => now?.kinds.filter(ticked) ?? []
@@ -75,7 +76,7 @@ export function disk(place, look, press, wish) {
     box.type = 'checkbox'
     box.id = `disk-${kind.kind}`
     box.checked = ticked(kind)
-    box.disabled = !kind.things || busy || runs()
+    box.disabled = !kind.things || sends.busy || runs()
     box.addEventListener('change', () => {
       ticks.set(kind.kind, box.checked)
       draw()
@@ -92,19 +93,9 @@ export function disk(place, look, press, wish) {
     )
   }
 
-  async function free() {
-    const kinds = chosen()
-    busy = true
-    note = ''
-    draw()
-    try {
-      const answer = await press(kinds.map(({ mark }) => mark))
-      if ('refused' in answer) note = `Nothing was deleted: ${answer.refused}`
-    } catch {
-      note = 'No answer came. It may be running already. Press “Look again” first.'
-    }
-    busy = false
-    draw()
+  function free() {
+    const marks = chosen().map(({ mark }) => mark)
+    void sends.send(() => press(marks), 'Nothing was deleted', 'No answer came. It may be running already. Press “Look again” first.')
   }
 
   async function measure() {
@@ -126,10 +117,10 @@ export function disk(place, look, press, wish) {
   const machine = docker(wish, act, () => draw())
 
   function drawn() {
-    if (now === undefined) return [el('p', 'none quiet', 'Reading the disk…')]
+    if (now === undefined) return [el('p', 'none quiet', absent(now, 'the disk'))]
     const measures = asks || !!now?.looking
-    const again = act('look-again', measures ? 'Measuring…' : 'Look again', () => void measure(), busy || runs() || measures)
-    if (now === null) return [el('p', 'none quiet', 'The disk can’t be read right now.'), el('p', 'buttons', again)]
+    const again = act('look-again', measures ? 'Measuring…' : 'Look again', () => void measure(), sends.busy || runs() || measures)
+    if (now === null) return [el('p', 'none quiet', absent(now, 'the disk')), el('p', 'buttons', again)]
     const { looked_at, looking, failed, kinds, freeing, run, run_failed, docker_off, by_settings } = now
     const missed = failed && !looking ? [el('p', 'late', `The last measurement failed: ${failed}.`)] : []
     if (!looked_at) return looking ? [el('p', 'none quiet', 'Measuring the disk for the first time. That takes minutes.')] : [...(missed.length ? missed : [el('p', 'none quiet', 'Nobody has measured the disk yet.')]), el('p', 'buttons', again)]
@@ -144,8 +135,8 @@ export function disk(place, look, press, wish) {
       el('ul', '', ...kinds.map(line)),
       el('p', 'quiet', docker_off ? 'Docker gave no answer. We can’t tell what its containers use, so every folder is kept.' : by_settings ? 'Docker is off, so its images and the folders it may need are kept.' : 'Docker then gives its unused space back to the computer. Containers and volumes hold data and are always kept.'),
       ...(all.length ? [el('p', '', `One press deletes ${all.map((one) => `${one.name.toLowerCase()} (${one.things})`).join(', ')}.`)] : []),
-      el('p', 'buttons', act('free-disk', runs() || busy ? 'It is running' : all.length ? `Delete these, frees ${held(all)}` : 'Choose something first', () => void free(), busy || runs() || !all.length), again),
-      ...(note ? [el('p', 'late', note)] : []),
+      el('p', 'buttons', act('free-disk', runs() || sends.busy ? 'It is running' : all.length ? `Delete these, frees ${held(all)}` : 'Choose something first', free, sends.busy || runs() || !all.length), again),
+      ...(sends.note ? [el('p', 'late', sends.note)] : []),
     ]
   }
 
@@ -164,7 +155,7 @@ export function disk(place, look, press, wish) {
     update({ disk }) {
       if (disk === now) return
       now = disk
-      if (!disk) note = ''
+      if (!disk) sends.note = ''
       draw()
     },
   }

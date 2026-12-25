@@ -3,6 +3,7 @@
 
 import { button, commitLink, el, linked, moment, prLink, swap } from './dom.js'
 import { nameOf } from './named.js'
+import { absent } from './parts.js'
 import { single } from './press.js'
 import { SENDING } from './say/words.js'
 
@@ -107,8 +108,7 @@ export function merges(place, press, expect) {
   }
 
   function drawn() {
-    if (now === undefined) return [el('p', 'none quiet', 'Reading the merges…')]
-    if (now === null) return [el('p', 'none quiet', 'The merges can’t be read right now.')]
+    if (!now) return [el('p', 'none quiet', absent(now, 'the merges'))]
     const { holds, hidden, merged, merged_days, merged_more: more, merged_hidden: unseen } = now
     const all = holds.length + hidden
     return [
