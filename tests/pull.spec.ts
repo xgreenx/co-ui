@@ -326,7 +326,7 @@ test.describe('in the space', () => {
     expect(Math.hypot(x - first.x, y - first.y)).toBeLessThan(1)
   })
 
-  // Break, red in WebKit: cancel the next picture before the measure in space.js, which may ask for one itself.
+  // Break: let `now` in pace.js draw without taking back the picture on its way.
   test('back from another view the space asks for one picture at a time', async ({ company, page }) => {
     await company.open()
     await enter(page)
