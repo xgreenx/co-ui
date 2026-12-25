@@ -2,11 +2,12 @@ import { readFile } from 'node:fs/promises'
 import { type Server, createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname } from 'node:path'
-import { type Page, expect, test } from '@playwright/test'
+import { type Locator, type Page, expect, test } from '@playwright/test'
 import { test as inCompany } from './open.js'
 
 const PASS = 'b'.repeat(64)
 const AGAIN = 'The text did not come: press Send again, and what you said goes once more.'
+const CUT = 'A piece of what you said was lost on the way, so the text may end early: press Send again, and the whole goes once more.'
 const TYPES: Record<string, string> = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css' }
 
 /**
@@ -211,15 +212,88 @@ test('sound kept to send again holds the new page back until it is dropped', asy
   }).toPass({ timeout: 30_000 })
 })
 
-// Break: leave the note on a lost piece out, and a cut text looks whole.
-test('a piece lost on the way puts the text it has and says that it may end early', async ({ page }) => {
-  const heard = await speaking(page, { text: 'The first half' })
+// Breaks: forget the sound once a shorter text came, or join the whole text to the part of it.
+for (const changed of [false, true]) test(`a piece lost on the way keeps the whole sound, and its text ${changed ? 'joins a part he changed' : 'takes the place of the part'}`, async ({ page }) => {
+  const heard = await speaking(page, { text: 'the first half' })
+  const field = page.getByRole('textbox')
+  await field.fill('Please:')
   let sent = 0
   await page.route(`${SITE}/speech/r1`, (route) => (++sent === 2 ? route.abort('internetdisconnected') : route.fulfill({ status: 204 })))
   await page.getByRole('button', { name: 'Speak' }).click()
-  await expect(page.getByRole('textbox')).toHaveValue('The first half', { timeout: 15_000 })
-  await expect(page.locator('.told')).toHaveText('A piece of what you said was lost on the way: the text may end early.')
+  await expect(field).toHaveValue('Please: the first half', { timeout: 15_000 })
+  await expect(page.locator('.told')).toHaveText(`${CUT} Drop it`)
   expect(heard).toMatchObject({ ended: 1, stopped: 0 })
+  await field.fill(changed ? 'Please: the first third.' : 'Please: the first half. Thanks')
+  await page.unroute(`${SITE}/speech/r1`)
+  await page.route(`${SITE}/speech/r1/end`, (route) => route.fulfill({ json: { text: 'the first half and the second' } }))
+  await page.getByRole('button', { name: 'Send again' }).click()
+  await expect(field).toHaveValue(changed ? 'Please: the first third. the first half and the second' : 'Please: the first half and the second. Thanks')
+  await expect(page.locator('.told')).toHaveText('')
+  await expect(page.getByRole('button', { name: 'Speak' })).toBeEnabled()
+  // The lost piece went the second time: more than the one second that arrived first.
+  expect(heard.started).toBe(2)
+  expect(heard.pieces.length).toBeGreaterThan(1)
+})
+
+// Break: remember the part past "Drop it", and what is said next writes over it.
+test('a recording after a dropped sound joins the short text', async ({ page }) => {
+  const heard = await speaking(page, { text: 'the first half' })
+  const field = page.getByRole('textbox')
+  await page.route(`${SITE}/speech/r1`, (route) => route.abort('internetdisconnected'))
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect(page.locator('.told')).toHaveText(`${CUT} Drop it`, { timeout: 15_000 })
+  await page.getByRole('button', { name: 'Drop it' }).click()
+  await page.unroute(`${SITE}/speech/r1`)
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Stop and write' }).click()
+  await expect(field).toHaveValue('the first half the first half')
+})
+
+// Break: let each field keep its sound whatever the others hold, and the page's memory grows with each closed card.
+test('the kept sounds of all fields together stay within one recording, the oldest going first', async ({ page }) => {
+  const heard = await speaking(page, { refused: 'The program did not answer.' })
+  await page.evaluate(async (file) => {
+    const { speak } = await import(file)
+    for (const id of ['second', 'third']) {
+      const place = document.body.appendChild(document.createElement('div'))
+      place.id = id
+      const told = document.createElement('p')
+      place.append(speak(document.createElement('textarea'), told), told)
+    }
+  }, '/say/speak.js')
+  const says = async (place: Locator, megabytes: number) => {
+    // A piece of this size in place of a second's stands for minutes of sound.
+    await page.evaluate((size) => {
+      const real = Object.getOwnPropertyDescriptor(MessagePort.prototype, 'onmessage')
+      Object.assign(window, { real })
+      Object.defineProperty(MessagePort.prototype, 'onmessage', {
+        configurable: true,
+        set(told: (event: { data: unknown }) => void) {
+          let first = true
+          real?.set?.call(this, ({ data }: MessageEvent) => {
+            const big = first && data instanceof ArrayBuffer
+            first = false
+            told({ data: big ? new ArrayBuffer(size) : data })
+          })
+        },
+      })
+    }, megabytes * 1_000_000)
+    const before = heard.pieces.length
+    await place.getByRole('button', { name: 'Speak' }).click()
+    await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(before)
+    await place.getByRole('button', { name: 'Stop and write' }).click()
+    await expect(place.getByRole('button', { name: 'Send again' })).toBeEnabled()
+    await page.evaluate(() => Object.defineProperty(MessagePort.prototype, 'onmessage', Reflect.get(window, 'real')))
+  }
+  const [second, third] = [page.locator('#second'), page.locator('#third')]
+  await says(second, 10)
+  await says(third, 8)
+  await expect(second.getByRole('button', { name: 'Send again' })).toBeEnabled()
+  await third.getByRole('button', { name: 'Drop it' }).click()
+  await says(third, 12)
+  await expect(second.getByRole('button', { name: 'Speak' })).toBeEnabled()
+  await expect(second.locator('p')).toHaveText('The sound of an earlier recording made room for a newer one.')
 })
 
 // Break: stop the microphone only once the text came, and it stays on while the server writes.
@@ -339,4 +413,31 @@ inCompany('the field of a form holds the microphone beside its files', async ({ 
   const tools = page.locator('dialog.say .tools button')
   await expect(tools).toHaveCount(2)
   expect(await tools.evaluateAll((buttons) => buttons.map((button) => button.ariaLabel))).toEqual(['Add files', 'Speak'])
+})
+
+// Breaks: put each text of a try that lost a piece, and the shorter takes the longer one's place; or take each as the part.
+for (const second of ['the first', '']) test(`a second try that hears ${second ? 'less' : 'nothing'} leaves what stood, and the third brings all`, async ({ page }) => {
+  const heard = await speaking(page, { text: 'the first half' })
+  const field = page.getByRole('textbox')
+  let sent = 0
+  await page.route(`${SITE}/speech/r1`, (route) => (++sent === 2 ? route.abort('internetdisconnected') : route.fulfill({ status: 204 })))
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect(field).toHaveValue('the first half', { timeout: 15_000 })
+  await expect(page.getByRole('button', { name: 'Send again' })).toBeEnabled()
+  // The second try loses its first piece.
+  await page.unroute(`${SITE}/speech/r1`)
+  await page.route(`${SITE}/speech/r1`, (route) => route.abort('internetdisconnected'))
+  await page.route(`${SITE}/speech/r1/end`, (route) => route.fulfill({ json: { text: second } }))
+  await page.getByRole('button', { name: 'Send again' }).click()
+  await expect(page.locator('.told')).toHaveText(`${CUT} Drop it`)
+  await expect(page.getByRole('button', { name: 'Send again' })).toBeEnabled()
+  await expect(field).toHaveValue('the first half')
+  // The third brings all of it.
+  await page.unroute(`${SITE}/speech/r1`)
+  await page.route(`${SITE}/speech/r1`, (route) => route.fulfill({ status: 204 }))
+  await page.route(`${SITE}/speech/r1/end`, (route) => route.fulfill({ json: { text: 'the first half and the second' } }))
+  await page.getByRole('button', { name: 'Send again' }).click()
+  await expect(page.getByRole('button', { name: 'Speak' })).toBeEnabled()
+  await expect(field).toHaveValue('the first half and the second')
+  expect(heard.stopped).toBe(0)
 })

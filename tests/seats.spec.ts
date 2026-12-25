@@ -25,7 +25,7 @@ for (const many of [5, 39, 60]) {
   })
 }
 
-// Break: leave `before` out of what `stay` gathers in seats.js.
+// Breaks: leave `before` out of what `stay` gathers in seats.js, or reckon a kept seat anew.
 test('a planet keeps its place as others come and go, and leaves it for another orbit', () => {
   const all = tasks(20)
   const before = seated(all, radius)
@@ -35,12 +35,8 @@ test('a planet keeps its place as others come and go, and leaves it for another 
   expect(after.at.has(gone!.id)).toBe(false)
   expect(after.at.has(come!.id)).toBe(true)
   expect(after.at.get(moved!.id)).not.toEqual(before.at.get(moved!.id))
-  for (const { id } of rest) {
-    const [was, is] = [before.at.get(id)!, after.at.get(id)!]
-    expect(is.distance, id).toBeCloseTo(was.distance, 6)
-    expect(is.height, id).toBeCloseTo(was.height, 6)
-    expect(Math.cos(is.angle - was.angle), id).toBeCloseTo(1, 9)
-  }
+  // To the last digit: the whole is measured anew for any other place.
+  for (const { id } of rest) expect(after.at.get(id), id).toEqual(before.at.get(id))
 })
 
 /** The height of a card, and how far a sign reaches from its planet's middle, px. */

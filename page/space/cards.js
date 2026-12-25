@@ -141,7 +141,11 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
     const { top, foot } = edges()
     const right = V.size.w - V.room.right
     const room = { w: V.wide(), h: V.size.h, top, foot, right: Math.max(0, ...covers(beside).filter((one) => one.right >= right && one.y < V.size.h * 0.7).map((one) => right - one.x)), touch: matchMedia('(hover: none)').matches }
-    const from = JSON.stringify([room, ...spread.at])
+    // All that the measure reads: a planet's size and signs change while it stays where it is.
+    const from = JSON.stringify([room, ...[...spread.at].map(([id, at]) => {
+      const { radius, mark, mail } = /** @type {Body} */ (bodies.get(id))
+      return [id, at, radius, !mark.hidden, !!mail]
+    })])
     if (from === measured) return
     measured = from
     aside = room.right
