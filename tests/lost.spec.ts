@@ -1,7 +1,7 @@
 // A press that lasts while an answer comes is a press.
 
 import type { Locator, Page } from '@playwright/test'
-import { type Company, drawNothing, expect, test } from './open.js'
+import { type Company, expect, test } from './open.js'
 
 test.beforeEach(({}, info) => test.skip(info.project.name === 'android', 'its finger has no down and up of its own here'))
 
@@ -32,11 +32,11 @@ test.describe('in the space', () => {
   // Break: put the number in anew with `replaceChildren` in above.js.
   test('a press on the number at the sun counts where it changes before he lets go', async ({ company, page }) => {
     test.slow()
-    await page.addInitScript(drawNothing)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await company.open()
-    await expect(page.locator('.space-sun')).toBeVisible({ timeout: 30_000 })
-    await pressed(company, page, page.locator('.space-sun'))
+    const sun = page.locator('.space-sun:not(.space-unseen)')
+    await expect(sun).toBeVisible({ timeout: 30_000 })
+    await pressed(company, page, sun)
     await expect(page.locator('#card')).toBeVisible()
     expect(page.url()).toContain('#task/')
   })
