@@ -188,13 +188,14 @@ test('a question back goes to who asked, and the item still waits', async ({ com
   await expect(dialog(page).getByRole('textbox')).toHaveValue('')
 })
 
-test('two quick clicks stop all work once', async ({ company, page }) => {
-  writes(company, 'Stop all work.')
+test('two quick clicks let all work go on once', async ({ company, page }) => {
+  writes(company, 'All work goes on.')
+  company.answers['page.switches'] = { stopped: '2026-05-04T09:50:00Z', quiet: null }
   await company.open()
   await company.unfold()
-  await page.getByRole('button', { name: 'Stop all work' }).dblclick()
+  await page.getByRole('button', { name: 'Let all work go on' }).dblclick()
   await expect(dialog(page)).toContainText('Written down as W-0001.')
-  expect(words(company).map(({ word }) => word)).toEqual([{ says: 'stop' }])
+  expect(words(company).map(({ word }) => word)).toEqual([{ says: 'go_on' }])
 })
 
 test('a key held down sends one word and leaves what was written in sight', async ({ company, page }) => {
@@ -214,8 +215,7 @@ test('a key held down sends one word and leaves what was written in sight', asyn
 test('a click that is refused says why, and can be tried again', async ({ company, page }) => {
   company.press = () => ({ refused: 'Nothing can be written down now.' })
   await company.open()
-  await company.unfold()
-  await page.getByRole('button', { name: 'Stop all work' }).click()
+  await company.stop()
   await expect(dialog(page)).toContainText('Nothing can be written down now.')
   expect(words(company)).toEqual([])
   writes(company, 'Stop all work.')
@@ -228,8 +228,7 @@ test('a word without an answer goes again as the same one', async ({ company, pa
   const { press: answers } = company
   company.press = (sent) => (words(company).length === 1 ? undefined : answers(sent))
   await company.open()
-  await company.unfold()
-  await page.getByRole('button', { name: 'Stop all work' }).click()
+  await company.stop()
   await expect(dialog(page)).toContainText('it still counts once')
   await press(page, 'Send it again')
   await expect(dialog(page)).toContainText('Written down as W-0001.')

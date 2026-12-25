@@ -60,7 +60,7 @@
  */
 
 /**
- * @typedef {object} Chooser what stands in the bar for changing the look
+ * @typedef {object} Chooser what stands in the window of the view for the space
  * @property {(seconds: number, still: boolean) => boolean} step seconds: since the last picture; whether the next one is
  *   wanted at once
  * @property {() => boolean} decisions whether the decisions are shown as stars
@@ -74,7 +74,7 @@
  * @property {(of: { radius: number }) => Sky} sky
  * @property {() => Flock} flock
  * @property {() => Pods} pods
- * @property {(bar: HTMLElement, changed: () => void) => Chooser} [chooser]
+ * @property {(place: HTMLElement, whole: () => void, changed: () => void) => Chooser} [chooser]
  */
 
 /** From this radius on the screen a planet is drawn itself; at `GONE` its light from far has given way to it. */

@@ -1,11 +1,13 @@
 // The page of all that waits on the owner: each opens where it stands.
 
-import { called, el, moment, once, swap } from './dom.js'
+import { called, el, moment, once, style, swap } from './dom.js'
 import { answer, listed, missing, whole } from './waiting.js'
 
 /** @import { Parts } from './answers.js' */
 /** @import { buttons } from './press.js' */
 /** @import { ways } from './say/ways.js' */
+
+await style('ask.css')
 
 /**
  * @param {HTMLElement} view

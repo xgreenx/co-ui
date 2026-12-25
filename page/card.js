@@ -24,7 +24,7 @@ import { answer, listed, missing, whole } from './waiting.js'
 export { beside } from './beside.js'
 
 // The style comes with the script: a card is never drawn without it.
-await Promise.all([style('card.css'), style('say/field.css')])
+await Promise.all([style('ask.css'), style('card.css'), style('say/field.css')])
 
 /** Who has a piece, or what it waits for. @param {Row} row */
 const state = ({ owners, free_for, on_hold }) =>

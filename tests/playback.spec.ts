@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { Happened } from '../page/answers.js'
 import { schedule } from '../page/playback.js'
-import { drawNothing, expect as soon, test } from './open.js'
+import { drawNothing, expect as soon, test, turn } from './open.js'
 
 test.beforeEach(async ({ page }) => {
   test.slow()
@@ -123,7 +123,7 @@ test('whoever stands near one planet sees each told one all the same', async ({ 
   test.skip(project.name !== 'laptop', 'A phone plays it on the flat map, and one browser is enough for the space.')
   await page.setViewportSize({ width: 900, height: 600 })
   await away(page, () => company.open())
-  await page.getByRole('button', { name: 'In 3D' }).click()
+  await turn(page, '3D')
   const seen = page.locator('.space-title[data-task]:not(.space-unseen)')
   await page.clock.runFor(1000)
   await expect(seen).toHaveCount(5)

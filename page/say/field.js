@@ -2,7 +2,7 @@
 
 import { el, once } from '../dom.js'
 import { size } from '../files.js'
-import { keep } from '../source.js'
+import { keep } from '../send.js'
 import { svg } from '../svg.js'
 import { inSight } from './words.js'
 
