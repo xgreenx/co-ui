@@ -118,6 +118,36 @@ test('the picture of an answer opens large, scrolls and is saved from there', as
   await expect(small).toBeFocused()
 })
 
+// Breaks, each in turn: make the files anew with each line in talk.js; let `load` of files.js read each time.
+test('a sent picture stays as its sentence moves on, and opens large without another load', async ({ company, page }) => {
+  await company.open()
+  const { body } = await picture(page)
+  company.files.set('s1', body)
+  const word = company.answers['page.talk']?.entries[0]
+  if (word?.kind !== 'word') throw new Error('no word')
+  word.files = [{ sum: 's1', name: 'button.png', kind: 'png', size: body.length }]
+  let loads = 0
+  page.on('request', (one) => (loads += Number(one.url().endsWith('/files/s1'))))
+  await page.evaluate(() => (location.hash = '#task/T-0001'))
+  await page.getByRole('button', { name: /^Chat/ }).click()
+  const line = page.locator('#card .talk .yours', { hasText: word.text })
+  const link = line.getByRole('link', { name: 'button.png' })
+  await link.scrollIntoViewIfNeeded()
+  const shown = link.locator('img')
+  const wide = () => shown.evaluate((one: HTMLImageElement) => one.naturalWidth)
+  await expect.poll(wide).toBeGreaterThan(0)
+  const first = await shown.elementHandle()
+  word.stands = { is: 'taken', by: 'lead-1', role: null, since: '2026-05-04T09:21:00+00:00' }
+  company.move('mail')
+  await expect(line).toContainText('has it')
+  expect(await shown.evaluate((one, first) => one === first, first)).toBe(true)
+  expect(await wide()).toBeGreaterThan(0)
+  await link.click()
+  const large = page.getByRole('dialog', { name: 'button.png' }).locator('img')
+  await expect.poll(() => large.evaluate((one: HTMLImageElement) => one.naturalWidth)).toBeGreaterThan(0)
+  expect(loads).toBe(1)
+})
+
 test('a file that did not arrive says so, and goes again or is taken out', async ({ company, page }) => {
   const { form, rows, send } = await answering(company, page)
   const answers = [507, 500, 'text' as const]

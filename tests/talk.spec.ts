@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import type { Said, Stands, Talk } from '../page/answers.js'
+import type { Said, Sent, Stands, Talk } from '../page/answers.js'
 import { joined } from '../page/talk.js'
 import { type Company, expect, stopAt, test } from './open.js'
 
@@ -64,6 +64,7 @@ test('the card of another task shows its own talk alone', async ({ company, page
   company.answers['page.talk'] = { entries: [{ ...said(1), text: 'Where do the buses stop?' }], next: null, hidden: 0 }
   await page.evaluate(() => { location.hash = 'task/T-0002' })
   await expect(page.getByRole('dialog', { name: 'Bus times' })).toBeVisible()
+  await page.getByRole('button', { name: /^Chat/ }).click()
   await expect(talk.locator('li > p:first-child')).toHaveText(['Where do the buses stop?'])
   expect(company.queries['page.talk']).toBe('?task=T-0002')
 })
@@ -794,3 +795,102 @@ for (const [stands, first, late] of [
     await tab.clock.runFor(100_000)
     await expect(place.locator('.yours small strong')).toHaveText(late)
   })
+
+// Break: in talk.js, let `went` go on where another talk stands.
+test('a late answer moves only the chat it was sent from', async ({ company, page: tab }) => {
+  const { text, send } = await writing(company, tab)
+  const answer = Promise.withResolvers<void>()
+  const written = company.press
+  company.press = (async (sent: Sent) => (await answer.promise, written(sent))) as never
+  await text.fill('A line')
+  const typed = (await text.elementHandle())!
+  await send.click()
+  const other = page(60, 1)
+  company.answers['page.talk'] = other
+  await tab.evaluate(() => (location.hash = '#task/T-0002'))
+  await tab.getByRole('button', { name: /^Chat/ }).click()
+  const log = tab.locator('#card .talk .log')
+  const read = log.getByText('Sentence 20', { exact: true })
+  await read.evaluate((one) => one.scrollIntoView({ block: 'center' }))
+  other.entries.unshift({ ...said(61), day: '2026-06-01' })
+  company.move('mail')
+  await expect(tab.getByRole('button', { name: '1 new below' })).toBeVisible()
+  answer.resolve()
+  await expect.poll(() => typed.evaluate((one) => (one as HTMLTextAreaElement).value)).toBe('')
+  await tab.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  await expect(read).toBeInViewport()
+  await expect(tab.getByRole('button', { name: '1 new below' })).toBeVisible()
+  expect(company.seen).not.toContainEqual(expect.objectContaining({ place: 'p61' }))
+})
+
+// Breaks, each in turn: leave `long` out of `check` in talk.js; count `text.length` in words.js.
+test('a text that is too long says so while he types, and does not go', async ({ company, page }) => {
+  const { talk, text, send } = await writing(company, page)
+  await text.fill('🍊'.repeat(4_001))
+  await expect(talk.getByText('4001 characters are too many: 4000 at most.')).toBeVisible()
+  await expect(send).toBeDisabled()
+  await text.press('Enter')
+  expect(company.sent).toEqual([])
+  await text.fill('🍊'.repeat(4_000))
+  await expect(talk.getByText('too many')).toHaveCount(0)
+  await expect(send).toBeEnabled()
+})
+
+// Breaks, each in turn: read in `show` of talk.js; leave `begun` out of `again`.
+test('a card reads its chat once the chat opens', async ({ company, page }) => {
+  await company.open('/#task/T-0001')
+  const chat = page.getByRole('button', { name: /^Chat/ })
+  await expect(chat).toBeVisible()
+  const reads = company.reads()
+  company.move('store')
+  await expect.poll(() => (reads.push(...company.reads()), reads.filter((name) => name === 'page.tasks').length)).toBeGreaterThan(1)
+  expect(reads).not.toContain('page.talk')
+  await chat.click()
+  await expect(page.locator('#card .talk')).toContainText('Print the day')
+})
+
+// Break: leave `visibilitychange` out of talk.js.
+test('what comes just as another window covers the page counts as seen once he is back', async ({ company, page: tab }) => {
+  const talk = page(3, 1)
+  company.answers['page.talk'] = talk
+  company.answers['page.waits']!.items = []
+  const place = await opened(company, tab)
+  await expect.poll(() => company.seen.at(-1)?.place).toBe('p3')
+  const covered = (hidden: boolean) =>
+    tab.evaluate((hidden) => {
+      Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, hidden)
+  const answer = Promise.withResolvers<void>()
+  company.held['page.talk'] = answer.promise
+  talk.entries.unshift(said(4))
+  company.reads()
+  company.move('mail')
+  await expect.poll(() => company.reads()).toContain('page.talk')
+  await covered(true)
+  answer.resolve()
+  await expect(place.getByText('Sentence 4', { exact: true })).toBeInViewport()
+  expect(company.seen.at(-1)?.place).toBe('p3')
+  await covered(false)
+  await expect.poll(() => company.seen.at(-1)?.place).toBe('p4')
+})
+
+// Break: leave `digs?.abort()` or `digs` out of `clear` in talk.js.
+test('earlier sentences of one chat that are still on their way hold up no other', async ({ company, page: tab }) => {
+  company.answers['page.talk'] = page(60, 41, 'p41')
+  const place = await opened(company, tab)
+  const answer = Promise.withResolvers<void>()
+  await expect(place.getByText('Sentence 60', { exact: true })).toBeVisible()
+  company.held['page.talk'] = answer.promise
+  await place.getByRole('button', { name: 'Earlier' }).click()
+  await expect(place.getByRole('button', { name: 'Reading…' })).toBeVisible()
+  delete company.held['page.talk']
+  await tab.evaluate(() => (location.hash = '#task/T-0002'))
+  await tab.getByRole('button', { name: /^Chat/ }).click()
+  await expect(place.getByText('Sentence 60', { exact: true })).toBeAttached()
+  const earlier = place.getByRole('button', { name: 'Earlier' })
+  company.answers['page.talk'] = page(40, 21)
+  await earlier.click()
+  await expect(place.getByText('Sentence 21', { exact: true })).toBeAttached()
+  answer.resolve()
+})

@@ -16,6 +16,15 @@ export const inSight = (text) =>
         : part,
     )
 
+/** The most characters of one text. */
+const LONGEST = 4_000
+
+/** Why a text can't go out, where it is too long; empty for any other. @param {string} text */
+export function tooLong(text) {
+  const long = [...text].length
+  return long > LONGEST ? `${long} characters are too many: ${LONGEST} at most.` : ''
+}
+
 /** A moment as the daemon reads it: to the second, with the offset of this clock. @param {Date} at */
 export function stamp(at) {
   const two = (/** @type {number} */ n) => `${Math.trunc(Math.abs(n))}`.padStart(2, '0')
