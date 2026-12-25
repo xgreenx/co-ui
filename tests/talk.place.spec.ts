@@ -311,7 +311,7 @@ test('a chat that is opened again stands where he left it, and says what is new'
   expect(Math.abs((await stands(20)) - before)).toBeLessThan(2)
 })
 
-/** Break: name a question by its element where he left the chat; a card that is read anew draws its questions anew. */
+/** Breaks: name a question by its element where he left the chat, since a card that is read anew draws its questions anew; or clear the chat without a last look, as WebKit tells late of a scroll. */
 test('when the program starts anew a chat that holds questions alone stands where it stood', async ({ company, page: tab }) => {
   company.answers['page.talk'] = { entries: [], next: null, hidden: 0 }
   const waits = company.answers['page.waits']!

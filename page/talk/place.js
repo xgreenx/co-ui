@@ -279,6 +279,8 @@ export function stays(log, sign, ended) {
     },
     /** Another talk comes, or none. */
     clear() {
+      // The browser may not have told of his last scroll yet.
+      look()
       now = NOTHING
       sentence = sought = undefined
       opens = false
