@@ -5,8 +5,11 @@
 /** A scroll rests once the last one is so old. */
 const RESTS_MS = 150
 let scrolled = -Infinity
-// A test takes the names of the views where there is no window.
-if (typeof window !== 'undefined') addEventListener('scroll', () => { scrolled = performance.now() }, { capture: true, passive: true })
+// The chat keeps its own place, and the rest of the page goes on while he scrolls there. A test takes the names of the views
+// where there is no window.
+if (typeof window !== 'undefined') addEventListener('scroll', ({ target }) => {
+  if (!(target instanceof Element && target.closest('.log'))) scrolled = performance.now()
+}, { capture: true, passive: true })
 
 /** Until when a scroll may still go on, which a write would end: nothing new is drawn before. */
 export function rested() {

@@ -108,25 +108,27 @@ test('news that comes while he scrolls waits until he rests', async ({ company, 
   await company.open('/#waits')
   const item = page.locator('#waits .waits-line').filter({ hasText: 'Question 22:' })
   await reads(page, item)
-  // What moved the line but his own scroll, at most, over a scroll that goes on for two seconds.
-  const most = item.evaluate((it) => new Promise<number>((done) => {
-    const at = () => it.getBoundingClientRect().top + scrollY
-    let [was, far] = [at(), 0]
-    const ends = performance.now() + 2000
+  // He scrolls to and fro, so that no end of the list stops him.
+  const hand = await page.evaluateHandle(() => {
+    const hand = { scrolls: true }
+    let step = 1
     const go = () => {
-      far = Math.max(far, Math.abs(at() - was))
-      if (performance.now() > ends) return done(far)
-      scrollBy({ top: 1, behavior: 'instant' })
+      if (!hand.scrolls) return
+      scrollBy({ top: (step = -step), behavior: 'instant' })
       requestAnimationFrame(go)
     }
     go()
-  }))
+    return hand
+  })
   company.answers['page.waits']!.items.splice(5, 5)
   company.reads()
   company.move('waits')
   await expect.poll(() => company.reads()).toContain('page.waits')
-  expect(await most).toBeLessThan(2)
-  await expect(page.locator('#waits .waits-line').filter({ hasText: 'Question 6:' })).toHaveCount(0)
+  await rest(page)
+  const gone = page.locator('#waits .waits-line').filter({ hasText: 'Question 6:' })
+  await expect(gone).toHaveCount(1)
+  await hand.evaluate((hand) => { hand.scrolls = false })
+  await expect(gone).toHaveCount(0)
 })
 
 // Break: let the browser open it by itself.
