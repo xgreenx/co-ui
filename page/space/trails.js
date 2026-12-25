@@ -150,6 +150,11 @@ export function trails() {
       geometry.setDrawRange(0, shown.length * KEPT * 6)
       for (const numbers of [position, along, tint, left]) numbers.needsUpdate = true
     },
+    /** Lets all of them go. */
+    clear() {
+      all.clear()
+      resting.clear()
+    },
     close() {
       geometry.dispose()
       material.dispose()
