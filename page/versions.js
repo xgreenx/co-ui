@@ -39,7 +39,7 @@ function sum(images) {
   const differ = images.filter(apart).length
   const unknown = images.filter(({ state }) => state === 'unparsed').length
   return [
-    differ ? `${differ} of ${images.length} ${differ === 1 ? 'is' : 'are'} not the same everywhere` : `${images.length - unknown} shown ${images.length - unknown === 1 ? 'is' : 'are'} the same`,
+    differ ? `${differ} of ${images.length} ${differ === 1 ? 'needs' : 'need'} a look` : `${images.length - unknown} shown ${images.length - unknown === 1 ? 'is' : 'are'} the same`,
     ...(unknown ? [`${unknown} not known`] : []),
   ].join(', ')
 }
