@@ -91,7 +91,8 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
       const spots = (whole ? ASIDE : [0]).map((by) => ({ x, y: y + by, up: 0.5, side: 1 }))
       // Its whole words may be wider than what the window has at its right: then left of it, else under it.
       if (whole) spots.push(...ASIDE.map((by) => ({ x: one.x - past(one.px), y: y + by, up: 0.5, side: -1 })), { x: w - V.room.right - aside - EDGE, y: one.y + past(one.px), up: 0, side: -1 })
-      return { element: one.title, spots: shown ? spots : [], always: shown && whole, whole, gives: whole }
+      // Where no place is free with its second line, it stands without it: its name counts more than how it stands.
+      return { element: one.title, spots: shown ? spots : [], always: shown && whole, whole, gives: true }
     }
     const head = covers()
     const { top } = edges(head)
