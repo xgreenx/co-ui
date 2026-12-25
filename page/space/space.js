@@ -18,7 +18,7 @@ import { chipless, rested } from './look/chip.js'
 import { plain } from './look/plain.js'
 import { beat, letter, letters, mark, marked, spots } from './marks.js'
 import { said } from './said.js'
-import { CARD, measure, past, seated, SUN } from './seats.js'
+import { CARD, EDGE, measure, past, seated, SUN } from './seats.js'
 import { thumb } from './thumb.js'
 import { titles } from './titles.js'
 import { touch } from './touch.js'
@@ -412,7 +412,9 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     const card = (one) => {
       const shown = inside(one) && (named || first(one))
       one.title.classList.toggle('space-all', first(one))
-      return { element: one.title, spots: shown ? [{ x: one.x + past(one.px), y: one.y + (named ? one.down : 0), up: 0.5, side: 1 }] : [], always: shown && first(one) }
+      // Beside a large one there is no room left: its card stands over its edge.
+      const x = one.px > NEAR ? Math.min(one.x + past(one.px), w - V.room.right - CARD.most - EDGE) : one.x + past(one.px)
+      return { element: one.title, spots: shown ? [{ x, y: one.y + (named ? one.down : 0), up: 0.5, side: 1 }] : [], always: shown && first(one) }
     }
     const head = covers()
     const { top } = edges(head)

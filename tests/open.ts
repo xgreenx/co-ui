@@ -170,6 +170,19 @@ export async function turn(page: Page, to: '3D' | 'Flat map') {
   await page.keyboard.press('Escape')
 }
 
+/** Holds V, which shows a card with the name beside each planet of the space. */
+export async function names(page: Page) {
+  await page.locator('.space-sky').focus()
+  // One held since before the page loaded anew only repeats.
+  await page.keyboard.up('v')
+  await page.keyboard.down('v')
+}
+
+/** Turns each task into a planet, which a press opens: one with pieces is a system, and a press goes in. */
+export function plain(company: Company) {
+  for (const task of company.answers['page.tasks']!.tasks) task.filled = null
+}
+
 /** Goes on to the next link or button. Safari on a Mac passes them over unless Option is down. */
 export const tab = (page: Page) => {
   const passes = process.platform === 'darwin' && page.context().browser()?.browserType().name() === 'webkit'
