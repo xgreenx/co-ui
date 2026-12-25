@@ -93,7 +93,10 @@ export function card(place, acts, says, close, turned, step) {
     goals.read(spec)
     crew.read(rows)
     list.read(rows)
-  }, list.lost)
+  }, () => {
+    list.lost()
+    goals.lost()
+  })
   /** What each page holds. @type {Record<Name, HTMLElement[]>} */
   const inside = {
     status: stands.page,
@@ -191,13 +194,14 @@ export function card(place, acts, says, close, turned, step) {
 
     // Another plan may have pieces of the same names.
     if (takes.show(task.id)) {
-      goals.read(null)
+      goals.another()
       crew.another()
       list.another()
     }
     crew.show(task, parts, on.length)
     list.show(task)
     taken.show(task)
+    goals.show(task)
     words.show(task.id, (before, signal) => said(task.id, before, signal), (text) => ({ says: 'about', task: task.id, text }), asked.show(own, parts))
   }
 

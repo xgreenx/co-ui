@@ -32,6 +32,8 @@ export interface Task {
   prs: TaskPr[]
   /** The task's own that hold, the newest first. */
   decisions: Decision[]
+  /** How many of its features are in each state; null without a specification. None from an older co. */
+  spec?: Record<Feature['state'], number> | 'unread' | null
   blockers: Blocker[]
   /** When its log last grew. */
   last: string
