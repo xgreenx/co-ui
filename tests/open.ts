@@ -59,11 +59,18 @@ export class Company {
   pass = 'b'.repeat(64)
   /** Answers a step at the door, with what it brings. */
   door: (step: string, body: unknown) => AtDoor | SignInStart | undefined = () => undefined
+  /** What the server says of its speech program; nothing where it has one. */
+  speech: 'none' | undefined
   private asked: string[] = []
   private moved = Promise.withResolvers<void>()
 
   /** `deep`: whether the browser draws in 3D, so that the space opens. */
   constructor(readonly page: Page, private readonly deep: boolean) {}
+
+  /** What goes with each answer. */
+  private headers() {
+    return { 'page-sum': this.sum, ...(this.speech && { speech: this.speech }) }
+  }
 
   /** Unfolds the buttons that a phone's head folds away. */
   async unfold() {
@@ -105,13 +112,13 @@ export class Company {
           // The server answers at once when the caller holds other marks, else when one moves.
           const held = Object.entries(this.marks).every(([mark, at]) => url.searchParams.get(mark) === `${at}`)
           if (held) await this.moved.promise
-          return route.fulfill({ json: this.marks, headers: { 'page-sum': this.sum } }).catch(() => {})
+          return route.fulfill({ json: this.marks, headers: this.headers() }).catch(() => {})
         }
         const json = structuredClone(this.answers[name as keyof Answers])
         const after = url.searchParams.get('after')
         if (name === 'msg.traffic' && json && after) follows(json as Moves, after)
         await this.held[name as keyof Answers]
-        return (json ? route.fulfill({ json, headers: { 'page-sum': this.sum } }) : route.fulfill({ status: 503 })).catch(() => {})
+        return (json ? route.fulfill({ json, headers: this.headers() }) : route.fulfill({ status: 503 })).catch(() => {})
       }
       if (url.pathname === '/press') {
         if (route.request().headers()['press-pass'] !== this.pass) return route.fulfill({ status: 403 })
