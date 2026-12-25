@@ -237,13 +237,16 @@ test.describe('in the space', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await company.open()
     await enter(page)
-    /** Sends each in one turn of the page, so nothing rests between them. */
+    /** Sends each 50 ms after the one before, by the page's own clock: a slow machine lets none rest longer than that. */
     const sends = (...all: [type: string, x: number, y: number, pointerId?: number][]) =>
-      page.evaluate((all) => {
+      page.evaluate(async (all) => {
         const sky = document.querySelector<HTMLElement>('.space-sky')!
         // No browser captures a finger that a script made.
         sky.setPointerCapture = () => {}
-        for (const [type, x, y, pointerId = 7] of all) sky.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, pointerType: 'touch', clientX: x, clientY: y }))
+        for (const [i, [type, x, y, pointerId = 7]] of all.entries()) {
+          if (i) await new Promise((go) => setTimeout(go, 50))
+          sky.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, pointerType: 'touch', clientX: x, clientY: y }))
+        }
       }, all)
     const send = (...one: Parameters<typeof sends>[0]) => sends(one)
     const first = (await ends(page)).from
