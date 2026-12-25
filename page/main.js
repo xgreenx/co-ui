@@ -256,7 +256,11 @@ addEventListener('click', (event) => {
     shut()
     void wait.then(() => (location.hash = to))
   } else if (link.hash === location.hash) shut()
-  else location.replace(to)
+  else {
+    // WebKit keeps the state of the step that is replaced.
+    history.replaceState(null, '')
+    location.replace(to)
+  }
 })
 
 /** Whether he is closer to something in the space, by a step that "back" undoes. */
