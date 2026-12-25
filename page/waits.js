@@ -154,7 +154,7 @@ export function waits(view, acts, above, says) {
       const { item, line, quick, told, what, task, body, again } = made
       const act = wait.n === undefined ? undefined : acts.quick(wait.n)
       // One that runs in a list pressed above keeps its other answers.
-      const still = (opens(acts, says)(wait) || (wait.n !== undefined && acts.stand(wait.n)?.is === 'listed')) && !act?.goes
+      const still = (opens(acts, says)(wait) && !act?.goes) || (wait.n !== undefined && acts.stand(wait.n)?.is === 'listed')
       if (made.wait) holds(line)
       made.wait = wait
       what.textContent = says.said(wait) + wait.what
