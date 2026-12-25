@@ -69,8 +69,6 @@ for (const many of [39, 60])
     await turn(page, '3D')
     await expect(page.locator(`.space-title[data-task]`)).toHaveCount(many)
     await page.clock.runFor(3000)
-    // The keys are the space's once the button that turned it on lets go of them.
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
     await page.keyboard.down('v')
     const wrong = new Map<string, number>()
     for (let at = 0; at < LAP_S; at += STEP_S) {
