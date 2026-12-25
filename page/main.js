@@ -8,7 +8,7 @@ import { back, fresh, keeps } from './fresh.js'
 import { reader } from './reading.js'
 import { onOtherFiles } from './source.js'
 import { readTo } from './visit.js'
-import { all, known, opens } from './waiting.js'
+import { all, known, listed, opens } from './waiting.js'
 
 /** @import { DockerWish, Parts, Shape, Switching } from './answers.js' */
 
@@ -36,6 +36,9 @@ const sends = () => import('./send.js')
 const says = forms(async () => {
   const [{ sending }, { askWord, say }] = await Promise.all([import('./say/sending.js'), sends()])
   return sending(askWord, (sent) => reading.answered(say(sent)))
+}, (key) => {
+  const { waits } = reading.parts()
+  return waits ? listed(waits).find((wait) => wait.key === key) : null
 })
 /** The buttons about the whole company. */
 const whole = company(byId('say'), says)
@@ -514,8 +517,10 @@ async function drawCard() {
     const id = location.hash.match(/^#task\/([^/]+)/)?.[1]
     return reading.parts().tasks?.tasks.find((one) => one.id === id)
   }
-  // While the tasks are read the card's files load, and no card stands with what may no longer be shown.
-  if (reading.parts().tasks === undefined && /^#task\/T-/.test(location.hash)) {
+  const { tasks, waits: list } = reading.parts()
+  // While the tasks are read the card's files load, and no card stands with what may no longer be shown. One that stood
+  // open at a question needs what waits too.
+  if ((tasks === undefined || (stands && list === undefined)) && /^#task\/T-/.test(location.hash)) {
     void cards().catch(() => null)
     if (shown || rests || !dialog.open) {
       stands = shown?.stands()

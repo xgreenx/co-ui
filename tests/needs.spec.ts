@@ -240,6 +240,27 @@ test('a chat that is read anew stands at the same question, on the bar too', asy
   await expect.poll(() => below(page, MONDAYS)).toBeLessThan(20)
 })
 
+/** Break: forget the question where the tasks are read before what waits. */
+test('a chat stands at the same question where what waits is read last', async ({ company, page }) => {
+  alike(company)
+  company.answers['page.tasks']!.unread = 2
+  await company.open()
+  await edge(page).click()
+  await next(page).click()
+  await card(page).getByRole('button', { name: /^Chat/ }).click()
+  await expect.poll(() => below(page, MONDAYS)).toBeLessThan(20)
+  const old = await page.$('#card .page')
+  const late = Promise.withResolvers<void>()
+  company.held['page.waits'] = late.promise
+  company.move('unnamed')
+  await expect.poll(() => old!.evaluate((one) => one.isConnected)).toBe(false)
+  await expect(page.locator('#unread')).toHaveText('2 tasks not read whole')
+  late.resolve()
+  await expect(card(page).locator('.log .ask')).toHaveCount(2)
+  await expect(bar(page)).toContainText('2 of 2')
+  await expect.poll(() => below(page, MONDAYS)).toBeLessThan(20)
+})
+
 /** Break: stay at the answered one once the chat is closed. */
 test('a card that was opened by its name goes on once the chat is closed', async ({ company, page }) => {
   alike(company)
