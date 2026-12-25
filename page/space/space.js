@@ -16,6 +16,7 @@ import { FULL, GONE } from './look.js'
 import { chipless } from './look/chip.js'
 import { plain } from './look/plain.js'
 import { beat } from './marks.js'
+import { SEEN } from './members.js'
 import { names } from './names.js'
 import { LAP, pace } from './pace.js'
 import { painting } from './painting.js'
@@ -71,7 +72,7 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
   const floor = ground()
   const crew = crowd(look.flock(), look.pods(), (task) => (task === null ? sun : planets.all.get(task)))
   const lines = chained()
-  scene.add(heaven.behind, heaven.sun, floor.group, lines.object, small.object, crew.object)
+  scene.add(heaven.behind, heaven.sun, floor.group, lines.object, small.object)
   renderer.setClearColor('#05070c')
 
   const { sunTitle, coming, layer, none, says } = above((event) => {
@@ -90,7 +91,7 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
   /** @param {Body} one */
   const shines = ({ id }) => (told !== undefined ? id === told : !chain || chain.pieces.has(id))
   /** @param {Body} one */
-  const light = (one) => Math.min(shines(one) ? 1 : BACK, told === undefined && one.task.step === 'done' ? DONE : 1)
+  const light = (one) => Math.min(shines(one) ? 1 : BACK, told === undefined && one.task.step === 'done' && !crew.visited().has(one.id) ? DONE : 1)
   const sky = el('div', 'space-sky', renderer.domElement, layer)
   sky.tabIndex = -1
   place.classList.add('space')
@@ -130,7 +131,9 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
     },
   })
   const deck = cards(V, { sky, over, sun, sunTitle, bodies: planets.all, beside, crewNames, ask, lap: LAP, near: NEAR }, () => ({
-    named: by.named, turned: pictures.turned, pointed: by.pointed, told, came: trip.came, chain, order: planets.order, spread: planets.spread, begun, drawn: paint.settled(),
+    named: by.named, turned: pictures.turned, pointed: by.pointed, told, came: trip.came, chain, order: planets.order, spread: planets.spread,
+    // With no planet the eye stays where it stands.
+    begun: begun || !planets.order.length, drawn: paint.settled(),
     thumbs: by.thumbs, decided, coming,
   }))
   const trip = flight(V, still, planets, deck, { large: NEAR, moved, returned })
@@ -202,13 +205,13 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
     if (!lively) trip.join()
     const { company } = trip
     floor.frame(V.at, renderer.getPixelRatio(), company && { x: company.at.x, z: company.at.z, wide: company.radius * company.reach })
-    const lights = planets.order.filter((one) => one.seen).map((one) => ({ at: one.seenAt, px: one.ready ? one.px : Math.min(one.px, FULL), tone: one.planet.tone, light: light(one) }))
+    const lights = planets.order.filter((one) => one.seen).map((one) => ({ at: one.seenAt, px: one.ready ? one.px : Math.min(one.px, FULL), tone: one.planet.tone, light: light(one), least: crew.visited().has(one.id) ? SEEN : undefined }))
     small.frame(lights, V.eye, V.size.h, clock)
     const balls = [sun, ...planets.order.filter((one) => one.seen && one.px >= FULL)]
     const members = crew.frame(travels() ? dt : 0, still.matches, balls, V.eye, V.size.h, clock)
     deck.write(members.drawn)
     signed(members.drawn, V, deck.written())
-    lines.frame(told === undefined ? (chain?.steps ?? []) : [], planets.all, V.eye, V.size.h, still.matches ? undefined : clock)
+    lines.frame(told === undefined ? planets.all : undefined, V.eye, V.size.h, still.matches ? undefined : clock)
     by.carried.frame()
     if (decided.frame(clock, renderer.getPixelRatio(), sun, deck.written())) lively = true
     if (learned.frame(clock)) lively = true
@@ -226,7 +229,8 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
     deck.limits()
     if (planets.spread && !begun && V.size.w > 1) begin()
     planets.travel(0)
-    paint.prepare(planets.order, planets.all)
+    // The first picture waits until it is known which planets there are.
+    if (parts.tasks) paint.prepare(planets.order, planets.all)
   }
 
   function begin() {
@@ -296,6 +300,7 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
       }
       middle = parts.sun
       chain = parts.chain
+      lines.set(parts.steps ?? [], chain?.steps)
       if (other) centre()
       says(parts)
       laid = parts
