@@ -1,6 +1,6 @@
 // A task as a planet: whether it moves, and what is said of it in a line and to a voice.
 
-import { called, el } from '../dom.js'
+import { called } from '../dom.js'
 import { nameOf } from '../named.js'
 import { ORBITS } from '../orbits.js'
 

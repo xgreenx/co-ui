@@ -38,22 +38,6 @@ void main() {
   gl_Position = projectionMatrix * vec4(at, 1.);
 }`
 
-/** near: the point of the ray nearest to the middle; off: how far that is; along: the ray's direction. */
-export const RAY = `
-varying vec3 w;
-varying vec2 v;
-uniform vec3 mid;
-uniform float size;
-uniform mat3 back;
-vec3 near, along;
-float off;
-void ray() {
-  vec3 from = back * (cameraPosition - mid) / size;
-  along = normalize(back * (w - cameraPosition));
-  near = from - along * dot(from, along);
-  off = length(near);
-}`
-
 const axis = new Vector3()
 const one = new Matrix3()
 

@@ -33,7 +33,8 @@ import { within } from '../map/camera.js'
  * @property {ReturnType<typeof pull>} pull takes a planet to another orbit
  */
 
-const PRESS = 6
+/** A press that moves this far, px, is a drag. */
+export const PRESS = 6
 /** From this radius on the screen a planet is large enough for the hand. */
 const LARGE = 14
 const FINGER = 20
@@ -414,9 +415,13 @@ export function hands(sky, V, does, close, signal) {
   }
 }
 
+/** The keys that a button or a link keeps for itself: it is pressed with them, and Tab goes on to the next one. */
+const OWN = ['Enter', ' ', 'Tab']
+
 /**
  * Whether the keys of `event` are the space's: none while Cmd, Ctrl or Alt is down or the space is not shown, and,
- * unless `anywhere`, none while a field, a card or a window elsewhere on the page has them.
+ * unless `anywhere`, none while a field, a card or a window elsewhere on the page has them. A plain button or link of
+ * the bars gives up every key but its own.
  * @param {KeyboardEvent} event
  * @param {HTMLElement} sky
  * @param {boolean} [anywhere]
@@ -425,5 +430,7 @@ export function hasKeys(event, sky, anywhere = false) {
   if (event.metaKey || event.ctrlKey || event.altKey || !sky.clientWidth) return false
   if (anywhere) return true
   const { target } = event
-  return target === document.body || (target instanceof Node && !!sky.parentElement?.contains(target))
+  if (target === document.body || (target instanceof Node && sky.parentElement?.contains(target))) return true
+  const plain = target instanceof Element && target.matches('button, a[href]') && !target.closest('dialog, [popover]')
+  return plain && !OWN.includes(event.key)
 }

@@ -72,8 +72,6 @@ const STEP_OUT = 34
 const NEARLY = 90
 /** The radius of a planet: a task without pieces. */
 const PLANET = 40
-/** What a planet from far takes up at least, px of radius. */
-const LIGHT = 5
 /** A pointer this close to its middle means a planet, however small it is, px. */
 const LEAST = 20
 /** Dots a point, each way: at most, and where a processor draws. */
