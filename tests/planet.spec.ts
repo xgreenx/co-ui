@@ -1,18 +1,51 @@
 import { awake, spoken } from '../page/map/planet.js'
 import { learn } from '../page/named.js'
-import { COLOURS, kind } from '../page/planets.js'
+import { kind, KINDS, settle } from '../page/planets.js'
+import { COLOURS } from '../page/planets/colours.js'
 import { sample } from './answers.js'
 import { expect, test } from './open.js'
 
 /** What the card's ground is painted in, as the browser says it. */
-const BASE = 'rgb(3, 20, 12)'
+const BASE = 'rgb(19, 13, 11)'
 
-// Break: pick the kind by the last digit of the id, or by the length of the list of tasks.
-test('a task keeps the kind of its planet, and the tasks spread over all six', () => {
-  const ids = Array.from({ length: 300 }, (_, i) => `T-${`${i + 1}`.padStart(4, '0')}`)
-  // Pinned: another kind would give a task another planet.
-  expect(ids.slice(0, 7).map(kind)).toEqual(['swirl', 'ice', 'violet', 'cracked', 'ocean', 'violet', 'gas'])
-  for (const one of Object.keys(COLOURS)) expect(ids.filter((id) => kind(id) === one).length).toBeGreaterThan(30)
+const ids = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => `T-${`${from + i}`.padStart(4, '0')}`)
+
+// Breaks: give a kind out though another task has it; or give all out anew when one goes.
+test('no two of forty tasks share a planet, and each keeps its own while others come and go', () => {
+  settle(ids(1, 41))
+  const before = ids(1, 41).map(kind)
+  expect(new Set(before).size).toBe(40)
+  settle(ids(21, 61))
+  expect(ids(21, 41).map(kind)).toEqual(before.slice(20))
+  expect(new Set(ids(21, 61).map(kind)).size).toBe(40)
+})
+
+// Break: stop once the kinds have run out.
+test('with more tasks than kinds, each kind is given out twice at most', () => {
+  settle(ids(100, 160))
+  const all = ids(100, 160).map(kind)
+  for (const one of KINDS) expect(all.filter((other) => other === one).length).toBeLessThanOrEqual(2)
+})
+
+// Break: give a kind out anew though its task was shown with it.
+test('with more tasks than kinds, none changes its planet when one ends', () => {
+  const all = ids(200, 260)
+  settle(all)
+  const before = new Map(all.map((id) => [id, kind(id)]))
+  for (const gone of all) {
+    const left = all.filter((id) => id !== gone)
+    settle(left)
+    for (const id of left) expect(kind(id), `${id} without ${gone}`).toBe(before.get(id))
+  }
+})
+
+// Break: leave a kind without its light, or give one the colour of one of the two signs.
+test('each kind has colours, and none is that of a sign', () => {
+  for (const one of KINDS) {
+    const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(COLOURS[one].glow.slice(at, at + 2), 16))
+    expect(r > 2.4 * Math.max(g, b), `${one} is like the red sign`).toBe(false)
+    expect(g > 1.25 * Math.max(r, b), `${one} is like the mail sign`).toBe(false)
+  }
 })
 
 // Break: say a member's key where they have a name.
@@ -41,7 +74,7 @@ test('the card has the colours of its planet and the planet behind it', async ({
   await expect(deck.locator('.planet')).toHaveJSProperty('width', 640)
   await page.screenshot({ path: info.outputPath('planet.png') })
   await page.evaluate(() => { location.hash = '#task/T-0002' })
-  await expect(deck).toHaveCSS('background-color', 'rgb(6, 20, 26)')
+  await expect(deck).toHaveCSS('background-color', 'rgb(16, 7, 30)')
 })
 
 test('a card whose picture does not load has its colours', async ({ company, page }) => {

@@ -170,12 +170,57 @@ test('the chip gets one new program at a time, and none at the first way to a pl
   await company.open()
   await enter(page, true)
   await page.waitForFunction(() => (window as unknown as { whole(): boolean }).whole())
+  await expect(page.locator('.space-sky canvas')).toHaveAttribute('aria-busy', 'false')
   const before = await programs()
   const { x, y } = await planet(page, 'T-0001')
   await page.mouse.click(x, y)
   await expect(page.locator('.space-title[data-task]:not(.space-unseen)')).toHaveCount(1)
   expect(await programs()).toBe(before)
   expect(await page.evaluate(() => (window as unknown as { most(): number }).most())).toBe(1)
+})
+
+// Break: have the space wait for its planets, or draw a planet that has no ground yet.
+test('the space stands before its planets, whose lights stand for them meanwhile', async ({ company, page }) => {
+  plain(company)
+  await company.open()
+  const seen = await page.evaluate(async (tasks) => {
+    const [{ space }, { plain }] = await Promise.all(['/space/space.js', '/space/look/plain.js'].map((file) => import(file)))
+    const place = document.body.appendChild(document.createElement('div'))
+    place.style.cssText = 'position:fixed;inset:0;width:1600px;height:1000px'
+    // Whether a picture was drawn on the screen: what is drawn ahead goes into one dot.
+    let whole = false
+    const draw = WebGL2RenderingContext.prototype.drawElements
+    WebGL2RenderingContext.prototype.drawElements = function (...what) {
+      if (!this.getParameter(this.FRAMEBUFFER_BINDING) && !this.isEnabled(this.SCISSOR_TEST)) whole = true
+      draw.apply(this, what)
+    }
+    let paint = () => {}
+    const painted = new Promise<void>((done) => { paint = done })
+    const shown: { visible: boolean }[] = []
+    let lights: number[] = []
+    const planet = (of: object) => {
+      const one = { ...plain.planet(of), paint: () => painted }
+      shown.push(one.group)
+      return one
+    }
+    const far = () => {
+      const one = plain.far()
+      return { ...one, frame: (of: { px: number }[], ...rest: unknown[]) => { lights = of.map(({ px }) => px); one.frame(of, ...rest) } }
+    }
+    const shape = space(place, () => {}, { sight: place, over: [], beside: [], put: () => {} }, () => {}, { ...plain, planet, far })
+    shape.update({ tasks })
+    const canvas = place.querySelector('canvas')!
+    const until = async (what: () => boolean) => { while (!what()) await new Promise((done) => requestAnimationFrame(done)) }
+    await until(() => whole)
+    const before = { drawn: shown.filter(({ visible }) => visible).length, lights: lights.filter((px) => px <= 3).length }
+    paint()
+    await until(() => canvas.ariaBusy === 'false')
+    await until(() => shown.some(({ visible }) => visible))
+    const after = shown.filter(({ visible }) => visible).length
+    shape.close()
+    return { before, after: after > 0 }
+  }, company.answers['page.tasks'])
+  expect(seen).toEqual({ before: { drawn: 0, lights: 5 }, after: true })
 })
 
 test('after a pause the wheel goes on to the same planet', async ({ company, page }) => {
@@ -411,7 +456,7 @@ test('a planet that went and came back is painted again', async ({ company, page
     const after: number[] = []
     for (const answer of [tasks, tasks, undefined, tasks]) {
       shape.update({ tasks: answer })
-      await new Promise((done) => setTimeout(done))
+      while (place.querySelector('canvas')!.ariaBusy === 'true') await new Promise((done) => setTimeout(done))
       after.push(count)
     }
     shape.close()

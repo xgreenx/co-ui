@@ -1,4 +1,4 @@
-// What the six kinds of planets are made of: how large each is, what its ground is painted from, and how that looks in
+// What the five kinds of planets are made of: what its ground is painted from, and how that looks in
 // the light of the sun.
 
 import { CHANCE } from './chance.js'
@@ -52,7 +52,6 @@ export const MIST = 'return vec4(layers(p * 3.6, 2), layers(p * 3.6 + 9., 2), la
 
 /**
  * @typedef {object} Ground
- * @property {number} radius
  * @property {number} reach how many radii it takes up with its air and what circles it
  * @property {[number, number]} lean of its axis
  * @property {number} spin rounds a second about it
@@ -63,10 +62,9 @@ export const MIST = 'return vec4(layers(p * 3.6, 2), layers(p * 3.6 + 9., 2), la
  * @property {[number, number, number]} haze at the rim, round the edge, and how fast it thins out there
  */
 
-/** @type {Record<Kind, Ground>} */
-export const GROUNDS = {
+export const GROUNDS = /** @satisfies {Partial<Record<Kind, Ground>>} */ ({
   gas: {
-    radius: 74, reach: 1.16, lean: [-0.42, 0.22], spin: 0.012, air: 'vec3(1., .74, .42)', haze: [0.32, 0.3, 44],
+    reach: 1.16, lean: [-0.42, 0.22], spin: 0.012, air: 'vec3(1., .74, .42)', haze: [0.32, 0.3, 44],
     // Bands, and one storm that winds them up.
     paint: `
   vec3 eye = normalize(vec3(.62, -.16, .70)), off = p - eye;
@@ -97,7 +95,7 @@ export const GROUNDS = {
   ground = mix(ground, vec3(.86, .34, .17) * (.7 + .6 * c.x), eye * .85);`,
   },
   ice: {
-    radius: 44, reach: 1.34, lean: [0.5, -0.35], spin: 0.006, air: 'vec3(.42, .86, 1.)', haze: [1.15, 0.62, 15],
+    reach: 1.34, lean: [0.5, -0.35], spin: 0.006, air: 'vec3(.42, .86, 1.)', haze: [1.15, 0.62, 15],
     paint: `
   vec3 w = bent(p * 3., 4);
   float big = cells(p * 2.1 + w * .7).x, small = cells(p * 6.3 + w * 1.2).x, high = layers(p * 3.4 + w, 6);
@@ -125,7 +123,7 @@ export const GROUNDS = {
   }`,
   },
   cracked: {
-    radius: 32, reach: 1.24, lean: [-0.2, 0.3], spin: 0.005, air: 'vec3(1., .42, .12)', haze: [0.33, 0.3, 22],
+    reach: 1.24, lean: [-0.2, 0.3], spin: 0.005, air: 'vec3(1., .42, .12)', haze: [0.33, 0.3, 22],
     paint: `
   vec3 w = bent(p * 3.4, 5);
   vec2 big = cells(p * 1.7 + w * .8), small = cells(p * 5.2 + w * 1.1);
@@ -142,7 +140,7 @@ export const GROUNDS = {
   glow = mix(vec3(1., .30, .035), vec3(1., .86, .46), smoothstep(.45, 1., c.y)) * c.y * beat * 2.3 + vec3(1., .26, .03) * c.z * c.z * .24 * beat;`,
   },
   ocean: {
-    radius: 41, reach: 1.22, lean: [-0.18, 0.3], spin: 0.008, air: 'vec3(.25, .58, 1.)', haze: [1, 0.58, 27],
+    reach: 1.22, lean: [-0.18, 0.3], spin: 0.008, air: 'vec3(.25, .58, 1.)', haze: [1, 0.58, 27],
     paint: `
   vec3 w = bent(p * 2.2, 5);
   float land = layers(p * 1.75 + w * 1.1 + 4.3, 8) * .82 + .18 * ridges(p * 4. + w, 5);
@@ -167,7 +165,7 @@ export const GROUNDS = {
   shine = (1. - land) * 1.5 * (1. - veil);`,
   },
   violet: {
-    radius: 45, reach: 2.36, lean: [0.42, -0.42], spin: 0.009, air: 'vec3(.72, .42, 1.)', haze: [0.85, 0.44, 26],
+    reach: 2.36, lean: [0.42, -0.42], spin: 0.009, air: 'vec3(.72, .42, 1.)', haze: [0.85, 0.44, 26],
     paint: `
   vec3 q = p + bent(p * 1.8, 5) * 1.25, v = bent(q * 2.4 + 5., 5);
   return vec4(
@@ -190,15 +188,4 @@ export const GROUNDS = {
     glow += (vec3(.62, .70, 1.) * exp(-10. * off_) * (.25 + c.x) + smoothstep(.80, .97, c.y) * exp(-5. * off_) * 1.6) * flash * (1. - day) * 1.7;
   }`,
   },
-  swirl: {
-    radius: 48, reach: 3.3, lean: [0.5, 0.5], spin: 0.03, air: 'vec3(.6, 1., .82)', haze: [0, 0, 1],
-    paint: `
-  vec3 w = bent(p * 3., 5);
-  return vec4(layers(p * 2.6 + w * 1.4, 7), ridges(p * 4.2 + w * 2.2, 6), layers(p * 9. + 4.3, 5), noise(p * 26.));`,
-    high: 'return 0.;',
-    lit: `
-  vec4 c = look(n);
-  float hot = smoothstep(.45, .95, c.y);
-  glow = mix(vec3(.80, 1., .90), vec3(1., .96, .84), smoothstep(.25, .6, c.x + hot * .4)) * (4.2 + 3. * hot);`,
-  },
-}
+})

@@ -1,7 +1,8 @@
 // What lies behind the glass of a card: the planet of its task, large and out of focus.
 
 import { el } from './dom.js'
-import { COLOURS, kind } from './planets.js'
+import { kind } from './planets.js'
+import { COLOURS, PLAIN } from './planets/colours.js'
 
 /** @import { Kind } from './planets.js' */
 
@@ -26,9 +27,9 @@ function picture(which) {
   return asked
 }
 
-/** Gives a card the colours of a kind; a card without a planet has those of `swirl`. @param {HTMLElement} card @param {Kind} [which] */
-export function dress(card, which = 'swirl') {
-  for (const [name, colour] of Object.entries(COLOURS[which])) card.style.setProperty(`--${name}`, colour)
+/** Gives a card the colours of a kind, or its own without a planet. @param {HTMLElement} card @param {Kind} [which] */
+export function dress(card, which) {
+  for (const [name, colour] of Object.entries(which ? COLOURS[which] : PLAIN)) card.style.setProperty(`--${name}`, colour)
 }
 
 /** The planet, and the colours it gives to the card. @param {() => HTMLElement} card */
