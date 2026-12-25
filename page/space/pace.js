@@ -43,10 +43,11 @@ export function pace(V, still, sharp, { draw, resize }, signal) {
     touched = performance.now()
     ask()
   }
+  /** A closed space gets no more pictures: what was on its way for it may still ask. */
   function ask() {
     clearTimeout(timer)
     timer = 0
-    if (V.size.w && !document.hidden) frame ||= requestAnimationFrame(draw)
+    if (V.size.w && !document.hidden && !signal.aborted) frame ||= requestAnimationFrame(draw)
   }
 
   /** A picture begins: how long after the one before, how many seconds of it count, and for how long he has done nothing. @param {number} now */

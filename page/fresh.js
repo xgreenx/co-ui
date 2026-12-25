@@ -2,7 +2,7 @@
 
 /** So long after the last touch nothing is being done. */
 const QUIET_MS = 20_000
-/** How long the lists have to come before the place is given up. */
+/** How long the lists have to come. */
 const COMES_MS = 10_000
 const PLACE = 'place'
 
@@ -51,7 +51,8 @@ export function fresh() {
   }
 }
 
-/** Goes back to where the page stood before it loaded itself anew, once its lists are long enough. */
+/** Goes back to where the page stood before it loaded itself anew, once its lists are long enough, and holds it there while
+ * they come, until he does something: a list may bring what the address names into sight. */
 export function back() {
   const kept = sessionStorage.getItem(PLACE)
   if (!kept) return
@@ -65,13 +66,15 @@ export function back() {
     if (document.documentElement.scrollHeight - innerHeight >= y) scrollTo(0, y)
   }
   const grown = new ResizeObserver(go)
-  // Safari may still hold the page to the height it had a moment ago: the place is found once the browser says so.
-  addEventListener('scroll', () => (Math.abs(scrollY - y) < 1 ? over.abort() : go()), { signal, passive: true })
+  // Safari may still hold the page to the height it had a moment ago, and says where it stands instead.
+  addEventListener('scroll', () => {
+    if (Math.abs(scrollY - y) >= 1) go()
+  }, { signal, passive: true })
   const timer = setTimeout(() => over.abort(), COMES_MS)
   signal.addEventListener('abort', () => {
     clearTimeout(timer)
     grown.disconnect()
   })
-  for (const type of ['pointerdown', 'keydown', 'wheel']) addEventListener(type, () => over.abort(), { signal, passive: true })
+  for (const type of ['pointerdown', 'keydown', 'wheel', 'hashchange']) addEventListener(type, () => over.abort(), { signal, passive: true })
   grown.observe(document.body)
 }
