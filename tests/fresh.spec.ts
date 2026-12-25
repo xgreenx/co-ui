@@ -91,9 +91,44 @@ test('who reads and touches nothing stays where they are, and a line offers the 
   await expect(old(page)).toHaveCount(0)
 })
 
+// Break: read `told` itself, which is empty.
+test('a second press loads the new page over words that were not sent', async ({ company, page }) => {
+  await open(company, page, '/#task/T-0001')
+  await page.getByRole('button', { name: /^Chat/ }).click()
+  await page.getByRole('textbox', { name: 'Write here' }).fill('Half a line')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('dialog.card')).toBeHidden()
+  installs(company)
+  const load = offer(page).getByRole('button', { name: 'Load it' })
+  await load.click()
+  await expect(offer(page)).toContainText('a load would lose it')
+  await expect(old(page)).toHaveCount(1)
+  await load.click()
+  await expect(old(page)).toHaveCount(0)
+})
+
+// Break: leave the focus out of `busy`.
+test('a button that his keys stand on keeps the page and the keyboard', async ({ company, page }) => {
+  await open(company, page, '/#priorities')
+  const button = page.locator('#priorities .orbits button.name').first()
+  await button.focus()
+  installs(company)
+  await holds(page)
+  await expect(button).toBeFocused()
+  await button.blur()
+  await loads(page)
+})
+
 // Break: leave `lifted()` out of `busy`.
 test('a finger that rests on the page keeps it until it leaves', async ({ company, page }) => {
   await open(company, page, '/#priorities')
+  // A press holds back an answer on its way, and with it the next read.
+  await expect(async () => {
+    company.reads()
+    await page.waitForTimeout(400)
+    expect(company.reads()).toEqual([])
+  }).toPass()
   await page.mouse.move(100, 200)
   await page.mouse.down()
   installs(company)
@@ -328,6 +363,7 @@ test.describe('in the space', () => {
     while (tasks.length < 30) tasks.push({ ...structuredClone(tasks[tasks.length % 5]!), id: `T-1${tasks.length}` })
     company.move('store')
     await expect(page.locator('.space-title[data-task]')).toHaveCount(30, { timeout: 15_000 })
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur())
     await loads(page)
   })
 
@@ -380,6 +416,38 @@ test.describe('in the space', () => {
     await expect(task).toBeAttached()
     await expect(pieces).toHaveCount(0)
     expect(await step()).toBeNull()
+  })
+
+  // Break: centre the line in the whole window, or for one side alone.
+  test('the line stands beside an open card, over nothing that he can press', async ({ company, page }, info) => {
+    test.slow()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.addInitScript(drawNothing)
+    await company.open()
+    await expect(page.locator('.space-title[data-task]').first()).toBeAttached()
+    await page.evaluate(() => { location.hash = '#task/T-0001' })
+    await page.locator('#card').getByRole('button', { name: /^Chat/ }).click()
+    await expect(page.getByRole('textbox', { name: 'Write here' })).toBeVisible()
+    installs(company)
+    for (const [width, height, side] of [[1440, 900, 'right'], [1100, 760, 'right'], [1100, 760, 'left'], [1440, 900, 'left']] as const) {
+      await page.setViewportSize({ width, height })
+      if ((await page.locator('html').getAttribute('data-card')) !== side) await page.getByRole('button', { name: 'To the other side' }).click()
+      await expect(offer(page).getByRole('button', { name: 'Load it' })).toBeInViewport({ ratio: 1 })
+      await page.waitForTimeout(500)
+      const over = await offer(page).evaluate((line) => {
+        const { left, top, width, height } = line.getBoundingClientRect()
+        const found = new Set<string>()
+        for (let i = 0; i <= 12; i++)
+          for (let j = 0; j <= 4; j++)
+            for (const one of document.elementsFromPoint(left + 1 + ((width - 2) * i) / 12, top + 1 + ((height - 2) * j) / 4)) {
+              const it = one.closest('button, a, textarea, input, #card')
+              if (it && !line.contains(it)) found.add(it.ariaLabel ?? it.textContent!.trim().slice(0, 30))
+            }
+        return [...found]
+      })
+      expect(over, `${width} ${side}`).toEqual([])
+      await page.screenshot({ path: info.outputPath(`beside-${width}-${side}.png`) })
+    }
   })
 
   // Break: take a rest without a touch for leave to load.

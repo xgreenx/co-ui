@@ -16,9 +16,9 @@ export const looks = (sight) => void sights.push(sight)
 /** Whether a load would take his words. */
 const loses = () => !!document.activeElement?.matches('input, textarea, select') || keepers.some((keeps) => keeps())
 
-/** Whether he is at something: a press lasts, or something is open, marked or scrolled. */
+/** Whether he is at something: a press lasts, his keys stand on something, or something is open, marked or scrolled. */
 const busy = () =>
-  !!lifted() || !!document.querySelector('dialog[open], :popover-open, main details[open]') || getSelection()?.isCollapsed === false
+  !!lifted() || !!document.querySelector('dialog[open], :popover-open, main details[open], main :focus-visible') || getSelection()?.isCollapsed === false
   || scrollY > 0 || [...document.querySelectorAll('main, main *')].some((one) => one.scrollTop > 0) || sights.some((looks) => looks())
 
 /** @returns {() => void} hears that the server has other files */
@@ -28,7 +28,7 @@ export function fresh() {
   const line = el('p', 'newer')
   line.role = 'status'
   const load = button('Load it', () => {
-    if (!loses() || line.dataset.told) return location.reload()
+    if (!loses() || 'told' in line.dataset) return location.reload()
     line.dataset.told = ''
     line.replaceChildren('What you typed or pressed is not sent yet, and a load would lose it. ', load)
   })
