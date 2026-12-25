@@ -58,7 +58,8 @@ test('a page left open loads the new one by itself, once, and stands where it st
 })
 
 // Breaks: leave `name` out of the toggle in waits.js, or out of its `hashchange`; use `pushState` in it; let
-// `back()` in fresh.js return where the page stood at its top, or end once the page stands there.
+// `back()` in fresh.js return where the page stood at its top, end once the page
+// stands there, or go on in another view.
 test('the question he reads unfolded stands open again after the load, and "back" leaves the page as before', async ({ company, page }) => {
   await page.setViewportSize({ width: 393, height: 340 })
   await page.clock.install()
@@ -106,6 +107,12 @@ test('the question he reads unfolded stands open again after the load, and "back
   await expect(page).toHaveURL(/#waits\/1$/)
   await expect(line).toHaveAttribute('open')
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+  // Another view stands where he takes it.
+  await page.evaluate(() => (location.hash = '#priorities'))
+  await expect(line).toBeHidden()
+  await page.evaluate(() => scrollTo(0, 150))
+  await page.waitForTimeout(300)
+  expect(await page.evaluate(() => scrollY)).toBe(150)
 })
 
 // Breaks: leave the open dialog out of `quiet`, `keeps` out of field.js, or it out of send.js or priorities.js.
