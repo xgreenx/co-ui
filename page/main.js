@@ -5,7 +5,8 @@ import { learn } from './named.js'
 import { opens, REST, stops, walk } from './needs.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
-import { AGAIN_MS, follow, lately, read, reading } from './source.js'
+import { back, fresh, keeps } from './fresh.js'
+import { AGAIN_MS, follow, lately, read, reading, onOtherFiles } from './source.js'
 import { arrive, leave, readTo } from './visit.js'
 import { waiting } from './waiting.js'
 
@@ -900,6 +901,7 @@ async function playBack() {
   const names = new Map(tasks?.tasks.map((task) => [task.id, called(task)]))
   const name = (/** @type {string} */ task) => missed.titles[task] ?? names.get(task) ?? task
   await playback(byId('shape'), () => shape, missed, name, cardOf, cardClosed, signal)
+  if (playing?.signal === signal) playing = undefined
 }
 
 /** Opens a task's card; an ended task has none. @param {string} task */
@@ -1031,6 +1033,10 @@ function visible() {
   void live(running.signal)
 }
 document.addEventListener('visibilitychange', visible)
+// A tab behind another one shows him no place in the space that a load could take.
+keeps(() => !!playing || (!document.hidden && !!shape.away?.()))
+onOtherFiles(fresh())
+back()
 draw()
 if (deep && roomy) void enter()
 else enlist(deep ? 'The space does not open on a phone yet' : NO_DEPTH)

@@ -470,6 +470,10 @@ test('a late answer leaves the form that was opened meanwhile', async ({ company
   }
   await company.open('/#task/T-0001')
   const tile = page.locator('#card .needs')
+  await tile.getByRole('button', { name: 'Another answer' }).click()
+  await dialog(page).getByRole('textbox').fill('only')
+  await press(page, 'Not now')
+  await rest(page)
   await tile.locator('.advise').click()
   await expect.poll(() => words(company)).toHaveLength(1)
   await page.keyboard.press('Escape')

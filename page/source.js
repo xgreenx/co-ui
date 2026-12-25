@@ -9,6 +9,13 @@ const LONGEST_WAIT_MS = 75_000
 
 /** @import { Marks, Moves, Routes } from './answers.js' */
 
+/** The sum of the server's files, as the first answer named it. @type {string | null} */
+let first = null
+/** Hears of each answer from a server with other files than those this page came from. */
+let changed = () => {}
+/** @param {() => void} hears */
+export const onOtherFiles = (hears) => { changed = hears }
+
 /**
  * The answer of a route; it throws when there is none in time. A browser whose sign-in ended loads the page anew, which
  * then shows the door.
@@ -24,6 +31,9 @@ export async function read(route, signal, fields = {}, within = ANSWER_MS) {
   const answer = await fetch(`/answers/${route}${query && `?${query}`}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(within)]) })
   if (answer.status === 403) location.reload()
   if (!answer.ok) throw new Error(`${route}: ${answer.status}`)
+  const sum = answer.headers.get('page-sum')
+  first ??= sum
+  if (sum !== null && sum !== first) changed()
   return answer.json()
 }
 
