@@ -8,6 +8,7 @@ import { held } from './held.js'
 import { nameOf } from './named.js'
 import { crew, everyone, mates } from './team.js'
 import { SETTLES, another, called, day, el, ending, linked, moment, prLink, style, swap } from './dom.js'
+import { single } from './links.js'
 import { loose, opens } from './needs.js'
 import { past } from './past.js'
 import { history, plan, reading, said } from './source.js'
@@ -237,13 +238,17 @@ function ask(acts, says, title) {
       const { n, details, link, recommend } = wait
       what.textContent = wait.what
       why.hidden = !details
-      swap(why, el('p', '', ...linked(details?.why ?? '')))
       const button = pressed(acts, wait, read)
       read = true
       const advice = recommend === null || button ? [] : [el('p', '', `We advise: ${recommend}`)]
       place.classList.toggle('landed', says.answered(wait))
-      swap(act, el('div', '', ...answer(wait), ...(button ?? [...advice, ...(link ? ending(link) : [])]), ...says.wait(wait, 'card', !!button)), title)
-      all.fill('All about it', [...(n === undefined ? [] : acts.facts(n)), ...whole(wait, parts, [])])
+      const reason = el('p', '', ...linked(details?.why ?? ''))
+      const does = el('div', '', ...answer(wait), ...(button ?? [...advice, ...(link ? ending(link) : [])]), ...says.wait(wait, 'card', !!button))
+      const lines = [...(n === undefined ? [] : acts.facts(n)), ...whole(wait, parts, [])]
+      single(el('div', '', reason, does, ...lines))
+      swap(why, reason)
+      swap(act, does, title)
+      all.fill('All about it', lines)
     },
   }
 }
