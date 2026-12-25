@@ -6,6 +6,7 @@ import { nameOf } from './named.js'
 import { field } from './say/field.js'
 import { LOST, SENDING, tooLong } from './say/words.js'
 import { reading as reads } from './source.js'
+import { still } from './still.js'
 import { svg } from './svg.js'
 
 /** @import { Said, Settled, Stands, Talk, Word, WordReader } from './answers.js' */
@@ -115,6 +116,7 @@ export function talk(send, seen) {
   log.tabIndex = 0
   log.role = 'region'
   log.ariaLabel = 'What was said'
+  const settle = still([log])
   const foot = el('div', 'write')
   /** Leads to what came below while he read. */
   const sign = el('button', 'button advise')
@@ -239,11 +241,14 @@ export function talk(send, seen) {
   let asks = []
   /** The one of them to go to, by its key. @type {string | undefined} */
   let sought
+  /** How far down the page itself is taking the log, until it is there or he scrolls. @type {number | undefined} */
+  let jump
   /** Whether it was just opened, so that its first answer still says where it stands. */
   let opens = false
   /** Whether it was opened: until then nothing of it is read. */
   let begun = false
   const earlier = el('button', 'button')
+  earlier.dataset.opens = ''
   earlier.addEventListener('click', () => void older())
   /** Reads the newest entries. What was read stays when a later answer does not come. */
   const newest = reads((signal) => /** @type {Read} */ (read)(undefined, signal), (answer) => put(held ? joined(answer, held) : answer), () => put(held ?? null))
@@ -339,21 +344,31 @@ export function talk(send, seen) {
     }
     measure()
     look()
+    settle()
   }
 
   /** Goes to the first line that he has not seen. */
   function below() {
     const first = [...lines].find(([key]) => unseen.has(key))?.[1].line
     log.focus({ preventScroll: true })
-    if (first) log.scrollTo({ top: top(first) - 12, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+    if (!first) return
+    jump = Math.min(top(first) - 12, log.scrollHeight - log.clientHeight)
+    log.scrollTo({ top: jump, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+    settle.anew()
   }
 
-  log.addEventListener('scroll', () => (log.scrollHeight === tall ? look() : keep()), { passive: true })
+  log.addEventListener('scroll', () => {
+    if (log.scrollHeight === tall) look()
+    else keep()
+    if (jump === undefined) return
+    settle.anew()
+    if (Math.abs(log.scrollTop - jump) < 2) jump = undefined
+  }, { passive: true })
   // Once he scrolls himself, neither the first answer nor his own sentence moves anything.
   for (const moves of ['wheel', 'touchmove', 'keydown', 'pointerdown']) {
     log.addEventListener(moves, () => {
       opens = false
-      sentence = undefined
+      sentence = jump = undefined
     }, { passive: true })
   }
   document.addEventListener('visibilitychange', look)
@@ -375,6 +390,7 @@ export function talk(send, seen) {
     }
     if (!held) {
       const again = el('button', 'button', 'Read again')
+      again.dataset.opens = ''
       again.addEventListener('click', newest.again)
       forget()
       log.replaceChildren(
@@ -468,6 +484,7 @@ export function talk(send, seen) {
     if (held) opens = false
     measure()
     look()
+    settle.anew()
   }
 
   /** Nothing that was drawn stands any more. */

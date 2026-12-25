@@ -9,7 +9,8 @@ const SLIP = 4
 /**
  * Guards the buttons inside `places`. A key goes to its button wherever that stands.
  * @param {HTMLElement[]} places
- * @returns {() => void} notes where they stand now: called whenever something may have moved them
+ * @returns {(() => void) & { anew: () => void }} notes where they stand now: called whenever something may have moved them;
+ *   `anew` where the page itself brought another part of them before his eyes: all of them came just now
  */
 export function still(places) {
   /** @type {import('./dom.js').Shows<string>} */
@@ -34,7 +35,13 @@ export function still(places) {
       button.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: Math.max(left, 0), easing: 'ease-in' })
     }, true)
   }
-  return () => look(false)
+  return Object.assign(() => look(false), {
+    anew() {
+      spots.clear()
+      looked = true
+      look(false)
+    },
+  })
 
   /** @param {boolean} his whether a tick of his drew what stands here now */
   function look(his) {
