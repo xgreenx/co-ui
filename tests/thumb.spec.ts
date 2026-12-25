@@ -117,7 +117,7 @@ test('"back" shows the whole again and stays on the page', async ({ company, pag
 // Break: leave `if (state?.card) return` and the step below a card out of main.js: the whole comes with the card's end.
 test('"back" closes a card first, and leads out of the space after it', async ({ company, page }) => {
   // Without pieces a press on a planet opens its card.
-  for (const task of company.answers['page.tasks']!.tasks) delete task.filled
+  for (const task of company.answers['page.tasks']!.tasks) task.filled = null
   await enter(page, company)
   await page.locator('.space-sun').tap()
   await expect(named(page)).toHaveCount(1)
