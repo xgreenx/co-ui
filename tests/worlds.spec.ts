@@ -88,10 +88,10 @@ const drawn = (page: Page, kinds: readonly string[]) =>
   }, kinds)
 
 // Break: leave the ground of a planet out.
-for (let from = 0; from < KINDS.length; from += 10) {
-  test(`planets are seen, whether their task is begun or done: ${from + 1} to ${from + 10}`, async ({ company, page }) => {
+for (let from = 0; from < KINDS.length; from += 5) {
+  test(`planets are seen, whether their task is begun or done: ${from + 1} to ${from + 5}`, async ({ company, page }) => {
     await company.open()
-    for (const { kind, begun, done, ground } of await drawn(page, KINDS.slice(from, from + 10))) {
+    for (const { kind, begun, done, ground } of await drawn(page, KINDS.slice(from, from + 5))) {
       expect.soft(ground, `the ground of ${kind}`).toBeGreaterThan(170)
       expect.soft(Math.min(begun, done), `${kind}, begun and done`).toBeGreaterThan(170)
     }
