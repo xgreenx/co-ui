@@ -311,6 +311,55 @@ test('a chat that is opened again stands where he left it, and says what is new'
   expect(Math.abs((await stands(20)) - before)).toBeLessThan(2)
 })
 
+/** Breaks: name a question by its element where he left the chat, since a card that is read anew draws its questions anew; or clear the chat without a last look, as WebKit tells late of a scroll. */
+test('when the program starts anew a chat that holds questions alone stands where it stood', async ({ company, page: tab }) => {
+  company.answers['page.talk'] = { entries: [], next: null, hidden: 0 }
+  const waits = company.answers['page.waits']!
+  const [first] = waits.items
+  waits.items = Array.from({ length: 9 }, (_, i) => ({ ...structuredClone(first!), n: 70 + i, what: `Question ${i}? ${'It has many words. '.repeat(12)}` }))
+  const log = (await opened(company, tab)).locator('.log')
+  const sixth = log.locator('.asked', { hasText: 'Question 5?' })
+  const top = () => sixth.evaluate((one) => one.getBoundingClientRect().top)
+  await expect(sixth).toBeAttached()
+  // The page grows into its place for a moment.
+  await tab.locator('#card .page').evaluate((one) => Promise.all(one.getAnimations().map(({ finished }) => finished)))
+  await sixth.evaluate((one) => one.scrollIntoView({ block: 'start' }))
+  // The chat takes a scroll for ended once it has rested for 300 ms, `RESTS_MS` in place.js.
+  await tab.waitForTimeout(400)
+  const before = await top()
+  await sixth.evaluate((one) => one.setAttribute('data-old', ''))
+  company.move('unnamed')
+  await expect(log.locator('[data-old]')).toHaveCount(0)
+  await expect(sixth).toBeInViewport()
+  await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThan(2)
+})
+
+/** Break: use a line again by the question's key alone, and it holds the old question. */
+test('a question that goes and comes back while he scrolls stands as it is now', async ({ company, page: tab }) => {
+  const { log } = await read(company, tab, 60)
+  const waits = company.answers['page.waits']!
+  const { items } = waits
+  const first = items.find(({ details }) => details?.task === 'T-0001')!
+  await expect(log.locator('.asked', { hasText: first.what })).toBeAttached()
+  const count = tab.locator('#needs')
+  const all = Number(await count.textContent())
+  // The chat draws nothing anew until the scroll has ended.
+  await log.evaluate((one) => {
+    let by = 1
+    const timer = setInterval(() => (one.scrollTop += by = -by), 20)
+    Object.assign(window, { rest: () => clearInterval(timer) })
+  })
+  await expect.poll(() => log.evaluate((one) => new Promise((now) => one.addEventListener('scroll', () => now(true), { once: true })))).toBe(true)
+  waits.items = items.filter((one) => one !== first)
+  company.move('waits')
+  await expect(count).toHaveText(`${all - 1}`)
+  waits.items = items.map((one) => (one === first ? { ...first, what: 'Asked in other words?' } : one))
+  company.move('waits')
+  await expect(count).toHaveText(`${all}`)
+  await tab.evaluate(() => (window as unknown as { rest(): void }).rest())
+  await expect(log.locator('.asked', { hasText: 'Asked in other words?' })).toBeAttached()
+})
+
 /** Break: leave out what the card stood at when it was cleared. */
 test('when the program starts anew the chat stays open at its line, with what he types', async ({ company, page: tab }) => {
   const { place, still, stands, go, says } = await read(company, tab, 60)

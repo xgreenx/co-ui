@@ -6,7 +6,7 @@ import { reading as reads } from './source.js'
 import { svg } from './svg.js'
 import { deeper, joined } from './talk/joined.js'
 import { after, known, line, patience } from './talk/line.js'
-import { stays } from './talk/place.js'
+import { called, stays } from './talk/place.js'
 import { writing } from './talk/write.js'
 
 /** @import { Talk, Word } from './answers.js' */
@@ -55,7 +55,7 @@ export function talk(send, goes, seen) {
   let read
   /** Its talk; none while the first answer is on its way, null when that did not come. @type {Talk | null | undefined} */
   let held
-  /** The lines that stand in the log, in their order, each by its place in the talk or by its question, with what it was drawn from and its files. @type {Map<string | HTMLElement, { from: string, line: HTMLElement, sums: string, files: HTMLElement[] }>} */
+  /** The lines that stand in the log, in their order, each by its place in the talk or by what its question is `called`, with what it was drawn from and its files. @type {Map<string, { from: string, line: HTMLElement, sums: string, files: HTMLElement[] }>} */
   let lines = new Map()
   /** Each day's head and list. @type {Map<string, [HTMLElement, HTMLElement]>} */
   let days = new Map()
@@ -89,7 +89,7 @@ export function talk(send, goes, seen) {
 
   /** What stands in the log now. */
   const now = () => ({ name: id, lines, entries: held?.entries.filter(known) ?? [], asks, read: !!held, more: !!held?.next && !failed })
-  /** It was drawn. @param {(string | HTMLElement)[]} news what came at the end */
+  /** It was drawn. @param {string[]} news what came at the end */
   function stands(news) {
     if (!where.drew(now(), news)) void older()
   }
@@ -129,12 +129,15 @@ export function talk(send, goes, seen) {
     }
     for (const [date, own] of Map.groupBy(all, (one) => day('since' in one ? one.since : (one.at ?? one.day)))) {
       const list = own.map((entry) => {
+        const key = 'since' in entry ? called(entry) : entry.place
         const from = 'since' in entry ? '' : JSON.stringify([entry, Number(patience(entry)) <= 0])
-        const stood = lines.get(entry.place)
-        const one = stood?.from === from ? stood : drew(entry, from, stood)
+        const stood = lines.get(key)
+        // A question may have been drawn anew, in another element.
+        const fits = 'since' in entry ? stood?.line === entry.place.parentElement : stood?.from === from
+        const one = stood && fits ? stood : drew(entry, from, stood)
         // A question grows, and a picture that does not come leaves its name alone.
         if (one !== stood) where.watch(one.line)
-        drawn.set(entry.place, one)
+        drawn.set(key, one)
         return one.line
       })
       const [head, body] = days.get(date) ?? [el('h3', '', date), el('ul', '')]

@@ -39,7 +39,7 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
     ask()
   }
 
-  /** The members and all that the first picture doesn't show: painted and compiled behind it, then drawn. */
+  /** The members, painted, compiled and drawn ahead behind the first picture. */
   async function people() {
     await crew.paint?.()
     if (signal.aborted) return

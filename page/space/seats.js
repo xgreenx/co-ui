@@ -47,13 +47,17 @@ export function seated(tasks, radius, before) {
 
   /** @type {Spot[]} */
   const stay = []
+  /** The seats of those that stay, as they were: reckoned anew they would differ in the last digits. @type {Seats['at']} */
+  const kept = new Map()
   for (const { id, r } of all) {
     const was = before?.of?.get(id) === of.get(id) ? before?.at.get(id) : undefined
     if (!was) continue
     const one = { id, r, x: (Math.cos(was.angle) * was.distance) / UNIT, y: (Math.sin(was.angle) * was.distance) / UNIT, up: (was.height * COS) / UNIT }
-    if (fits(stay, one, 0)) stay.push(one)
+    if (!fits(stay, one, 0)) continue
+    stay.push(one)
+    kept.set(id, was)
   }
-  const come = all.filter(({ id }) => !stay.some((one) => one.id === id))
+  const come = all.filter(({ id }) => !kept.has(id))
 
   /** From where to where each orbit reaches: as much of the plane as its planets need. @param {number} far */
   function bands(far) {
@@ -106,7 +110,7 @@ export function seated(tasks, radius, before) {
   return {
     of, lines,
     belt: before?.belt || reach[2][0] * UNIT,
-    at: new Map(spots.map(({ id, x, y, up }) => [id, { angle: Math.atan2(y, x), distance: Math.hypot(x, y) * UNIT, height: (up * UNIT) / COS }])),
+    at: new Map(spots.map(({ id, x, y, up }) => [id, kept.get(id) ?? { angle: Math.atan2(y, x), distance: Math.hypot(x, y) * UNIT, height: (up * UNIT) / COS }])),
   }
 }
 
@@ -289,9 +293,19 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
       }
       /** How wide a card may be, all but some other cards counted. @param {number} n @param {number[]} [but] */
       const room = (n, but = []) => {
+        let wide = alone(n)
+        for (const k of close[n]) if (!but.includes(k)) wide = Math.min(wide, beside(n, k))
+        return wide
+      }
+      // What leaves a card its room but the other cards hangs on its own height and step down alone.
+      const own = new Map()
+      /** How wide a card may be, the other cards not counted. @param {number} n */
+      const alone = (n) => {
+        const key = (n * 256 + downs[n] + 128) * 128 + high[n]
+        const was = own.get(key)
+        if (was !== undefined) return was
         const { begins } = things[n]
         let wide = CARD.most
-        for (const k of close[n]) if (!but.includes(k)) wide = Math.min(wide, beside(n, k))
         for (const now of ways) {
           const from = now[n].x + begins
           const row = now[n].y + downs[n]
@@ -304,17 +318,41 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
             if (x + under > from && row + high[n] / 2 > y - over && row - high[n] / 2 < y + under) wide = Math.min(wide, x - left - 4 - from)
           }
         }
+        own.set(key, wide)
         return wide
       }
       /** What a card's width is worth: the first letters most of all. @param {number} n @param {number} wide */
       const worth = (n, wide) => (wide < least ? wide / 10 - 30 : Math.sqrt(wide - least)) - Math.abs(downs[n]) / 20
-      /** All near these cards, each with the room that the others leave it: reckoned once, so each place tried costs little. @param {number[]} moved */
-      const around = (moved) => [...new Set(moved.flatMap((n) => close[n]))].filter((n) => !moved.includes(n)).map((n) => ({ n, rest: room(n, moved) }))
+      // Each card's three narrowest neighbours, as the cards stand: what one leaves it, one or two cards not counted, is
+      // among them. Reckoned anew for a card and its neighbours once one of them moves.
+      const narrowest = new Map()
+      /** @param {number} m @returns {[number, number][]} */
+      const pinch = (m) => {
+        let three = narrowest.get(m)
+        if (three) return three
+        three = []
+        for (const k of close[m]) {
+          const wide = beside(m, k)
+          if (three.length === 3 && wide >= three[2][1]) continue
+          let at = three.length
+          while (at > 0 && wide < three[at - 1][1]) at--
+          three.splice(at, 0, [k, wide])
+          if (three.length > 3) three.pop()
+        }
+        narrowest.set(m, three)
+        return three
+      }
+      /** `room(m, but)` for one or two cards left out, at the cost of its three narrowest. @param {number} m @param {number[]} but */
+      const without = (m, but) => Math.min(alone(m), pinch(m).find(([k]) => !but.includes(k))?.[1] ?? Infinity)
+      /** All near one or two cards, each with the room that the others leave it. @param {number[]} moved */
+      const nearBy = (moved) => [...new Set(moved.flatMap((n) => close[n]))].filter((n) => !moved.includes(n)).map((n) => ({ n, rest: without(n, moved) }))
+      /** The cards just moved and their neighbours are reckoned anew. @param {number[]} cards */
+      const moved = (cards) => { for (const n of cards) for (const m of [n, ...close[n]]) narrowest.delete(m) }
       for (let pass = 0; pass < 4; pass++) {
         let changed = false
         for (const n of spots.keys()) {
           const was = downs[n]
-          const near = around([n])
+          const near = nearBy([n])
           let top = { down: was, score: -Infinity }
           for (const down of [was, ...DOWNS.filter((one) => one !== was)]) {
             downs[n] = down
@@ -324,7 +362,10 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
             if (score > top.score) top = { down, score }
           }
           downs[n] = top.down
-          if (top.down !== was) changed = true
+          if (top.down !== was) {
+            changed = true
+            moved([n])
+          }
         }
         if (!changed) break
       }
@@ -344,7 +385,7 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
           const places = free.filter(({ by }) => by === undefined || by === k).map(({ down }) => down)
           if (!places.length) continue
           const its = downs[k]
-          const near = around([n, k])
+          const near = nearBy([n, k])
           /** What a place of one of the two leaves to it and to those near, but for the other one. @param {number} one @param {number} other @param {number[]} all */
           const tried = (one, other, all) => {
             const was = downs[one]
@@ -373,7 +414,10 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
             }
           }
           ;[downs[n], downs[k]] = top.downs
-          if (top.downs[0] !== own || top.downs[1] !== its) break
+          if (top.downs[0] !== own || top.downs[1] !== its) {
+            moved([n, k])
+            break
+          }
         }
       }
       const keeps = stood.size > 0

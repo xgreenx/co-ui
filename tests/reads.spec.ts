@@ -5,18 +5,11 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { Page } from '@playwright/test'
-import { expect, test } from './open.js'
+import { expect, hurry, test } from './open.js'
 
 const garden = /^Garden shop/
 const lost = (page: Page) => page.locator('#lost')
 const never = new Promise<void>(() => {})
-
-/** Has a read that hangs end after a second; the longer waits stay as they are. */
-const hurry = (page: Page) =>
-  page.addInitScript(() => {
-    const within = AbortSignal.timeout.bind(AbortSignal)
-    AbortSignal.timeout = (ms) => within(ms === 15_000 ? 1_000 : ms)
-  })
 
 // Break: give a read no end, and the page says "Reading the tasks…" for good; or let it not ask again, and it stays without them.
 test('a read that hangs ends, says so, and is made again by itself', async ({ company, page }) => {
@@ -47,6 +40,7 @@ test('a read that hangs holds no other back', async ({ company, page }) => {
 
 // Break: put an empty answer in place of what was read, and the tasks go away with one that failed.
 test('what was read stays without an answer, and the page says so', async ({ company, page }) => {
+  await hurry(page)
   await company.open()
   await expect(page.getByRole('button', { name: garden })).toBeVisible()
   const tasks = company.answers['page.tasks']
@@ -124,6 +118,7 @@ test('a read that a hidden page broke off is made when it is back', async ({ com
 
 // Break: leave the words out, and a phone shows an old page as if it were new.
 test('the page says when it has no connection', async ({ company, page }) => {
+  await hurry(page)
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
   await page.route('**/answers/page.follow*', (route) => route.abort())
