@@ -20,6 +20,7 @@ const SENDING = 'Sent. Waiting for the answer\u2026'
  * @property {HTMLElement} [tools] what fills the fields, beside the buttons
  * @property {boolean} [waits] it is about something that waits on the owner
  * @property {() => void} [said] runs once it is written down
+ * @property {() => void} [left] runs once it closes and was not written down
  * @property {{ words: string, make: () => Word | null, said: () => void }} [other] another way to send the same fields, which always says what was written down
  * @property {boolean} [brief] closes once it is written down: the place it was opened from says so
  */
@@ -52,7 +53,7 @@ export function form(send) {
   return open
 
   /** Opens a form with fields; one without them goes out at once. @param {Form} asked */
-  function open({ title, note, fields = [], make, files = () => [], tools, waits = false, said, brief = false, other }) {
+  function open({ title, note, fields = [], make, files = () => [], tools, waits = false, said, left, brief = false, other }) {
     dialog.classList.toggle('calm', !waits)
     const head = el('h2', '', title)
     head.id = 'say-title'
@@ -125,6 +126,7 @@ export function form(send) {
         return tell('No answer came. Sent again, it still counts once.', button('Close', close), again)
       }
       if ('refused' in answer) return stays(answer.refused)
+      dialog.removeEventListener('close', leave)
       // Another form may stand there by now.
       if (way.brief && head.isConnected) dialog.close()
       way.said?.()
@@ -137,6 +139,8 @@ export function form(send) {
       end.focus()
     }
 
+    const leave = () => left?.()
+    dialog.addEventListener('close', leave, { once: true })
     inputs.addEventListener('input', check)
     dialog.replaceChildren(head)
     if (!dialog.open) dialog.showModal()
