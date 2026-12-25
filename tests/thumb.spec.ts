@@ -188,3 +188,24 @@ test('on its side the phone shows the whole space, with both buttons', async ({ 
   await lift()
   await expect(named(page)).toHaveCount(0)
 })
+
+// Breaks: take `--thumb` out of the bar's place beside a card at the left in space.css: the bar lies over a button; or
+// leave `.space-thumb` at the window's edge there: the card covers both.
+test('beside a card at the left both buttons and the bar stand free', async ({ company, page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 })
+  await enter(page, company)
+  await page.evaluate(() => (location.hash = '#task/T-0001'))
+  await page.getByRole('button', { name: 'To the other side' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-card', 'left')
+  const buttons = [
+    ...['Names, while held', 'The whole'].map((name) => page.locator('.space-thumb').getByRole('button', { name, exact: true })),
+    page.locator('#rest .icon').first(),
+  ]
+  for (const button of buttons) {
+    const free = await button.evaluate((one) => {
+      const { x, y, width, height } = one.getBoundingClientRect()
+      return [0.05, 0.5, 0.95].every((part) => one.contains(document.elementFromPoint(x + width * part, y + height / 2)))
+    })
+    expect(free, (await button.getAttribute('aria-label')) ?? 'bar').toBe(true)
+  }
+})
