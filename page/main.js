@@ -9,7 +9,7 @@ import { underWay } from './orbits.js'
 import { reader } from './reading.js'
 import { onOtherFiles } from './source.js'
 import { readTo } from './visit.js'
-import { all, known, listed, opens } from './waiting.js'
+import { all, asked, known, opens } from './waiting.js'
 
 /** @import { DockerWish, Parts, Shape, Switching } from './answers.js' */
 
@@ -39,10 +39,7 @@ const sends = () => import('./send.js')
 const says = forms(async () => {
   const [{ sending }, { askWord, say }] = await Promise.all([import('./say/sending.js'), sends()])
   return sending(askWord, (sent) => reading.answered(say(sent)))
-}, (key) => {
-  const { waits } = reading.parts()
-  return waits ? listed(waits).find((wait) => wait.key === key) : null
-})
+}, (key) => asked(reading.parts().waits, key))
 /** The buttons about the whole company. */
 const whole = company(byId('say'), says)
 /** @typedef {{ acts: ReturnType<typeof import('./press.js').buttons>, says: ReturnType<typeof import('./say/ways.js').ways> }} Hand */
