@@ -300,12 +300,13 @@ test('a card says how its task stands where that has room, and the one under the
   await page.setViewportSize({ width: 1440, height: 900 })
   const { tasks } = company.answers['page.tasks']!
   const [one] = tasks
-  tasks.push(...Array.from({ length: 35 }, (_, i) => ({ ...one!, id: `T-${1000 + i}`, title: `A small task ${i}`, orbit: (['now', 'next', 'later'] as const)[i % 3]! })))
+  // Short names, so that each finds room for its card, whatever the letters of the machine.
+  tasks.push(...Array.from({ length: 35 }, (_, i) => ({ ...one!, id: `T-${1000 + i}`, title: `${i}`, orbit: (['now', 'next', 'later'] as const)[i % 3]! })))
   await company.open()
   await enter(page)
   const cards = page.locator('.space-title[data-task]:not(.space-unseen)')
-  // A card or two find no room where the letters are wide.
-  await expect.poll(() => cards.count()).toBeGreaterThan(35)
+  // No second line takes another card's place.
+  await expect(cards).toHaveCount(40)
   const boxes = await cards.evaluateAll((all) => all.map((card) => ({ ...(card.getBoundingClientRect().toJSON() as DOMRect), says: card.lastElementChild!.textContent })))
   const said = boxes.filter(({ says }) => says)
   expect(said.length).toBeGreaterThan(18)
