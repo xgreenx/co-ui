@@ -251,7 +251,7 @@ test('a browser without its pass for presses signs in anew', async ({ company, p
   await company.open()
   await page.evaluate(async () => {
     localStorage.removeItem('press')
-    const { press } = await import('/source.js' as string)
+    const { press } = await import('/send.js' as string)
     await press({ item: 1, mark: 'a' }).catch(() => {})
   })
   await shows(page, 'Passkey').click()

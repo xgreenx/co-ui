@@ -17,7 +17,7 @@ import { chipless, rested } from './look/chip.js'
 import { plain } from './look/plain.js'
 import { beat, letter, letters, mark, marked, spots } from './marks.js'
 import { said } from './said.js'
-import { angle, APART, BESIDE, measure, seated } from './seats.js'
+import { angle, APART, BESIDE, CARD, measure, seated } from './seats.js'
 import { titles } from './titles.js'
 import { touch } from './touch.js'
 import { view } from './view.js'
@@ -47,8 +47,10 @@ const SUN = 210
 const LAP = 600
 /** From this radius on the screen a press opens the task; a smaller one is flown to. */
 const NEAR = 120
-/** From this one he travels with it. */
-const COMPANY = 12
+/** A planet that a key leads to stands so much further off than one he flies to: its neighbours stay in sight. */
+const BY_KEY = 4
+/** From this one he travels with it: more than any planet has with the whole in sight. */
+const COMPANY = 60
 const STEP_OUT = 34
 /** What a planet from far takes up at least, px of radius. */
 const LIGHT = 5
@@ -70,14 +72,14 @@ const SLOW_PICTURE_MS = 20
  * It throws where the browser has no 3D.
  * @param {HTMLElement} place
  * @param {(task: string, page?: 'needs') => void} open
- * @param {{ bar: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, out?: () => boolean }} head the bar its button stands in, what lies over
- *   it at its top and its foot, and what stands in it anywhere: words and arrows keep clear of both; put puts a member on a task;
+ * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, out?: () => boolean }} head the window of what changes the view, what lies
+ *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; put puts a member on a task;
  *   out leads from the inside of a task back to the company, and says whether there was a way
  * @param {(canvas: HTMLCanvasElement) => void} lost the browser took its 3D away; the canvas hears when it is back
  * @param {Look} [look]
  * @returns {Shape}
  */
-export function space(place, open, { bar, over, beside = [], put, out }, lost, look = plain) {
+export function space(place, open, { sight, over, beside = [], put, out }, lost, look = plain) {
   const renderer = new WebGLRenderer({ powerPreference: 'low-power' })
   const off = new AbortController()
   const { signal } = off
@@ -105,19 +107,17 @@ export function space(place, open, { bar, over, beside = [], put, out }, lost, l
   let told
   /** @param {Body} one */
   const shines = (one) => (told === undefined ? one.task.step !== 'done' : one.id === told)
-  const home = el('button', 'button space-home', 'Whole space')
-  home.type = 'button'
-  home.addEventListener('click', () => whole())
   const none = el('p', 'none quiet')
   const sky = el('div', 'space-sky', renderer.domElement, layer)
   sky.tabIndex = -1
   place.classList.add('space')
   place.append(sky, none)
-  const chooser = look.chooser?.(bar, () => {
+  const chooser = look.chooser?.(sight, () => whole(), () => {
     decided.show(chooser?.decisions() ?? true)
     moved()
   })
-  bar.prepend(home)
+  // It covers words, which are drawn again where it stood.
+  sight.addEventListener('toggle', () => ask(), { signal })
   let setTitles = titles()
   /** Whether each planet has its card, and the one that the pointer is on. */
   let named = false
@@ -223,6 +223,8 @@ export function space(place, open, { bar, over, beside = [], put, out }, lost, l
   )
 
   /** What the keys do, and a phone's buttons. */
+  /** The task that the keys came to: its planet has its card. @type {string | undefined} */
+  let came
   const steer = {
     /** Shows a card beside each planet, or none. @param {boolean} shown */
     cards(shown) {
@@ -234,20 +236,22 @@ export function space(place, open, { bar, over, beside = [], put, out }, lost, l
     whole() {
       const { far, slant, x, z } = seenWhole
       const was = Math.abs(V.at.far / far - 1) < 0.02 && Math.abs(V.at.slant - slant) < 0.02 && Math.hypot(V.at.x - x, V.at.z - z) < APART / 10
+      came = undefined
       whole()
       return was
     },
     /** Goes to a task's planet. @param {string} task */
     go(task) {
       const one = bodies.get(task)
-      if (one) fly(one)
+      if (!one) return
+      came = task
+      fly(one, close(one) * BY_KEY)
     },
     /** The tasks in which something waits on him, from the sun outwards and round it. */
     asking: () => order.filter((one) => one.asks).sort((a, b) => a.goal.distance - b.goal.distance || a.goal.angle - b.goal.angle).map(({ id }) => id),
     open,
   }
-  // Z at the whole goes nowhere further in the company's system.
-  keys(sky, { ...steer, whole: () => (steer.whole(), false), out: () => {} }, signal)
+  keys(sky, { ...steer, out: () => void out?.() }, signal)
 
   /** Whether a planet or a member is meant at a place of the screen. @param {{ x: number, y: number }} q @param {boolean} finger */
   const meant = (q, finger) => !!carried.under(q, finger) || [sun, ...order].some((one) => one.seen && Math.hypot(one.x - q.x, one.y - q.y) < Math.max(LEAST, one.px))
@@ -378,7 +382,7 @@ export function space(place, open, { bar, over, beside = [], put, out }, lost, l
     const focused = document.activeElement
     const byDepth = order.toSorted((a, b) => a.deep - b.deep)
     /** @param {Body} one */
-    const first = (one) => one === pointed || one.id === told || one.title === focused
+    const first = (one) => one === pointed || one.id === told || one.id === came || one.title === focused
     /** @param {Body} one @returns {Title} */
     const card = (one) => {
       const shown = inside(one) && (named || first(one))
@@ -491,7 +495,7 @@ export function space(place, open, { bar, over, beside = [], put, out }, lost, l
     measured = from
     const { cards, ...whole } = measure(spread, room)
     seenWhole = whole
-    for (const one of order) one.title.style.setProperty('--card', `${cards.get(one.id) ?? 0}px`)
+    for (const one of order) one.title.style.setProperty('--card', `${cards.get(one.id) ?? CARD.most}px`)
     V.limit.far = seenWhole.far * 1.3
     setTitles = titles()
   }
@@ -685,7 +689,6 @@ export function space(place, open, { bar, over, beside = [], put, out }, lost, l
       if (!renderer.getContext().isContextLost()) renderer.forceContextLoss()
       place.classList.remove('space')
       place.replaceChildren()
-      home.remove()
       chooser?.close()
     },
   }

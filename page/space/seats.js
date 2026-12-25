@@ -63,8 +63,8 @@ const SIGNS = 21
 export const BESIDE = 12
 /** Half of the number in the sun, px. */
 const NUMBER = 22
-/** How wide a card is at most and at least, px; one with less room is left out. */
-export const CARD = { most: 170, least: 44 }
+/** How wide a card is at most and at least, px. One with less room at some moment is `crowded` wide, and left out while others stand there. */
+export const CARD = { most: 170, least: 44, crowded: 90 }
 const EDGE = 8
 const SLANTS = [0.44, 0.5, 0.56, 0.65, 0.8, 1, 1.35]
 /** What the cards at the right edge may take, px. */
@@ -124,7 +124,7 @@ export function measure({ at, last }, { w: all, h, top, foot, right: end }) {
       if (score <= best.score) continue
       const unit = h / 2 / HALF / far
       // The signs at the left and the cards at the right take unlike room, and so does what lies over the top and the foot.
-      best = { score, cards: new Map(spots.map(({ id }, n) => [id, Math.floor(room[n])])), far, slant, x: (reserve + BESIDE - SIGNS + end) / 2 / unit, z: ((up + down) / 2 - (top - foot) / 2) / unit / sin }
+      best = { score, cards: new Map(spots.map(({ id }, n) => [id, room[n] < CARD.least ? CARD.crowded : Math.floor(room[n])])), far, slant, x: (reserve + BESIDE - SIGNS + end) / 2 / unit, z: ((up + down) / 2 - (top - foot) / 2) / unit / sin }
     }
   }
   return best

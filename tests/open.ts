@@ -55,12 +55,23 @@ export class Company {
     if (!(await first.isVisible())) await this.page.locator('#more').click()
   }
 
+  /** Holds the button that stops all work for as long as it takes. */
+  async stop() {
+    await this.unfold()
+    await this.page.getByRole('button', { name: 'Stop all work' }).hover()
+    await this.page.mouse.down()
+    await this.page.locator('dialog.say').waitFor()
+    await this.page.mouse.up()
+  }
+
   /** Opens a view by its tab, or under "More" where it is not in the menu. */
   async see(name: string) {
-    const tab = this.page.locator('.switch').getByRole('link', { name, exact: true })
+    // The disk's name goes on with the room left.
+    const link = { name: new RegExp(`^${name}(,|$)`) }
+    const tab = this.page.locator('.switch').getByRole('link', link)
     if (await tab.isVisible()) return tab.click()
     await this.page.locator('#more').click()
-    await this.page.locator('#views').getByRole('link', { name, exact: true }).click()
+    await this.page.locator('#views').getByRole('link', link).click()
   }
 
   async open(path = '/') {
@@ -145,6 +156,19 @@ export const test = base.extend<{ company: Company }>({
     await use(new Company(page))
   },
 })
+
+/** Presses a button in the window of what changes the view, and leaves the window open. */
+export async function look(page: Page, name: string) {
+  const sight = page.locator('#sight')
+  if (!(await sight.isVisible())) await page.getByRole('button', { name: 'View', exact: true }).click()
+  await sight.getByRole('button', { name, exact: true }).click()
+}
+
+/** Turns to the space or to the flat map, and closes the window. */
+export async function turn(page: Page, to: '3D' | 'Flat map') {
+  await look(page, to)
+  await page.keyboard.press('Escape')
+}
 
 /** Goes on to the next link or button. Safari on a Mac passes them over unless Option is down. */
 export const tab = (page: Page) => {
