@@ -86,11 +86,12 @@ for (const many of [39, 60])
     const cards: string[] = []
     let marks = 0
     for (let at = 0; at < LAP_S; at += STEP_S) {
-      // A hand on the space keeps the full pace.
-      await page.mouse.move(720 + (at % 2), 400)
+      // A hand on the space keeps the full pace. No planet comes to this corner: one under the pointer opens its card over others.
+      await page.mouse.move(40 + (at % 2), 100)
       // The server ends each wait for news in time, else the page says that it has no connection.
       company.move()
       await page.clock.runFor(STEP_S * 1000)
+      await expect(page.locator('.space-all')).toHaveCount(0)
       const now = await faults(page)
       marks = Math.max(marks, now.marks)
       reds.push(...now.reds.map((one) => `${one} at ${at} s`))
