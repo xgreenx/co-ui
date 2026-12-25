@@ -30,7 +30,7 @@ async function enter(page: Page, company: Company) {
 }
 
 // Breaks: leave the window's edge out of what `write` covers in space.js: names reach past the right edge. Let
-// `CARD.least` in seats.js be 28: some show one letter.
+// `CARD.narrow` in seats.js be 28: some show one letter.
 test('a held eye names the planets in sight, cuts none at the edge and counts the others', async ({ company, page }) => {
   const { tasks } = company.answers['page.tasks']!
   const few = tasks.length
