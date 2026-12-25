@@ -485,7 +485,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
   }
 
   /** @param {Parts} parts */
-  function lay({ tasks, waits }) {
+  function lay({ tasks, waits, mail }) {
     const shown = tasks?.tasks ?? []
     const all = waiting(waits)
     for (const one of [...bodies.values()]) {
@@ -512,7 +512,9 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       one.planet.wake(light(one))
       one.title.replaceChildren(called(task))
       one.mail?.remove()
-      one.mail = task.unread ? letter(task.unread) : null
+      // Where something waits on him, the red sign says enough.
+      const unread = one.asks ? 0 : (mail?.tasks.find((of) => of.task === task.id)?.unread ?? 0)
+      one.mail = unread ? letter(unread) : null
       if (one.mail) layer.append(one.mail)
       one.title.ariaLabel = spoken(task, one.asks)
       marked(one)

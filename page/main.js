@@ -345,7 +345,9 @@ async function enter() {
   stood = ''
   side?.again()
   void drawCard()
-  if (running) void takeDay(running.signal).catch(() => {})
+  if (!running) return
+  void takeDay(running.signal).catch(() => {})
+  void take('mail', 'page.mail', running.signal).catch(() => {})
 }
 
 /** Puts a member on a task, as the form of the task's card does. @type {import('./space/carry.js').Put} */
@@ -996,6 +998,9 @@ async function live(signal) {
       // A list of what waits that did not come is asked for again by `awaitNext`.
       for (const one of now) keep(one[0], stirs(one), (own) => (one[0] === 'waits' ? take(one[0], one[1], own) : sure(take(one[0], one[1], own))))
       if (shape.live && (!day || has?.store !== next.store)) keep('day', has?.store !== next.store, takeDay)
+      // Only the space shows it. What he has read moves the mark of what waits.
+      const letters = has?.mail !== next.mail || has?.waits !== next.waits
+      if (shape.live && (!parts.mail || letters)) keep('mail', letters, (own) => sure(take('mail', 'page.mail', own)))
       marks = next
       whole()
     } catch {
