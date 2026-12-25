@@ -5,7 +5,7 @@ import { keeps } from './fresh.js'
 import { nameOf } from './named.js'
 import { firstTasks, ORBITS } from './orbits.js'
 import { LOST } from './say/words.js'
-import { waiting } from './waiting.js'
+import { asksOf } from './waiting.js'
 
 /** @import { Orbit, Parts, Task, Word } from './answers.js' */
 /** @import { Moving, underWay } from './orbits.js' */
@@ -143,7 +143,7 @@ export function priorities(place, open, send, moves) {
         const made = drawn.get(task.id) ?? make(task.id)
         drawn.set(task.id, made)
         const { row, name, signs, choice, unplaced } = made
-        const asks = waiting(waits).filter((wait) => wait.task === task.id).length
+        const asks = asksOf(waits, task.id)
         const was = real.find((one) => one.id === task.id)?.orbit
         name.textContent = called(task)
         signs.textContent = [
