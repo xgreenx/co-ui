@@ -268,6 +268,11 @@ export type Stumble =
   | { kind: 'picture'; times: number }
   /** A press answered after more than a second; `ms` is the longest wait. */
   | { kind: 'slow'; press: Sent['send']; ms: number; times: number }
+  /** A press without an answer: `says` is the form of its word, `why` what came instead. */
+  | { kind: 'unanswered'; press: Sent['send']; says?: Word['says']; why: NoAnswer; times: number }
+
+/** The server could not read what came, said that it has no answer, gave none in time, or was not reached. */
+export type NoAnswer = 'unfit' | 'unserved' | 'late' | 'lost'
 
 /** What the page sends; each names the item it is about. */
 export type Sent =
@@ -304,7 +309,8 @@ export type Word =
   /** Something about a task: its team lead gets it, and the manager a copy. */
   | { says: 'about'; task: string; text: string }
   | { says: 'staff'; role: string; more: boolean }
-  | { says: 'assign'; member: string; task: string }
+  /** `row` names one of the task's pieces. */
+  | { says: 'assign'; member: string; task: string; row?: string }
   | { says: 'orbit'; task: string; to: Orbit }
   | { says: 'stop' }
   /** Ends a stop of all work. */
