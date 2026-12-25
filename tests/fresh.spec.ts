@@ -10,7 +10,7 @@ const old = (page: Page) => page.locator('html[data-old]')
 
 /** The time runs until the page has loaded anew, and little further: the new load has its own limits. */
 const loadsAnew = (page: Page) => expect.poll(async () => {
-  await page.clock.runFor(LEFT_ALONE / 10)
+  await page.clock.runFor(LEFT_ALONE / 4)
   return old(page).count()
 }, { intervals: [50] }).toBe(0)
 
