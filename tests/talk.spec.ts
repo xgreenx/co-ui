@@ -16,8 +16,8 @@ test('the chat opens over the card with all that was said, the newest last', asy
     'I want a shop for seeds.',
     'They pay at the door.\nNo card, no account.',
     'acme/site/pull/12',
-    'When can I see the calendar?',
     'The calendar shows each open day. The shop\'s hours come from one list now.',
+    'When can I see the calendar?',
     'The calendar is ready: acme/site/pull/12 has it.',
     'Print the day on the bill too.',
   ])

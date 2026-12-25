@@ -30,9 +30,9 @@ test('a member in the list says which piece they hold, of several the latest, an
   await page.screenshot({ path: info.outputPath('list.png') })
   await ring.getByRole('button', { name: 'dev-2' }).click()
   await expect(does).toHaveText(/^Days without deliveryOld maps for 45 min, CalendarFree since/)
-  // One who sleeps works on nothing.
+  // One who waits works on nothing.
   await ring.getByRole('button', { name: 'rev-1' }).click()
-  await expect(does).toHaveText('Asleep until a message comes')
+  await expect(does).toHaveText(/^Waits for a test run since/)
   company.answers['page.members']!.members.find(({ name }) => name === 'rev-1')!.state = 'working'
   company.move('staff')
   await expect(does).toContainText('Works on something hidden here')
