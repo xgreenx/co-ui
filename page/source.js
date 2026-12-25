@@ -1,4 +1,4 @@
-// The only file that asks for data.
+// The only file that asks for data, but for the microphone's sound, which `say/speak.js` sends once a form opens.
 
 /** The server gives an answer 10 s; a longer wait hangs on a network that is gone. */
 const ANSWER_MS = 15_000
