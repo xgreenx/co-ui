@@ -70,6 +70,14 @@ test('a button that merges several names each', async ({ company, page }) => {
   await expect(lines(page, '#waits')).toHaveText([`${ADDRESS}${SAYS}`, 'https://github.com/acme/shop/pull/71 file, +2 −0', 'https://github.com/acme/print/pull/9'])
 })
 
+// Break: leave the way out wherever a request stands.
+test('a link of the question that is none of its requests stands beside them', async ({ company, page }) => {
+  names(company, SITE).link = 'https://github.com/acme/site/issues/3'
+  await company.open('/#waits/2')
+  await expect(lines(page, '#waits')).toHaveText(`${ADDRESS}${SAYS}`)
+  await expect(page.locator('#waits').locator('a[href$="/issues/3"]').filter({ visible: true })).toHaveCount(1)
+})
+
 // Break: leave `ends` out of asks.js.
 test('a question about a merge names it too, where no button merges here', async ({ company, page }) => {
   names(company, SITE).stand = null
