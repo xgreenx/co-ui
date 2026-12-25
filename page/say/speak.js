@@ -286,7 +286,8 @@ export function speak(text, told, counts = () => true) {
         const done = new Promise((/** @type {(_: void) => void} */ came) => (last = came))
         pieces.port.onmessage = ({ data }) => {
           if (data === 'done') return last()
-          if (data === 'sounds') return hears(true)
+          // A first sound told after the second press finds it writing, and leaves it so.
+          if (data === 'sounds') return void (button.disabled || hears(true))
           bytes += data.byteLength
           if (button.classList.contains('hears')) clock(bytes)
           // Past the most the server takes, the recording ends as if pressed.
