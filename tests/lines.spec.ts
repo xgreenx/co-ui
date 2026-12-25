@@ -29,6 +29,7 @@ test('each that waits is one line with its yes and no, which unfolds at a press'
 test('"no" on the line is written down, and the line says so', async ({ company, page }) => {
   writes(company)
   await company.open('/#waits')
+  await rest(page)
   await quick(page, 'Offer delivery').getByRole('button', { name: 'no' }).click()
   await expect(line(page, 'Offer delivery').locator('summary strong')).toHaveText('You said no: Offer delivery on Sundays?')
   await expect(quick(page, 'Offer delivery').getByRole('button')).toHaveText(['Change it'])
@@ -80,6 +81,7 @@ for (const [where, width, height] of [['a phone', 390, 844], ['a laptop', 1440, 
 test('an answer is changed on its line', async ({ company, page }) => {
   writes(company)
   await company.open('/#waits')
+  await rest(page)
   await quick(page, 'Offer delivery').getByRole('button', { name: 'no' }).click()
   await expect(quick(page, 'Offer delivery').getByRole('button')).toHaveText(['Change it'])
   await rest(page)
@@ -120,6 +122,7 @@ test('an answer other than yes and no is changed where the others stand', async 
   first!.answered = { at: '2026-05-04T08:00:00Z', words: 'In June.' }
   await company.open('/#waits')
   await expect(line(page, 'Offer delivery').locator('summary strong')).toHaveText('You said In June: Offer delivery on Sundays?')
+  await rest(page)
   await quick(page, 'Offer delivery').getByRole('button', { name: 'Change it' }).click()
   await expect(line(page, 'Offer delivery').getByRole('button', { name: 'Another answer' })).toBeVisible()
 })
