@@ -9,11 +9,14 @@ import { still } from '../still.js'
 /** How long the log stands still once a scroll is over. WebKit may tell of one only a quarter of a second after the key. */
 const RESTS_MS = 300
 
+/** What a question is called among the lines of the log. No place in a talk begins so. @param {{ key: string }} asked */
+export const called = ({ key }) => `?${key}`
+
 /**
  * What stands in the log.
  * @typedef {object} Stands
  * @property {string | undefined} name of its talk
- * @property {Map<string | HTMLElement, { line: HTMLElement }>} lines in their order, each by its place in the talk or by its question
+ * @property {Map<string, { line: HTMLElement }>} lines in their order, each by its place in the talk or by what its question is `called`
  * @property {Drawn[]} entries the newest first
  * @property {Asked[]} asks what waits on the owner in it, the oldest first
  * @property {boolean} read whether its first answer is there
@@ -32,7 +35,7 @@ const NOTHING = { name: undefined, lines: new Map(), entries: [], asks: [], read
 export function stays(log, sign, ended) {
   const settle = still([log])
   let now = NOTHING
-  /** Where each line stood when the log was measured: from its top to the line's, and to its end. @type {[string | HTMLElement, number, number][]} */
+  /** Where each line stood when the log was measured: from its top to the line's, and to its end. @type {[string, number, number][]} */
   let tops = []
   /** How high all of it was then. */
   let tall = 0
@@ -46,10 +49,10 @@ export function stays(log, sign, ended) {
   let sentence
   /**
    * Where he left each talk: lines by how far below the upper edge they stood, the newest one, and what he had not seen.
-   * No text is in it. @type {Map<string, { lines: [string | HTMLElement, number][], last: string | undefined, unseen: (string | HTMLElement)[] }>}
+   * No text is in it. @type {Map<string, { lines: [string, number][], last: string | undefined, unseen: string[] }>}
    */
   const left = new Map()
-  /** What came below while he read, and he has not seen. @type {Set<string | HTMLElement>} */
+  /** What came below while he read, and he has not seen. @type {Set<string>} */
   const unseen = new Set()
   /** The one of them to go to, by its key. @type {string | undefined} */
   let sought
@@ -86,7 +89,7 @@ export function stays(log, sign, ended) {
     // While the talk is on its way to where he left it, it stands nowhere yet.
     if (now.name === undefined || opens || !now.read || first < 0) return
     const near = tops.slice(first)
-    const said = near.find(([key]) => typeof key === 'string') ?? tops.findLast(([key]) => typeof key === 'string')
+    const said = near.find(([key]) => !key.startsWith('?')) ?? tops.findLast(([key]) => !key.startsWith('?'))
     left.set(now.name, {
       lines: [near[0], ...(said ? [said] : [])].map(([key, begins]) => [key, begins - from]),
       last: now.entries[0]?.place,
@@ -110,7 +113,7 @@ export function stays(log, sign, ended) {
   function measure() {
     tall = log.scrollHeight
     // Until the first answer the questions stand alone.
-    const stands = now.lines.size ? [...now.lines].map(([key, { line }]) => /** @type {const} */ ([key, line])) : now.asks.map(({ place }) => /** @type {const} */ ([place, place]))
+    const stands = now.lines.size ? [...now.lines].map(([key, { line }]) => /** @type {const} */ ([key, line])) : now.asks.map((one) => /** @type {const} */ ([called(one), one.place]))
     tops = stands.map(([key, line]) => {
       const at = top(line)
       return [key, at, at + line.offsetHeight]
@@ -118,7 +121,7 @@ export function stays(log, sign, ended) {
   }
 
   /** What stands in the log for `key`, if anything does. @param {string | HTMLElement} key */
-  const shows = (key) => now.lines.get(key)?.line ?? (key instanceof HTMLElement && log.contains(key) ? key : undefined)
+  const shows = (key) => (typeof key !== 'string' ? (log.contains(key) ? key : undefined) : (now.lines.get(key)?.line ?? now.asks.find((one) => called(one) === key)?.place))
 
   /** Puts back what he sees where something above it grew, shrank, came or went. */
   function keep() {
@@ -243,7 +246,7 @@ export function stays(log, sign, ended) {
     knows: (name) => left.has(name),
     /** Hears where `line` grows. @param {HTMLElement} line */
     watch: (line) => grows.observe(line, { box: 'border-box' }),
-    /** The log was drawn. @param {Stands} drawn @param {(string | HTMLElement)[]} [news] what came at the end @returns {boolean} false where older ones have to be read first */
+    /** The log was drawn. @param {Stands} drawn @param {string[]} [news] what came at the end @returns {boolean} false where older ones have to be read first */
     drew(drawn, news = []) {
       now = drawn
       const { lines, entries, read } = now
