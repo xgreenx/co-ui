@@ -41,11 +41,12 @@ const within = (share) => Math.min(MOST, Math.max(LEAST, Number(share) || 0.5))
  * @param {object} walk the cards that need him, one beside the other
  * @param {HTMLElement} walk.stage what moves when he goes to another one
  * @param {(way: 1 | -1) => Stop | undefined} walk.step what the next one asks, or the one before
+ * @param {(to: Stop) => Stop | undefined} walk.still the same card, while it needs him
  * @param {(to: Stop, way: 1 | -1, from: number) => void} walk.go the card leaves from so many px beside its place
  * @param {() => void} walk.held a finger moves the card
  * @param {() => void} walk.free it was let go, and stays
  */
-export function beside(dialog, head, cover, close, { stage, step, go, held, free }) {
+export function beside(dialog, head, cover, close, { stage, step, still: waits, go, held, free }) {
   const wide = matchMedia('(min-width: 60rem)')
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   const root = document.documentElement
@@ -102,19 +103,30 @@ export function beside(dialog, head, cover, close, { stage, step, go, held, free
     keep()
   })
 
-  /** Where a finger came down on the card. @type {{ id: number, x: number, y: number, swipes: boolean } | undefined} */
+  /** Where a finger came down on the card. @type {{ id: number, x: number, y: number, swipes: boolean, led: Map<1 | -1, Stop> } | undefined} */
   let down
   /** What glides back to its place after a swipe that led nowhere. @type {Animation[]} */
   let glides = []
   dialog.addEventListener('pointerdown', ({ target, pointerType, pointerId: id, clientX: x, clientY: y }) => {
     // A field takes the finger's way itself: a slider its value, a text its marks.
     const field = target instanceof Element && target.closest('input, textarea')
-    down = !on && pointerType === 'touch' && !field ? { id, x, y, swipes: false } : undefined
+    down = !on && pointerType === 'touch' && !field ? { id, x, y, swipes: false, led: new Map() } : undefined
   })
+  /**
+   * The card that a finger leads to. One that it began to lead to counts while it needs him, though this card may not any more.
+   * @param {Map<1 | -1, Stop>} led @param {1 | -1} way
+   */
+  function leads(led, way) {
+    const was = led.get(way)
+    const to = step(way) ?? (was && waits(was))
+    if (to) led.set(way, to)
+    return to
+  }
   dialog.addEventListener('pointermove', ({ pointerId, clientX, clientY }) => {
     if (down?.id !== pointerId) return
     const right = clientX - down.x
-    const to = step(right < 0 ? 1 : -1)
+    const way = right < 0 ? 1 : -1
+    const to = leads(down.led, way)
     if (!down.swipes) {
       if (Math.abs(right) <= MEANT || Math.abs(right) <= 1.5 * Math.abs(clientY - down.y) || (right < 0 && !to)) return
       down.swipes = true
@@ -123,19 +135,21 @@ export function beside(dialog, head, cover, close, { stage, step, go, held, free
       held()
     }
     // To another card this one alone moves, and the bar under it stays; the whole window leaves as it closes.
-    stage.style.translate = to ? `${right}px` : ''
-    dialog.style.translate = !to && right > 0 ? `${right}px` : ''
+    const led = down.led.has(way)
+    stage.style.translate = led ? `${right}px` : ''
+    dialog.style.translate = !led && right > 0 ? `${right}px` : ''
   })
   for (const end of /** @type {const} */ (['pointerup', 'pointercancel']))
     dialog.addEventListener(end, ({ pointerId, clientX }) => {
       if (down?.id !== pointerId) return
-      const { swipes, x } = down
+      const { swipes, x, led } = down
       down = undefined
       if (!swipes) return
       const right = clientX - x
       const way = right < 0 ? 1 : -1
-      const to = step(way)
-      const goes = end === 'pointerup' && Math.abs(right) > FAR
+      const to = leads(led, way)
+      // Where the card it led to is gone, and no other comes, this one stays.
+      const goes = end === 'pointerup' && Math.abs(right) > FAR && (!!to || !led.has(way))
       glides = [dialog, stage].flatMap((one) => {
         const { translate } = one.style
         one.style.translate = ''

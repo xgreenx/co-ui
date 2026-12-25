@@ -193,6 +193,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
           const at = all.findIndex((one) => one.at === here())
           return at < 0 ? undefined : nextCard(all, at, way)
         },
+        still: (to) => waits().find((one) => one.at === to.at),
         go(to, way, from) {
           // From a card that waits, however it was opened, he is on the walk from here on.
           history.replaceState({ ...history.state, round: true }, '')

@@ -473,9 +473,21 @@ addEventListener('popstate', ({ state }) => {
     within = undefined
     shape.whole?.()
   }
-  // Under a card he may have gone into another task; "forward" leads into none.
+  const known = inside
   inside = !!state?.inside
-  if (inside) history.replaceState({ ...state, ...closer() }, '')
+  if (!inside) return
+  // After "forward", and where the page was loaded in another view, the space knows nothing of this step yet.
+  if (!known && !shape.away?.()) {
+    if (state.inside === true) {
+      // Which planet it was stands nowhere.
+      inside = false
+      return history.back()
+    }
+    within = state.inside
+    shape.into?.(state.inside)
+  }
+  // Under a card he may have gone into another task.
+  history.replaceState({ ...state, ...closer() }, '')
 })
 
 /** Plays back in the space what the owner missed. */

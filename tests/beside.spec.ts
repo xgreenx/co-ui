@@ -218,6 +218,37 @@ test.describe('on a phone', () => {
     await expect(page.locator('#card')).toBeHidden()
   })
 
+  /** Breaks: ask for the next card anew alone, not for the one it led to; or close where that one is gone. */
+  for (const [ends, name] of [['T-0002', 'Bus times'], ['T-0001', 'Garden shop']] as const)
+    test(`a swipe during which nothing waits on ${name} any more does not close the card`, async ({ company, page }) => {
+      const waits = company.answers['page.waits']!
+      const [first] = waits.items
+      const other = { ...structuredClone(first!), n: 10, mark: 'e10' }
+      other.details!.task = 'T-0002'
+      waits.items = [first!, other]
+      waits.blockers = []
+      waits.hidden = 0
+      // To the right, from the second card to the first.
+      await company.open('/#task/T-0002')
+      await expect(page.locator('#card').getByRole('heading', { name: 'Bus times' })).toBeVisible()
+      await expect(page.locator('#needs')).toHaveText('2')
+      const finger = (type: string, x: number) =>
+        page.evaluate(([type, x]) => {
+          document.querySelector('#card')!.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: 300 }))
+        }, [type, x] as const)
+      await finger('pointerdown', 100)
+      for (const x of [140, 180]) await finger('pointermove', x)
+      waits.items = waits.items.filter((one) => one.details!.task !== ends)
+      company.move('waits')
+      await expect(page.locator('#needs')).toHaveText('1')
+      await finger('pointermove', 260)
+      await finger('pointerup', 260)
+      // The first still waits: it comes. Gone, the second stays.
+      await expect(page.locator('#card').getByRole('heading', { name: ends === 'T-0002' ? 'Garden shop' : 'Bus times' })).toBeVisible()
+      await expect.poll(async () => (await box(page, '#card .stage')).x).toBe(0)
+      await expect(page.locator('#card')).toBeVisible()
+    })
+
   /** Break: let the card hear a finger that comes down on an input. */
   test('a finger that moves the slider of the glass does not move the card', async ({ company, page }) => {
     await company.open('/#task/T-0001')

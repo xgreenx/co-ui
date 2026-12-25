@@ -1058,6 +1058,8 @@ export interface Shape {
   away?(): boolean
   /** Shows all of the company again. */
   whole?(): void
+  /** Goes into the task that a step of the page names. */
+  into?(task: string): void
   /** Shows what one task did in a playback; without a beat, that none is told. */
   tell?(beat?: { task: string; acts: Act[] }): void
   close(): void
