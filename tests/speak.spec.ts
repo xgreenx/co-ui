@@ -3,6 +3,7 @@ import { type Server, createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname } from 'node:path'
 import { type Page, expect, test } from '@playwright/test'
+import { test as inCompany } from './open.js'
 
 const PASS = 'b'.repeat(64)
 const TYPES: Record<string, string> = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css' }
@@ -120,4 +121,12 @@ test('a server that will not listen ends the recording at once', async ({ page }
   await expect(page.locator('.told')).toHaveText('The text did not come.')
   await expect(page.getByRole('button', { name: 'Speak' })).toHaveAttribute('aria-pressed', 'false')
   expect(heard).toMatchObject({ started: 1, ended: 0 })
+})
+
+inCompany('the field of a form holds the microphone beside its files', async ({ company, page }) => {
+  await company.open('/#waits/1')
+  await page.locator('#waits details[open]').getByRole('button', { name: 'Another answer' }).click()
+  const tools = page.locator('dialog.say .tools button')
+  await expect(tools).toHaveCount(2)
+  expect(await tools.evaluateAll((buttons) => buttons.map((button) => button.ariaLabel))).toEqual(['Add files', 'Speak'])
 })
