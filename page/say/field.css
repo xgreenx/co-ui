@@ -47,7 +47,9 @@
 .tools { display: flex; gap: 0.4rem; margin-right: auto; }
 .tools .button { display: grid; place-content: center; width: var(--touch); padding: 0; }
 .tools .speak { width: auto; min-width: var(--touch); grid-auto-flow: column; align-items: center; gap: 0.35rem; }
-.speak-time:not(:empty) { padding-right: 0.4rem; font-variant-numeric: tabular-nums; font-size: var(--t-small); }
+.speak-time { pointer-events: none; }
+/* An empty text node may keep :empty from matching, so the room comes with the states that write in it. */
+:is(.speak.hears, .speak:disabled) .speak-time { padding-right: 0.4rem; font-variant-numeric: tabular-nums; font-size: var(--t-small); }
 /* It listens: the colour of work, not red, which is what waits on him; still where movement is off. */
 .speak.hears { color: var(--work); box-shadow: 0 0 0 1.5px var(--work), 0 0 1rem color-mix(in srgb, var(--work) 45%, transparent); animation: hears 1.6s ease-in-out infinite; }
 @keyframes hears { 50% { box-shadow: 0 0 0 1.5px var(--work), 0 0 0.4rem color-mix(in srgb, var(--work) 20%, transparent); } }

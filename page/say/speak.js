@@ -108,6 +108,11 @@ export function speak(text, told, counts = () => true) {
   const picture = svg('path', { d: MIC })
   // The seconds it listened, then "Writing…"; read out by the button's name, so hidden from a reader.
   const time = el('span', 'speak-time')
+  // One text node, changed only when its words do: Safari sends no click where the text under the finger is replaced
+  // between press and release.
+  const said = time.appendChild(document.createTextNode(''))
+  /** @param {string} words */
+  const tell = (words) => void (said.data !== words && (said.data = words))
   time.ariaHidden = 'true'
   const button = el('button', 'button speak', svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, picture), time)
   button.type = 'button'
@@ -163,20 +168,23 @@ export function speak(text, told, counts = () => true) {
     button.ariaPressed = `${now === 'Stop and write'}`
     button.disabled = now === 'Writing\u2026'
     if (now !== 'Stop and write') hears(false)
-    time.textContent = now === 'Writing\u2026' ? now : ''
+    tell(now === 'Writing\u2026' ? now : '')
   }
 
-  /** Whether the microphone gives sound: the button then shows the stop, glows and counts the seconds. @param {boolean} yes */
-  function hears(yes) {
+  /**
+   * Whether the microphone gives sound: the button then shows the stop, glows and counts the seconds.
+   * @param {boolean} yes @param {number} [bytes] the sound recorded so far
+   */
+  function hears(yes, bytes = 0) {
     button.classList.toggle('hears', yes)
     picture.setAttribute('d', yes ? STOP : MIC)
-    if (yes) clock(0)
+    if (yes) clock(bytes)
   }
 
   /** Shows how long it listened, from the bytes of sound that came. @param {number} bytes */
   function clock(bytes) {
     const seconds = Math.floor(bytes / SECOND)
-    time.textContent = `${Math.floor(seconds / 60)}:${`${seconds % 60}`.padStart(2, '0')}`
+    tell(`${Math.floor(seconds / 60)}:${`${seconds % 60}`.padStart(2, '0')}`)
   }
 
   /** @param {string} words */
@@ -287,7 +295,7 @@ export function speak(text, told, counts = () => true) {
         pieces.port.onmessage = ({ data }) => {
           if (data === 'done') return last()
           // A first sound told after the second press finds it writing, and leaves it so.
-          if (data === 'sounds') return void (button.disabled || hears(true))
+          if (data === 'sounds') return void (button.disabled || hears(true, bytes))
           bytes += data.byteLength
           if (button.classList.contains('hears')) clock(bytes)
           // Past the most the server takes, the recording ends as if pressed.
