@@ -165,13 +165,26 @@ test('a piece the server refuses ends the recording and asks for its text before
 })
 
 // Break: leave the watch on the button out, and a card closed while he talks records on.
-test('a button out of sight ends its recording, and the text goes into the field', async ({ page }) => {
+test('a button gone from its card ends its recording, and the text goes into the field', async ({ page }) => {
   const heard = await speaking(page, { text: 'Merge it.' })
   await page.getByRole('button', { name: 'Speak' }).click()
   await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(0)
   await page.evaluate(() => void ((document.querySelector('button.speak') as HTMLElement).hidden = true))
   await expect(page.getByRole('textbox')).toHaveValue('Merge it.')
   expect(heard).toMatchObject({ ended: 1, stopped: 0 })
+})
+
+// Break: end a recording once its button leaves the window, and he loses what he says while he reads above.
+test('a button scrolled out of the window records on', async ({ page }) => {
+  const heard = await speaking(page, { text: 'Merge it.' })
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(0)
+  const before = heard.pieces.length
+  await page.evaluate(() => void ((document.querySelector('button.speak') as HTMLElement).style.transform = 'translateY(-10000px)'))
+  await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(before + 1)
+  expect(heard).toMatchObject({ ended: 0, stopped: 0 })
+  await page.getByRole('button', { name: 'Stop and write' }).click({ force: true })
+  await expect(page.getByRole('textbox')).toHaveValue('Merge it.')
 })
 
 // Breaks: leave the kept sound out of `keeps`, or let "Drop it" keep it.

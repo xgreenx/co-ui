@@ -88,8 +88,12 @@ export function speak(text, told) {
   })
   // A new page would end the recording, and the text with it, or drop the sound kept to send again.
   keeps(() => !!on || kept.length > 0)
-  // A button out of sight, its card closed or swiped on, ends its recording as if pressed: the text goes into the field.
-  new IntersectionObserver(([seen]) => void (seen && !seen.isIntersecting && on?.end())).observe(button)
+  // A button whose card closed or was swiped on has no size left, and ends its recording as if pressed: the text goes
+  // into the field. Scrolled out of the window, it keeps its size and records on.
+  new ResizeObserver(([seen]) => {
+    const { width, height } = seen?.contentRect ?? { width: 1, height: 1 }
+    if (width === 0 && height === 0) on?.end()
+  }).observe(button)
 
   /** @param {'Speak' | 'Stop and write' | 'Writing\u2026' | 'Send again'} now */
   function shows(now) {
