@@ -259,7 +259,7 @@ test('the words that the window of the view covered are back once it closes', as
 })
 
 // Breaks, each in turn, in keys.js: let Tab go to any task; leave `closest('button, a')` out of Enter; answer Tab with
-// nothing that waits; let Enter open the last one that Tab came to, marked or not.
+// nothing that waits; let Enter open the last one that Tab came to, marked or not. Or, in space.js, let `whole` keep the mark.
 test('Tab goes to the next one that waits, Enter opens it, and Z shows the whole again', async ({ company, page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   plain(company)
@@ -289,13 +289,17 @@ test('Tab goes to the next one that waits, Enter opens it, and Z shows the whole
   await expect.poll(() => new URL(page.url()).hash).toContain(second!)
   await page.keyboard.press('Escape')
   await page.locator('.space-sky').focus()
-  await page.keyboard.press('z')
-  await expect(cards).toHaveCount(0)
-  // Enter opens only what is marked.
   const away = page.url()
-  await page.keyboard.press('Enter')
-  await expect(page.locator('dialog.card')).toBeHidden()
-  expect(page.url()).toBe(away)
+  for (const home of ['z', 'Home']) {
+    await page.keyboard.press('Tab')
+    await expect(cards).toHaveCount(1)
+    await page.keyboard.press(home)
+    await expect(cards).toHaveCount(0)
+    // Enter opens only what is marked.
+    await page.keyboard.press('Enter')
+    await expect(page.locator('dialog.card')).toBeHidden()
+    expect(page.url()).toBe(away)
+  }
   await names(page)
   await expect(cards).toHaveCount(5)
   await page.keyboard.up('v')
