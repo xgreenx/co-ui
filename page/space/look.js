@@ -8,6 +8,8 @@
  * @typedef {object} Planet
  * @property {Group} group its middle is at 0, 0, 0
  * @property {number} radius
+ * @property {number} [size] the radius of the ball itself, where that is less
+ * @property {boolean} [over] a dead world: it doesn't turn, answers no hand, and `balls` draws it at every size
  * @property {number} reach how many radii it takes up with what circles it
  * @property {string} tone its colour from far
  * @property {(share: number) => void} part how much of the task is done, 0 to 1
@@ -24,6 +26,15 @@
  * @property {() => void} close
  *
  * @typedef {{ at: { x: number, y: number, z: number }, px: number, tone: string, light: number, least?: number }} Light px: its radius on the screen; least: the smallest it is drawn with
+ */
+
+/**
+ * @typedef {object} Balls plain balls, lit on one side, all in one draw
+ * @property {Object3D} object
+ * @property {(balls: Ball[], renderer: WebGLRenderer, done: () => void) => void} frame done: the ground of those that are over is painted
+ * @property {() => void} close
+ *
+ * @typedef {{ at: { x: number, y: number, z: number }, size: number, tone: string, light: number, over?: number }} Ball over: of a dead world, its own number, by which it is turned
  */
 
 /** @typedef {{ object: Object3D, time: (seconds: number) => void, close: () => void }} Star its middle is at 0, 0, 0 */
@@ -74,6 +85,8 @@
  * @typedef {object} Look
  * @property {(of: { id: string, seed: number, radius?: number }) => Planet} planet
  * @property {(of: { id: string, seed: number, pieces: number }) => Planet} [system] a task that has pieces of its own
+ * @property {(of: { id: string, radius: number }) => Planet} [dead] a piece that is over
+ * @property {() => Balls} [balls] draws the dead ones, and the planets from `FULL` to `NEAR`
  * @property {() => Far} far whole up to `FULL` px of radius, gone at `GONE`
  * @property {(of: { id: string, seed: number, pieces: number, radius: number }) => Star} [star] what a system has in its middle, in
  *   place of the company's sun
@@ -86,6 +99,9 @@
 /** From this radius on the screen a planet is drawn itself; at `GONE` its light from far has given way to it. */
 export const FULL = 3
 export const GONE = 6
+/** From this radius on, in dots, a planet is more than a plain ball; at `NEAR` it is all there. */
+export const NEARS = 8
+export const NEAR = 12
 /** About half of a member's length; the smallest planet's radius is 32. */
 export const MEMBER = 3.6
 /** Half of a pod's length. */

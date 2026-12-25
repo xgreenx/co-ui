@@ -37,6 +37,9 @@ export const seedOf = (id) => seed(id, 7, 9973)
 /** The radius of a planet: a task without pieces. */
 const PLANET = 40
 
+/** Whether it is a finished piece of the task whose inside is shown. @param {Task} task @param {string | undefined} system */
+const ended = (task, system) => system !== undefined && task.step === 'done'
+
 /**
  * @param {Scene} scene @param {HTMLElement} layer @param {Look} look @param {MediaQueryList} still @param {ReturnType<typeof pace>} pictures
  * @param {{ moves: ReturnType<typeof underWay>, open: (task: string, page?: 'needs') => void, light: (one: Body) => number, gone: (one: Body) => void }} space
@@ -78,9 +81,10 @@ export function bodies(scene, layer, look, still, pictures, { moves, open, light
     const before = its?.get(task.id)
     // Its size and its bodies tell how many pieces it has.
     const pieces = big(task) ? (task.filled?.all ?? 0) : 0
-    const known = before?.pieces === pieces ? before : undefined
+    const over = !!look.dead && ended(task, system)
+    const known = before?.pieces === pieces && !!before.planet.over === over ? before : undefined
     if (known) its?.delete(task.id)
-    const planet = known?.planet ?? (look.system && pieces ? look.system({ id: task.id, seed, pieces }) : look.planet({ id: task.id, seed, radius: PLANET }))
+    const planet = known?.planet ?? (look.system && pieces ? look.system({ id: task.id, seed, pieces }) : over && look.dead ? look.dead({ id: task.id, radius: PLANET }) : look.planet({ id: task.id, seed, radius: PLANET }))
     // Not seen before it has its place.
     const title = el('button', 'space-title space-unseen')
     title.type = 'button'
@@ -95,7 +99,7 @@ export function bodies(scene, layer, look, still, pictures, { moves, open, light
     const one = {
       id: task.id, task, asks: 0, share: 0, awake: false, title, mark: sign, mail: null, deep: 0, down: 0, tall: false, angle: 0, distance: 0, height: 0, orbit: 0,
       goal: { angle: 0, distance: 0, height: 0 }, planet, pieces, touch: known?.touch ?? touch({ radius: planet.radius, seed: seed % 97 }), pulled: null,
-      at: new Vector3(), seenAt: new Vector3(), radius: planet.radius, reach: Math.max(1.24, planet.reach), px: 0, x: 0, y: 0, seen: false, painted: !!known, ready: !!known,
+      at: new Vector3(), seenAt: new Vector3(), radius: planet.radius, reach: Math.max(1.24, planet.reach), px: 0, x: 0, y: 0, seen: false, painted: !!known || over, ready: !!known || over,
     }
     return one
   }
@@ -135,8 +139,8 @@ export function bodies(scene, layer, look, still, pictures, { moves, open, light
     assign(shown.map(({ id }) => id))
     for (const one of [...all.values()]) {
       const task = shown.find(({ id }) => id === one.id)
-      // With its second piece a planet becomes a system.
-      if (!task || big(task) !== big(one.task)) drop(one)
+      // With its second piece a planet becomes a system, with its end a dead world.
+      if (!task || big(task) !== big(one.task) || (!!look.dead && ended(task, system) !== !!one.planet.over)) drop(one)
     }
     const fresh = new Set(shown.filter(({ id }) => !all.has(id)))
     for (const task of fresh) all.set(task.id, body(task, system))
