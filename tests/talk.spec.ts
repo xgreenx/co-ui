@@ -632,7 +632,7 @@ test('what grows above is made good before it is drawn', async ({ company, page:
   expect(Math.abs(moved)).toBeLessThan(1)
 })
 
-/** Break: hear his hand in the wheel and the finger alone. */
+/** Breaks, each in turn: hear his hand in the wheel and the finger alone; draw an answer at once (WebKit and Firefox). */
 test('a key that scrolls while the first answer is on its way: the answer moves nothing', async ({ company, page: tab }) => {
   for (const one of company.answers['page.waits']!.items) if (one.details) one.details.because = LONG.repeat(40)
   const { log, still } = await read(company, tab, 60)
@@ -644,16 +644,22 @@ test('a key that scrolls while the first answer is on its way: the answer moves 
   const question = log.locator('.asked').first()
   await expect(question).toContainText(LONG.trim())
   await log.focus()
-  await tab.keyboard.press('PageDown')
-  await expect.poll(() => log.evaluate((one) => one.scrollTop)).toBeGreaterThan(50)
   const top = () => question.evaluate((one) => one.getBoundingClientRect().top)
-  // The way of a key's scroll is smooth in some browsers.
-  let before = NaN
-  await expect.poll(async () => before === (before = await top()), { intervals: [200] }).toBe(true)
+  /** The key's own way, which is smooth, to its end. */
+  const goes = async (key: string) => {
+    const end = await log.evaluateHandle((one) => ({ came: new Promise((done) => one.addEventListener('scrollend', done, { once: true })) }))
+    await tab.keyboard.press(key)
+    await end.evaluate(({ came }) => came.then(() => {}))
+  }
+  await goes('PageDown')
+  const down = await top()
+  await goes('PageUp')
+  expect((await top()) - down).toBeGreaterThan(50)
+  await tab.keyboard.press('PageDown')
+  await expect.poll(() => log.evaluate((one) => one.scrollTop)).toBeGreaterThan(0)
   answer()
   await expect(log.getByText('60. ')).toBeAttached()
-  await tab.evaluate(() => new Promise(requestAnimationFrame))
-  expect(Math.abs((await top()) - before)).toBeLessThan(2)
+  await expect.poll(async () => Math.abs((await top()) - down)).toBeLessThan(2)
 })
 
 /** Break: go to the end each time the chat is opened. */
