@@ -577,9 +577,17 @@ test.describe('on a phone', () => {
     await page.getByRole('button', { name: 'Speak' }).tap()
     // Two seconds of silence reached the server.
     await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(1)
-    await page.evaluate(() => (Reflect.get(window, 'speakUp') as () => void)())
-    await expect(button(page)).toHaveClass(/hears/)
-    await expect(page.locator('.speak-time')).toHaveText(/^0:0[2-9]$/)
+    // What the seconds say from the moment the button glows, before a later piece can mend them.
+    const said = await page.evaluate(() => new Promise<string>((done) => {
+      const sign = document.querySelector('button.speak')!
+      new MutationObserver((_, watch) => {
+        if (!sign.classList.contains('hears')) return
+        watch.disconnect()
+        done(sign.querySelector('.speak-time')!.textContent!)
+      }).observe(sign, { attributes: true, attributeFilter: ['class'] })
+      ;(Reflect.get(window, 'speakUp') as () => void)()
+    }))
+    expect(said).toMatch(/^0:0[2-9]$/)
   })
 
   // Break: write the seconds with `time.textContent =` in `clock` and take `pointer-events: none` off them.
