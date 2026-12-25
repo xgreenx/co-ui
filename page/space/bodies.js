@@ -23,12 +23,12 @@ import { touch } from './touch.js'
 
 /**
  * @typedef {Thing & {
- *   id: string, task: Task, asks: number, share: number, awake: boolean, title: HTMLButtonElement, mark: HTMLElement, mail: HTMLElement | null, deep: number, down: number, tall: boolean, tight: boolean,
+ *   id: string, task: Task, asks: number, share: number, awake: boolean, title: HTMLButtonElement, mark: HTMLElement, mail: HTMLElement | null, deep: number, down: number, tall: boolean,
  *   angle: number, distance: number, height: number, orbit: number, goal: { angle: number, distance: number, height: number },
  *   planet: Planet, pieces: number, touch: ReturnType<typeof touch>, pulled: { moving: Moving, goal: Body['goal'] } | null,
  *   painted: boolean,
  *   ready: boolean,
- * }} Body pieces: how many its system is drawn with, none for a planet; down: how far under its planet's middle its card stands, px; tall: whether that has room for a second line; tight: whether its room is too small for its first words; angle: without what the orbit has turned; orbit: its number from the sun; pulled: he let it go on another orbit, where it stays for as long as that move is under way; painted: or being painted; ready: drawn itself, before that as its light from far
+ * }} Body pieces: how many its system is drawn with, none for a planet; down: how far under its planet's middle its card stands, px; tall: whether that has room for a second line; angle: without what the orbit has turned; orbit: its number from the sun; pulled: he let it go on another orbit, where it stays for as long as that move is under way; painted: or being painted; ready: drawn itself, before that as its light from far
  */
 
 /** A number of a task's own, the same each time. @param {string} id */
@@ -93,7 +93,7 @@ export function bodies(scene, layer, look, still, pictures, { moves, open, light
     if (known) scene.add(planet.group)
     /** @type {Body} */
     const one = {
-      id: task.id, task, asks: 0, share: 0, awake: false, title, mark: sign, mail: null, deep: 0, down: 0, tall: false, tight: false, angle: 0, distance: 0, height: 0, orbit: 0,
+      id: task.id, task, asks: 0, share: 0, awake: false, title, mark: sign, mail: null, deep: 0, down: 0, tall: false, angle: 0, distance: 0, height: 0, orbit: 0,
       goal: { angle: 0, distance: 0, height: 0 }, planet, pieces, touch: known?.touch ?? touch({ radius: planet.radius, seed: seed % 97 }), pulled: null,
       at: new Vector3(), seenAt: new Vector3(), radius: planet.radius, reach: Math.max(1.24, planet.reach), px: 0, x: 0, y: 0, seen: false, painted: !!known, ready: !!known,
     }

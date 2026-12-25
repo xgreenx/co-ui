@@ -23,8 +23,6 @@ const STRETCH = 12
 /** So far up or down the card of the one he points at goes, where a sign stands in its way, px. */
 const ASIDE = [0, ...Array.from({ length: 10 }, (_, i) => [-4 * (i + 1), 4 * (i + 1)]).flat()]
 
-/** So many of these the card of another one tries at each side, where its room is too small for its first words. */
-const STEPS = 7
 /** What stands beside the words in a card, and the mark that the rest is cut, px. */
 const [SIDES, CUT] = [10, 12]
 /** How wide the card of each name is with its first two words, by the name. @type {Map<string, number>} */
@@ -115,9 +113,7 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
       // Beside a large one there is no room left: its card stands over its edge.
       const x = one.px > near ? Math.min(one.x + past(one.px), w - V.room.right - aside - CARD.most - EDGE) : one.x + past(one.px)
       const y = one.y + (named ? one.down : 0)
-      /** @type {Title['spots']} */
-      const spots = (whole ? ASIDE : one.tight ? ASIDE.slice(0, STEPS) : [0]).map((by) => ({ x, y: y + by, up: 0.5, side: 1 }))
-      if (!whole && one.tight) spots.push(...ASIDE.slice(0, STEPS).map((by) => ({ x: one.x - past(one.px), y: y + by, up: 0.5, side: -1 })))
+      const spots = (whole ? ASIDE : [0]).map((by) => ({ x, y: y + by, up: 0.5, side: 1 }))
       // Its whole words may be wider than what the window has at its right: then left of it, else under it.
       if (whole) spots.push(...ASIDE.map((by) => ({ x: one.x - past(one.px), y: y + by, up: 0.5, side: -1 })), { x: w - V.room.right - aside - EDGE, y: one.y + past(one.px), up: 0, side: -1 })
       // Where no place is free with its second line, it stands without it: its name counts more than how it stands.
@@ -200,7 +196,6 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
       // Where its room is too small for that, it stands while nothing is beside it, or not at all.
       one.title.style.setProperty('--card', `${Math.max(wide, words[i])}px`)
       one.down = down
-      one.tight = words[i] > wide
       one.tall = tall
     }
     widened = turned
