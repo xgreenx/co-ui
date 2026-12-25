@@ -61,21 +61,24 @@ const HIGH = 23
 /** Left of a planet's middle its signs stand, and right of it, from here, its card, px. */
 const SIGNS = 21
 export const BESIDE = 12
+/** Half of the number in the sun, px. */
+const NUMBER = 22
 /** How wide a card is at most and at least, px; one with less room is left out. */
 export const CARD = { most: 170, least: 44 }
 const EDGE = 8
-const SLANTS = [0.44, 0.5, 0.56, 0.65, 0.8, 1]
+const SLANTS = [0.44, 0.5, 0.56, 0.65, 0.8, 1, 1.35]
 /** What the cards at the right edge may take, px. */
-const RESERVES = [70, 100, 130]
+const RESERVES = [8, 70, 100, 130]
 /** So many moments of a round are looked at. */
 const MOMENTS = 120
 
 /**
  * From where the whole system is seen, and how wide the card of each planet may be so that it never covers another, a
  * sign or a planet, whatever the moment.
- * @param {Seats} placed @param {{ w: number, h: number, top: number, foot: number }} size of the space and what lies over it, px
+ * @param {Seats} placed @param {{ w: number, h: number, top: number, foot: number, right: number }} size of the space and what lies over it, px
  */
-export function measure({ at, last }, { w, h, top, foot }) {
+export function measure({ at, last }, { w: all, h, top, foot, right: end }) {
+  const w = all - end
   const outer = Math.max(1, ...last) * APART
   const spots = [...at].map(([id, seat]) => ({ id, r: seat.ring * APART, a: angle(seat) }))
   const free = Math.max(h - top - foot, h * 0.3)
@@ -108,18 +111,20 @@ export function measure({ at, last }, { w, h, top, foot }) {
         const now = spots.map(({ r, a }, n) => ({ n, ...seen(r, a + (i / MOMENTS) * 2 * Math.PI, far) })).sort((a, b) => a.y - b.y)
         for (const [i, one] of now.entries()) {
           room[one.n] = Math.min(room[one.n], wide + reserve - one.x)
+          if (one.x < 0 && Math.abs(one.y) < NUMBER + HIGH / 2) room[one.n] = Math.min(room[one.n], -one.x - NUMBER - BESIDE)
           for (let k = i + 1; k < now.length && now[k].y - one.y < HIGH; k++) {
             const [left, right] = one.x < now[k].x ? [one, now[k]] : [now[k], one]
             room[left.n] = Math.min(room[left.n], right.x - left.x - SIGNS - BESIDE - 2)
           }
         }
       }
-      // A little more for a card that has little counts for more than the same for a wide one.
-      const score = room.reduce((sum, one) => sum + Math.sqrt(Math.max(0, one - CARD.least)), 0)
+      // A little more for a card that has little counts for more than the same for a wide one. Where no name fits, as on a
+      // phone, the view with the most room for the planets wins.
+      const score = room.reduce((sum, one) => sum + Math.sqrt(Math.max(0, one - CARD.least)), 0) + (wide * (down - up)) / (w * free)
       if (score <= best.score) continue
       const unit = h / 2 / HALF / far
       // The signs at the left and the cards at the right take unlike room, and so does what lies over the top and the foot.
-      best = { score, cards: new Map(spots.map(({ id }, n) => [id, Math.floor(room[n])])), far, slant, x: (reserve + BESIDE - SIGNS) / 2 / unit, z: ((up + down) / 2 - (top - foot) / 2) / unit / sin }
+      best = { score, cards: new Map(spots.map(({ id }, n) => [id, Math.floor(room[n])])), far, slant, x: (reserve + BESIDE - SIGNS + end) / 2 / unit, z: ((up + down) / 2 - (top - foot) / 2) / unit / sin }
     }
   }
   return best

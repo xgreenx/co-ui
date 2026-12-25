@@ -93,11 +93,16 @@ export function space(place, open, { bar, over, beside = [], put }, lost, look =
   const sunTitle = el('a', 'space-title space-sun', count)
   sunTitle.href = '#waits'
   sunTitle.draggable = false
+  sunTitle.addEventListener('click', (event) => {
+    if (!middle) return
+    event.preventDefault()
+    middle.press()
+  })
   const layer = el('div', 'space-titles', sunTitle)
   /** The task that a playback tells of: its planet alone shines. An ended one is told at the sun. @type {string | undefined} */
   let told
   /** @param {Body} one */
-  const shines = (one) => (told === undefined || one.id === told)
+  const shines = (one) => (told === undefined ? one.task.step !== 'done' : one.id === told)
   const home = el('button', 'button space-home', 'Whole space')
   home.type = 'button'
   home.addEventListener('click', () => whole())
@@ -126,8 +131,14 @@ export function space(place, open, { bar, over, beside = [], put }, lost, look =
   const bodies = new Map()
   /** The bodies as the tasks come. @type {Body[]} */
   let order = []
-  /** @type {Seats | undefined} */
+  /** The seats of the system that is shown, and of those he came from. @type {Seats | undefined} */
   let spread
+  /** @type {Map<string | undefined, Seats>} */
+  const kept = new Map()
+  /** Which system it is; none for the company's own. @type {string | undefined} */
+  let system
+  /** What stands in the middle in place of what waits on him. @type {Parts['sun']} */
+  let middle
   let outer = 0
   let asksAll = 0
 
@@ -187,7 +198,8 @@ export function space(place, open, { bar, over, beside = [], put }, lost, look =
     {
       things: () => [sun, ...order],
       press(thing) {
-        if (thing === sun && thing.px > NEAR) location.hash = '#waits'
+        if (thing === sun && middle) middle.press()
+        else if (thing === sun && thing.px > NEAR) location.hash = '#waits'
         else if ('task' in thing) open(/** @type {Body} */ (thing).id)
         else fly(thing)
       },
@@ -216,8 +228,13 @@ export function space(place, open, { bar, over, beside = [], put }, lost, look =
       named = shown
       moved()
     },
-    /** Goes to where the whole system is in sight. */
-    whole: () => whole(),
+    /** Goes to where the whole system is in sight; answers whether it was so already. */
+    whole() {
+      const { far, slant, x, z } = seenWhole
+      const was = Math.abs(V.at.far / far - 1) < 0.02 && Math.abs(V.at.slant - slant) < 0.02 && Math.hypot(V.at.x - x, V.at.z - z) < APART / 10
+      whole()
+      return was
+    },
     /** Goes to a task's planet. @param {string} task */
     go(task) {
       const one = bodies.get(task)
@@ -463,7 +480,8 @@ export function space(place, open, { bar, over, beside = [], put }, lost, look =
   function limits() {
     if (!spread || V.size.w < 2) return
     const { top, foot } = edges()
-    const room = { w: V.wide(), h: V.size.h, top, foot }
+    const right = V.size.w - V.room.right
+    const room = { w: V.wide(), h: V.size.h, top, foot, right: Math.max(0, ...covers(beside).filter((one) => one.right >= right && one.y < V.size.h * 0.7).map((one) => right - one.x)) }
     const from = JSON.stringify([room, ...spread.at])
     if (from === measured) return
     measured = from
@@ -589,13 +607,22 @@ export function space(place, open, { bar, over, beside = [], put }, lost, look =
   return {
     update(parts) {
       const { tasks, waits } = parts
-      asksAll = waiting(waits).length + (waits?.hidden ?? 0)
+      const other = system !== parts.system
+      if (other) {
+        if (spread) kept.set(system, spread)
+        system = parts.system
+        spread = kept.get(system)
+        measured = ''
+      }
+      middle = parts.sun
+      asksAll = middle ? middle.asks : waiting(waits).length + (waits?.hidden ?? 0)
       count.textContent = asksAll ? `${asksAll}` : ''
-      sunTitle.ariaLabel = !waits ? 'What waits on you' : asksAll ? `${asksAll} ${asksAll === 1 ? 'waits' : 'wait'} on you` : 'Nothing waits on you'
+      sunTitle.ariaLabel = middle ? middle.says : !waits ? 'What waits on you' : asksAll ? `${asksAll} ${asksAll === 1 ? 'waits' : 'wait'} on you` : 'Nothing waits on you'
       sunTitle.classList.toggle('space-asks', asksAll > 0)
       none.hidden = !!tasks?.tasks.length
       none.textContent = tasks ? 'No open task.' : tasks === null ? 'The tasks have no answer now.' : 'Reading the tasks…'
       lay(parts)
+      if (other && begun) whole()
       crew.update(parts)
       // One mark tells of tasks and decisions, and the page reads the tasks anew when it moves, not too often. With no
       // tasks the page has put away all it read: what may be shown has changed.

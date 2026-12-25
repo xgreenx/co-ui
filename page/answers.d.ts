@@ -725,6 +725,10 @@ export interface Routes {
 
 /** A part of the page: its answer, or none when its route gave none. */
 export interface Parts {
+  /** The system that these are the planets of; none for the company's own. */
+  system?: string
+  /** What stands in its middle; none for what waits on the owner. */
+  sun?: { asks: number; says: string; press: () => void }
   tasks?: Tasks | null
   switches?: Switches | null
   waits?: Waits | null
