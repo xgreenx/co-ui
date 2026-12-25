@@ -41,6 +41,27 @@ test('a window closed by its own button leaves no step behind', async ({ company
   await expect(page).toHaveURL(/#priorities$/)
 })
 
+// Break: let a step whose window is gone stand like any other: it takes one more "back" to leave the card.
+test('"forward" to a window that is gone stays at its card', async ({ company, page }) => {
+  await card(company, page)
+  await page.locator('#card').getByRole('button', { name: 'Another answer' }).first().click()
+  await expect(form(page)).toBeVisible()
+  await back(page)
+  await expect(form(page)).toBeHidden()
+  await page.evaluate(() => {
+    const steps = ((window as unknown as { steps: number[] }).steps = [])
+    addEventListener('popstate', () => void steps.push(1))
+    history.forward()
+  })
+  // There, and back again.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { steps: number[] }).steps.length)).toBe(2)
+  await expect(form(page)).toBeHidden()
+  await expect(page.locator('#card')).toBeVisible()
+  await back(page)
+  await expect(page.locator('#card')).toBeHidden()
+  await expect(page).toHaveURL(/#priorities$/)
+})
+
 // Break: throw the fields away with the window.
 test('half a sentence is still there after "back"', async ({ company, page }) => {
   await card(company, page)
