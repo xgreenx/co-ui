@@ -4,7 +4,7 @@ import { expect, test } from './open.js'
 const NOW = new Date('2026-05-04T10:20:00Z')
 const LONG = 'The days without delivery, with every holiday of each town the garden shop sells to'
 
-// Breaks: take the first piece for the one written last; cut its title after two lines; leave its short name out; count the piece on hold; or say "At rest" of a member at work whose pieces are not shown.
+// Breaks: take the first piece for the one written last; cut its title after two lines; leave its short name out; count the piece on hold; say of one who sleeps that they work on something; or say "At rest" of a member at work whose pieces are not shown.
 test('a member in the list says which piece they hold, of several the latest, and since when they are at work', async ({ company, page }, info) => {
   await page.clock.setFixedTime(NOW)
   const [shop, bus, , maps] = company.answers['page.tasks']!.tasks
@@ -30,7 +30,11 @@ test('a member in the list says which piece they hold, of several the latest, an
   await page.screenshot({ path: info.outputPath('list.png') })
   await ring.getByRole('button', { name: 'dev-2' }).click()
   await expect(does).toHaveText(/^Calendar: days without deliveryOld maps for 45 minAt rest since/)
+  // One who sleeps works on nothing.
   await ring.getByRole('button', { name: 'rev-1' }).click()
+  await expect(does).toHaveText('Asleep until a message comes')
+  company.answers['page.members']!.members.find(({ name }) => name === 'rev-1')!.state = 'working'
+  company.move('staff')
   await expect(does).toContainText('Works on something hidden here')
   // Without any moment nobody says which is the latest.
   for (const row of [...shop.rows, ...bus.rows]) row.written = null

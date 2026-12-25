@@ -58,7 +58,7 @@ export function links(parts) {
   return {
     members: [...known.values()],
     asks,
-    resting: traffic.asks.length - asks.length,
+    resting: traffic.asks.length - asks.length + (traffic.older ?? 0),
     pairs: [...pairs.values()],
     written: traffic.messages.length,
     more: traffic.more,

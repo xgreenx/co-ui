@@ -1,4 +1,4 @@
-// The only file that asks for data.
+// The only file that asks for data, but for the microphone's sound, which `say/speak.js` sends once a form opens.
 
 /** The server gives an answer 10 s; a longer wait hangs on a network that is gone. */
 const ANSWER_MS = 15_000
@@ -110,13 +110,20 @@ export const deploys = (task, signal) => read('page.deploys', signal, { task })
 const LATELY_MS = 30 * 60_000
 
 /**
- * The open asks and the messages of the last half hour, with the moment it began.
+ * The open asks and the messages of the last half hour, with the moment it began. Of the messages only those after the
+ * last that `held` has are asked for.
  * @param {AbortSignal} signal
+ * @param {Moves | null} [held] the answer before
  * @returns {Promise<Moves & { since: string }>}
  */
-export async function lately(signal) {
-  const since = moment(Date.now() - LATELY_MS)
-  return { ...(await read('msg.traffic', signal, { since })), since }
+export async function lately(signal, held) {
+  const from = Date.now() - LATELY_MS
+  const since = moment(from)
+  // Behind an answer that was cut short some may be missing.
+  const kept = held && !held.more ? held.messages.filter(({ at }) => Date.parse(at) >= from) : []
+  const last = kept.at(-1)
+  const next = await read('msg.traffic', signal, last ? { after: last.id } : { since })
+  return { ...next, messages: [...kept, ...next.messages], since }
 }
 
 /**
