@@ -20,7 +20,7 @@ heed()
 
 /** What a part is called where it got no answer; the others show that themselves. @type {Partial<Record<keyof Parts, string>>} */
 const NAMES = {
-  tasks: 'the tasks', members: 'the members', traffic: 'the messages', versions: 'the versions', missed: 'what changed',
+  waits: 'what waits for you', tasks: 'the tasks', members: 'the members', traffic: 'the messages', versions: 'the versions', missed: 'what changed',
   notes: 'the notes', roles: 'the roles', wishes: 'what you asked for', merges: 'the merges', runs: 'the test runs', disk: 'the disk',
 }
 /** The button at the edge, with how many things wait. */
@@ -83,13 +83,24 @@ const reading = reader({
 /** Says what the page shows from before, since no answer came. A view that has nothing to show says so itself. */
 function tell() {
   const parts = reading.parts()
-  const beside = (/** @type {keyof Parts} */ part) => part !== views.view() && VIEWS.some(([name]) => name === part)
+  // What waits stands in every view: its number, and its buttons on the cards.
+  const beside = (/** @type {keyof Parts} */ part) => part !== 'waits' && part !== views.view() && VIEWS.some(([name]) => name === part)
   const names = reading.lost().filter((part) => parts[part] && !beside(part)).flatMap((part) => NAMES[part] ?? [])
   const those = new Intl.ListFormat('en').format(names)
   byId('lost').textContent = reading.offline()
     ? 'No connection. Trying again.'
     : names.length ? `${those.charAt(0).toUpperCase()}${those.slice(1)} can’t be updated right now. You see the last state.` : ''
 }
+
+/** The buttons that answer or press something that waits. */
+const SENDS = ':is(.ask, .quick, .several, .tile.needs) button.button:not([data-opens], .read)'
+/** Whether the list of what waits is an old one, since its last read got no answer: it may show what is done by now. */
+const unsure = () => !!reading.parts().waits && reading.lost().includes('waits')
+document.addEventListener('click', (event) => {
+  if (!unsure() || !(event.target instanceof Element && event.target.closest(SENDS))) return
+  event.preventDefault()
+  event.stopPropagation()
+}, { capture: true })
 
 /** What was read, and what he answered or pressed here since. @returns {Parts} */
 function now() {
@@ -121,6 +132,7 @@ function unread(tasks) {
 
 function draw() {
   tell()
+  document.body.classList.toggle('unsure', unsure())
   hand?.acts.update(reading.parts().waits?.items ?? [])
   const parts = now()
   const { waits } = parts

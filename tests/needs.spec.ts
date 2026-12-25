@@ -199,7 +199,7 @@ test('the card stays while he reads a page of it, and while nobody knows what wa
   const { ['page.waits']: waits } = company.answers
   delete company.answers['page.waits']
   company.move('waits')
-  await expect(card(page)).toContainText('What waits for you can’t be read right now.')
+  await expect(page.locator('#lost')).toHaveText('What waits for you can’t be updated right now. You see the last state.')
   await page.clock.runFor(5_000)
   await expect(card(page).getByRole('heading', { name: 'Garden shop' })).toBeVisible()
   company.answers['page.waits'] = waits
