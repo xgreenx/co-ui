@@ -380,7 +380,8 @@ test('a page of the card goes back to its tile, and the next Escape closes the c
   await expect(card).toBeHidden()
 })
 
-for (const [width, height] of [[390, 664], [360, 560], [1280, 800]]) {
+// A window too low for the whole question has the button that opens it in place of the answers.
+for (const [width, height, low] of [[390, 664, true], [360, 560, true], [1280, 800, false]] as const) {
   test(`the card is one screen at ${width} by ${height}, however long its texts are`, async ({ company, page }, info) => {
     await page.setViewportSize({ width, height })
     const [task] = company.answers['page.tasks']!.tasks
@@ -395,20 +396,21 @@ for (const [width, height] of [[390, 664], [360, 560], [1280, 800]]) {
     if (merge.stand?.is === 'ready') Object.assign(merge.stand.shown, { notes: [long, long, long] })
     await company.open('/#task/T-0001')
     const card = page.getByRole('dialog')
-    await expect(card.locator('.needs .press')).toBeVisible()
+    const press = low ? '.needs .read' : '.needs .press'
+    await expect(card.locator(press)).toBeVisible()
     await page.screenshot({ path: info.outputPath('long.png') })
-    const outside = await card.evaluate((dialog) => {
+    const outside = await card.evaluate((dialog, press) => {
       const whole = dialog.getBoundingClientRect()
-      return [...dialog.querySelectorAll('.home > *, .needs .press')]
+      return [...dialog.querySelectorAll(`.home > *, ${press}`)]
         .filter((one) => one.checkVisibility())
         .filter((one) => {
           const { top, bottom, left, right } = one.getBoundingClientRect()
           return top < whole.top || bottom > whole.bottom || left < whole.left || right > whole.right
         })
         .map((one) => one.className)
-    })
+    }, press)
     expect(outside).toEqual([])
-    const [button, tile] = await Promise.all([card.locator('.needs .press').boundingBox(), card.locator('.needs').boundingBox()])
+    const [button, tile] = await Promise.all([card.locator(press).boundingBox(), card.locator('.needs').boundingBox()])
     expect(button!.y + button!.height).toBeLessThanOrEqual(tile!.y + tile!.height)
   })
 }
