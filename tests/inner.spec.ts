@@ -36,7 +36,7 @@ test('a task has as many planets as open pieces, and a faint one for each finish
 test('the pieces of a task the company numbered have planets of their own', () => {
   const [task] = company().tasks
   const pieces = inner({ ...large(task!), number: 7 }, ROWS).filter(({ step }) => step !== 'done')
-  numbered([{ id: task!.id, number: 7 }])
+  numbered(pieces)
   settle(pieces.map(({ id }) => id))
   expect(new Set(pieces.map(({ id }) => kind(id))).size).toBe(pieces.length)
   numbered([])
