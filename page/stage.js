@@ -128,8 +128,9 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   /** Shows how far he is; once nothing waits at this stop any more, the next one comes, unless he reads a page of the card. */
   function pass() {
     if (!inRound() || !round) return round?.hide()
-    // Without an answer nobody knows what still waits.
-    if (!reading.parts().waits) return stay()
+    // Without an answer nobody knows what still waits, nor where before the tasks are read.
+    const { tasks, waits: list } = reading.parts()
+    if (!list || tasks === undefined) return stay()
     const all = waits()
     round.show(all, here(), shown?.asks())
     if (all.some(({ at }) => at === here()) || shown?.reads()) stay()
@@ -169,6 +170,8 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
       }
       return
     }
+    // A question whose task turns out not to be shown stands at the last stop.
+    if (inRound() && !named() && /^#task\/T-/.test(location.hash) && waits().some(({ at }) => at === REST)) history.replaceState(history.state, '', `#task/${REST}`)
     /** Whether the address is that of the last stop. */
     const last = () => inRound() && location.hash === `#task/${REST}`
     if ((named() || last()) && !made) {
@@ -224,8 +227,8 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
       shown.show(task, reading.parts())
       if (stands) shown.stay(stands)
       stands = undefined
-      // The last question may have been answered elsewhere while its page was open.
-      if (!shown.turn(history.state?.page)) void leave()
+      // The last question may have been answered elsewhere while its page was open. While they are read nobody knows.
+      if (!shown.turn(history.state?.page) && reading.parts().waits !== undefined) void leave()
       pass()
     } else if (made && hand && last()) {
       rests ??= made.rest(stage, hand.acts, hand.says, close)
