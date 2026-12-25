@@ -326,6 +326,44 @@ test.describe('in the space', () => {
     expect(Math.hypot(x - first.x, y - first.y)).toBeLessThan(1)
   })
 
+  // Break, red in WebKit: cancel the next picture before the measure in space.js, which may ask for one itself.
+  test('back from another view the space asks for one picture at a time', async ({ company, page }) => {
+    await company.open()
+    await enter(page)
+    // Hidden and shown by hand, nothing but the space itself asks for a picture as it comes back.
+    const space = page.locator('#shape')
+    await space.evaluate((one) => {
+      // In the middle of a zoom, so that the picture it comes back with asks for the next one at once.
+      one.querySelector('canvas')!.dispatchEvent(new WheelEvent('wheel', { deltaY: -300, clientX: 700, clientY: 400, bubbles: true, cancelable: true }))
+      one.style.display = 'none'
+    })
+    // Another room for the cards.
+    await page.setViewportSize({ width: 1100, height: 700 })
+    const most = await space.evaluate(async (one) => {
+      const [asks, cancels] = [requestAnimationFrame.bind(window), cancelAnimationFrame.bind(window)]
+      /** The pictures on their way, each with what draws it. */
+      const waits = new Map<number, FrameRequestCallback>()
+      let most = 0
+      window.requestAnimationFrame = (draws) => {
+        const id = asks((now) => {
+          waits.delete(id)
+          draws(now)
+        })
+        waits.set(id, draws)
+        most = Math.max(most, [...waits.values()].filter((one) => one === draws).length)
+        return id
+      }
+      window.cancelAnimationFrame = (id) => {
+        waits.delete(id)
+        cancels(id)
+      }
+      one.style.display = ''
+      await new Promise((done) => setTimeout(done, 1500))
+      return most
+    })
+    expect(most).toBe(1)
+  })
+
   // Break: let the space keep its moves for itself.
   test('a planet let go on another orbit stands there in the list too, until its form closes with nothing written down', async ({ company, page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
