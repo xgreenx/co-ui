@@ -4,7 +4,7 @@ import { byId, called, clock, el, swap } from './dom.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
 import { finger } from './finger.js'
-import { back, fresh, keeps } from './fresh.js'
+import { fresh, looks } from './fresh.js'
 import { underWay } from './orbits.js'
 import { reader } from './reading.js'
 import { heed } from './stumble.js'
@@ -256,7 +256,11 @@ addEventListener('click', (event) => {
     shut()
     void wait.then(() => (location.hash = to))
   } else if (link.hash === location.hash) shut()
-  else location.replace(to)
+  else {
+    // WebKit keeps the state of the step that is replaced.
+    history.replaceState(null, '')
+    location.replace(to)
+  }
 })
 
 /** Whether he is closer to something in the space, by a step that "back" undoes. */
@@ -383,11 +387,9 @@ function cardOf(task) {
 }
 
 document.addEventListener('visibilitychange', reading.visible)
-// A tab behind another one shows him no place in the space that a load could take.
-keeps(() => !!playing || (!document.hidden && !!shape.away?.()))
+looks(() => !!playing || !!shape.away?.())
 finger()
 onOtherFiles(fresh())
-back()
 draw()
 if (deep) void enter()
 else enlist(NO_DEPTH)

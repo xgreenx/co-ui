@@ -94,14 +94,20 @@ test('"back" closes "More", and the form that was opened from it', async ({ comp
   await expect.poll(() => page.evaluate(() => 'window' in (history.state ?? {}))).toBe(false)
 })
 
-// Breaks: take a link in "More" for a "back", and its view does not come; or stop at the step that lies under it.
-test('a view opened from "More" comes, and one "back" leads out of it', async ({ company, page }) => {
+// Breaks: take a link in "More" for a "back", and its view does not come; or stop at the step that lies under it; or let
+// the view keep the window's state, as WebKit does, and "back" from what is opened next leads past it.
+test('a view opened from "More" comes, a "back" leads to it, and one more out of it', async ({ company, page }) => {
   await company.open('/#priorities')
   await page.locator('#more').click()
   await more(page).getByRole('link', { name: 'Roles' }).click()
   await expect(page).toHaveURL(/#roles$/)
   await expect(page.locator('#roles')).toBeVisible()
   await expect(more(page)).toBeHidden()
+  await page.locator('#roles').getByRole('link', { name: 'Reviewer' }).click()
+  await expect(page).toHaveURL(/#roles\/.+/)
+  await back(page)
+  await expect(page).toHaveURL(/#roles$/)
+  await expect.poll(() => page.evaluate(() => history.state?.window)).toBeUndefined()
   await back(page)
   await expect(page).toHaveURL(/#priorities$/)
   await expect(page.locator('#priorities')).toBeVisible()
