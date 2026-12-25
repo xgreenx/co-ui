@@ -414,3 +414,30 @@ inCompany('the field of a form holds the microphone beside its files', async ({ 
   await expect(tools).toHaveCount(2)
   expect(await tools.evaluateAll((buttons) => buttons.map((button) => button.ariaLabel))).toEqual(['Add files', 'Speak'])
 })
+
+// Breaks: put each text of a try that lost a piece, and the shorter takes the longer one's place; or take each as the part.
+for (const second of ['the first', '']) test(`a second try that hears ${second ? 'less' : 'nothing'} leaves what stood, and the third brings all`, async ({ page }) => {
+  const heard = await speaking(page, { text: 'the first half' })
+  const field = page.getByRole('textbox')
+  let sent = 0
+  await page.route(`${SITE}/speech/r1`, (route) => (++sent === 2 ? route.abort('internetdisconnected') : route.fulfill({ status: 204 })))
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect(field).toHaveValue('the first half', { timeout: 15_000 })
+  await expect(page.getByRole('button', { name: 'Send again' })).toBeEnabled()
+  // The second try loses its first piece.
+  await page.unroute(`${SITE}/speech/r1`)
+  await page.route(`${SITE}/speech/r1`, (route) => route.abort('internetdisconnected'))
+  await page.route(`${SITE}/speech/r1/end`, (route) => route.fulfill({ json: { text: second } }))
+  await page.getByRole('button', { name: 'Send again' }).click()
+  await expect(page.locator('.told')).toHaveText(`${CUT} Drop it`)
+  await expect(page.getByRole('button', { name: 'Send again' })).toBeEnabled()
+  await expect(field).toHaveValue('the first half')
+  // The third brings all of it.
+  await page.unroute(`${SITE}/speech/r1`)
+  await page.route(`${SITE}/speech/r1`, (route) => route.fulfill({ status: 204 }))
+  await page.route(`${SITE}/speech/r1/end`, (route) => route.fulfill({ json: { text: 'the first half and the second' } }))
+  await page.getByRole('button', { name: 'Send again' }).click()
+  await expect(page.getByRole('button', { name: 'Speak' })).toBeEnabled()
+  await expect(field).toHaveValue('the first half and the second')
+  expect(heard.stopped).toBe(0)
+})

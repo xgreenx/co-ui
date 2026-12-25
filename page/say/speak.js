@@ -259,9 +259,11 @@ export function speak(text, told, counts = () => true) {
       if (!recording) void started.then((listening) => 'recording' in listening && unheard(listening.recording), () => {})
       const text = recording ? await rescued(recording) : undefined
       if (text !== undefined) {
-        put(text)
+        // Of two texts that both lost a piece, the longer one stays.
+        const longer = text.length > part.length
+        if (!lost || longer) put(text)
         if (lost) {
-          part = text
+          if (longer) part = text
           keep(CUT)
         }
       } else if (denied) told.textContent = 'The microphone is not allowed on this page.'
