@@ -5,7 +5,7 @@ import { called, el, style } from '../dom.js'
 import { numbered, settle as assign } from '../planets.js'
 import { turnTo, within } from '../map/camera.js'
 import { awake, spoken } from '../map/planet.js'
-import { ORBITS } from '../orbits.js'
+import { ORBITS, underWay } from '../orbits.js'
 import { Scene, Vector3, WebGLRenderer } from '../three/three.js'
 import { all, asksOf } from '../waiting.js'
 import { cards } from './cards.js'
@@ -35,6 +35,7 @@ await style('space.css')
 
 /** @import { Object3D } from 'three' */
 /** @import { Chain, Orbit, Parts, Shape, Task, Tasks } from '../answers.js' */
+/** @import { Moving } from '../orbits.js' */
 /** @import { Put } from './carry.js' */
 /** @import { Thing } from './hands.js' */
 /** @import { Look, Planet, Star } from './look.js' */
@@ -47,10 +48,10 @@ await style('space.css')
  * @typedef {Thing & {
  *   id: string, task: Task, asks: number, share: number, awake: boolean, title: HTMLButtonElement, mark: HTMLElement, mail: HTMLElement | null, deep: number, down: number, tall: boolean,
  *   angle: number, distance: number, height: number, orbit: number, goal: { angle: number, distance: number, height: number },
- *   planet: Planet, pieces: number, touch: ReturnType<typeof touch>, moves: { to: Orbit, goal: Body['goal'], said?: Tasks | null } | null,
+ *   planet: Planet, pieces: number, touch: ReturnType<typeof touch>, pulled: { moving: Moving, goal: Body['goal'] } | null,
  *   painted: boolean,
  *   ready: boolean,
- * }} Body pieces: how many its system is drawn with, none for a planet; down: how far under its planet's middle its card stands, px; tall: whether that has room for a second line; angle: without what the orbit has turned; orbit: its number from the sun; moves: he let it go on another orbit, where it stays until the tasks tell; said: those it was written down after; painted: or being painted; ready: drawn itself, before that as its light from far
+ * }} Body pieces: how many its system is drawn with, none for a planet; down: how far under its planet's middle its card stands, px; tall: whether that has room for a second line; angle: without what the orbit has turned; orbit: its number from the sun; pulled: he let it go on another orbit, where it stays for as long as that move is under way; painted: or being painted; ready: drawn itself, before that as its light from far
  */
 
 /** A number of a task's own, the same each time. @param {string} id */
@@ -92,9 +93,9 @@ const SLOW_PICTURE_MS = 20
  * It throws where the browser has no 3D.
  * @param {HTMLElement} place
  * @param {(task: string, page?: 'needs') => void} open
- * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, move?: Move, out?: () => boolean,
- *   press?: (id: string) => boolean, letGo?: () => boolean, went?: () => void }} head the window of what changes the view, what lies
- *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; put puts a member on a task, move a task on another orbit;
+ * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, move?: Move, moves?: ReturnType<typeof underWay>,
+ *   out?: () => boolean, press?: (id: string) => boolean, letGo?: () => boolean, went?: () => void }} head the window of what changes the view, what lies
+ *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; put puts a member on a task, move a task on another orbit; moves are those under way;
  *   out leads from the inside of a task back to the company, and says whether there was a way; press hears of a press on
  *   the planet itself, and says whether that did all there is to do; letGo lets a lit chain go, and says whether one was
  *   lit; went hears that he goes closer to something
@@ -102,7 +103,7 @@ const SLOW_PICTURE_MS = 20
  * @param {Look} [look]
  * @returns {Shape}
  */
-export function space(place, open, { sight, over, beside = [], put, move, out, press, letGo, went }, lost, look = plain) {
+export function space(place, open, { sight, over, beside = [], put, move, moves = underWay(), out, press, letGo, went }, lost, look = plain) {
   const renderer = new WebGLRenderer({ powerPreference: 'low-power' })
   const off = new AbortController()
   const { signal } = off
@@ -163,8 +164,10 @@ export function space(place, open, { sight, over, beside = [], put, move, out, p
   const bodies = new Map()
   /** The bodies as the tasks come. @type {Body[]} */
   let order = []
-  /** The seats of the system that is shown, and of those he came from. @type {ReturnType<typeof seated> | undefined} */
+  /** The seats of the system that is shown, with the moves under way. @type {ReturnType<typeof seated> | undefined} */
   let spread
+  /** The seats as the tasks were read, so that a planet whose move is dropped has its own again, and of the systems he came from. @type {ReturnType<typeof seated> | undefined} */
+  let settled
   /** @type {Map<string | undefined, ReturnType<typeof seated>>} */
   const kept = new Map()
   /**
@@ -252,27 +255,19 @@ export function space(place, open, { sight, over, beside = [], put, move, out, p
       one.height = 0
       one.at.set(x, 0, z)
       one.touch.left(was.subVectors(one.at, was))
-      const moves = { to, goal: { angle: one.angle, distance: line, height: 0 } }
-      one.moves = moves
-      one.goal = moves.goal
-      const back = () => {
-        if (one.moves === moves) home(one)
-        moved()
-      }
-      const said = () => { if (one.moves === moves) one.moves = { ...moves, said: askedWith } }
-      void move?.(one.task, to, { said, left: back }).then((opened) => {
+      const { task } = one
+      const goal = { angle: one.angle, distance: line, height: 0 }
+      const moving = moves.start(one.id, to)
+      one.pulled = { moving, goal }
+      one.goal = goal
+      const back = () => moves.drop(moving)
+      void move?.(task, to, { said: () => moves.written(moving), left: back }).then((opened) => {
         if (opened) return
         back()
         carried.line.failed(q, false)
       })
     },
   })
-  /** Sends a planet back to its place. @param {Body} one */
-  function home(one) {
-    one.moves = null
-    const at = spread?.at.get(one.id)
-    if (at) one.goal = { ...at, angle: one.angle + turnTo(one.angle, at.angle) }
-  }
   const hand = hands(
     sky,
     V,
@@ -360,6 +355,13 @@ export function space(place, open, { sight, over, beside = [], put, move, out, p
   scene.add(decided.object)
   /** The answer of the tasks with which the decisions were asked last. @type {Tasks | null | undefined} */
   let askedWith
+  /** What is shown. @type {Parts | undefined} */
+  let laid
+  moves.follow(() => {
+    if (!laid || system) return
+    lay(laid)
+    moved()
+  }, signal)
 
   const travels = () => !still.matches && !document.hidden && (front || !!behind)
 
@@ -503,7 +505,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out, p
     /** @type {Body} */
     const one = {
       id: task.id, task, asks: 0, share: 0, awake: false, title, mark: sign, mail: null, deep: 0, down: 0, tall: false, angle: 0, distance: 0, height: 0, orbit: 0,
-      goal: { angle: 0, distance: 0, height: 0 }, planet, pieces, touch: known?.touch ?? touch({ radius: planet.radius, seed: seed % 97 }), moves: null,
+      goal: { angle: 0, distance: 0, height: 0 }, planet, pieces, touch: known?.touch ?? touch({ radius: planet.radius, seed: seed % 97 }), pulled: null,
       at: new Vector3(), seenAt: new Vector3(), radius: planet.radius, reach: Math.max(1.24, planet.reach), px: 0, x: 0, y: 0, seen: false, painted: !!known, ready: !!known,
     }
     return one
@@ -539,7 +541,9 @@ export function space(place, open, { sight, over, beside = [], put, move, out, p
 
   /** @param {Parts} parts */
   function lay({ tasks, waits, mail }) {
-    const shown = tasks?.tasks ?? []
+    const read = tasks?.tasks ?? []
+    // The pieces of a task have no orbit that he could change.
+    const shown = system ? read : moves.after(read)
     // Inside a big task the pieces have no number, and the company's stay: its star among them.
     if (!system) numbered(shown)
     assign(shown.map(({ id }) => id))
@@ -550,15 +554,17 @@ export function space(place, open, { sight, over, beside = [], put, move, out, p
     }
     const fresh = new Set(shown.filter(({ id }) => !bodies.has(id)))
     for (const task of fresh) bodies.set(task.id, body(task))
-    const now = seated(shown, (id) => bodies.get(id)?.radius ?? 0, spread)
+    const radius = (/** @type {string} */ id) => bodies.get(id)?.radius ?? 0
+    const own = seated(read, radius, settled)
+    const now = shown === read ? own : seated(shown, radius, settled)
     order = shown.flatMap((task) => {
       const at = now.at.get(task.id)
       const one = bodies.get(task.id)
       if (!at || !one) return []
       const orbit = ORBITS.findIndex(([name]) => name === task.orbit)
       one.orbit = orbit < 0 ? ORBITS.length : orbit
-      if (one.moves && (task.orbit === one.moves.to || (one.moves.said !== undefined && one.moves.said !== tasks))) one.moves = null
-      one.goal = one.moves?.goal ?? { ...at, angle: one.angle + turnTo(one.angle, at.angle) }
+      if (one.pulled?.moving !== moves.of(one.id)) one.pulled = null
+      one.goal = one.pulled?.goal ?? { ...at, angle: one.angle + turnTo(one.angle, at.angle) }
       if (fresh.has(task)) Object.assign(one, at, { goal: at })
       one.task = task
       one.asks = asksOf(waits, task.id)
@@ -577,6 +583,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out, p
       return [one]
     })
     spread = shown.length ? now : undefined
+    settled = shown.length ? own : undefined
     floor.orbits(now.lines)
     heaven.belt?.(now.belt)
     outer = Math.max(0, ...[...now.at.values()].map(({ distance }) => distance))
@@ -682,10 +689,10 @@ export function space(place, open, { sight, over, beside = [], put, move, out, p
       const { tasks, waits } = parts
       const other = system !== parts.system
       if (other) {
-        if (spread) kept.set(system, spread)
+        if (settled) kept.set(system, settled)
         leave(system, parts.system)
         system = parts.system
-        spread = kept.get(system)
+        settled = kept.get(system)
         deck.anew()
       }
       middle = parts.sun
@@ -697,6 +704,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out, p
       sunTitle.classList.toggle('space-asks', asksAll > 0)
       none.hidden = !!tasks?.tasks.length
       none.textContent = tasks ? 'No open task.' : tasks === null ? 'The tasks have no answer now.' : 'Reading the tasks…'
+      laid = parts
       lay(parts)
       // What it still holds ended while he was away, or is drawn anew.
       if (tasks) forget(system)

@@ -141,7 +141,7 @@ test('what he gave up holds nothing back: a line whose question is answered, and
 })
 
 // Breaks: leave `counts()` out of field.js; hold a draft in fields.js for as long as the list has the question, or drop it
-// while no list comes.
+// while no list comes, with a task that can't be read, or once he puts the question off.
 for (const [how, elsewhere] of [
   ['answered on another device', (waits) => { waits.items[0]!.answered = { at: '2026-05-04T08:20:00Z', words: 'yes' } }],
   ['gone from the list', (waits) => { waits.items.shift() }],
@@ -164,6 +164,15 @@ for (const [how, elsewhere] of [
     await expect(page.locator('#waits')).not.toContainText(waits.items[0]!.what)
     await leaves(page, 3)
     await expect(old(page)).toHaveCount(1)
+    // Nor does one that lacks it while a task can't be read, or once he has put it off.
+    const [item, ...others] = waits.items
+    for (const [part, says] of [[{ unread: 1 }, 'can’t be read'], [{ later: [{ ...item!, until: '2026-05-05T08:00:00Z' }] }, 'put off']] as const) {
+      company.answers['page.waits'] = { ...waits, items: others, ...part } as typeof waits
+      company.move('waits')
+      await expect(page.locator('#waits')).toContainText(says)
+      await leaves(page, 3)
+      await expect(old(page)).toHaveCount(1)
+    }
     elsewhere(waits)
     company.answers['page.waits'] = waits
     company.move('waits')
