@@ -63,6 +63,8 @@ const faults = () => {
     range.selectNodeContents(one)
     const words = range.getBoundingClientRect()
     if (words.right > innerWidth + 1 || words.left < -1) found.push(`past the edge, ${Math.round(words.left)} to ${Math.round(words.right)}: ${tell(one)}`)
+    const letter = parseFloat(style.fontSize)
+    if (words.width < 4 * letter && words.height > 5 * letter) found.push(`a column of ${(words.width / letter).toFixed(1)} letters' width: ${tell(one)}`)
     for (let up: HTMLElement | null = one; up && up !== top; up = up.parentElement) {
       const how = getComputedStyle(up)
       if (how.display === 'inline' || how.overflowX === 'visible') continue
@@ -93,8 +95,8 @@ const faults = () => {
   return found
 }
 
-// Breaks: take `flex-wrap` from `.waits-line` in ask.css and the way to a second row from `.quick`; the last
-// `@container deck (max-width: 15rem)` out of card.css; `min-width: 0` of the menu out of menu.css.
+// Breaks: take `flex-wrap` from `.waits-line` in ask.css; `@container deck (max-width: 15rem)` out of card.css;
+// `min-width: 0` of the menu out of menu.css.
 for (const [width, height, letters] of [[320, 568, 100], [360, 640, 100], [390, 844, 200]] as const)
   test(`at ${width} px with letters of ${letters} % every view shows its words whole and each button is in reach`, async ({ company, page }, info) => {
     test.setTimeout(240_000)
@@ -114,3 +116,21 @@ for (const [width, height, letters] of [[320, 568, 100], [360, 640, 100], [390, 
       expect.soft(await page.evaluate(faults), name).toEqual([])
     }
   })
+
+// Break: take the `ResizeObserver` out of views.js.
+test('the open view keeps its whole name in the row when a number comes late', async ({ company, page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  const free = Promise.withResolvers<void>()
+  company.held['disk.look'] = free.promise
+  await company.open('/#notes')
+  const row = page.locator('.switch')
+  const open = row.locator('[aria-current]')
+  await expect(open).toContainText('What we know')
+  await expect(open).toBeInViewport({ ratio: 1 })
+  free.resolve()
+  await expect(row).toContainText('61 GB')
+  await still(page)
+  const [bar, tab] = [(await row.boundingBox())!, (await open.boundingBox())!]
+  expect(tab.x).toBeGreaterThanOrEqual(bar.x)
+  expect(tab.x + tab.width).toBeLessThanOrEqual(bar.x + bar.width)
+})
