@@ -151,7 +151,7 @@
 @keyframes comes { from { opacity: 0; transform: translateX(2.5rem); } }
 
 /* The light at an edge: only a turning layer moves. */
-.runs, .soft { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.deck :is(.runs, .soft) { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
 .soft { filter: blur(7px); }
 .edge { position: absolute; inset: -1px; overflow: hidden; padding: 2.5px; border-radius: 1.3rem; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .soft .edge { inset: -4px; padding: 7px; border-radius: 1.5rem; }
