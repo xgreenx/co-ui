@@ -418,7 +418,8 @@ test('the red tile takes one answer after the other, and asks none again', async
   await expect(tile).toContainText('You answered: yes')
   await expect(dialog(page)).toBeHidden()
   await expect(tile.getByRole('button', { name: 'Open Waits for you' })).toBeFocused()
-  await page.clock.runFor(1_600)
+  await page.locator('#card').getByRole('button', { name: 'Close' }).click()
+  await page.goto('/#task/T-0001')
   await expect(tile).toContainText('Sell bulbs too?')
   await page.clock.runFor(500)
   // The list still holds both when it is read again.
@@ -441,6 +442,40 @@ test('the red tile takes one answer after the other, and asks none again', async
   company.move('waits')
   await expect(tile).toContainText('Waits for you')
 })
+
+/** Breaks: turn to the next question after a time, or where the answered one left the list; leave "Change it" where the answers stood; or let a press there open the page of all questions. */
+for (const walks of [false, true])
+  test(`a hand that rests where it answered answers nothing else${walks ? ', on the walk too' : ''}`, async ({ company, page }) => {
+    await page.clock.install({ time: '2026-05-04T12:00:00Z' })
+    writes(company, 'Item 1: yes')
+    const waits = company.answers['page.waits']!
+    const [first] = waits.items
+    const second = { ...structuredClone(first), n: 8, mark: '8'.repeat(64), what: 'Sell bulbs too?' }
+    if (!walks) waits.items = [first!, second]
+    await company.open(walks ? '/' : '/#task/T-0001')
+    if (walks) await page.locator('#needs').click()
+    const tile = page.locator('#card .needs')
+    await expect(tile).toContainText('Offer delivery on Sundays?')
+    await page.clock.runFor(1_000)
+    const box = (await tile.locator('.advise').boundingBox())!
+    const again = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await again()
+    await expect(tile).toContainText('You answered: yes')
+    for (const wait of [500, 1_500, 2_000, 1_000]) {
+      await page.clock.runFor(wait)
+      await again()
+    }
+    waits.items = walks ? waits.items.slice(1) : [second]
+    company.move('waits')
+    await expect(tile.getByRole('button', { name: 'Change it' })).toHaveCount(0)
+    for (const wait of [100, 500, 2_000]) {
+      await page.clock.runFor(wait)
+      await again()
+    }
+    await expect(tile).toContainText('Offer delivery on Sundays?')
+    await expect(tile).toContainText('You answered: yes')
+    expect(words(company).map(({ word }) => word)).toEqual([{ says: 'answer', item: 1, mark: first!.mark, text: 'yes' }])
+  })
 
 test('the last answer ends "Waits for you", also where nobody works', async ({ company, page }) => {
   writes(company, 'Item 1: yes')

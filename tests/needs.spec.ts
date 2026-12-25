@@ -63,7 +63,6 @@ test('loaded anew, the card without a task stands however late the tasks come', 
   await page.reload()
   await expect(card(page).getByRole('heading', { name: 'Without a task' })).toBeVisible()
   await expect(edge(page)).toHaveText(/\d/)
-  // Longer than a card stays on which nothing waits.
   await page.clock.runFor(3_000)
   await expect(bar(page)).toBeHidden()
   await expect(card(page).getByRole('heading', { name: 'Without a task' })).toBeVisible()
@@ -72,8 +71,8 @@ test('loaded anew, the card without a task stands however late the tasks come', 
   await expect(bar(page)).toContainText('Without a task')
 })
 
-/** Breaks: leave the card of an answered task where it is; say "nothing" while a thing without a task waits; or count what the list holds, whatever he answered here. */
-test('an answer on the card brings the next one, until nothing waits', async ({ company, page, isMobile }, info) => {
+/** Breaks: turn the card by itself; say "nothing" while a thing without a task waits; or count what the list holds, whatever he answered here. */
+test('an answered card stays, and the bar leads on until nothing waits', async ({ company, page, isMobile }, info) => {
   if (isMobile) await page.setViewportSize({ width: 390, height: 844 })
   company.press = (sent) => {
     if (sent.send === 'ask') return { ask: { sentence: 'Item 1: yes', mark: 'c4' } }
@@ -93,24 +92,24 @@ test('an answer on the card brings the next one, until nothing waits', async ({ 
   await card(page).locator('.needs .advise').click()
   await expect(card(page).locator('.needs')).toContainText('You answered: yes')
   await expect(bar(page)).toContainText('Done')
+  await next(page).click()
   await expect(card(page).getByRole('heading', { name: 'Bus times' })).toBeVisible()
   await expect(bar(page)).toContainText('1 of 2')
   // The list has not heard of his answer yet.
   await expect(edge(page)).toHaveText('2')
   await expect(page.locator('#count')).toContainText('2things wait for you')
   settle(company, 'Offer delivery on Sundays?', 'Which town comes second?')
+  await expect(card(page).locator('.needs')).toContainText('It no longer waits for you.')
+  await next(page).click()
   await expect(card(page).getByRole('heading', { name: 'Without a task' })).toBeVisible()
   await expect(card(page).locator('.ask')).toHaveText([/Order new paper/])
   await expect(edge(page)).toHaveText('1')
   await page.waitForTimeout(600)
   await page.screenshot({ path: info.outputPath('rest.png') })
   settle(company, 'Order new paper')
-  await expect(page.locator('#nothing')).toBeVisible()
-  await expect(card(page)).toBeHidden()
+  await expect(bar(page)).toContainText('Done')
   await expect(edge(page)).toBeHidden()
   await expect(page.locator('#count')).toBeEmpty()
-  await page.screenshot({ path: info.outputPath('nothing.png') })
-  await expect(page.locator('#nothing')).toBeHidden()
 })
 
 /** Break: count the tasks in place of the questions, go to the first question of the task before, leave out the last stop, keep the bar for a card that was opened by its name, or let the arrow back have the focus first. */
@@ -210,7 +209,10 @@ test('the card stays while he reads a page of it, and while nobody knows what wa
   await page.clock.runFor(5_000)
   await expect(card(page).getByRole('button', { name: 'Back' })).toBeVisible()
   await card(page).getByRole('button', { name: 'Back' }).click()
-  await page.clock.runFor(1_600)
+  await page.clock.runFor(5_000)
+  await expect(card(page).getByRole('heading', { name: 'Garden shop' })).toBeVisible()
+  await next(page).click()
+  await page.clock.runFor(1_000)
   await expect(card(page).getByRole('heading', { name: 'Bus times' })).toBeVisible()
 })
 
@@ -285,11 +287,10 @@ test('the chat opens at its end, and a step on the bar leads it to the next ques
   await card(page).locator('.log .ask').filter({ hasText: MONDAYS }).getByRole('button', { name: /^yes/ }).click()
   await expect.poll(() => company.sent.flatMap((sent) => (sent.send === 'word' ? [sent.word] : []))).toMatchObject([{ says: 'answer', item: 9, mark: 'e9', text: 'yes' }])
   await expect(bar(page)).toContainText('Done')
-  // Longer than an answered one stays on the card.
-  await page.waitForTimeout(3_000)
-  await expect(bar(page)).toContainText('Done')
   expect(await below(page, MONDAYS)).toBeLessThan(20)
   await card(page).getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(card(page).locator('.needs .say')).toHaveText(MONDAYS)
+  await next(page).click()
   await expect(card(page).locator('.needs .say')).toHaveText(SUNDAYS)
   await expect(bar(page)).toContainText('1 of 1')
 })
