@@ -2,6 +2,7 @@
 
 import { called, el, style } from '../dom.js'
 import { nameOf } from '../named.js'
+import { pieceOf } from '../space/inner.js'
 import { field } from './field.js'
 import { form } from './form.js'
 import { stamp } from './words.js'
@@ -127,9 +128,10 @@ export function fields(send, find) {
     open({ title: `${nameOf(member)} for ${called(task)}`, make: () => ({ says: 'assign', member, task: task.id }) })
   }
 
-  /** Puts a task on another orbit at once. @param {Task} task @param {Orbit} to @param {{ said: () => void, left: () => void }} [then] */
+  /** Puts a task, or a piece of one, on another orbit at once. @param {Task} task @param {Orbit} to @param {{ said: () => void, left: () => void }} [then] */
   function move(task, to, then) {
-    open({ title: called(task), make: () => ({ says: 'orbit', task: task.id, to }), ...then })
+    const at = pieceOf(task.id)
+    open({ title: called(task), make: () => (at ? { says: 'row_orbit', task: at.task, row: at.piece, to } : { says: 'orbit', task: task.id, to }), ...then })
   }
 
   function task() {

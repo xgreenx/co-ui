@@ -25,6 +25,17 @@ for (const many of [5, 39, 60, 250]) {
   })
 }
 
+// Break: seat the finished ones among those on "Later".
+test('what is finished goes round outside every orbit, which has its line where it was', () => {
+  const done = Array.from({ length: 6 }, (_, i) => ({ id: `T-${2000 + i}`, orbit: null, step: 'done' as const }))
+  const open = tasks(12)
+  const { at, lines } = seated([...open, ...done], radius)
+  const far = (all: { id: string }[]) => all.map(({ id }) => at.get(id)!.distance)
+  expect(Math.min(...far(done))).toBeGreaterThan(Math.max(...far(open)))
+  expect(lines).toHaveLength(3)
+  expect(Math.max(...lines)).toBeLessThan(Math.min(...far(done)))
+})
+
 // Breaks: leave `before` out of what `stay` gathers in seats.js, or reckon a kept seat anew.
 test('a planet keeps its place as others come and go, and leaves it for another orbit', () => {
   const all = tasks(20)

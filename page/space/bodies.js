@@ -39,8 +39,8 @@ const PLANET = 40
 
 /**
  * @param {Scene} scene @param {HTMLElement} layer @param {Look} look @param {MediaQueryList} still @param {ReturnType<typeof pace>} pictures
- * @param {{ moves: ReturnType<typeof underWay>, open: (task: string, page?: 'needs') => void, light: (one: Body) => number, gone: (one: Body) => void }} space
- *   moves are the tasks on their way to another orbit; light is how much a planet shines; gone hears that one leaves the space
+ * @param {{ moves: () => ReturnType<typeof underWay>, open: (task: string, page?: 'needs') => void, light: (one: Body) => number, gone: (one: Body) => void }} space
+ *   moves are the planets shown that are on their way to another orbit; light is how much a planet shines; gone hears that one leaves the space
  */
 export function bodies(scene, layer, look, still, pictures, { moves, open, light, gone }) {
   /** @type {Map<string, Body>} */
@@ -128,8 +128,8 @@ export function bodies(scene, layer, look, still, pictures, { moves, open, light
   /** Lays the tasks as they came on their orbits, and answers the seats. @param {Parts} parts */
   function lay({ tasks, waits, mail, system }) {
     const read = tasks?.tasks ?? []
-    // The pieces of a task have no orbit that he could change.
-    const shown = system ? read : moves.after(read)
+    const under = moves()
+    const shown = under.after(read)
     // Inside a big task the pieces have no number, and the company's stay: its star among them.
     if (!system) numbered(shown)
     assign(shown.map(({ id }) => id))
@@ -149,7 +149,7 @@ export function bodies(scene, layer, look, still, pictures, { moves, open, light
       if (!at || !one) return []
       const orbit = ORBITS.findIndex((name) => name === task.orbit)
       one.orbit = orbit < 0 ? ORBITS.length : orbit
-      if (one.pulled?.moving !== moves.of(one.id)) one.pulled = null
+      if (one.pulled?.moving !== under.of(one.id)) one.pulled = null
       one.goal = one.pulled?.goal ?? { ...at, angle: one.angle + turnTo(one.angle, at.angle) }
       if (fresh.has(task)) Object.assign(one, at, { goal: at })
       one.task = task

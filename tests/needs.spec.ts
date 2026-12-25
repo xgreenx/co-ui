@@ -337,7 +337,7 @@ test('a chat that is read anew stands at the same question, on the bar too', asy
 /** Break: forget the question where the tasks are read before what waits. */
 test('a chat stands at the same question where what waits is read last', async ({ company, page }) => {
   alike(company)
-  company.answers['page.tasks']!.unread = 2
+  Object.assign(company.answers['page.tasks']!, { unread: 2, unread_in: ['T-0006', 'T-0007'] })
   await company.open()
   await edge(page).click()
   await next(page).click()
@@ -348,7 +348,7 @@ test('a chat stands at the same question where what waits is read last', async (
   company.held['page.waits'] = late.promise
   company.move('unnamed')
   await expect.poll(() => old!.evaluate((one) => one.isConnected)).toBe(false)
-  await expect(page.locator('#unread')).toHaveText('2 tasks can’t be read whole')
+  await expect(page.locator('#unread')).toHaveText('2 tasks can’t be read whole: T-0006, T-0007')
   late.resolve()
   await expect(card(page).locator('.log .ask')).toHaveCount(2)
   await expect(bar(page)).toContainText('2 of 2')

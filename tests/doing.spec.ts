@@ -29,10 +29,10 @@ test('a member in the list says which piece they hold, of several the latest, an
   expect(hidden).toBeLessThanOrEqual(1)
   await page.screenshot({ path: info.outputPath('list.png') })
   await ring.getByRole('button', { name: 'dev-2' }).click()
-  await expect(does).toHaveText(/^Calendar: days without deliveryOld maps for 45 minAt rest since/)
-  // One who sleeps works on nothing.
+  await expect(does).toHaveText(/^Days without deliveryOld maps for 45 min, CalendarFree since/)
+  // One who waits works on nothing.
   await ring.getByRole('button', { name: 'rev-1' }).click()
-  await expect(does).toHaveText('Asleep until a message comes')
+  await expect(does).toHaveText(/^Waits for a test run since/)
   company.answers['page.members']!.members.find(({ name }) => name === 'rev-1')!.state = 'working'
   company.move('staff')
   await expect(does).toContainText('Works on something hidden here')
@@ -84,7 +84,7 @@ test('the list says what a member waits for, that they are free, or why they can
 // Break: leave the state out of the words.
 test('a member whom a question in their window holds up says so in the list', async ({ company, page }, info) => {
   const member = company.answers['page.members']!.members.find(({ name }) => name === 'dev-2')!
-  member.state = 'stuck'
+  Object.assign(member, { state: 'stuck', stands: { is: 'unable', why: 'question' } })
   await company.open('/#ring')
   const ring = page.getByRole('region', { name: 'Interactions' })
   await ring.getByRole('button', { name: 'dev-2' }).click()
