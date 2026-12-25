@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { Sent } from '../page/answers.js'
 import { sample } from './answers.js'
-import { type Company, expect, test } from './open.js'
+import { type Company, expect, rest, test } from './open.js'
 
 const dialog = (page: Page) => page.locator('dialog.say')
 const press = (page: Page, name: string) => dialog(page).getByRole('button', { name, exact: true }).click()
@@ -30,6 +30,7 @@ test('a ready answer goes out with one click, and a typed one with one press of 
   expect(company.sent).toEqual([{ send: 'ask', word }, { send: 'word', form, word, mark: 'c4' }])
   await press(page, 'Close')
   await item.getByRole('button', { name: 'Change it' }).click()
+  await rest(page)
   await item.getByRole('button', { name: 'Another answer' }).click()
   await dialog(page).getByRole('textbox').fill('yes, from July')
   await page.screenshot({ path: info.outputPath('form.png') })

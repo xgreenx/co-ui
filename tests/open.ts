@@ -136,6 +136,11 @@ export class Company {
     })
     if (this.inside) await this.page.addInitScript((pass) => localStorage.setItem('press', pass), this.pass)
     await this.page.goto(`http://page.test${path}`)
+    // An open item moves its buttons while the page still loads.
+    if (/#waits\/\d/.test(path) && this.answers['page.waits']?.items.length) {
+      await this.page.locator('#waits .button').first().waitFor({ timeout: 3_000 }).catch(() => {})
+      await rest(this.page)
+    }
   }
 
   /** Moves marks as a write in the company does. */
@@ -169,6 +174,9 @@ export async function turn(page: Page, to: '3D' | 'Flat map') {
   await look(page, to)
   await page.keyboard.press('Escape')
 }
+
+/** Lets the buttons stand where they are for long enough to take a press. */
+export const rest = (page: Page) => page.waitForTimeout(600)
 
 /** Goes on to the next link or button. Safari on a Mac passes them over unless Option is down. */
 export const tab = (page: Page) => {

@@ -27,7 +27,10 @@ export function waits(view, acts, above, says) {
   const back = el('ul', '')
   const later = el('details', 'later', off, back)
   view.append(above, place)
-  const look = still(place, (button) => `${button.closest('.waits-line')?.firstElementChild?.id} ${button.textContent}`)
+  const settle = still([view])
+  // Whatever moves a button changes the height of one of these.
+  const sizes = new ResizeObserver(settle)
+  for (const part of [above, place]) sizes.observe(part)
 
   /** @param {string} key */
   function make(key) {
@@ -43,6 +46,7 @@ export function waits(view, acts, above, says) {
     const quick = el('div', 'quick')
     const line = el('div', 'waits-line', item, quick)
     item.id = `waits-${key}`
+    line.id = `line-${key}`
     const made = { item, line, quick, what, task, body, n: /** @type {number | undefined} */ (undefined) }
     item.addEventListener('toggle', () => {
       if (item.open && made.n !== undefined) acts.opened(made.n)
@@ -94,8 +98,8 @@ export function waits(view, acts, above, says) {
         swap(body, fresh, item.querySelector('summary'))
         if (place.children[i] !== line) place.insertBefore(line, place.children[i] ?? null)
       })
-      look()
       if (first && named) show(named)
+      settle()
       const { later: put = [], later_hidden: more = 0 } = parts.waits ?? {}
       if (!put.length && !more) return later.remove()
       off.textContent = [`${put.length + more} put off`, ...(put[0] ? [`the next comes back at ${moment(put[0].until)}`] : [])].join(', ')
