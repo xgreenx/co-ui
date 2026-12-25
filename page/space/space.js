@@ -130,7 +130,7 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
       trip.leaves(one)
     },
   })
-  const deck = cards(V, { sky, over, sun, sunTitle, bodies: planets.all, beside, crewNames, ask, lap: LAP, near: NEAR }, () => ({
+  const deck = cards(V, { sky, over, sun, sunTitle, bodies: planets.all, beside, crewNames, ask, lap: LAP, near: NEAR }, () => ({ inside: system !== undefined,
     named: by.named, turned: pictures.turned, pointed: by.pointed, told, came: trip.came, chain, order: planets.order, spread: planets.spread,
     // With no planet the eye stays where it stands.
     begun: begun || !planets.order.length, drawn: paint.settled(),
