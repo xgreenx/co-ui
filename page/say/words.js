@@ -1,6 +1,13 @@
-// A text with the characters in sight that show nothing themselves, and a moment as the daemon reads it.
+// What the page says of a sentence or a press on its way, a text with the characters in sight that show nothing
+// themselves, and a moment as the daemon reads it.
 
 import { el } from '../dom.js'
+
+/** Said until the answer is there. */
+export const SENDING = 'Sent. Waiting for the answer…'
+
+/** Said where none came. What goes again keeps its key, by which the daemon counts it once. */
+export const LOST = 'No answer came. Sent again, it still counts once.'
 
 /** One that hides, joins, fills or turns the text around it, or steers a screen; a line's end and a tab show themselves. */
 const UNSEEN = /((?![\n\t])[\p{Cc}\p{Default_Ignorable_Code_Point}\ufff9-\ufffb])/u

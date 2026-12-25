@@ -30,7 +30,7 @@ const ASIDE = [0, ...Array.from({ length: 10 }, (_, i) => [-4 * (i + 1), 4 * (i 
  * }} space lap: seconds for a whole round; near: from this radius on the screen a planet is large, px
  * @param {() => {
  *   named: boolean, turned: number, pointed: Body | undefined, told: string | undefined, came: string | undefined, order: Body[],
- *   spread: ReturnType<typeof seated> | undefined, thumbs: ReturnType<typeof thumb>, decided: ReturnType<typeof said>,
+ *   spread: ReturnType<typeof seated> | undefined, begun: boolean, thumbs: ReturnType<typeof thumb>, decided: ReturnType<typeof said>,
  * }} now what of the space changes, or comes after the cards
  */
 export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, ask, lap, near }, now) {
@@ -67,11 +67,12 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
   /** The signs, and the cards where they are asked for: always at the right, and those that find no room are left out. With a
    * card come the names of those at its planet. @param {(Named & { place: string | null })[]} fliers the members in the picture */
   function write(fliers) {
-    const { named, turned, pointed, told, came, order, thumbs, decided } = now()
+    const { named, turned, pointed, told, came, order, begun, thumbs, decided } = now()
     if (named && Math.abs(turned - widened) > (STRETCH / lap) * 2 * Math.PI) widen()
     const { w, h } = V.size
     /** @param {Thing} thing */
-    const inside = ({ seen, x, y }) => seen && x > 0 && x < w && y > 0 && y < h
+    // Before `begin` the eye stands nowhere yet, and what it sees lies in a corner.
+    const inside = ({ seen, x, y }) => begun && seen && x > 0 && x < w && y > 0 && y < h
     const focused = document.activeElement
     const byDepth = order.toSorted((a, b) => a.deep - b.deep)
     /** @param {Body} one */

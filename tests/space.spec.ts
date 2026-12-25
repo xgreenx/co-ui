@@ -6,7 +6,7 @@ import { bend } from '../page/space/look/creatures/herd.js'
 import { SUNS } from '../page/space/look/suns.js'
 import { Vector3 } from '../page/three/three.js'
 import { waiting } from '../page/waiting.js'
-import { drawNothing, expect as soon, look, names, plain, tab, test } from './open.js'
+import { drawNothing, expect as soon, look, names, plain, rest, tab, test } from './open.js'
 
 test.use({ deep: true, viewport: { width: 900, height: 600 } })
 test.beforeEach(() => test.slow())
@@ -306,6 +306,29 @@ test('Tab goes to the next one that waits, Enter opens it, and Z shows the whole
   await expect(cards).toHaveCount(5)
   await page.keyboard.up('v')
   await expect(cards).toHaveCount(0)
+})
+
+// Break: set `inside` in `went` of main.js before it looks for an open card.
+test('a card beside the space that closes leaves the view where Tab brought it', async ({ company, page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  plain(company)
+  await company.open()
+  await enter(page)
+  await title(page, 'T-0002').focus()
+  await page.keyboard.up('v')
+  await page.keyboard.press('Enter')
+  const card = page.locator('dialog.card')
+  await expect(card).toBeVisible()
+  expect(await card.evaluate((one) => one.matches(':modal'))).toBe(false)
+  await page.locator('.space-sky').focus()
+  await page.keyboard.press('Tab')
+  const sun = page.locator('.space-sun:not(.space-unseen)')
+  await expect(sun).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(card).toBeHidden()
+  await rest(page)
+  await expect(sun).toHaveCount(0)
 })
 
 // Breaks, each in turn: in seats.js let every card be tall; in space.js leave `first(one) ||` out of what a card says.
@@ -651,13 +674,17 @@ test('no mark stands over the number that waits', async ({ company, page }) => {
 })
 
 test('what happened to the tasks and what was decided is read in 3D alone, and only as it moved', async ({ company, page }) => {
+  company.missing = { file: 'space/space.js', told: true }
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
   const before = company.reads()
   for (const read of ['page.day', 'page.decisions', 'page.mail']) expect(before).not.toContain(read)
+  company.missing = null
+  await page.reload()
   await enter(page)
   const all: string[] = []
-  await expect.poll(() => (all.push(...company.reads()), [...new Set(all)].toSorted())).toEqual(['page.day', 'page.decisions', 'page.mail'])
+  const past = () => (all.push(...company.reads()), [...new Set(all)].filter((read) => !before.includes(read)).toSorted())
+  await expect.poll(past).toEqual(['page.day', 'page.decisions', 'page.mail'])
   // The only form of a moment that the server reads.
   expect(company.queries['page.day']).toMatch(/^\?since=\d{4}-\d\d-\d\dT\d\d%3A\d\d%3A\d\d%2B00%3A00$/)
   company.move('mail')
@@ -871,6 +898,8 @@ test('behind another window the space draws nothing once it stands', async ({ co
     }
     let front = false
     document.hasFocus = () => front
+    // The page may have opened its own space already, in front.
+    window.dispatchEvent(new Event('blur'))
     const place = document.body.appendChild(document.createElement('div'))
     place.style.cssText = 'position:fixed;inset:0;width:1600px;height:1000px'
     const sky = (of: { radius: number }) => ({ ...plain.sky(of), paint: undefined })
@@ -1145,7 +1174,7 @@ test('colours change by themselves only once asked, and never where less motion 
     }
     one.step(500, false)
     const unasked = now()
-    ;[...document.querySelectorAll('button')].find((button) => button.textContent === 'Change by itself')!.click()
+    ;[...bar.querySelectorAll('button')].find((button) => button.textContent === 'Change by itself')!.click()
     one.step(500, true)
     const calm = now()
     one.step(1, false)
@@ -1161,8 +1190,10 @@ test('a space closed while its colours change keeps the ones chosen', async ({ c
   const { closed, chosen } = await page.evaluate(async () => {
     const files = ['chooser', 'tint', 'colours'].map((name) => import(`/space/look/${name}.js`))
     const [{ chooser }, { tint }, { SUNS }] = await Promise.all(files)
-    const one = chooser(document.body.appendChild(document.createElement('div')), () => {}, () => {})
-    document.querySelector<HTMLElement>('[aria-label=Sun] button:nth-of-type(2)')!.click()
+    const place = document.body.appendChild(document.createElement('div'))
+    const one = chooser(place, () => {}, () => {})
+    // The page's own space has such a button too.
+    place.querySelector<HTMLElement>('[aria-label=Sun] button:nth-of-type(2)')!.click()
     one.step(0.4, false)
     one.close()
     const { sun } = JSON.parse(localStorage.getItem('space-colours')!)

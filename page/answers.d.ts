@@ -1039,6 +1039,8 @@ export interface Shape {
   card?(task?: string): void
   /** Whether he stands anywhere but where all of the company is in sight. */
   away?(): boolean
+  /** Shows all of the company again. */
+  whole?(): void
   /** Shows what one task did in a playback; without a beat, that none is told. */
   tell?(beat?: { task: string; acts: Act[] }): void
   close(): void
