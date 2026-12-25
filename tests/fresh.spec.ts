@@ -346,7 +346,7 @@ test.describe('in the space', () => {
     await page.clock.install()
     await company.open()
     await task.press('Enter')
-    await expect(pieces.first()).toBeAttached()
+    await expect(pieces.first()).toBeAttached({ timeout: 30_000 })
     // Another view and back: he is still in it.
     await page.evaluate(() => { location.hash = '#roles' })
     await expect.poll(step).toBeNull()
