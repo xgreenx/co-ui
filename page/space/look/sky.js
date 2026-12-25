@@ -1,7 +1,6 @@
 // The sky and its sun: clouds and stars far behind, and fire in the middle, in the colours the owner chose.
 
 import { Group } from '../../three/three.js'
-import { APART } from '../seats.js'
 import { beyond } from './beyond.js'
 import { chipless } from './chip.js'
 import { clouds } from './clouds.js'
@@ -42,9 +41,9 @@ export function sky({ radius }) {
     time(seconds) {
       time.value = seconds
     },
-    /** The stones lie past the second orbit, half way to the next ring. @param {number[]} radii */
-    orbits([first, second]) {
-      belt.lie(second + APART / 2)
+    /** How far out the stones lie. @param {number} far */
+    belt(far) {
+      belt.lie(far)
     },
     /** Once: who asks again meanwhile waits for the same. */
     paint: (renderer) => (painted ??= paint(renderer)),

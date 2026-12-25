@@ -118,7 +118,7 @@ export function view() {
     if (to) {
       const left = factor ** -DRAWN_IN
       at.x = to.x + (at.x - to.x) * left
-      at.y *= left
+      at.y = (to.y ?? 0) + (at.y - (to.y ?? 0)) * left
       at.z = to.z + (at.z - to.z) * left
     } else {
       place()
@@ -213,14 +213,14 @@ export function view() {
       wish.set(0, 0, 0)
       speed.set(0, 0, 0)
       this.follow(to)
-      const middle = to ?? { x: 0, z: 0 }
-      const from = { x: at.x - middle.x, y: at.y, z: at.z - middle.z, far: at.far, turn: at.turn, slant: at.slant }
+      const middle = { x: to?.x ?? 0, y: to?.y ?? 0, z: to?.z ?? 0 }
+      const from = { x: at.x - middle.x, y: at.y - middle.y, z: at.z - middle.z, far: at.far, turn: at.turn, slant: at.slant }
       const round = 2 * Math.PI
       const end = slant !== undefined
         ? { x, y, z, far, turn: Math.round(at.turn / round) * round, slant }
         : { x, y, z, far, turn: at.turn, slant: at.slant }
       if (still) {
-        Object.assign(at, end, { x: middle.x + x, z: middle.z + z })
+        Object.assign(at, end, { x: middle.x + x, y: middle.y + y, z: middle.z + z })
         return place()
       }
       const { long, path } = curve(from.far, far, Math.hypot(x - from.x, y - from.y, z - from.z))
@@ -232,7 +232,7 @@ export function view() {
         const eased = run ** 3 * (run * (6 * run - 15) + 10)
         const { share, wide } = run < 1 ? path(eased * long) : { share: 1, wide: far }
         at.x = middle.x + from.x + (x - from.x) * share
-        at.y = from.y + (y - from.y) * share
+        at.y = middle.y + from.y + (y - from.y) * share
         at.z = middle.z + from.z + (z - from.z) * share
         at.far = wide
         at.turn = from.turn + (end.turn - from.turn) * eased

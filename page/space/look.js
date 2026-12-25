@@ -31,7 +31,7 @@
  * @property {Object3D} sun its middle is at 0, 0, 0
  * @property {Object3D} behind what lies behind everything
  * @property {(seconds: number) => void} time
- * @property {(radii: number[]) => void} [orbits] the four orbits' distances from the sun, the inmost first
+ * @property {(far: number) => void} [belt] how far from the sun the stones lie
  * @property {(renderer: WebGLRenderer) => Promise<void>} [paint]
  * @property {() => void} close
  */
@@ -69,7 +69,7 @@
 
 /**
  * @typedef {object} Look
- * @property {(of: { id: string, seed: number }) => Planet} planet
+ * @property {(of: { id: string, seed: number, radius?: number }) => Planet} planet
  * @property {() => Far} far whole up to `FULL` px of radius, gone at `GONE`
  * @property {(of: { radius: number }) => Sky} sky
  * @property {() => Flock} flock

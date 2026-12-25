@@ -256,10 +256,11 @@ void main() {
   brush.dispose()
 }
 
-/** @param {{ id: string, seed: number }} of @returns {Planet} */
-export function worlds({ id, seed }) {
+/** @param {{ id: string, seed: number, radius?: number }} of @returns {Planet} */
+export function worlds({ id, seed, radius: wanted }) {
   const kind = kindOf(id)
-  const { radius, reach, lean, spin } = GROUNDS[kind]
+  const { reach, lean, spin } = GROUNDS[kind]
+  const radius = wanted ?? GROUNDS[kind].radius
   /** Its own numbers, 0 to 1, say how its cloud is torn. @param {number} nth */
   const own = (nth) => (Math.sin(seed * 12.71 + nth * 4.13) * 9341.7) % 1 * 0.5 + 0.5
   const uniforms = {

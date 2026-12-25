@@ -17,7 +17,7 @@ import { chipless, rested } from './look/chip.js'
 import { plain } from './look/plain.js'
 import { beat, letter, letters, mark, marked, spots } from './marks.js'
 import { said } from './said.js'
-import { angle, APART, CARD, measure, past, seated } from './seats.js'
+import { CARD, measure, past, seated, SUN } from './seats.js'
 import { thumb } from './thumb.js'
 import { titles } from './titles.js'
 import { touch } from './touch.js'
@@ -31,19 +31,17 @@ await style('space.css')
 /** @import { Put } from './carry.js' */
 /** @import { Thing } from './hands.js' */
 /** @import { Look, Planet } from './look.js' */
-/** @import { Seats } from './seats.js' */
 /** @import { Title } from './titles.js' */
 
 /**
  * @typedef {Thing & {
  *   id: string, task: Task, asks: number, share: number, awake: boolean, title: HTMLButtonElement, mark: HTMLElement, mail: HTMLElement | null, deep: number,
- *   angle: number, distance: number, orbit: number, goal: { angle: number, distance: number },
+ *   angle: number, distance: number, height: number, orbit: number, goal: { angle: number, distance: number, height: number },
  *   planet: Planet, touch: ReturnType<typeof touch>,
  *   painted: boolean,
  * }} Body angle: without what the orbit has turned; orbit: its number from the sun; painted: or being painted
  */
 
-const SUN = 210
 /** Seconds for a whole round, on every ring. */
 const LAP = 600
 /** From this radius on the screen a press opens the task; a smaller one is flown to. */
@@ -58,6 +56,10 @@ const STRETCH = 30
 /** From this one he travels with it: more than any planet has with the whole in sight. */
 const COMPANY = 60
 const STEP_OUT = 34
+/** So close to the place from where the whole is seen, he is there. */
+const NEARLY = 90
+/** The radius of a planet by how many pieces its task has: up to so many, so large. */
+const SIZES = [[1, 40], [3, 56], [10, 72], [25, 88], [70, 112], [Infinity, 144]]
 /** What a planet from far takes up at least, px of radius. */
 const LIGHT = 5
 /** A pointer this close to its middle means a planet, however small it is, px. */
@@ -144,9 +146,9 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
   const bodies = new Map()
   /** The bodies as the tasks come. @type {Body[]} */
   let order = []
-  /** The seats of the system that is shown, and of those he came from. @type {Seats | undefined} */
+  /** The seats of the system that is shown, and of those he came from. @type {ReturnType<typeof seated> | undefined} */
   let spread
-  /** @type {Map<string | undefined, Seats>} */
+  /** @type {Map<string | undefined, ReturnType<typeof seated>>} */
   const kept = new Map()
   /** Which system it is; none for the company's own. @type {string | undefined} */
   let system
@@ -247,7 +249,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     /** Goes to where the whole system is in sight; answers whether it was so already. */
     whole() {
       const { far, slant, x, z } = seenWhole
-      const was = Math.abs(V.at.far / far - 1) < 0.02 && Math.abs(V.at.slant - slant) < 0.02 && Math.hypot(V.at.x - x, V.at.z - z) < APART / 10
+      const was = Math.abs(V.at.far / far - 1) < 0.02 && Math.abs(V.at.slant - slant) < 0.02 && Math.hypot(V.at.x - x, V.at.z - z) < NEARLY
       came = undefined
       whole()
       return was
@@ -297,7 +299,8 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       one.angle += (one.goal.angle - one.angle) * glide
       one.distance += (one.goal.distance - one.distance) * glide
       const at = one.angle + turned
-      one.at.set(Math.cos(at) * one.distance, 0, Math.sin(at) * one.distance)
+      one.height += (one.goal.height - one.height) * glide
+      one.at.set(Math.cos(at) * one.distance, one.height, Math.sin(at) * one.distance)
     }
   }
   /** @type {Body | undefined} */
@@ -402,7 +405,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     const card = (one) => {
       const shown = inside(one) && (named || first(one))
       one.title.classList.toggle('space-all', first(one))
-      return { element: one.title, spots: shown ? [{ x: one.x + past(one, one.px), y: one.y, up: 0.5, side: 1 }] : [], always: shown && first(one) }
+      return { element: one.title, spots: shown ? [{ x: one.x + past(one.px), y: one.y, up: 0.5, side: 1 }] : [], always: shown && first(one) }
     }
     const head = covers()
     const { top } = edges(head)
@@ -428,7 +431,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
   /** @param {Task} task */
   function body(task) {
     const seed = [...task.id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 7)
-    const planet = look.planet({ id: task.id, seed })
+    const planet = look.planet({ id: task.id, seed, radius: SIZES.find(([most]) => (task.filled?.all ?? 0) <= most)?.[1] })
     const title = el('button', 'space-title')
     title.type = 'button'
     title.dataset.task = task.id
@@ -438,8 +441,8 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     scene.add(planet.group)
     /** @type {Body} */
     const one = {
-      id: task.id, task, asks: 0, share: 0, awake: false, title, mark: sign, mail: null, deep: 0, angle: 0, distance: 0, orbit: 0,
-      goal: { angle: 0, distance: 0 }, planet, touch: touch({ radius: planet.radius, seed: seed % 97 }),
+      id: task.id, task, asks: 0, share: 0, awake: false, title, mark: sign, mail: null, deep: 0, angle: 0, distance: 0, height: 0, orbit: 0,
+      goal: { angle: 0, distance: 0, height: 0 }, planet, touch: touch({ radius: planet.radius, seed: seed % 97 }),
       at: new Vector3(), seenAt: new Vector3(), radius: planet.radius, reach: Math.max(1.24, planet.reach), px: 0, x: 0, y: 0, seen: false, painted: false,
     }
     return one
@@ -463,18 +466,18 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
   function lay({ tasks, waits }) {
     const shown = tasks?.tasks ?? []
     const all = waiting(waits)
-    const now = seated(shown, spread)
-    for (const one of [...bodies.values()]) if (!now.at.has(one.id)) drop(one)
+    for (const one of [...bodies.values()]) if (!shown.some(({ id }) => id === one.id)) drop(one)
+    const fresh = new Set(shown.filter(({ id }) => !bodies.has(id)))
+    for (const task of fresh) bodies.set(task.id, body(task))
+    const now = seated(shown, (id) => bodies.get(id)?.radius ?? 0, spread)
     order = shown.flatMap((task) => {
       const at = now.at.get(task.id)
-      if (!at) return []
-      const fresh = !bodies.has(task.id)
-      const one = bodies.get(task.id) ?? body(task)
-      bodies.set(task.id, one)
+      const one = bodies.get(task.id)
+      if (!at || !one) return []
       const orbit = ORBITS.findIndex(([name]) => name === task.orbit)
       one.orbit = orbit < 0 ? ORBITS.length : orbit
-      one.goal = { angle: one.angle + turnTo(one.angle, angle(at)), distance: at.ring * APART }
-      if (fresh) Object.assign(one, { angle: angle(at), distance: one.goal.distance, goal: { ...one.goal, angle: angle(at) } })
+      one.goal = { ...at, angle: one.angle + turnTo(one.angle, at.angle) }
+      if (fresh.has(task)) Object.assign(one, at, { goal: at })
       one.task = task
       one.asks = all.filter((wait) => wait.task === task.id).length
       one.share = task.filled ? task.filled.done / task.filled.all : 0
@@ -490,9 +493,9 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       return [one]
     })
     spread = shown.length ? now : undefined
-    floor.orbits(now.last)
-    heaven.orbits?.(now.last.map((ring) => ring * APART))
-    outer = now.last[2] * APART
+    floor.orbits(now.lines)
+    heaven.belt?.(now.belt)
+    outer = Math.max(0, ...[...now.at.values()].map(({ distance }) => distance))
     V.limit.outer = outer || 1
     limits()
     if (shown.length && !begun && V.size.w > 1) begin()
