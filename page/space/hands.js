@@ -39,10 +39,10 @@ const LARGE = 14
 const FINGER = 20
 /** A finger that rests this long on a member or a planet takes it; one that moves sooner turns the view. */
 const TAKE_RESTS_MS = 200
-/** A rest that ends this late means that the page stood still: what the finger did meanwhile comes within `CATCHES_UP_MS`. */
-const STOOD_MS = 10
+/** The last part of a rest. While the page stands still a finger's moves wait, and they come before this part ends. */
 const CATCHES_UP_MS = 50
-/** How often it waits for that: a page that is slow all the time lets a planet be taken too. */
+/** A part that ends this late stood still too, and is waited for again, so often at most: a slow page lets a planet be taken. */
+const STOOD_MS = 5
 const WAITS_MOST = 3
 const NEAR_WHEEL = 60
 /** A wheel that rests this long, or a pointer that goes this far, px, aims anew. */
@@ -210,12 +210,13 @@ export function hands(sky, V, does, close, signal) {
   }
 
   /** Calls once a finger has rested; a move that comes sooner clears it. @param {() => void} takes */
-  function rests(takes, ms = TAKE_RESTS_MS, waits = WAITS_MOST) {
-    const due = performance.now() + ms
-    resting = window.setTimeout(() => {
-      if (waits && performance.now() - due > STOOD_MS) rests(takes, CATCHES_UP_MS, waits - 1)
-      else takes()
-    }, ms)
+  function rests(takes) {
+    let waits = WAITS_MOST
+    const last = () => {
+      const due = performance.now() + CATCHES_UP_MS
+      resting = window.setTimeout(() => (waits-- > 0 && performance.now() - due > STOOD_MS ? last() : takes()), CATCHES_UP_MS)
+    }
+    resting = window.setTimeout(last, TAKE_RESTS_MS - CATCHES_UP_MS)
   }
 
   function letGo() {

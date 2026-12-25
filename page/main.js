@@ -263,7 +263,7 @@ async function enter() {
   if (!script) return enlist('The space did not load', again())
   byId('shape').replaceChildren()
   try {
-    shape = script.space(byId('shape'), open, { sight, over: head, beside: [needs], put, move }, stand)
+    shape = script.space(byId('shape'), open, { sight, over: head, beside: [needs], put, move, went }, stand)
   } catch {
     return enlist(NO_DEPTH)
   }
@@ -594,6 +594,16 @@ function open(task, page) {
   void drawCard()
 }
 
+/** Whether he went closer to something in the space, by a step that "back" undoes. */
+let inside = false
+/** Going closer in the space is a step, so that "back" shows the whole again and doesn't leave the page. */
+function went() {
+  // A card that stands beside the space keeps its own step.
+  if (history.state?.card) return
+  inside = true
+  if (!history.state?.inside) history.pushState({ inside: true }, '')
+}
+
 /** Closes the card as "back" does, or in place when the page was opened at it. */
 function close() {
   if (history.state?.card) return history.back()
@@ -631,13 +641,17 @@ dialog.addEventListener('click', (event) => {
   // He may have closed the page that kept the next card waiting.
   else if (inRound() && shown) void drawCard()
 })
-addEventListener('popstate', () => {
+addEventListener('popstate', ({ state }) => {
   const before = view
   drawView()
   drawRole()
   reading.opened(view !== before)
   void drawCard()
   showNamed()
+  // A card lies over the step below it.
+  if (state?.card) return
+  if (inside && !state?.inside && view === 'shape') shape.whole?.()
+  inside = !!state?.inside
 })
 
 /** Plays back in the space what the owner missed. */

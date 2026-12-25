@@ -4,6 +4,7 @@ import { called, el } from './dom.js'
 import { keeps } from './fresh.js'
 import { nameOf } from './named.js'
 import { after, firstTasks, ORBITS } from './orbits.js'
+import { LOST } from './say/words.js'
 import { waiting } from './waiting.js'
 
 /** @import { Orbit, Parts, Task, Word } from './answers.js' */
@@ -199,7 +200,7 @@ export function priorities(place, open, send) {
     if (is === 'refused') return [el('h3', '', `${name} was not moved`), el('p', '', why ?? '')]
     return [
       el('h3', '', `${name} to ${named(to)}`),
-      el('p', 'quiet', { going: 'On its way…', said: 'Moved.', lost: 'No answer came. Sent again, it still counts once.' }[is]),
+      el('p', 'quiet', { going: 'On its way…', said: 'Moved.', lost: LOST }[is]),
       ...(switches.length ? [who(switches)] : [el('p', '', 'Nobody switches: everyone keeps their first task.')]),
     ]
   }

@@ -406,9 +406,9 @@ export interface Members {
 export interface Member {
   name: string
   role: string | null
-  /** At work; waiting for input; run by wakes alone; without a session; held by its limits. */
-  state: 'working' | 'idle' | 'headless' | 'down' | 'off'
-  /** Since when it works or idles. */
+  /** At work; waiting for input; held up by a question in their window until a person answers it; run by wakes alone; without a session; held by its limits. */
+  state: 'working' | 'idle' | 'stuck' | 'headless' | 'down' | 'off'
+  /** Since when it works, idles or is held up. */
   since: string | null
 }
 
@@ -1039,6 +1039,8 @@ export interface Shape {
   card?(task?: string): void
   /** Whether he stands anywhere but where all of the company is in sight. */
   away?(): boolean
+  /** Shows all of the company again. */
+  whole?(): void
   /** Shows what one task did in a playback; without a beat, that none is told. */
   tell?(beat?: { task: string; acts: Act[] }): void
   close(): void

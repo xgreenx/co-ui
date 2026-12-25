@@ -1,14 +1,10 @@
 // The one dialog of all forms: its fields, where it has some, then the sentence that was written down.
 
 import { el, once } from '../dom.js'
-import { inSight } from './words.js'
+import { inSight, LOST, SENDING, tooLong } from './words.js'
 
 /** @import { Picked, Word } from '../answers.js' */
 /** @import { sending, Went } from './sending.js' */
-
-/** The most characters of one text. */
-const LONGEST = 4_000
-const SENDING = 'Sent. Waiting for the answer\u2026'
 
 /**
  * @typedef {object} Form
@@ -96,12 +92,12 @@ export function form(send) {
     function check() {
       const word = make()
       const text = word && 'text' in word ? word.text : ''
-      const long = [...text].length
+      const long = tooLong(text)
       const seen = inSight(text)
       typed.hidden = seen.length < 2
       typed.replaceChildren(...(typed.hidden ? [] : seen))
-      for (const sender of senders) sender.disabled = !word || long > LONGEST
-      told.textContent = long > LONGEST ? `${long} characters are too many: ${LONGEST} at most.` : ''
+      for (const sender of senders) sender.disabled = !word || !!long
+      told.textContent = long
     }
 
     /** The fields, with why the last one did not go. */
@@ -142,7 +138,7 @@ export function form(send) {
           tell(SENDING)
           void answer.again().then((next) => went(next, way))
         }, true)
-        return tell('No answer came. Sent again, it still counts once.', button('Close', close), again)
+        return tell(LOST, button('Close', close), again)
       }
       if ('refused' in answer) return stays(answer.refused)
       dialog.removeEventListener('close', leave)

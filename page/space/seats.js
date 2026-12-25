@@ -114,6 +114,8 @@ export function seated(tasks, radius, before) {
 
 /** How high a card is with what must stay free over it, px. */
 const HIGH = 23
+/** The same for one with a second line. */
+const TALL = 37
 /** How far left of a planet's middle its signs reach. @param {number} px the planet's radius on the screen */
 const signs = (px) => Math.max(4, px * Math.SQRT1_2) + 17
 /** How far right of its middle its card begins. @param {number} px */
@@ -122,8 +124,8 @@ export const past = (px) => Math.max(12, px * 1.3 + 5)
 export const SUN = 210
 const NUMBER = 22
 /**
- * How wide a card is at most and at least, px. In a `narrow` window it is wider at least: a finger has no pointer that shows
- * the whole name. One with less room is `crowded` wide, and left out while others stand there.
+ * How wide a card is at most and at least, px. On a touch screen or in a `narrow` window it is wider at least: a finger has
+ * no pointer that shows the whole name. One with less room is `crowded` wide, and left out while others stand there.
  */
 export const CARD = { most: 170, least: 28, narrow: 60, crowded: 90 }
 /** Up to this width a window is narrow, px: the 37.5rem of the page's own rules. */
@@ -143,15 +145,15 @@ const AHEAD = 7
 /** So far under its planet's middle a card may stand, px. */
 const DOWNS = [0, -7, 7, -14, 14, -20, 20, -27, 27, -34, 34]
 /** From this height between two planets on their cards never meet, px. */
-const MEET = 2 * Math.max(...DOWNS) + HIGH
+const MEET = 2 * Math.max(...DOWNS) + TALL
 
 /**
  * From where the whole system is seen, and how wide the card of each planet may be there so that it covers no other, no
  * sign and no planet.
- * @param {Seats} placed @param {(id: string) => { radius: number, mark: { hidden: unknown }, mail: unknown }} planet its red mark and its letter count where they stand @param {{ w: number, h: number, top: number, foot: number, right: number }} size of the space and what lies over it, px
+ * @param {Seats} placed @param {(id: string) => { radius: number, mark: { hidden: unknown }, mail: unknown }} planet its red mark and its letter count where they stand @param {{ w: number, h: number, top: number, foot: number, right: number, touch?: boolean }} size of the space and what lies over it, px, and whether a finger points in it
  */
-export function measure({ at }, planet, { w: all, h, top, foot, right: end }) {
-  const least = all <= NARROW ? CARD.narrow : CARD.least
+export function measure({ at }, planet, { w: all, h, top, foot, right: end, touch }) {
+  const least = touch || all <= NARROW ? CARD.narrow : CARD.least
   const w = all - end
   const spots = [...at].map(([id, { angle, distance, height }]) => ({ id, r: distance, a: angle, y: height, planet: planet(id) }))
   const outer = Math.max(NEAREST * UNIT, ...spots.map(({ r }) => r))
@@ -233,21 +235,24 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end }) {
     }
   }
   const { far, slant, x, z } = best
-  /** How far up or down each card stood last. @type {Map<string, number>} */
+  /** The cards as they were last. @type {Map<string, { wide: number, down: number, tall: boolean }>} */
   let stood = new Map()
   return {
     far, slant, x, z,
     /**
      * How wide each card may be while the planets go on from `turned` by `on`, and how far under its planet's middle it
-     * stands: a little up or down where that gives it, or a neighbour, more room.
-     * @param {number} turned @param {number} on @returns {Map<string, { wide: number, down: number }>}
+     * stands: a little up or down where that gives it, or a neighbour, more room. It is `tall`, with a second line, where
+     * that takes no width from its name or another's. From the second call on it keeps that line, whatever width it costs,
+     * until a name would be cut to nothing, and none gets one anew: so none comes and goes under his eyes.
+     * @param {number} turned @param {number} on @returns {Map<string, { wide: number, down: number, tall: boolean }>}
      */
     cards(turned, on) {
       const px = spots.map(({ planet }) => (planet.radius * lens) / far)
       const things = spots.map(({ planet }, n) => ({ left: signs(px[n]), begins: past(px[n]), over: Math.max(px[n] + 2, planet.mark.hidden ? 0 : signs(px[n])), under: Math.max(px[n] + 2, planet.mail ? signs(px[n]) : 0) }))
       const ways = Array.from({ length: AHEAD }, (_, i) => spots.map(({ r, a, y }) => seen(r, a + turned + (i / (AHEAD - 1)) * on, y, best)))
       const middle = Math.max(NUMBER, (SUN * lens) / far)
-      const downs = spots.map(({ id }) => stood.get(id) ?? 0)
+      const downs = spots.map(({ id }) => stood.get(id)?.down ?? 0)
+      const high = spots.map(() => HIGH)
       const close = spots.map((_, n) => spots.map((_, k) => k).filter((k) => k !== n && ways.some((now) => Math.abs(now[k].y - now[n].y) < MEET && Math.abs(now[k].x - now[n].x) < CARD.most + 60)))
       /** @param {number} n */
       const room = (n) => {
@@ -257,12 +262,12 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end }) {
           const from = now[n].x + begins
           const row = now[n].y + downs[n]
           wide = Math.min(wide, best.edge - from)
-          if (from < middle && Math.abs(row) < middle + HIGH / 2) wide = Math.min(wide, -middle - from)
+          if (from < middle && Math.abs(row) < middle + high[n] / 2) wide = Math.min(wide, -middle - from)
           for (const k of close[n]) {
             const { left, over, under, begins: its } = things[k]
             const { x, y } = now[k]
-            if (x + under > from && row + HIGH / 2 > y - over && row - HIGH / 2 < y + under) wide = Math.min(wide, x - left - 4 - from)
-            if (x + its >= from && Math.abs(y + downs[k] - row) < HIGH) wide = Math.min(wide, x + its - 4 - from)
+            if (x + under > from && row + high[n] / 2 > y - over && row - high[n] / 2 < y + under) wide = Math.min(wide, x - left - 4 - from)
+            if (x + its >= from && Math.abs(y + downs[k] - row) < (high[n] + high[k]) / 2) wide = Math.min(wide, x + its - 4 - from)
           }
         }
         return wide
@@ -287,11 +292,27 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end }) {
         }
         if (!changed) break
       }
-      stood = new Map(spots.map(({ id }, n) => [id, downs[n]]))
-      return new Map(spots.map(({ id }, n) => {
+      const keeps = stood.size > 0
+      // First those that wait on him.
+      for (const n of [...spots.keys()].sort((a, b) => Number(spots[a].planet.mark.hidden) - Number(spots[b].planet.mark.hidden))) {
+        if (keeps && !stood.get(spots[n].id)?.tall) continue
+        const all = [n, ...close[n]]
+        const before = all.map(room)
+        if (before[0] < CARD.crowded) continue
+        const was = downs[n]
+        high[n] = TALL
+        const down = [was, ...DOWNS].find((one) => {
+          downs[n] = one
+          return all.every((k, i) => room(k) >= (keeps ? Math.min(before[i], least) : before[i]))
+        })
+        downs[n] = down ?? was
+        if (down === undefined) high[n] = HIGH
+      }
+      stood = new Map(spots.map(({ id }, n) => {
         const wide = room(n)
-        return [id, { wide: wide < least ? CARD.crowded : Math.floor(wide), down: downs[n] }]
+        return [id, { wide: wide < least ? CARD.crowded : Math.floor(wide), down: downs[n], tall: high[n] === TALL }]
       }))
+      return stood
     },
   }
 }

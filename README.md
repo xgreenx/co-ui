@@ -8,7 +8,7 @@ A page for the browser of a company's owner: the open tasks, who is on them, who
   - **`page.json`** says what `/` shows to the owner, what every other browser gets, and which files load without a sign-in.
   - **`answers.d.ts`** holds the types of what `co` answers.
   - **`answers/`** holds the answers of a made-up company, as `co` writes them at the commit that `package.json` names under `co`. No browser gets them.
-- **`tests/`** opens the page in Chromium, WebKit and a phone's size, with no server.
+- **`tests/`** opens the page in Chromium, WebKit, Firefox and a phone's size, with no server.
   - **`samples.ts`** holds the same answers, where the types check them.
 - **`three/`** packs the parts of three.js that the page uses into `page/three/three.js`.
 
