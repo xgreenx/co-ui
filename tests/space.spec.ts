@@ -601,7 +601,7 @@ test('one finger turns the space, two shift it and come closer', async ({ browse
   await expect.poll(() => page.locator('.space-title[data-task]:not(.space-unseen)').count()).toBeLessThan(5)
 })
 
-// Breaks, in hands.js: leave a finger on a button out of `fingers`; or don't capture the first one.
+// Break, in hands.js: leave a finger on a button out of `fingers`.
 test('two fingers zoom also where the first lies on the sun\'s number, and one alone still presses it', async ({ company, page, browserName }) => {
   test.skip(browserName !== 'chromium', 'only Chromium takes fingers over its protocol')
   await page.emulateMedia({ reducedMotion: 'reduce' })
