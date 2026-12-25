@@ -105,8 +105,8 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
     const shown = [
       ...spots(byDepth, inside, { right: w - V.room.right, top }),
       ...letters(byDepth, inside, coming),
-      ...byDepth.filter(first).map(card),
       { element: sunTitle, spots: inside(sun) ? [{ x: sun.x - brim, y: sun.y - brim, up: 0.5, side: 0 }] : [], always: true },
+      ...byDepth.filter(first).map(card),
       ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks).map(card),
       ...crewNames(fliers.filter(({ place }) => named || (place !== null && place === pointed?.id)), V),
     ]
