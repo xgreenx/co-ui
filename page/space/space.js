@@ -279,6 +279,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     },
     /** The tasks in which something waits on him, from the sun outwards and round it. */
     asking: () => order.filter((one) => one.asks).sort((a, b) => a.goal.distance - b.goal.distance || a.goal.angle - b.goal.angle).map(({ id }) => id),
+    marked: () => came,
     open,
   }
   const pressed = keys(sky, { ...steer, out: () => void out?.() }, signal)
@@ -379,7 +380,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       one.planet.group.updateMatrixWorld()
       one.planet.move(one.touch.state)
       if (one.touch.lively()) lively = true
-      if (one === company && one.goal.distance - one.distance > 1) lively = true
+      if (travels() && one === company && one.goal.distance - one.distance > 1) lively = true
     }
     if (!lively) join()
     floor.frame(V.at, renderer.getPixelRatio(), company && { x: company.at.x, z: company.at.z, wide: company.radius * company.reach })
