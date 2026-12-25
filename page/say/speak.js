@@ -12,6 +12,10 @@ const MOST = 10 * 60 * 16_000 * 2
 /** The sound as it was recorded: the server's program takes it unfiltered, at its own rate. */
 const SOUND = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 }
 const MIC = 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21'
+/** The picture while it listens: a press ends it. */
+const STOP = 'M8 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z'
+/** The bytes of a second of sound. */
+const SECOND = 16_000 * 2
 
 /**
  * The server waits five minutes for a recording's text (`WRITING` in co's `crates/co-web/src/speech.rs`); this waits
@@ -26,6 +30,11 @@ const NONE = 'The text did not come'
 const AGAIN = 'The text did not come: press Send again, and what you said goes once more.'
 /** What it tells where a piece of the sound was lost on the way, so the text ends early. */
 const CUT = 'A piece of what you said was lost on the way, so the text may end early: press Send again, and the whole goes once more.'
+
+/** What it tells where the device has no microphone the browser can use. */
+const NO_MIC = 'This device has no microphone.'
+/** What it tells where another program holds the microphone. */
+const HELD = 'Another program holds the microphone.'
 
 /** What it tells once a newer recording took the room of its sound. */
 const GONE = 'The sound of an earlier recording made room for a newer one.'
@@ -96,7 +105,11 @@ function hushed(stream, context) {
  * @param {() => boolean} [counts] whether what stands in the field can still be sent
  */
 export function speak(text, told, counts = () => true) {
-  const button = el('button', 'button speak', svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: MIC })))
+  const picture = svg('path', { d: MIC })
+  // The seconds it listened, then "Writing…"; read out by the button's name, so hidden from a reader.
+  const time = el('span', 'speak-time')
+  time.ariaHidden = 'true'
+  const button = el('button', 'button speak', svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, picture), time)
   button.type = 'button'
   button.addEventListener('keydown', once)
   /** @type {Recording | undefined} */
@@ -149,6 +162,21 @@ export function speak(text, told, counts = () => true) {
     button.ariaLabel = button.title = now
     button.ariaPressed = `${now === 'Stop and write'}`
     button.disabled = now === 'Writing\u2026'
+    if (now !== 'Stop and write') hears(false)
+    time.textContent = now === 'Writing\u2026' ? now : ''
+  }
+
+  /** Whether the microphone gives sound: the button then shows the stop, glows and counts the seconds. @param {boolean} yes */
+  function hears(yes) {
+    button.classList.toggle('hears', yes)
+    picture.setAttribute('d', yes ? STOP : MIC)
+    if (yes) clock(0)
+  }
+
+  /** Shows how long it listened, from the bytes of sound that came. @param {number} bytes */
+  function clock(bytes) {
+    const seconds = Math.floor(bytes / SECOND)
+    time.textContent = `${Math.floor(seconds / 60)}:${`${seconds % 60}`.padStart(2, '0')}`
   }
 
   /** @param {string} words */
@@ -258,7 +286,9 @@ export function speak(text, told, counts = () => true) {
         const done = new Promise((/** @type {(_: void) => void} */ came) => (last = came))
         pieces.port.onmessage = ({ data }) => {
           if (data === 'done') return last()
+          if (data === 'sounds') return hears(true)
           bytes += data.byteLength
+          if (button.classList.contains('hears')) clock(bytes)
           // Past the most the server takes, the recording ends as if pressed.
           if (bytes > MOST) return end()
           sound.push(data)
@@ -277,7 +307,7 @@ export function speak(text, told, counts = () => true) {
       put(answer.text)
     } catch (error) {
       stop.abort()
-      const denied = error instanceof DOMException && error.name === 'NotAllowedError'
+      const refused = error instanceof DOMException ? error.name : ''
       // A start that the server took after the failure is dropped there.
       if (!recording) void started.then((listening) => 'recording' in listening && unheard(listening.recording), () => {})
       const text = recording ? await rescued(recording) : undefined
@@ -289,7 +319,9 @@ export function speak(text, told, counts = () => true) {
           if (longer) part = text
           keep(CUT)
         }
-      } else if (denied) told.textContent = 'The microphone is not allowed on this page.'
+      } else if (refused === 'NotAllowedError') told.textContent = 'The microphone is not allowed on this page.'
+      else if (refused === 'NotFoundError' || refused === 'OverconstrainedError') told.textContent = NO_MIC
+      else if (refused === 'NotReadableError') told.textContent = HELD
       else if (error instanceof Unasked) told.textContent = ''
       else if (sound.length > 0) keep(AGAIN)
       else told.textContent = error instanceof Declined ? `${NONE}: ${error.message}` : `${NONE}.`
