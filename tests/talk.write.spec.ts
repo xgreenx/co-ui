@@ -59,6 +59,7 @@ test('the second of two quick presses on "Send it again" sends nothing', async (
   // What a double press brings after the first: the same place, by then the new button.
   await page.mouse.down({ clickCount: 2 })
   await page.mouse.up({ clickCount: 2 })
+  await expect(again).toBeVisible()
   company.press = written
   await again.click()
   await expect(text).toHaveValue('')
