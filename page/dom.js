@@ -2,6 +2,9 @@
 
 /** @import { Task, TaskPr } from './answers.js' */
 
+/** @param {string} id */
+export const byId = (id) => /** @type {HTMLElement} */ (document.getElementById(id))
+
 /**
  * @template {keyof HTMLElementTagNameMap} K
  * @param {K} tag
