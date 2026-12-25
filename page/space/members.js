@@ -1,5 +1,5 @@
 // Where each member is, from what it does: round its task's planet while it works, on its way as its task changes, or by the
-// sun at rest.
+// sun at rest. Two of whom one waits for the other's answer are side by side at the planet of the one who asked.
 
 import { aligned, flown, long, ring, soft } from './way.js'
 
@@ -49,6 +49,8 @@ const VISIT = 8
 const BACK = 1.4
 /** So long it stays at a task it no longer works on, so that a short rest sends nobody off. */
 const LINGERS = 120
+/** How far from its host's seat a guest's is, in seats. */
+const BESIDE = 0.15
 /** How far the rings round a place lean, each place its own way, so that those of two near ones meet nowhere. @param {string | null} place */
 const leans = (place) => 0.16 + 0.24 * Math.sin([...(place ?? '')].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0), 0) % 997)
 
@@ -76,8 +78,17 @@ export function members(spot, far = usual) {
   /** The task when it has a planet, else the sun. @param {string | null} task */
   const placed = (task) => (spot(task) ? task : null)
 
-  /** Where it belongs: at its task while it works and a little longer, else by the sun. @param {Member} one */
+  /** The one it is a guest of, once that one is where they meet or on its way there. @param {Member} one */
+  function hostOf({ now: { meets } }) {
+    const host = meets && !meets.hosts ? all.get(meets.whom) : undefined
+    return host && spot(host.now.task) && host.place === host.now.task ? host : undefined
+  }
+
+  /** Where it belongs: where it meets another, at its task while it works and a little longer, else by the sun. @param {Member} one */
   function goal(one) {
+    const host = hostOf(one)
+    if (host) return host.place
+    if (one.now.meets?.hosts) return placed(one.now.task)
     if (one.now.state === 'work') return placed(one.now.task)
     return clock - one.worked < LINGERS && spot(one.place) ? one.place : null
   }
@@ -115,12 +126,18 @@ export function members(spot, far = usual) {
     return seat
   }
 
+  /** The seats beside a host, the nearest first. @param {Member} host */
+  const beside = ({ seat }) => [1, -1, 2, -2].map((n) => seat + n * BESIDE)
+
   /** @param {Member} one @param {string | null} place */
   function send(one, place) {
-    if (one.place === place) return
+    const host = hostOf(one)
+    const seats = host && host.place === place ? beside(host) : []
+    if (one.place === place && (!host || seats.includes(one.seat))) return
     home(one)
     const { place: left, stood, seat, close } = one
-    Object.assign(one, { place, seat: free(place), stood: undefined, close: 0 })
+    const taken = new Set([...all.values()].filter((other) => other !== one && other.place === place).map((other) => other.seat))
+    Object.assign(one, { place, seat: seats.find((seat) => !taken.has(seat)) ?? free(place), stood: undefined, close: 0 })
     const body = home(one) ?? NOWHERE
     const start = stood ?? NOWHERE
     const takes = Math.min(FLIGHT.most, Math.max(FLIGHT.least, long(start.at, body.at) / FLIGHT.speed))
@@ -188,8 +205,11 @@ export function members(spot, far = usual) {
     /** @param {number} dt seconds @param {boolean} [still] each is where it belongs at once @returns {Flier[]} */
     step(dt, still = false) {
       clock += dt
-      for (const one of all.values()) {
-        if (one.now.state === 'work') one.worked = clock
+      /** @param {Member} one */
+      const guest = ({ now }) => Number(now.meets?.hosts === false)
+      // A guest comes after its host, whose seat its own is beside.
+      for (const one of [...all.values()].sort((a, b) => guest(a) - guest(b))) {
+        if (one.now.state === 'work' || one.now.meets) one.worked = clock
         if (one.flight || one.hand || one.back || (!still && flying() >= AT_ONCE)) continue
         if (one.visit && spot(one.visit)) {
           one.until = clock + FLIGHT.most + VISIT
@@ -234,7 +254,8 @@ export function members(spot, far = usual) {
         one.flight = undefined
         one.at = here
         if (one.speech && clock > one.speech.until) one.speech = undefined
-        const whom = one.speech ? one.speech.whom : state === 'wait' ? one.now.to : undefined
+        const met = one.now.meets && all.get(one.now.meets.whom)
+        const whom = one.speech ? one.speech.whom : met && met.place === one.place ? met.now.name : state === 'wait' ? one.now.to : undefined
         const other = whom === undefined ? undefined : whom === null ? spot(null)?.at : all.get(whom)?.at
         one.to = other ? turned(one.at, other, one.to) : along
         return { name, role, state: one.speech ? 'ask' : state, at: one.at, to: one.to, place: one.place, close: one.close, held: 1 }

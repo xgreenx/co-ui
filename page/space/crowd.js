@@ -51,7 +51,7 @@ export function crowd(flock, pods, spot) {
   function stand() {
     const { members: staff, tasks } = parts
     // Without the tasks nobody has a place yet, and all would start at the sun.
-    all.stand(staff && tasks ? standings(staff, tasks, life.moves ?? { asks: [], messages: [], more: false }) : [])
+    all.stand(staff && tasks ? standings(staff, tasks, life.moves ?? { asks: [], messages: [], more: false }, Date.now()) : [])
   }
 
   /** Sends a pod for each request that is merged. @param {Act[]} done */
