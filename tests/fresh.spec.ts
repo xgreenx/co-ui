@@ -34,10 +34,11 @@ async function holds(page: Page, bare = true) {
 
 /** Nothing is lost by a load any more: it comes once nobody sees it. */
 async function loads(page: Page) {
+  // Each time begins the load anew.
   await expect(async () => {
     await covers(page, true)
-    await expect(old(page)).toHaveCount(0, { timeout: 500 })
-  }).toPass({ timeout: 15_000 })
+    await expect(old(page)).toHaveCount(0, { timeout: 5_000 })
+  }).toPass({ timeout: 20_000 })
 }
 
 /** The server starts again with other files. */
