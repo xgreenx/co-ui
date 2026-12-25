@@ -670,7 +670,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     if (!spread || V.size.w < 2) return
     const { top, foot } = edges()
     const right = V.size.w - V.room.right
-    const room = { w: V.wide(), h: V.size.h, top, foot, right: Math.max(0, ...covers(beside).filter((one) => one.right >= right && one.y < V.size.h * 0.7).map((one) => right - one.x)) }
+    const room = { w: V.wide(), h: V.size.h, top, foot, right: Math.max(0, ...covers(beside).filter((one) => one.right >= right && one.y < V.size.h * 0.7).map((one) => right - one.x)), touch: matchMedia('(hover: none)').matches }
     const from = JSON.stringify([room, ...spread.at])
     if (from === measured) return
     measured = from

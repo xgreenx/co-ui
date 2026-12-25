@@ -124,8 +124,8 @@ export const past = (px) => Math.max(12, px * 1.3 + 5)
 export const SUN = 210
 const NUMBER = 22
 /**
- * How wide a card is at most and at least, px. In a `narrow` window it is wider at least: a finger has no pointer that shows
- * the whole name. One with less room is `crowded` wide, and left out while others stand there.
+ * How wide a card is at most and at least, px. On a touch screen or in a `narrow` window it is wider at least: a finger has
+ * no pointer that shows the whole name. One with less room is `crowded` wide, and left out while others stand there.
  */
 export const CARD = { most: 170, least: 28, narrow: 60, crowded: 90 }
 /** Up to this width a window is narrow, px: the 37.5rem of the page's own rules. */
@@ -150,10 +150,10 @@ const MEET = 2 * Math.max(...DOWNS) + TALL
 /**
  * From where the whole system is seen, and how wide the card of each planet may be there so that it covers no other, no
  * sign and no planet.
- * @param {Seats} placed @param {(id: string) => { radius: number, mark: { hidden: unknown }, mail: unknown }} planet its red mark and its letter count where they stand @param {{ w: number, h: number, top: number, foot: number, right: number }} size of the space and what lies over it, px
+ * @param {Seats} placed @param {(id: string) => { radius: number, mark: { hidden: unknown }, mail: unknown }} planet its red mark and its letter count where they stand @param {{ w: number, h: number, top: number, foot: number, right: number, touch?: boolean }} size of the space and what lies over it, px, and whether a finger points in it
  */
-export function measure({ at }, planet, { w: all, h, top, foot, right: end }) {
-  const least = all <= NARROW ? CARD.narrow : CARD.least
+export function measure({ at }, planet, { w: all, h, top, foot, right: end, touch }) {
+  const least = touch || all <= NARROW ? CARD.narrow : CARD.least
   const w = all - end
   const spots = [...at].map(([id, { angle, distance, height }]) => ({ id, r: distance, a: angle, y: height, planet: planet(id) }))
   const outer = Math.max(NEAREST * UNIT, ...spots.map(({ r }) => r))
