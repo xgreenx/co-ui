@@ -121,6 +121,24 @@ test('C lights the chain of the planet that he is at, and lets it go', async ({ 
   await expect(title('T-0001/Walls')).toBeAttached()
 })
 
+// Break: leave `space-done` out in bodies.js, or its colour out of space.css.
+test('while V is held the name of a finished piece is grey, and an open one keeps its white', async ({ company, page }) => {
+  big(company)
+  await company.open()
+  const title = (id: string) => page.locator(`.space-title[data-task="${id}"]`)
+  await expect(page.locator('.space-sky canvas')).toBeVisible()
+  await page.evaluate(drawNothing)
+  await title('T-0001').focus()
+  await page.keyboard.press('Enter')
+  await expect(title('T-0001/Survey')).toBeAttached()
+  await names(page)
+  for (const id of ['Survey', 'Walls']) await expect(page.locator(`.space-title[data-task="T-0001/${id}"]:not(.space-unseen)`)).toBeVisible()
+  const ink = await page.evaluate(() => getComputedStyle(document.querySelector('.space-titles')!).color)
+  await expect(title('T-0001/Walls')).toHaveCSS('color', ink)
+  await expect(title('T-0001/Survey')).toHaveCSS('color', 'rgb(147, 160, 173)')
+  await expect(title('T-0001/Survey').locator('small')).toHaveCSS('color', 'rgb(147, 160, 173)')
+})
+
 // Breaks: let every piece shine; or let a finished piece shine as the others step back.
 test('the pieces of the chain shine and the others step back', async ({ company, page }) => {
   big(company)
