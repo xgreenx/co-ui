@@ -143,9 +143,9 @@ export function beside(dialog, head, cover, close, { stage, step, go, held, free
     })
   dialog.addEventListener('keydown', (event) => {
     const way = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-    const { target, altKey, ctrlKey, metaKey, shiftKey } = event
-    // A field moves its mark with them.
-    if (!way || altKey || ctrlKey || metaKey || shiftKey || (target instanceof Element && target.closest('input, textarea, select'))) return
+    const { target, repeat, altKey, ctrlKey, metaKey, shiftKey } = event
+    // One press is one step, however long it is held. A field moves its mark with them.
+    if (!way || repeat || altKey || ctrlKey || metaKey || shiftKey || (target instanceof Element && target.closest('input, textarea, select'))) return
     const to = step(way)
     if (!to) return
     event.preventDefault()

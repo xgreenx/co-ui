@@ -106,7 +106,7 @@ test.describe('on a laptop', () => {
     await expect(edge(page)).toBeHidden()
   })
 
-  /** Breaks: hear the keys in a field too; or close at the first card. */
+  /** Breaks: hear the keys in a field too; or take each repeat of a held key for a press. */
   test('in the walk the arrow keys lead to the next card and back', async ({ company, page }) => {
     await company.open()
     await page.locator('#needs').click()
@@ -117,8 +117,13 @@ test.describe('on a laptop', () => {
     await stands('Garden shop')
     await page.keyboard.press('ArrowLeft')
     await stands('Garden shop')
-    await page.keyboard.press('ArrowRight')
+    await page.keyboard.down('ArrowRight')
     await stands('Bus times')
+    // Held on, it goes no further.
+    await page.keyboard.down('ArrowRight')
+    await page.waitForTimeout(700)
+    await stands('Bus times')
+    await page.keyboard.up('ArrowRight')
     await page.keyboard.press('ArrowLeft')
     await stands('Garden shop')
     await page.locator('#card .bubble').click()
