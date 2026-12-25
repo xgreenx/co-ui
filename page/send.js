@@ -115,7 +115,7 @@ export async function keep(file, signal) {
   return answer.json()
 }
 
-/** A file that went with a word. @param {string} sum */
+/** A file that went with a word or an answer. @param {string} sum */
 export async function bytes(sum) {
   const answer = await fetch(`/files/${sum}`, { signal: AbortSignal.timeout(FILE_MS) })
   if (answer.status === 403) location.reload()
