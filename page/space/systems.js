@@ -32,6 +32,7 @@ export function space(place, open, head, lost, look) {
     ...shape,
     update: (parts) => void all.update(parts),
     away: () => all.inside() || !!shape.away?.(),
+    into: (task) => void all.into(task),
     whole() {
       all.out()
       shape.whole?.()

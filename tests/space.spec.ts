@@ -380,6 +380,108 @@ test('the way into a big task is one step, which "back" and Escape each undo', a
   }
 })
 
+// Breaks: in inner.js, tell of the way in once the pieces came; or in main.js, leave `shape.whole` out of `popstate`.
+test('"back" before the pieces of a big task come stays in the space, and they open nothing later', async ({ company, page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const [task] = company.answers['page.tasks']!.tasks
+  task!.filled = { done: 0, all: 30 }
+  let come = () => {}
+  company.held['page.rows'] = new Promise((done) => { come = done })
+  await company.open('/#waits')
+  await page.evaluate(() => { location.hash = '#shape' })
+  await page.evaluate(drawNothing)
+  await title(page, task!.id).press('Enter')
+  await expect(page.locator('.space-comes')).toBeVisible()
+  await page.goBack()
+  expect(new URL(page.url()).hash).toBe('#shape')
+  await expect(page.locator('.space-comes')).toBeHidden()
+  const came = page.waitForResponse(/rows/)
+  come()
+  await came
+  await expect(title(page, task!.id)).toBeVisible()
+  await expect(page.locator(`.space-title[data-task^="${task!.id}/"]`)).toHaveCount(0)
+  expect(await state(page)).toBeNull()
+  await page.goBack()
+  expect(new URL(page.url()).hash).toBe('#waits')
+})
+
+// Break: in `popstate`, leave out what follows `if (far)`.
+test('a page loaded anew in another view leads back into the big task he was in', async ({ company, page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript(drawNothing)
+  const [task] = company.answers['page.tasks']!.tasks
+  task!.filled = { done: 0, all: 30 }
+  const pieces = page.locator(`.space-title[data-task^="${task!.id}/"]`)
+  await company.open()
+  await title(page, task!.id).press('Enter')
+  await expect(pieces.first()).toBeAttached()
+  await page.evaluate(() => { location.hash = '#waits' })
+  await expect.poll(() => state(page)).toBeNull()
+  await page.reload()
+  await expect(page.locator('#waits')).toBeVisible()
+  await page.goBack()
+  await expect(pieces.first()).toBeAttached()
+  await expect.poll(() => state(page)).toEqual({ inside: task!.id })
+  await page.goBack()
+  await expect(title(page, task!.id)).toBeAttached()
+  await expect(pieces).toHaveCount(0)
+  expect(await state(page)).toBeNull()
+})
+
+// Breaks: in `popstate`, leave out `shape.into`; or `history.back()` after it.
+test('"forward" leads into the big task again, and to a planet it adds no step', async ({ company, page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const [task] = company.answers['page.tasks']!.tasks
+  task!.filled = { done: 0, all: 30 }
+  const pieces = page.locator(`.space-title[data-task^="${task!.id}/"]`)
+  await company.open('/#waits')
+  await page.evaluate(() => { location.hash = '#shape' })
+  await page.evaluate(drawNothing)
+  await title(page, task!.id).press('Enter')
+  await expect(pieces.first()).toBeAttached()
+  await page.goBack()
+  await expect(pieces).toHaveCount(0)
+  await page.goForward()
+  await expect(pieces.first()).toBeAttached()
+  expect(await state(page)).toEqual({ inside: task!.id })
+  await page.goBack()
+  await expect(pieces).toHaveCount(0)
+  await expect(sun(page)).toBeVisible()
+  await page.locator('.space-sky').focus()
+  await page.keyboard.press('Tab')
+  await expect(sun(page)).toHaveCount(0)
+  await page.goBack()
+  await expect(sun(page)).toBeVisible()
+  await page.evaluate(() => history.forward())
+  await page.waitForTimeout(300)
+  await expect.poll(() => state(page)).toBeNull()
+  await expect(sun(page)).toBeVisible()
+  await page.goBack()
+  expect(new URL(page.url()).hash).toBe('#waits')
+})
+
+// Break: in `popstate`, ask `shape.away` in place of `far`: on the flight home he still stands elsewhere.
+test('"forward" on the flight back to the whole leads into the big task again', async ({ company, page }) => {
+  const [task] = company.answers['page.tasks']!.tasks
+  task!.filled = { done: 0, all: 30 }
+  const pieces = page.locator(`.space-title[data-task^="${task!.id}/"]`)
+  await company.open()
+  await page.evaluate(drawNothing)
+  await title(page, task!.id).press('Enter')
+  await expect(pieces.first()).toBeAttached()
+  await expect(sun(page)).toBeVisible()
+  // Closer to a piece, so that the way home is a flight.
+  await page.locator('.space-sky').focus()
+  await page.keyboard.press('Tab')
+  await page.waitForTimeout(500)
+  await page.evaluate(() => {
+    addEventListener('popstate', () => history.forward(), { once: true })
+    history.back()
+  })
+  await expect.poll(() => state(page)).toEqual({ inside: task!.id })
+  await expect(pieces.first()).toBeAttached()
+})
+
 // The card stands beside the space only in a wide window.
 test.describe('beside a card', () => {
   test.use({ viewport: { width: 1200, height: 700 } })
@@ -599,6 +701,35 @@ test('one finger turns the space, two shift it and come closer', async ({ browse
   await touch('touchEnd')
   await names(page)
   await expect.poll(() => page.locator('.space-title[data-task]:not(.space-unseen)').count()).toBeLessThan(5)
+})
+
+// Break, in hands.js: leave a finger on a button out of `fingers`.
+test('two fingers zoom also where the first lies on the sun\'s number, and one alone still presses it', async ({ company, page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium takes fingers over its protocol')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await company.open()
+  await enter(page)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 })
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...at: [number, number][]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) })
+  const planet = page.locator('.space-title[data-task="T-0002"]')
+  const away = async () => {
+    const [sun, other] = [await middle(page, '.space-sun'), (await planet.boundingBox())!]
+    return Math.hypot(other.x - sun.x, other.y - sun.y)
+  }
+  const [before, { x, y }] = [await away(), await middle(page, '.space-sun')]
+  await touch('touchStart', [x, y])
+  await touch('touchStart', [x, y], [x + 60, y])
+  for (let i = 1; i <= 8; i++) await touch('touchMove', [x - i * 4, y], [x + 60 + i * 4, y])
+  await touch('touchEnd')
+  await expect.poll(async () => (await away()) / before).toBeGreaterThan(1.5)
+  await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
+  const at = await middle(page, '.space-sun')
+  await touch('touchStart', [at.x, at.y])
+  await touch('touchEnd')
+  // The press flies to the planet that waits, away from the sun.
+  await expect(page.locator('.space-sun:not(.space-unseen)')).toHaveCount(0)
 })
 
 test('with nothing that waits Tab reaches every task, and Enter opens it', async ({ company, page }) => {

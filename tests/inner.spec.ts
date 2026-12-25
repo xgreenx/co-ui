@@ -167,6 +167,33 @@ test('a big task tells that its pieces are on their way until they stand, he lea
   expect(seen.at(-1)).toBe(`card ${second.id}, sign gone`)
 })
 
+// Breaks: tell of the way in once the pieces came; or not of the way back before they do.
+test('the way into a big task is a step from the press on, and going back before its pieces come opens nothing', async () => {
+  const tasks = company()
+  const task = large(tasks.tasks[0]!)
+  tasks.tasks = [task]
+  const seen: string[] = []
+  let answer: (rows: PlanRow[] | null) => void = () => {}
+  const all = systems({
+    show: ({ system }) => seen.push(system ?? 'company'),
+    read: () => new Promise((resolve) => { answer = resolve }),
+    open: (id) => seen.push(`card ${id}`),
+    went: (id) => seen.push(`into ${id}`),
+    returned: () => seen.push('returned'),
+  })
+  await all.update({ tasks } as Parts)
+  const left = all.press(task.id)
+  expect(seen).toEqual(['company', `into ${task.id}`])
+  all.out()
+  answer(ROWS)
+  await left
+  expect(seen.slice(2)).toEqual(['company', 'returned'])
+  const none = all.press(task.id)
+  answer(null)
+  await none
+  expect(seen.slice(4)).toEqual([`into ${task.id}`, `card ${task.id}`, 'returned'])
+})
+
 // Breaks: forget `into`; or open the card where no pieces come; or go in again with every answer; or after he went out.
 test('a page loaded anew goes into the task he was in, and gives the way up where it is gone', async () => {
   const tasks = company()
@@ -195,7 +222,7 @@ test('a page loaded anew goes into the task he was in, and gives the way up wher
 
   const none = again(null)
   await none.all.update({ tasks } as Parts)
-  expect(none.seen).toEqual(['company', 'returned'])
+  expect(none.seen).toEqual(['company', `into ${task.id}`, 'returned'])
   const gone = again(ROWS, 'T-0009')
   await gone.all.update({ tasks } as Parts)
   expect(gone.seen).toEqual(['company', 'returned'])
