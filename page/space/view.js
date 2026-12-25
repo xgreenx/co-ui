@@ -11,8 +11,8 @@ const STEEPEST = 1.5
 const ROOM = 3
 /** Seen flat from the side, the plane under the hand would run away: it counts as at least this steep. */
 const FLATTEST = 0.34
-/** With a key held he covers this part of his distance in a second, and has that speed after so many seconds. */
-const KEYS = 0.85
+/** With a key held he covers so many heights of the view in a second, and has that speed after so many seconds. */
+const KEYS = 1.5
 const LAG = 0.14
 /** What a short tap of a key gives of that speed. */
 const TAP = 0.6
@@ -103,7 +103,7 @@ export function view() {
     speed.lerp(wish, 1 - Math.exp(-dt / LAG))
     if (!wish.lengthSq() && speed.lengthSq() < 1e-4) speed.set(0, 0, 0)
     if (!speed.lengthSq()) return false
-    const way = at.far * KEYS * dt
+    const way = at.far * HALF * 2 * KEYS * dt
     shift(speed.x * way, speed.z * way, speed.y * way)
     return true
   }
