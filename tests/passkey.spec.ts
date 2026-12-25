@@ -142,6 +142,7 @@ test('an item that takes the passkey is asked for as it is opened by hand, and h
   merge(company)
   company.challenge = () => 'AQID'
   await company.open('/#waits')
+  await expect(page.locator('#waits summary', { hasText: 'Merge the calendar' })).toBeVisible()
   await expect(page.locator('#waits .quick .press')).toHaveCount(0)
   expect(company.challenged).toEqual([])
   await page.locator('#waits summary', { hasText: 'Merge the calendar' }).click()
