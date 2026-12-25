@@ -313,6 +313,23 @@ test.describe('in the space', () => {
     await expect(page.locator('.space-title[data-task]')).toHaveCount(30)
     await loads(page)
   })
+
+  // Break: leave `keeps` out of keys.js.
+  test('names that he holds in sight with V keep the page', async ({ company, page }) => {
+    test.slow()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.clock.install()
+    await company.open()
+    await page.evaluate(drawNothing)
+    await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible({ timeout: 30_000 })
+    await mark(page)
+    await page.keyboard.down('v')
+    installs(company)
+    await leaves(page, 3)
+    await expect(old(page)).toHaveCount(1)
+    await page.keyboard.up('v')
+    await loads(page)
+  })
 })
 
 test.describe('in the space', () => {

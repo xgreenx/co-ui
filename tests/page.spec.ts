@@ -281,6 +281,23 @@ test('a task shows its open pieces, and its id where the title may not be shown'
   await expect(page.locator('#unread')).toHaveText('1 task can’t be read whole')
 })
 
+// Breaks: say only how many; name all of them.
+test('what can’t be read whole has its name, and opens where it is on the list', async ({ company, page, isMobile }) => {
+  Object.assign(company.answers['page.tasks']!, { unread: 2, unread_in: ['T-0077', 'T-0001'] })
+  await company.open('/#merges')
+  await expect(page.locator('#unread')).toHaveText('2 tasks can’t be read whole: T-0077, Garden shop')
+  Object.assign(company.answers['page.tasks']!, { unread: 4, unread_in: ['T-0001', 'T-0002', 'T-0003', 'T-0004'] })
+  company.move('unnamed')
+  await expect(page.locator('#unread')).toHaveText('4 tasks can’t be read whole')
+  Object.assign(company.answers['page.tasks']!, { unread: 1, unread_in: ['T-0001'] })
+  company.move('unnamed')
+  await expect(page.locator('#unread')).toHaveText('1 task can’t be read whole: Garden shop')
+  if (isMobile) await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.locator('#unread').getByRole('link', { name: 'Garden shop' }).click()
+  await expect(page.getByRole('dialog', { name: 'Garden shop' })).toBeVisible()
+  await expect(page.locator('#under')).toBeHidden()
+})
+
 // Breaks: show the plan's text beside the name; draw the pieces anew closed; or let the deck scroll (`overflow: hidden`).
 test('a piece shows its name and a sentence, and all that the plan says behind a press', async ({ company, page }, info) => {
   const [shop] = company.answers['page.tasks']!.tasks
