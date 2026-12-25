@@ -28,6 +28,12 @@ const long = ({ taken }) => (taken ? `for ${lasted(Math.max(60_000, Date.now() -
 /** @param {Member | undefined} member */
 const stands = (member) => (member ? `${STANDS[member.state]}${member.since ? ` since ${moment(member.since)}` : ''}` : '')
 
+/** A piece's short name; nothing where its title opens with it. @param {Row} row */
+export const short = ({ id, label }) => {
+  const [name] = id?.split('~') ?? []
+  return name && label && !label.toLowerCase().startsWith(name.toLowerCase()) ? name : ''
+}
+
 /** What a member does, in two or three lines. @param {string} name @param {Parts} parts */
 export function doing(name, parts) {
   const member = parts.members?.members.find((one) => one.name === name)
@@ -40,8 +46,8 @@ export function doing(name, parts) {
   }
   const { task, row } = now
   const title = row.label ?? row.id ?? 'A piece not shown here'
-  if (held.length === 1) return el('p', 'doing', el('b', '', title), el('span', '', [called(task), long(row)].filter(Boolean).join(' ')), stand)
+  if (held.length === 1) return el('p', 'doing', el('b', '', title), el('span', '', [[called(task), long(row)].filter(Boolean).join(' '), short(row)].filter(Boolean).join(', ')), stand)
   // Which of several they are on nobody writes down: the last one written is the latest known.
   if (!row.written && !row.taken) return el('p', 'doing', el('b', '', `Holds ${held.length} pieces`), stand)
-  return el('p', 'doing', el('b', '', `Latest: ${title}`), el('span', '', `${called(task)}, one of ${held.length} pieces`), stand)
+  return el('p', 'doing', el('b', '', title), el('span', '', [`One of ${held.length} pieces`, called(task), short(row)].filter(Boolean).join(', ')), stand)
 }

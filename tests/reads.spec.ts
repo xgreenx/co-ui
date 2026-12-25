@@ -19,7 +19,7 @@ test('a read that hangs ends, says so, and is made again by itself', async ({ co
   await hurry(page)
   company.held['page.tasks'] = never
   await company.open()
-  await expect(page.locator('#shape')).toContainText('The tasks have no answer now.')
+  await expect(page.locator('#priorities')).toContainText('The tasks have no answer now.')
   await expect(page.locator('#needs')).not.toBeEmpty()
   delete company.held['page.tasks']
   await expect(page.getByRole('button', { name: garden })).toBeVisible({ timeout: 10_000 })

@@ -131,7 +131,7 @@
 .deck .button > small { margin-left: 0.3rem; padding: 0.05rem 0.45rem; border-radius: 1rem; background: #0c1a15; color: #f5fffa; font-size: 0.75rem; font-weight: 650; }
 /* A field to type in, as it seems. */
 :is(.acts, .page .ask) .own { flex: 1 0 60%; padding-inline: 0.95rem; border-radius: 1rem; background: #0005; font-weight: 500; text-align: left; }
-.status .some li > span { -webkit-line-clamp: 1; }
+.status .some li > span { display: inline; }
 .status .some li { padding: 0.1rem 0; }
 /* The empty first one lets a line that has no room wrap out of sight too. */
 .status .some::before { content: ''; width: 100%; }
@@ -225,7 +225,9 @@
 .log .yours > p:first-child { background: color-mix(in srgb, var(--glow) 26%, var(--base)); }
 .log .files { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; min-width: 0; max-width: 100%; }
 .log .files + .files { flex-direction: column; align-items: flex-end; }
-.log .files li { display: block; max-width: 100%; }
+.log .files li { display: flex; align-items: center; gap: 0.4rem; max-width: 100%; }
+.log .theirs .files { justify-content: flex-start; }
+.log .theirs .files + .files { align-items: flex-start; }
 .log .files a { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.5rem 0.8rem; border-radius: 1rem; background: var(--soft); }
 .log .files .picture { padding: 0; height: 11rem; overflow: hidden; }
 .log .files .picture:empty { width: 8rem; }
