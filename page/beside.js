@@ -44,10 +44,8 @@ const within = (share) => Math.min(MOST, Math.max(LEAST, Number(share) || 0.5))
  * @param {(way: 1 | -1) => Stop | undefined} walk.step what the next one asks, or the one before
  * @param {(to: Stop) => Stop | undefined} walk.still the same card, while it needs him
  * @param {(to: Stop, way: 1 | -1, from: number) => void} walk.go the card leaves from so many px beside its place
- * @param {() => void} walk.held a finger moves the card
- * @param {() => void} walk.free it was let go, and stays
  */
-export function beside(dialog, head, cover, close, { stage, step, still: waits, go, held, free }) {
+export function beside(dialog, head, cover, close, { stage, step, still: waits, go }) {
   const wide = matchMedia('(min-width: 60rem)')
   const root = document.documentElement
   const edge = el('div', 'edge-grip')
@@ -130,7 +128,6 @@ export function beside(dialog, head, cover, close, { stage, step, still: waits, 
       down.swipes = true
       // The next finger takes the card from the glide.
       for (const glide of glides) glide.cancel()
-      held()
     }
     // To another card this one alone moves, and the bar under it stays; the whole window leaves as it closes.
     const led = down.led.has(way)
@@ -155,7 +152,6 @@ export function beside(dialog, head, cover, close, { stage, step, still: waits, 
       })
       if (goes && to) go(to, way, right)
       else if (goes && right > 0) close()
-      else free()
     })
   dialog.addEventListener('keydown', (event) => {
     const way = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
