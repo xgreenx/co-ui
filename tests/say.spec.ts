@@ -671,7 +671,7 @@ test('a long advice stands whole on the button that sends it', async ({ company,
   await expect(page.locator('#card .needs').getByRole('button', { name: 'Another answer' })).toBeInViewport({ ratio: 0.95 })
 })
 
-// Break: keep it open once the second one is sent.
+// Breaks: keep it open once the second one is sent; or stand its two buttons under each other.
 test('an answer can be changed, and the last one counts', async ({ company, page }) => {
   writes(company, 'Item 1: no')
   const waits = company.answers['page.waits']!
@@ -685,6 +685,10 @@ test('an answer can be changed, and the last one counts', async ({ company, page
   await tile.locator('.advise').click()
   await expect(tile).toContainText('You answered: yes')
   await page.clock.runFor(600)
+  // Side by side, whole on the tile.
+  const [its, change, on] = [(await tile.boundingBox())!, (await tile.getByRole('button', { name: 'Change it' }).boundingBox())!, (await tile.getByRole('button', { name: 'Next question' }).boundingBox())!]
+  expect(on.x - change.x - change.width).toBeGreaterThan(12)
+  expect(on.x + on.width).toBeLessThan(its.x + its.width)
   await tile.getByRole('button', { name: 'Change it' }).click()
   await page.clock.runFor(5_000)
   await expect(tile).toContainText('Offer delivery on Sundays?')
