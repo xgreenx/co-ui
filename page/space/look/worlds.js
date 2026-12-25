@@ -192,7 +192,7 @@ void main() {
   ${belted ? 'float t = -o.y / d.y; vec4 r = belt(o, d, l, t) * smoothstep(.35, .8, firm); c = cover > 0. && t > hit ? over(c, r) : over(r, c);' : ''}
   if (max(c.a, max(c.r, max(c.g, c.b))) < .002) discard;
   c.rgb *= 1. - smoothstep(reach * .94, reach, off);
-  gl_FragColor = vec4((1. - exp(-c.rgb * 1.25)) * mix(.4, 1., awake), min(c.a, 1.));
+  gl_FragColor = vec4((1. - exp(-c.rgb * 1.25)) * mix(.15, 1., awake), min(c.a, 1.));
   #include <colorspace_fragment>
 }`
 }
@@ -302,7 +302,7 @@ export function worlds({ id, seed }) {
       uniforms.firm.value = soft * soft * (3 - 2 * soft)
     },
     wake(now) {
-      awake = now ? 1 : 0
+      awake = now
     },
     async paint(renderer) {
       if (closed) return

@@ -11,7 +11,7 @@
  * @property {number} reach how many radii it takes up with what circles it
  * @property {string} tone its colour from far
  * @property {(share: number) => void} part how much of the task is done, 0 to 1
- * @property {(awake: boolean) => void} wake whether it shines or steps back
+ * @property {(light: number) => void} wake how much it shines: 1 is whole, 0 a shade
  * @property {(touch: Touch) => void} move called for each picture it is in
  * @property {(renderer: WebGLRenderer) => Promise<void>} [paint] what is painted once, before the first picture
  * @property {() => void} close
@@ -23,7 +23,7 @@
  * @property {(lights: Light[], eye: PerspectiveCamera, height: number, seconds: number) => void} frame height: of the screen in px
  * @property {() => void} close
  *
- * @typedef {{ at: { x: number, y: number, z: number }, px: number, tone: string, awake: boolean }} Light px: its radius on the screen
+ * @typedef {{ at: { x: number, y: number, z: number }, px: number, tone: string, light: number }} Light px: its radius on the screen
  */
 
 /**

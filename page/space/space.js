@@ -17,7 +17,8 @@ import { chipless, rested } from './look/chip.js'
 import { plain } from './look/plain.js'
 import { beat, letter, letters, mark, marked, spots } from './marks.js'
 import { said } from './said.js'
-import { angle, APART, BESIDE, CARD, measure, seated } from './seats.js'
+import { angle, APART, CARD, measure, past, seated } from './seats.js'
+import { thumb } from './thumb.js'
 import { titles } from './titles.js'
 import { touch } from './touch.js'
 import { view } from './view.js'
@@ -49,6 +50,11 @@ const LAP = 600
 const NEAR = 120
 /** A planet that a key leads to stands so much further off than one he flies to: its neighbours stay in sight. */
 const BY_KEY = 4
+/** How much the planet of a finished piece shines, and one that a playback doesn't tell of. */
+const DONE = 0.15
+const BACK = 0.4
+/** For so many seconds a card keeps its width. */
+const STRETCH = 30
 /** From this one he travels with it: more than any planet has with the whole in sight. */
 const COMPANY = 60
 const STEP_OUT = 34
@@ -98,15 +104,17 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
   sunTitle.href = '#waits'
   sunTitle.draggable = false
   sunTitle.addEventListener('click', (event) => {
-    if (!middle) return
+    // Under a thumb the number leads to the next one that waits.
+    if (!middle && !matchMedia('(hover: none)').matches) return
     event.preventDefault()
-    middle.press()
+    if (middle) middle.press()
+    else pressed.next()
   })
   const layer = el('div', 'space-titles', sunTitle)
   /** The task that a playback tells of: its planet alone shines. An ended one is told at the sun. @type {string | undefined} */
   let told
   /** @param {Body} one */
-  const shines = (one) => (told === undefined ? one.task.step !== 'done' : one.id === told)
+  const light = (one) => (told === undefined ? (one.task.step === 'done' ? DONE : 1) : one.id === told ? 1 : BACK)
   const none = el('p', 'none quiet')
   const sky = el('div', 'space-sky', renderer.domElement, layer)
   sky.tabIndex = -1
@@ -125,7 +133,10 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
   let pointed
   /** From where the whole is seen, and how wide a card may be there. */
   let measured = ''
+  /** @type {Omit<ReturnType<typeof measure>, 'cards'> & Partial<ReturnType<typeof measure>>} */
   let seenWhole = { far: 0, slant: 0, x: 0, z: 0 }
+  /** How far all had turned when the cards got their widths. */
+  let widened = 0
 
   /** @type {Thing} */
   const sun = { title: sunTitle, at: new Vector3(), seenAt: new Vector3(), radius: SUN, reach: 1.8, px: 0, x: 0, y: 0, seen: false }
@@ -230,6 +241,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     cards(shown) {
       if (named === shown) return
       named = shown
+      if (shown) widen()
       moved()
     },
     /** Goes to where the whole system is in sight; answers whether it was so already. */
@@ -251,7 +263,9 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     asking: () => order.filter((one) => one.asks).sort((a, b) => a.goal.distance - b.goal.distance || a.goal.angle - b.goal.angle).map(({ id }) => id),
     open,
   }
-  keys(sky, { ...steer, out: () => void out?.() }, signal)
+  const pressed = keys(sky, { ...steer, out: () => void out?.() }, signal)
+  const thumbs = thumb({ cards: steer.cards, whole: () => { if (steer.whole()) out?.() } })
+  place.append(thumbs)
 
   /** Whether a planet or a member is meant at a place of the screen. @param {{ x: number, y: number }} q @param {boolean} finger */
   const meant = (q, finger) => !!carried.under(q, finger) || [sun, ...order].some((one) => one.seen && Math.hypot(one.x - q.x, one.y - q.y) < Math.max(LEAST, one.px))
@@ -342,7 +356,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     }
     if (!lively) join()
     floor.frame(V.at, renderer.getPixelRatio(), company && { x: company.at.x, z: company.at.z, wide: company.radius * company.reach })
-    const lights = order.filter((one) => one.seen).map((one) => ({ at: one.seenAt, px: one.px, tone: one.planet.tone, awake: shines(one) }))
+    const lights = order.filter((one) => one.seen).map((one) => ({ at: one.seenAt, px: one.px, tone: one.planet.tone, light: light(one) }))
     small.frame(lights, V.eye, V.size.h, clock)
     const balls = [sun, ...order.filter((one) => one.seen && one.px >= FULL)]
     const members = crew.frame(travels() ? dt : 0, still.matches, balls, V.eye, V.size.h, clock)
@@ -376,6 +390,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
 
   /** The signs, and the cards where they are asked for: always at the right, and those that find no room are left out. */
   function write() {
+    if (named && Math.abs(turned - widened) > (STRETCH / LAP) * 2 * Math.PI) widen()
     const { w, h } = V.size
     /** @param {Thing} thing */
     const inside = ({ seen, x, y }) => seen && x > 0 && x < w && y > 0 && y < h
@@ -387,7 +402,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     const card = (one) => {
       const shown = inside(one) && (named || first(one))
       one.title.classList.toggle('space-all', first(one))
-      return { element: one.title, spots: shown ? [{ x: one.x + Math.max(BESIDE, one.px * Math.min(one.reach, 1.4) + 5), y: one.y, up: 0.5, side: 1 }] : [], always: shown && first(one) }
+      return { element: one.title, spots: shown ? [{ x: one.x + past(one, one.px), y: one.y, up: 0.5, side: 1 }] : [], always: shown && first(one) }
     }
     const head = covers()
     const { top } = edges(head)
@@ -398,7 +413,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       { element: sunTitle, spots: inside(sun) ? [{ x: sun.x, y: sun.y, up: 0.5, side: 0 }] : [], always: true },
       ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks).map(card),
     ]
-    const covered = [...head, ...covers(beside)]
+    const covered = [...head, ...covers([...beside, thumbs])]
     written = setTitles(shown, covered)
     decided.write(covered, edges(head))
   }
@@ -465,7 +480,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       one.share = task.filled ? task.filled.done / task.filled.all : 0
       one.awake = awake(task, one.asks)
       one.planet.part(one.share)
-      one.planet.wake(shines(one))
+      one.planet.wake(light(one))
       one.title.replaceChildren(called(task))
       one.mail?.remove()
       one.mail = task.unread ? letter(task.unread) : null
@@ -493,10 +508,17 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     const from = JSON.stringify([room, ...spread.at])
     if (from === measured) return
     measured = from
-    const { cards, ...whole } = measure(spread, room)
-    seenWhole = whole
-    for (const one of order) one.title.style.setProperty('--card', `${cards.get(one.id) ?? CARD.most}px`)
+    seenWhole = measure(spread, (id) => /** @type {Body} */ (bodies.get(id)), room)
+    widen()
     V.limit.far = seenWhole.far * 1.3
+  }
+
+  /** Gives each card the room that it has for the next half minute. */
+  function widen() {
+    if (!seenWhole.cards) return
+    const cards = seenWhole.cards(turned, ((STRETCH + 5) / LAP) * 2 * Math.PI)
+    for (const one of order) one.title.style.setProperty('--card', `${cards.get(one.id) ?? CARD.most}px`)
+    widened = turned
     setTitles = titles()
   }
   function begin() {
@@ -663,7 +685,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       sky.classList.toggle('space-telling', !!beat)
       for (const one of order) {
         one.title.toggleAttribute('data-told', one.id === told)
-        one.planet.wake(shines(one))
+        one.planet.wake(light(one))
       }
       const planet = order.find(({ id }) => id === told)
       sunTitle.toggleAttribute('data-told', !!beat && !planet)

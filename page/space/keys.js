@@ -61,6 +61,11 @@ export function keys(sky, calls, signal) {
   addEventListener('blur', () => cards(false), { signal })
 
   return {
+    /** Goes to the next one that waits, as Tab does; whether there is any. */
+    next() {
+      round(1)
+      return calls.asking().length > 0
+    },
     /** The task that Tab came to, while it still waits. */
     at: () => (at !== undefined && calls.asking().includes(at) ? at : undefined),
   }

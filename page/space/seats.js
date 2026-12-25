@@ -58,74 +58,103 @@ export function seated(tasks, before) {
 
 /** How high a card is with what must stay free over it, px. */
 const HIGH = 23
-/** Left of a planet's middle its signs stand, and right of it, from here, its card, px. */
-const SIGNS = 21
-export const BESIDE = 12
+/** The most between two that can still touch, px. */
+const HIGHEST = 40
+/** How far left of a planet's middle its signs reach. @param {number} px the planet's radius on the screen */
+const signs = (px) => Math.max(4, px * Math.SQRT1_2) + 17
+/** How far right of its middle its card begins. @param {{ reach: number }} planet @param {number} px */
+export const past = ({ reach }, px) => Math.max(12, px * Math.min(reach, 1.4) + 5)
 /** Half of the number in the sun, px. */
 const NUMBER = 22
-/** How wide a card is at most and at least, px. One with less room at some moment is `crowded` wide, and left out while others stand there. */
+/** How wide a card is at most and at least, px. One with less room is `crowded` wide, and left out while others stand there. */
 export const CARD = { most: 170, least: 44, crowded: 90 }
 const EDGE = 8
+/** What the signs at the left edge may take, px. */
+const LEFT = 24
 const SLANTS = [0.44, 0.5, 0.56, 0.65, 0.8, 1, 1.35]
 /** What the cards at the right edge may take, px. */
-const RESERVES = [8, 70, 100, 130]
-/** So many moments of a round are looked at. */
-const MOMENTS = 120
+const RESERVES = [16, 82, 112, 142]
+/** So many moments of a round are looked at to choose the view, and of the stretch ahead for the cards. */
+const MOMENTS = 90
+const AHEAD = 12
 
 /**
- * From where the whole system is seen, and how wide the card of each planet may be so that it never covers another, a
- * sign or a planet, whatever the moment.
- * @param {Seats} placed @param {{ w: number, h: number, top: number, foot: number, right: number }} size of the space and what lies over it, px
+ * From where the whole system is seen, and how wide the card of each planet may be there so that it covers no other, no
+ * sign and no planet.
+ * @param {Seats} placed @param {(id: string) => { radius: number, reach: number, asks: number }} planet @param {{ w: number, h: number, top: number, foot: number, right: number }} size of the space and what lies over it, px
  */
-export function measure({ at, last }, { w: all, h, top, foot, right: end }) {
+export function measure({ at, last }, planet, { w: all, h, top, foot, right: end }) {
   const w = all - end
   const outer = Math.max(1, ...last) * APART
-  const spots = [...at].map(([id, seat]) => ({ id, r: seat.ring * APART, a: angle(seat) }))
+  const spots = [...at].map(([id, seat]) => ({ id, r: seat.ring * APART, a: angle(seat), planet: planet(id) }))
   const free = Math.max(h - top - foot, h * 0.3)
-  let best = { score: -1, cards: /** @type {Map<string, number>} */ (new Map()), far: outer * 10, slant: SLANTS[0], x: 0, z: 0 }
+  /** Where a place of the plane stands on the screen, from its middle, px. @param {number} r @param {number} a @param {number} slant @param {number} far */
+  const seen = (r, a, slant, far) => {
+    const z = Math.sin(a) * r
+    const unit = h / 2 / HALF / (far - z * Math.cos(slant))
+    return { x: Math.cos(a) * r * unit, y: z * Math.sin(slant) * unit }
+  }
+  /** How much room the outmost ring takes. @param {number} slant @param {number} far */
+  const ends = (slant, far) => {
+    let wide = 0
+    for (let i = 0; i < 60; i++) wide = Math.max(wide, seen(outer, (i / 60) * 2 * Math.PI, slant, far).x)
+    return { up: seen(outer, -Math.PI / 2, slant, far).y, down: seen(outer, Math.PI / 2, slant, far).y, wide }
+  }
+  /**
+   * The least room each card has at these angles of the round.
+   * @param {{ slant: number, far: number, edge: number }} view edge: where cards end at the right @param {number[]} turns
+   */
+  function rooms({ slant, far, edge }, turns) {
+    const room = spots.map(() => CARD.most)
+    const px = spots.map(({ planet }) => (planet.radius * h) / 2 / HALF / far)
+    const left = px.map(signs)
+    const begins = spots.map(({ planet }, n) => past(planet, px[n]))
+    for (const turned of turns) {
+      const now = spots.map(({ r, a }, n) => ({ n, ...seen(r, a + turned, slant, far) })).sort((a, b) => a.y - b.y)
+      for (const [i, one] of now.entries()) {
+        room[one.n] = Math.min(room[one.n], edge - one.x - begins[one.n])
+        if (one.x < 0 && Math.abs(one.y) < NUMBER + HIGH / 2) room[one.n] = Math.min(room[one.n], -one.x - NUMBER - begins[one.n])
+        for (let k = i + 1; k < now.length && now[k].y - one.y < HIGHEST; k++) {
+          // The red sign of one below reaches higher than its card.
+          const under = now[k].y - one.y
+          if (under >= HIGH && !(one.x < now[k].x && spots[now[k].n].planet.asks && under < HIGH / 2 + left[now[k].n])) continue
+          const [first, next] = one.x < now[k].x ? [one, now[k]] : [now[k], one]
+          room[first.n] = Math.min(room[first.n], next.x - first.x - left[next.n] - begins[first.n] - 4)
+        }
+      }
+    }
+    return room
+  }
+
+  const round = Array.from({ length: MOMENTS }, (_, i) => (i / MOMENTS) * 2 * Math.PI)
+  let best = { score: -1, far: outer * 10, slant: SLANTS[0], edge: 0, x: 0, z: 0 }
   for (const slant of SLANTS) {
-    const [sin, cos] = [Math.sin(slant), Math.cos(slant)]
-    /** @param {number} r @param {number} a @param {number} far */
-    const seen = (r, a, far) => {
-      const z = Math.sin(a) * r
-      const unit = h / 2 / HALF / (far - z * cos)
-      return { x: Math.cos(a) * r * unit, y: z * sin * unit }
-    }
-    /** How much room the outmost ring takes. @param {number} far */
-    const ends = (far) => {
-      let wide = 0
-      for (let i = 0; i < 60; i++) wide = Math.max(wide, seen(outer, (i / 60) * 2 * Math.PI, far).x)
-      return { up: seen(outer, -Math.PI / 2, far).y, down: seen(outer, Math.PI / 2, far).y, wide }
-    }
     for (const reserve of RESERVES) {
       let [near, far] = [outer * 1.1, outer * 80]
       for (let i = 0; i < 30; i++) {
         const middle = (near + far) / 2
-        const { up, down, wide } = ends(middle)
-        if (down - up + HIGH + 2 * EDGE <= free && 2 * wide + SIGNS + BESIDE + reserve + 2 * EDGE <= w) far = middle
+        const { up, down, wide } = ends(slant, middle)
+        if (down - up + HIGH + 2 * EDGE <= free && 2 * wide + LEFT + reserve + 2 * EDGE <= w) far = middle
         else near = middle
       }
-      const { up, down, wide } = ends(far)
-      const room = spots.map(() => CARD.most)
-      for (let i = 0; i < MOMENTS; i++) {
-        const now = spots.map(({ r, a }, n) => ({ n, ...seen(r, a + (i / MOMENTS) * 2 * Math.PI, far) })).sort((a, b) => a.y - b.y)
-        for (const [i, one] of now.entries()) {
-          room[one.n] = Math.min(room[one.n], wide + reserve - one.x)
-          if (one.x < 0 && Math.abs(one.y) < NUMBER + HIGH / 2) room[one.n] = Math.min(room[one.n], -one.x - NUMBER - BESIDE)
-          for (let k = i + 1; k < now.length && now[k].y - one.y < HIGH; k++) {
-            const [left, right] = one.x < now[k].x ? [one, now[k]] : [now[k], one]
-            room[left.n] = Math.min(room[left.n], right.x - left.x - SIGNS - BESIDE - 2)
-          }
-        }
-      }
+      const { up, down, wide } = ends(slant, far)
+      const edge = wide + reserve
       // A little more for a card that has little counts for more than the same for a wide one. Where no name fits, as on a
       // phone, the view with the most room for the planets wins.
-      const score = room.reduce((sum, one) => sum + Math.sqrt(Math.max(0, one - CARD.least)), 0) + (wide * (down - up)) / (w * free)
+      const score = rooms({ slant, far, edge }, round).reduce((sum, one) => sum + Math.sqrt(Math.max(0, one - CARD.least)), 0) + (wide * (down - up)) / (w * free)
       if (score <= best.score) continue
       const unit = h / 2 / HALF / far
       // The signs at the left and the cards at the right take unlike room, and so does what lies over the top and the foot.
-      best = { score, cards: new Map(spots.map(({ id }, n) => [id, room[n] < CARD.least ? CARD.crowded : Math.floor(room[n])])), far, slant, x: (reserve + BESIDE - SIGNS + end) / 2 / unit, z: ((up + down) / 2 - (top - foot) / 2) / unit / sin }
+      best = { score, far, slant, edge, x: (reserve - LEFT + end) / 2 / unit, z: ((up + down) / 2 - (top - foot) / 2) / unit / Math.sin(slant) }
     }
   }
-  return best
+  const { far, slant, x, z } = best
+  return {
+    far, slant, x, z,
+    /** How wide each card may be while the planets go on from `turned` by `on`. @param {number} turned @param {number} on */
+    cards(turned, on) {
+      const room = rooms(best, Array.from({ length: AHEAD }, (_, i) => turned + (i / (AHEAD - 1)) * on))
+      return new Map(spots.map(({ id }, n) => [id, room[n] < CARD.least ? CARD.crowded : Math.floor(room[n])]))
+    },
+  }
 }
