@@ -238,15 +238,15 @@ test('a tap on an answer sends nothing when an item above grows and the merge mo
 test('a merge that comes into an open item, or back into it, takes no tap in its first moment', async ({ company, page }) => {
   await page.clock.install({ time: '2026-05-04T08:15:00Z' })
   const item = company.answers['page.waits']!.items.find(({ n }) => n === 2)!
-  const ready = item.stand
-  const away = { is: 'listed', list: 1 } as const
+  const ready: typeof item.stand = item.stand
+  const away: typeof ready = { is: 'listed', list: 1 }
   item.stand = away
   await company.open('/#waits/2')
   const open = page.locator('#waits details[open]')
   const merge = open.getByRole('button', { name: 'Merge', exact: true })
   await expect(open.getByRole('button', { name: 'Answer: no' })).toBeVisible()
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
-  const stands = async (stand: typeof item.stand, count: number) => {
+  const stands = async (stand: typeof ready, count: number) => {
     item.stand = stand
     company.move('waits')
     await expect.poll(async () => {
