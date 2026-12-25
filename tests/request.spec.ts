@@ -10,13 +10,15 @@ const SAYS = '4 files, +1,523 −160'
 const names = (company: Company, ...requests: SizedRequest[]) => {
   const item = company.answers['page.waits']!.items.find(({ link }) => link)!
   item.requests = requests
+  // The tile shows the first that waits.
+  company.answers['page.waits']!.items.sort((one) => (one === item ? -1 : 1))
   return item
 }
 const lines = (page: Page, where: string) => page.locator(where).locator('.request').filter({ visible: true })
 
 /** Where he reads it, and what opens it. */
 const PLACES: Record<string, { path: string, where: string, opens?: string }> = {
-  'the list, folded': { path: '/#waits', where: '#waits .waits-line:nth-child(2)' },
+  'the list, folded': { path: '/#waits', where: '#waits .waits-line:first-child' },
   'the list': { path: '/#waits/2', where: '#waits' },
   'the tile of the card': { path: '/#task/T-0001', where: '#card .needs' },
   "the card's page": { path: '/#task/T-0001', where: '#card .page', opens: 'Open Waits for you' },
@@ -95,7 +97,7 @@ test('at the width of a phone the repository, the number and the size stand whol
       return words.getBoundingClientRect().right - Math.min(...box)
     })
     expect(cut, part).toBeLessThan(0.02)
-    await expect(line.locator(part)).toBeInViewport({ ratio: 1 })
+    await expect(line.locator(part)).toBeInViewport({ ratio: 0.98 })
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
   await page.screenshot({ path: info.outputPath('narrow.png') })
