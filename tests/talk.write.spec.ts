@@ -43,6 +43,29 @@ test('a line without an answer goes again as the same one, and a refused one sta
   expect(second).toEqual(first)
 })
 
+// Break: make the buttons of write.js plain ones again.
+test('the second of two quick presses on "Send it again" sends nothing', async ({ company, page }) => {
+  const { talk, text, send } = await writing(company, page)
+  const written = company.press
+  company.press = (sent) => (sent.send === 'ask' ? written(sent) : undefined)
+  await text.fill('A line')
+  await send.click()
+  const again = talk.getByRole('button', { name: 'Send it again' })
+  const box = await again.boundingBox()
+  if (!box) throw new Error('no button')
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+  await page.mouse.click(x, y)
+  await expect(again).toBeVisible()
+  // What a double press brings after the first: the same place, by then the new button.
+  await page.mouse.down({ clickCount: 2 })
+  await page.mouse.up({ clickCount: 2 })
+  await expect(again).toBeVisible()
+  company.press = written
+  await again.click()
+  await expect(text).toHaveValue('')
+  expect(about(company)).toHaveLength(3)
+})
+
 // Break: look for the focus outside the field alone.
 test('a line refused at once keeps the keyboard in its field', async ({ company, page }) => {
   // The answer is there before the browser drops the focus of the disabled button.

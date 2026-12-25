@@ -165,6 +165,15 @@ export function once(event) {
   if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
 }
 
+/** The second of two quick presses, or a key held down, would fall on what stands here by then. @param {string} words @param {() => void} press */
+export function button(words, press, advise = false) {
+  const made = el('button', advise ? 'button advise' : 'button', words)
+  made.type = 'button'
+  made.addEventListener('keydown', once)
+  made.addEventListener('click', ({ detail }) => detail < 2 && press())
+  return made
+}
+
 /** How long a button takes no press once it does something else: a tap was meant for what stood there before, ms. */
 export const SETTLES = 500
 

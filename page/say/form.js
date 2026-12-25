@@ -1,6 +1,6 @@
 // The one dialog of all forms: its fields, where it has some, then the sentence that was written down.
 
-import { el, once } from '../dom.js'
+import { button, el } from '../dom.js'
 import { seesOther } from '../sight.js'
 import { inSight, LOST, SENDING, tooLong } from './words.js'
 
@@ -41,15 +41,6 @@ export function form(send) {
   }
   seesOther(clear)
   dialog.addEventListener('input', clear)
-
-  /** The second of two quick presses, or a key held down, would fall on what stands here by then. @param {string} words @param {() => void} press */
-  function button(words, press, advise = false) {
-    const made = el('button', advise ? 'button advise' : 'button', words)
-    made.type = 'button'
-    made.addEventListener('keydown', once)
-    made.addEventListener('click', ({ detail }) => detail < 2 && press())
-    return made
-  }
 
   return open
 
