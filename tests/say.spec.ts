@@ -168,7 +168,8 @@ test('typed words that are none of its answers stand under the item, which stays
   await page.reload()
   await expect(item).toContainText('You wrote: And in July?')
   await expect(yes).toBeVisible()
-
+  // What loads last moves the buttons, and a tap at once was meant for what stood there.
+  await rest(page)
   await type('Yes. ')
   await expect(item).toContainText('You answered: Yes.')
   await expect(item).not.toContainText('You wrote')
