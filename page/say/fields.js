@@ -85,7 +85,7 @@ export function fields(send, find) {
     const make = () => (own.ready() ? says(own.text()) : null)
     /** A question back, which leaves the item where it is. @returns {Word | null} */
     const back = () => (own.ready() && n !== undefined && mark ? { says: 'ask_back', item: n, mark, text: own.text() } : null)
-    const other = n === undefined || !mark ? undefined : { words: 'Ask back', make: back, said: said(true) }
+    const other = n === undefined || !mark ? undefined : { words: 'Ask a question first', make: back, said: said(true) }
     open({ title: what, fields: [own.place], files: own.files, tools: own.tools, make, waits: true, brief, said: said(false), other })
   }
 
@@ -104,7 +104,7 @@ export function fields(send, find) {
     const make = () =>
       at.value && at.validity.valid ? /** @type {const} */ ({ says: 'later', item, until: stamp(new Date(at.value)) }) : null
     const by = wait.details?.by
-    const note = `${by ? `An answer helps: ${by}. ` : ''}It leaves the list until then, ${FURTHEST_DAYS} days at most.`
+    const note = `Hides this until the time you pick, ${FURTHEST_DAYS} days at most.${by ? ` An answer is needed ${by}.` : ''}`
     open({ title: 'Later', note, fields: [labelled('It comes back at', at)], make, waits: true, brief })
   }
 

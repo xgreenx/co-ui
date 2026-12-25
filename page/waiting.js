@@ -66,7 +66,7 @@ export function asked(waits, key) {
 export function missing(waits) {
   const { hidden = 0, unread = 0 } = waits ?? {}
   return [
-    ...(hidden ? [`${hidden} more ${hidden === 1 ? 'waits' : 'wait'} whose words are not shown here.`] : []),
+    ...(hidden ? [`${hidden} more ${hidden === 1 ? 'waits' : 'wait'}, hidden on this page.`] : []),
     ...(unread ? [`${unread} ${unread === 1 ? 'task' : 'tasks'} can’t be read, so more may wait.`] : []),
   ]
 }
@@ -74,10 +74,14 @@ export function missing(waits) {
 /**
  * @param {Hold} hold
  * @param {Task[]} tasks
+ * @param {Item[]} items
  */
-function held(hold, tasks) {
+function held(hold, tasks, items) {
   if ('member' in hold) return nameOf(hold.member)
-  if ('wait' in hold) return `another question here, number ${hold.wait}`
+  if ('wait' in hold) {
+    const other = items.find(({ n }) => n === hold.wait)
+    return other ? `“${other.what}”` : 'another question'
+  }
   const task = tasks.find((one) => one.id === hold.row.task)
   return task ? called(task) : hold.row.task
 }
@@ -95,20 +99,24 @@ export const answer = ({ answered }) =>
 /** @param {string} text */
 const line = (text) => el('p', '', ...linked(text))
 
-/** What an answer ends, as the end of a sentence. @param {Ended} ends */
-const ended = (ends) => (ends === 'earlier' ? 'an earlier decision.' : `${ends.decision.id}: ${ends.decision.settles}`)
+/** A sentence about a decision, with its number small behind it. @param {string} text @param {string} [id] */
+export const numbered = (text, id) => [...linked(text), ...(id ? [' ', el('small', 'quiet', id)] : [])]
 
-/** All that ends with an answer, as sentences, the first as the end of one. @param {Ended} ends */
-export const over = (ends) => [
-  ended(ends),
-  ...(ends !== 'earlier' && ends.decision.keeps ? [`${ends.decision.id} then no longer keeps this for you: ${ends.decision.keeps}`] : []),
-]
+/** All that ends with an answer, each a sentence, the first after the words `ending`. @param {Ended} ends @param {string} ending */
+export function over(ends, ending) {
+  if (ends === 'earlier') return [numbered(`${ending} an earlier decision.`)]
+  const { id, settles, keeps } = ends.decision
+  return [
+    numbered(`${ending} a decision of yours: ${settles}`, id),
+    ...(keeps ? [numbered(`That decision then no longer keeps this for you: ${keeps}`)] : []),
+  ]
+}
 
 /** Why it is the owner's to decide, as a sentence. @param {Owned} his */
 export function owned(his) {
-  if (his === 'earlier') return 'An earlier decision keeps this for you.'
-  if ('act' in his) return `This is yours to do: ${his.act}`
-  return 'topic' in his ? `You decide on ${his.topic}.` : `${his.decision.id} keeps this for you: ${his.decision.keeps}`
+  if (his === 'earlier') return numbered('An earlier decision keeps this for you.')
+  if ('act' in his) return numbered(`This is yours to do: ${his.act}`)
+  return 'topic' in his ? numbered(`You decide on ${his.topic}.`) : numbered(`A decision of yours keeps this for you: ${his.decision.keeps}`, his.decision.id)
 }
 
 /**
@@ -117,8 +125,8 @@ export function owned(his) {
  * @param {Parts} parts
  * @param {HTMLElement[]} [ends] what ends it here; without it, the way to GitHub
  */
-export function whole({ by: asker, recommend, link, since, details }, { tasks }, ends = link ? ending(link) : []) {
-  const advice = recommend === null ? 'Nobody advises an answer' : `We advise: ${recommend}`
+export function whole({ by: asker, recommend, link, since, details }, { tasks, waits }, ends = link ? ending(link) : []) {
+  const advice = recommend === null ? 'We have no advice here' : `We advise: ${recommend}`
   const asked = `Asked ${asker ? `by ${nameOf(asker)} ` : ''}on ${day(since)}`
   if (!details) {
     return [part(advice), ...ends, el('p', 'quiet', `${asked}, without more details.`)]
@@ -126,14 +134,14 @@ export function whole({ by: asker, recommend, link, since, details }, { tasks },
   const { step, why, act, because, choices, takes, by, undo, holds, his } = details
   return [
     el('p', 'quiet', step),
-    ...(his ? [part('Why you', line(owned(his)))] : []),
+    ...(his ? [part('Why you', el('p', '', ...owned(his)))] : []),
     part('What happened', line(why)),
     part(`What to do: ${takes}`, el('ol', '', ...act.map((one) => el('li', '', ...linked(one))))),
     ...ends,
     part(advice, line(because)),
-    ...choices.map(({ say, then, ends }) => part(`With \u201c${say}\u201d`, line(then), ...(ends ? over(ends).map((text, at) => line(at ? text : `This ends ${text}`)) : []))),
-    ...(holds?.length ? [part('What stands still', line(`${[...new Set(holds.map((hold) => held(hold, tasks?.tasks ?? [])))].join(', ')}.`))] : []),
-    part('To take it back', line(undo)),
-    el('p', 'quiet', `${asked}${by ? `. An answer helps: ${by}` : ''}`),
+    ...choices.map(({ say, then, ends }) => part(`If you answer \u201c${say}\u201d`, line(then), ...(ends ? over(ends, 'This ends').map((said) => el('p', '', ...said)) : []))),
+    ...(holds?.length ? [part('What waits for your answer', line(`${[...new Set(holds.map((hold) => held(hold, tasks?.tasks ?? [], waits?.items ?? [])))].join(', ')}.`))] : []),
+    part('How to undo it', line(undo)),
+    el('p', 'quiet', `${asked}${by ? `. We need it ${by}` : ''}`),
   ]
 }

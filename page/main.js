@@ -223,9 +223,9 @@ function draw() {
   byId('unread').textContent = unread ? `${unread} ${unread === 1 ? 'task' : 'tasks'} not read whole` : ''
   byId('count').replaceChildren(
     ...(many
-      ? [el('b', '', `${many}`), el('span', '', many === 1 ? 'thing waits on you' : 'things wait on you')]
+      ? [el('b', '', `${many}`), el('span', '', many === 1 ? 'thing waits for you' : 'things wait for you')]
       : waits === null
-        ? ['What waits on you has no answer now']
+        ? ['What waits for you can’t be read right now']
         : []),
   )
   byId('count').hidden = !!waits && !many
@@ -300,7 +300,7 @@ function enlist(why, ...way) {
   shape.close()
   shape = NOTHING
   enlisted = true
-  byId('shape').replaceChildren(el('p', 'none', `${why}, so what waits on you and the tasks stand here as lists; a task’s card has its chat.`), ...way)
+  byId('shape').replaceChildren(el('p', 'none', `${why}, so what waits for you and the tasks stand here as lists; a task’s card has its chat.`), ...way)
   drawView()
 }
 

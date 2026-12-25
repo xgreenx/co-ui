@@ -27,7 +27,7 @@ test('an answer on the card brings the next one, until nothing waits', async ({ 
   waits.items = waits.items.filter(({ n }) => n !== 2)
   await company.open()
   await expect(edge(page)).toHaveText('3')
-  await expect(page.locator('#count')).toContainText('3things wait on you')
+  await expect(page.locator('#count')).toContainText('3things wait for you')
   await page.screenshot({ path: info.outputPath('edge.png') })
   await edge(page).click()
   await expect(card(page).getByRole('heading', { name: 'Garden shop' })).toBeVisible()
@@ -40,7 +40,7 @@ test('an answer on the card brings the next one, until nothing waits', async ({ 
   await expect(bar(page)).toContainText('1 of 2')
   // The list has not heard of his answer yet.
   await expect(edge(page)).toHaveText('2')
-  await expect(page.locator('#count')).toContainText('2things wait on you')
+  await expect(page.locator('#count')).toContainText('2things wait for you')
   settle(company, 'Offer delivery on Sundays?', 'Which town comes second?')
   await expect(card(page).getByRole('heading', { name: 'Without a task' })).toBeVisible()
   await expect(card(page).locator('.ask')).toHaveText([/Order new paper/])
@@ -48,12 +48,12 @@ test('an answer on the card brings the next one, until nothing waits', async ({ 
   await page.waitForTimeout(600)
   await page.screenshot({ path: info.outputPath('rest.png') })
   settle(company, 'Order new paper')
-  await expect(page.getByText('Nothing waits for you.')).toBeVisible()
+  await expect(page.locator('#nothing')).toBeVisible()
   await expect(card(page)).toBeHidden()
   await expect(edge(page)).toBeHidden()
   await expect(page.locator('#count')).toBeEmpty()
   await page.screenshot({ path: info.outputPath('nothing.png') })
-  await expect(page.getByText('Nothing waits for you.')).toBeHidden()
+  await expect(page.locator('#nothing')).toBeHidden()
 })
 
 /** Break: count the tasks in place of the questions, go to the first question of the task before, leave out the last stop, keep the bar for a card that was opened by its name, or let the arrow back have the focus first. */
@@ -77,7 +77,7 @@ test('the keys lead to the next and back, and close', async ({ company, page }) 
   await expect(next(page)).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(bar(page)).toContainText('Without a task, 4 to 5 of 5')
-  await expect(card(page)).toContainText('1 more waits whose words are not shown here.')
+  await expect(card(page)).toContainText('1 more waits, hidden on this page.')
   await bar(page).getByRole('button', { name: 'The one before' }).click()
   await expect(bar(page)).toContainText('3 of 5')
   // Back to the last question of the task before, not to its first.
@@ -113,7 +113,7 @@ test('the card stays while he reads a page of it, and while nobody knows what wa
   const { ['page.waits']: waits } = company.answers
   delete company.answers['page.waits']
   company.move('waits')
-  await expect(card(page)).toContainText('What waits on you has no answer now.')
+  await expect(card(page)).toContainText('What waits for you can’t be read right now.')
   await page.clock.runFor(5_000)
   await expect(card(page).getByRole('heading', { name: 'Garden shop' })).toBeVisible()
   company.answers['page.waits'] = waits
@@ -218,7 +218,7 @@ test('the page of all questions of a task opens at the one that stands on the ca
   await next(page).click()
   await expect(card(page).locator('.needs .say')).toHaveText(MONDAYS)
   await rest(page)
-  await card(page).locator('.needs').getByRole('button', { name: 'Open Needs you' }).click({ position: { x: 20, y: 12 } })
+  await card(page).locator('.needs').getByRole('button', { name: 'Open Waits for you' }).click({ position: { x: 20, y: 12 } })
   await expect(card(page).locator('.page .ask')).toHaveCount(2)
   await expect(card(page).locator('.page').getByRole('heading', { name: MONDAYS })).toBeInViewport({ ratio: 1 })
   await expect(card(page).locator('.page').getByRole('heading', { name: SUNDAYS })).not.toBeInViewport()

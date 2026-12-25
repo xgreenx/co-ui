@@ -1,6 +1,6 @@
 // A talk: all that was said, the newest last. It stands in any place and reads any talk.
 
-import { clock, day, el, linked, moment, term } from './dom.js'
+import { clock, day, el, linked, moment } from './dom.js'
 import { attached } from './files.js'
 import { nameOf } from './named.js'
 import { field } from './say/field.js'
@@ -8,6 +8,7 @@ import { LOST, SENDING, tooLong } from './say/words.js'
 import { reading as reads } from './source.js'
 import { still } from './still.js'
 import { svg } from './svg.js'
+import { numbered } from './waiting.js'
 
 /** @import { Said, Settled, Stands, Talk, Word, WordReader } from './answers.js' */
 /** @import { sending, Went } from './say/sending.js' */
@@ -33,8 +34,11 @@ const patience = (entry) => (entry.kind === 'word' && (entry.stands?.is === 'sen
 /** The decisions that stand on a sentence. @param {Settled[]} settled */
 const outcome = (settled) =>
   settled.map(({ id, text, replaced_by }) =>
-    el('p', `settled${replaced_by ? ' over' : ''}`, el('small', '', replaced_by ? `Decision, replaced by ${replaced_by}` : 'Decision'), text ?? `${id}, not shown here`),
+    el('p', `settled${replaced_by ? ' over' : ''}`, el('small', '', replaced_by ? `Decision, replaced by ${replaced_by}` : 'Decision'), ...(text === null ? numbered('A decision of yours that is hidden on this page', id) : [text])),
   )
+
+/** When a member answers. @param {string} until a moment, or what it waits for */
+const answers = (until) => (/^\d{4}-\d\d-\d\dT/.test(until) ? `answers after ${moment(until)}` : `waits for ${until}`)
 
 /** Whether those who were asked have read a sentence. @param {WordReader[]} readers */
 function reading(readers) {
@@ -42,14 +46,14 @@ function reading(readers) {
   const names = (/** @type {WordReader[]} */ some) => some.map(({ member }) => (member ? nameOf(member) : 'a member')).join(', ')
   const read = asked.filter((reader) => reader.read)
   const until = asked.find((reader) => reader.until)?.until
-  if (read.length) return `Read by ${names(read)}${until ? `, waits ${term(until)}` : ''}`
+  if (read.length) return `Read by ${names(read)}${until ? `, ${answers(until)}` : ''}`
   return asked.length ? `Not read yet by ${names(asked)}` : 'On its way'
 }
 
 /** Who has a word that is not answered yet, and what they wait for. @param {Extract<Stands, { by: string | null }>} stands @param {WordReader[]} readers */
 function having({ is, by, since }, readers) {
   const until = readers.find((reader) => reader.member === by && reader.until)?.until
-  const has = [by ? nameOf(by) : 'A member', is === 'writing' ? 'is on it' : 'has it', ...(since ? [`since ${moment(since)}`] : [])].join(' ') + (until ? `, waits ${term(until)}` : '')
+  const has = [by ? nameOf(by) : 'A member', ...(is === 'writing' ? ['is on it', ...(since ? [`since ${moment(since)}`] : [])] : ['has read it'])].join(' ') + (until ? `, ${answers(until)}` : '')
   const said = el('strong', is, has)
   // Three dots that move, as where somebody writes.
   if (is === 'writing') said.prepend(el('span', 'dots', el('i', ''), el('i', ''), el('i', '')))
@@ -60,7 +64,7 @@ function having({ is, by, since }, readers) {
 const sent = (stands, late) => {
   if (stands.is === 'unsent') return late ? 'Not sent to anybody yet' : 'On its way'
   const to = stands.to && nameOf(stands.to)
-  if (late) return `Nobody has read it yet${to ? `, it waits for ${to}` : ''}`
+  if (late) return `${to ?? 'Nobody'} ${to ? 'hasn’t' : 'has'} read it yet`
   return to ? `Sent to ${to}` : 'Sent'
 }
 
@@ -71,7 +75,7 @@ function line(entry, files) {
   const foot = (...words) => el('small', 'quiet', [...words, time].filter(Boolean).join(' · '))
   if (entry.kind === 'merged') return el('li', 'theirs', el('p', '', ...linked(entry.prs.join(' '))), foot('Merged'))
   if (entry.kind === 'answer' || entry.kind === 'note') {
-    return el('li', 'theirs', el('p', '', ...(entry.text === null ? [`${entry.kind === 'note' ? 'A note' : 'An answer'} that is not shown here`] : linked(entry.text))), ...files, foot(entry.by ? nameOf(entry.by) : 'A member'))
+    return el('li', 'theirs', el('p', '', ...(entry.text === null ? [`${entry.kind === 'note' ? 'A note' : 'An answer'} that is hidden on this page`] : linked(entry.text))), ...files, foot(entry.by ? nameOf(entry.by) : 'A member'))
   }
   const words = entry.kind === 'word' && !entry.stands ? foot(reading(entry.readers)) : foot()
   if (entry.kind === 'word' && entry.stands) {
@@ -214,7 +218,7 @@ export function talk(send, seen) {
   let lines = new Map()
   /** Each day's head and list. @type {Map<string, [HTMLElement, HTMLElement]>} */
   let days = new Map()
-  const less = el('p', 'none quiet', 'Some of what was said is not shown here.')
+  const less = el('p', 'none quiet', 'Some of what was said is hidden on this page.')
   const none = el('p', 'none quiet', 'Nothing said here yet.')
   /** Where each line stood when the log was measured: from its top to the line's, and to its end. @type {[string | HTMLElement, number, number][]} */
   let tops = []
@@ -394,7 +398,7 @@ export function talk(send, seen) {
       again.addEventListener('click', newest.again)
       forget()
       log.replaceChildren(
-        el('p', 'none quiet', held === null ? 'The talk has no answer now.' : 'Reading the talk…'),
+        el('p', 'none quiet', held === null ? 'The talk can’t be read right now.' : 'Reading the talk…'),
         ...(held === null ? [again] : []),
         // On the way back to where he left the talk no question comes in between.
         ...(asks.length && (held === null || !id || !left.has(id)) ? [el('ul', '', ...asks.map(waits))] : []),

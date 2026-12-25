@@ -69,7 +69,7 @@ export function everyone(all, parts) {
   return el('ul', '', ...list.map((mate) => {
     const { name, member, row, works, sure, waits, since } = mate
     const now = works ? ((sure && (row?.label ?? row?.id)) || 'At work') : waits ? `Waits for ${nameOf(waits)}` : member ? STANDS[member.state] : 'Not known here'
-    const has = !sure && row ? `has ${row.label ?? row.id ?? 'a piece not shown here'}` : ''
+    const has = !sure && row ? `has ${row.label ?? row.id ?? 'a piece hidden on this page'}` : ''
     const from = since ? `since ${moment(since)}` : ''
     const piece = row && (sure || !works) ? short(row) : ''
     return el('li', `${state(mate)}${under(mate) ? ' under' : ''}`,

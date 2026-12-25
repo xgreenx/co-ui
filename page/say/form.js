@@ -148,9 +148,9 @@ export function form(send) {
       if (way.brief) return
       const end = button('Close', close)
       const { id: word, sentence, undoable } = answer.said
-      const undo = () => open({ title: 'Take it back', make: () => ({ says: 'undo', word }) })
-      const undone = undoable ? [button('Take it back', undo)] : []
-      show(el('p', 'goes', ...inSight(sentence)), el('p', 'quiet', `Written down as ${word}.`), el('div', 'buttons', ...undone, end))
+      const undo = () => open({ title: 'Undo', make: () => ({ says: 'undo', word }) })
+      const undone = undoable ? [button('Undo', undo)] : []
+      show(el('p', 'goes', ...inSight(sentence)), el('div', 'buttons', ...undone, end))
       end.focus()
     }
 

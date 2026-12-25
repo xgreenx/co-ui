@@ -16,11 +16,11 @@ test('the page of the status ends with what was done, a part at a time', async (
   const lines = past(page).locator('li')
   await expect(lines).toHaveText([
     'acme/site/pull/12merged4 May',
-    'Put the new basket on the site?asked of you: you approved it4 May',
+    'Put the new basket on the site?we asked you, and you approved it4 May',
     'Seeds are sold by weight.you decided4 May',
   ])
   await expect(past(page).getByRole('link')).toHaveAttribute('href', 'https://github.com/acme/site/pull/12')
-  await expect(past(page)).toContainText('1 more not shown here.')
+  await expect(past(page)).toContainText('1 more hidden on this page.')
   await past(page).scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('past.png') })
   company.answers['page.history'] = {
@@ -30,7 +30,7 @@ test('the page of the status ends with what was done, a part at a time', async (
   }
   await past(page).getByRole('button', { name: 'Earlier' }).click()
   await expect(lines).toHaveCount(4)
-  await expect(lines.last()).toHaveText('Item 2, not shown hereasked of you: its run ended: failure2 May')
+  await expect(lines.last()).toHaveText('A question that is hidden on this pagewe asked you, and it ran: failure2 May')
   expect(new URLSearchParams(company.queries['page.history']).get('before')).toBe(place)
   await expect(past(page).getByRole('button', { name: 'Earlier' })).toBeHidden()
 })
@@ -46,10 +46,10 @@ test('a history that does not come says so, shows none of another task, and is r
   await page.evaluate(() => { location.hash = '#task/T-0002' })
   await expect(page.locator('#card')).toContainText('Bus times')
   await status(page)
-  await expect(past(page)).toContainText('The history has no answer now.')
+  await expect(past(page)).toContainText('The history can’t be read right now.')
   // Else the page reads it again by itself, and the button is gone before the press.
   await stopAt(page, '2026-05-04T12:01:00Z', 'page.history')
-  await expect(past(page)).toContainText('The history has no answer now.')
+  await expect(past(page)).toContainText('The history can’t be read right now.')
   await expect(past(page).locator('li')).toHaveCount(0)
   company.answers['page.history'] = before
   await past(page).getByRole('button', { name: 'Read again' }).click()

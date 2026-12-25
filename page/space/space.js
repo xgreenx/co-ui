@@ -703,7 +703,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
       if (other) centre()
       asksAll = middle ? middle.asks : all(waits)
       count.textContent = asksAll ? `${asksAll}` : ''
-      sunTitle.ariaLabel = middle ? middle.says : !waits ? 'What waits on you' : asksAll ? `${asksAll} ${asksAll === 1 ? 'waits' : 'wait'} on you` : 'Nothing waits on you'
+      sunTitle.ariaLabel = middle ? middle.says : !waits ? 'What waits for you' : asksAll ? `${asksAll} ${asksAll === 1 ? 'waits' : 'wait'} for you` : 'Nothing waits for you'
       sunTitle.classList.toggle('space-asks', asksAll > 0)
       none.hidden = !!tasks?.tasks.length
       none.textContent = tasks ? 'No open task.' : tasks === null ? 'The tasks have no answer now.' : 'Reading the tasks…'

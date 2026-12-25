@@ -6,8 +6,8 @@ const garden = /^Garden shop/
 // Breaks: load the lists only by their own tabs; or offer the window of the space without one.
 test('without 3D the first view has what waits and every task as lists', async ({ company, page }, info) => {
   await company.open()
-  await expect(page.locator('#count')).toHaveText('5things wait on you')
-  await expect(page.locator('#shape')).toHaveText('This browser draws no 3D, so what waits on you and the tasks stand here as lists; a task’s card has its chat.')
+  await expect(page.locator('#count')).toHaveText('5things wait for you')
+  await expect(page.locator('#shape')).toHaveText('This browser draws no 3D, so what waits for you and the tasks stand here as lists; a task’s card has its chat.')
   await expect(page.locator('#waits').getByText('Offer delivery on Sundays?').first()).toBeVisible()
   await expect(page.locator('#priorities .name')).toHaveText(['Garden shop', 'Bus times', 'Recipe book', 'Old maps', 'Choir plan'])
   await expect(page.locator('#eye')).toBeHidden()
@@ -91,7 +91,7 @@ test('a part without an answer says so and leaves the others', async ({ company,
   delete company.answers['page.waits']
   await company.open()
   await expect(page.locator('#needs')).toBeHidden()
-  await expect(page.locator('#count')).toHaveText('What waits on you has no answer now')
+  await expect(page.locator('#count')).toHaveText('What waits for you can’t be read right now')
   await expect(page.getByRole('button', { name: garden })).toBeVisible()
 })
 
@@ -185,7 +185,7 @@ test('the tasks are read at once for a first change, and together for what follo
   read()
   prs[0].move = 'author'
   company.move('prs')
-  await expect(card).toContainText('its author goes on')
+  await expect(card).toContainText('its author works on it')
   expect(read()).toBe(1)
   prs[0].move = 'merge'
   for (const who of ['1', '2', '3']) {
@@ -193,7 +193,7 @@ test('the tasks are read at once for a first change, and together for what follo
     company.move('store')
     await expect(page.locator('#waits')).toContainText(`Question ${who}`)
   }
-  await expect(card).toContainText('its author goes on')
+  await expect(card).toContainText('its author works on it')
   expect(read()).toBe(0)
   await page.clock.runFor(10_000)
   await expect(card).toContainText('ready to merge')
@@ -210,7 +210,7 @@ test('behind another window the tasks wait longer, and end the wait when it come
   const { prs } = company.answers['page.tasks']!.tasks[0]
   prs[0].move = 'author'
   company.move('prs')
-  await expect(card).toContainText('its author goes on')
+  await expect(card).toContainText('its author works on it')
   prs[0].move = 'merge'
   company.reads()
   company.move('store')
@@ -234,7 +234,7 @@ test('a move on a pull request reaches the card', async ({ company, page }) => {
   await expect(card).toContainText('ready to merge')
   company.answers['page.tasks']!.tasks[0].prs[0].move = 'author'
   company.move('prs')
-  await expect(card).toContainText('its author goes on')
+  await expect(card).toContainText('its author works on it')
 })
 
 test('a new blocker to the owner is counted, though his list stands', async ({ company, page }) => {
@@ -274,7 +274,7 @@ test('a task shows its open pieces, and its id where the title may not be shown'
     'Scans: sorted by yearfree for a developer',
     'Namesfree for a developer',
     'Paperfree for a developer',
-    'A piece not shown hereon hold: the museum',
+    'A piece hidden on this pageon hold: the museum',
   ])
   await expect(page.locator('#unread')).toHaveText('1 task not read whole')
 })
@@ -324,7 +324,7 @@ test('a blocker stands on the card once, whoever it waits for', async ({ company
   const card = page.getByRole('dialog', { name: 'Bus times' })
   await expect(card.locator('.needs')).toContainText('Which town comes second?')
   await card.getByRole('button', { name: 'Open Status' }).click({ position: { x: 20, y: 12 } })
-  await expect(card.locator('.page .pieces')).toHaveText('Not shown hereThe list of stopswaits for dev-2')
+  await expect(card.locator('.page .pieces')).toHaveText('Hidden on this pageThe list of stopswaits for dev-2')
 })
 
 test('a page that is read further down stays there when an answer comes', async ({ company, page }) => {
@@ -346,7 +346,7 @@ test('a page of the card goes back to its tile, and the next Escape closes the c
   const card = page.getByRole('dialog')
   const opener = card.getByRole('button', { name: 'Open Your decisions' })
   // Each page takes one Escape, however many were open before it.
-  for (const name of ['Status', 'Needs you', 'Pieces']) {
+  for (const name of ['Status', 'Waits for you', 'Pieces']) {
     await card.getByRole('button', { name: `Open ${name}` }).press('Enter')
     await expect(card.locator('.page')).toBeVisible()
     await page.keyboard.press('Escape')
@@ -442,7 +442,7 @@ test('the pieces say when nobody told what each one says', async ({ company, pag
   await company.open('/#task/T-0001')
   const card = page.getByRole('dialog')
   await card.getByRole('button', { name: 'Open Pieces' }).click({ position: { x: 20, y: 12 } })
-  await expect(card).toContainText('What each one says has no answer now.')
+  await expect(card).toContainText('What each one says can’t be read right now.')
 })
 
 /** Break: open the card only once its task is there. */

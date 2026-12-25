@@ -93,9 +93,9 @@ test('the history on a card ends its read and makes it again', async ({ company,
   await company.open('/#task/T-0001')
   const card = page.getByRole('dialog')
   await page.getByRole('button', { name: 'Open Status' }).click({ position: { x: 20, y: 12 } })
-  await expect(card).toContainText('The history has no answer now.')
+  await expect(card).toContainText('The history can’t be read right now.')
   delete company.held['page.history']
-  await expect(card).not.toContainText('The history has no answer now.', { timeout: 10_000 })
+  await expect(card).not.toContainText('The history can’t be read right now.', { timeout: 10_000 })
   await expect(card.locator('.past li').first()).toBeVisible()
 })
 
