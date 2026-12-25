@@ -29,7 +29,8 @@ test('every orbit can be reached, and a nudge means none', () => {
   expect(meant(lines, 0, 1600, 1950)).toBe(1)
 })
 
-// Breaks: count how much nearer the hand came to the orbit's line, not how far it went; or leave its room out of `needs`.
+// Breaks: count how much nearer the hand came to the orbit's line, not how far it went; or leave its room out of `needs`; or
+// take one on no orbit for one on Later.
 test('from wherever a planet stands, each other orbit is in reach, and a nudge to either side means none', () => {
   for (const lines of [[1072, 1461, 2900], [1000, 2000, 3000], [900, 3400, 3900]]) {
     for (const own of [0, 1, 2]) {
@@ -39,6 +40,11 @@ test('from wherever a planet stands, each other orbit is in reach, and a nudge t
         const all = new Set(Array.from({ length: 700 }, (_, i) => meant(lines, own, from, i * 10)))
         expect(all, `${lines}, ${own} at ${from}`).toEqual(new Set([undefined, ...[0, 1, 2].filter((one) => one !== own)]))
       }
+    }
+    for (let from = 760; from <= 3900; from += 20) {
+      expect(meant(lines, -1, from, from + 60), `on none, at ${from}`).toBeUndefined()
+      const all = new Set(Array.from({ length: 700 }, (_, i) => meant(lines, -1, from, i * 10)))
+      expect(all, `${lines}, on none, at ${from}`).toEqual(new Set([undefined, 0, 1, 2]))
     }
   }
 })
@@ -53,19 +59,19 @@ test('the line at the hand names the orbit the task goes to, also where the view
   const one = { at, x: 0, y: 0, px: 20, task: { ...task!, orbit: 'now' }, touch: { hold() {} } }
   const hand = pull(V as never, { aim() {} } as never, {
     lines: () => [1000, 2000, 3000],
-    say: (words) => did.push(words),
+    say: (words, name) => did.push(`${words}, ${name}`),
     hush() {},
     move: (_, to) => did.push(to),
   })
   hand.take(one as never, false, { x: 0, y: 0 })
   far = 2000
-  hand.move({ x: 0, y: 0 })
+  hand.move({ x: 20, y: 0 })
   hand.frame()
   far = 3000
   hand.frame()
   hand.frame()
   hand.end(true)
-  expect(did).toEqual(['Move Garden shop to Next', 'Move Garden shop to Later', 'later'])
+  expect(did).toEqual(['To Next, Garden shop', 'To Later, Garden shop', 'later'])
 })
 
 test.describe('in the space', () => {
@@ -138,7 +144,7 @@ test.describe('in the space', () => {
     const long = Math.hypot(from.x - sun.x, from.y - sun.y)
     for (let way = 4; way < 400; way += 6) {
       await move(from.x + ((from.x - sun.x) / long) * way, from.y + ((from.y - sun.y) / long) * way)
-      if ((await line(page).isVisible()) && / to Next$/.test((await line(page).textContent())!)) return
+      if ((await line(page).isVisible()) && (await line(page).textContent())!.startsWith('To Next')) return
     }
     throw new Error('the next orbit was not reached')
   }
@@ -149,7 +155,7 @@ test.describe('in the space', () => {
     await page.mouse.move(from.x, from.y)
     await page.mouse.down()
     await outwards(page, (x, y) => page.mouse.move(x, y))
-    await expect(line(page)).toHaveText('Move Garden shop to Next')
+    await expect(line(page)).toHaveText('To Next Garden shop')
   }
 
   // Breaks: send no word as the hand lets go; send one for a nudge, or after Escape.
@@ -161,7 +167,7 @@ test.describe('in the space', () => {
     await page.mouse.move(from.x, from.y)
     await page.mouse.down()
     await page.mouse.move(from.x + 8, from.y + 3, { steps: 3 })
-    await expect(line(page)).toHaveText('Garden shop: pull it to another orbit')
+    await expect(line(page)).toHaveText('Pull it to another orbit Garden shop')
     await page.mouse.up()
     await expect(line(page)).toBeHidden()
     await pulled(page)
@@ -182,32 +188,63 @@ test.describe('in the space', () => {
     await expect.poll(() => sent(company).at(-1)).toEqual({ says: 'undo', word: 'W-0001' })
   })
 
-  // Break: measure the hand's way from the planet's own place, over the plane or under it.
-  test('a nudge means no orbit, however high its planet stands', async ({ company, page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    const { tasks } = company.answers['page.tasks']!
-    // Short names, so that each of the 40 finds room for its card, whatever the letters of the machine.
-    tasks.push(...Array.from({ length: 35 }, (_, i) => ({ ...tasks[0]!, id: `T-${1000 + i}`, title: `${i}`, orbit: (['now', 'next', 'later'] as const)[i % 3]! })))
+  // Breaks: measure the hand's way from the planet's own place, over the plane or under it; let less than 16 px on the
+  // screen mean an orbit, which is a third of the way between two where five tasks stand.
+  for (const more of [0, 35]) {
+    test(`a nudge means no orbit, however high its planet stands, with ${more} tasks more`, async ({ company, page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const { tasks } = company.answers['page.tasks']!
+      // Short names, so that each of the 40 finds room for its card, whatever the letters of the machine.
+      tasks.push(...Array.from({ length: more }, (_, i) => ({ ...tasks[0]!, id: `T-${1000 + i}`, title: `${i}`, orbit: (['now', 'next', 'later'] as const)[i % 3]! })))
+      await company.open()
+      await enter(page)
+      const cards = page.locator('.space-title[data-task]:not(.space-unseen)')
+      await expect(cards).toHaveCount(5 + more)
+      const ids = await cards.evaluateAll((all) => all.map((card) => (card as HTMLElement).dataset.task!))
+      const said: string[] = []
+      for (const id of ids) {
+        const box = (await page.locator(`.space-title[data-task="${id}"]`).boundingBox())!
+        const at = { x: box.x - 12, y: box.y + box.height / 2 }
+        await page.mouse.move(at.x, at.y)
+        await page.mouse.down()
+        for (const [x, y] of [[14, 0], [-14, 0], [0, 14], [0, -14]] as const) {
+          await page.mouse.move(at.x + x, at.y + y)
+          if (await line(page).isVisible()) said.push((await line(page).textContent())!)
+        }
+        await page.keyboard.press('Escape')
+        await page.mouse.up()
+      }
+      expect(said.length).toBeGreaterThan(2 * (5 + more))
+      expect(said.filter((words) => words.startsWith('To '))).toEqual([])
+    })
+  }
+
+  // Break: take a task on no orbit for one on Later.
+  test('a task on no orbit is pulled to Later, and a long name takes one line at the hand', async ({ company, page }, info) => {
+    writes(company)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const [one] = company.answers['page.tasks']!.tasks
+    one!.orbit = null
+    one!.title = 'A garden shop that sells more kinds of seeds than any other one in town'
     await company.open()
     await enter(page)
-    const cards = page.locator('.space-title[data-task]:not(.space-unseen)')
-    await expect(cards).toHaveCount(40)
-    const ids = await cards.evaluateAll((all) => all.map((card) => (card as HTMLElement).dataset.task!))
-    const said: string[] = []
-    for (const id of ids) {
-      const box = (await page.locator(`.space-title[data-task="${id}"]`).boundingBox())!
-      const at = { x: box.x - 12, y: box.y + box.height / 2 }
-      await page.mouse.move(at.x, at.y)
-      await page.mouse.down()
-      for (const [x, y] of [[8, 0], [-8, 0], [0, 8], [0, -8]] as const) {
-        await page.mouse.move(at.x + x, at.y + y)
-        if (await line(page).isVisible()) said.push((await line(page).textContent())!)
+    const { from, sun } = await ends(page)
+    const long = Math.hypot(from.x - sun.x, from.y - sun.y)
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await expect(async () => {
+      for (let way = 16; way < 200; way += 8) {
+        await page.mouse.move(from.x + ((from.x - sun.x) / long) * way, from.y + ((from.y - sun.y) / long) * way)
+        if ((await line(page).textContent())!.startsWith('To ')) return
       }
-      await page.keyboard.press('Escape')
-      await page.mouse.up()
-    }
-    expect(said.length).toBeGreaterThan(80)
-    expect(said.filter((words) => words.startsWith('Move'))).toEqual([])
+      throw new Error('no orbit was reached')
+    }).toPass({ timeout: 5000 })
+    await expect(line(page)).toHaveText(/^To Later /)
+    expect((await line(page).boundingBox())!.height).toBeLessThan(60)
+    await page.screenshot({ path: info.outputPath('hand.png') })
+    await page.mouse.up()
+    await expect(page.locator('dialog.say')).toContainText('Written down as W-0001.')
+    expect(sent(company)).toEqual([{ says: 'orbit', task: 'T-0001', to: 'later' }])
   })
 
   // Breaks: leave the planet's place as it was when the hand lets go; keep it there after a refusal.
@@ -261,7 +298,7 @@ test.describe('in the space', () => {
     for (const second of [true, false]) {
       const { from } = await ends(page)
       await send('pointerdown', from.x, from.y)
-      await expect(line(page)).toHaveText('Garden shop: pull it to another orbit')
+      await expect(line(page)).toHaveText('Pull it to another orbit Garden shop')
       await outwards(page, (x, y) => send('pointermove', x, y))
       if (second) {
         await send('pointerdown', 450, 500, 8)
