@@ -425,7 +425,6 @@ export function space(place, open, { bar, over, beside = [], put }, lost, look =
     const all = waiting(waits)
     const now = seated(shown, spread)
     for (const one of [...bodies.values()]) if (!now.at.has(one.id)) drop(one)
-    measured = order.length === shown.length ? measured : ''
     order = shown.flatMap((task) => {
       const at = now.at.get(task.id)
       if (!at) return []
