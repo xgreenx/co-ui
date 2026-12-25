@@ -31,14 +31,30 @@ export function form(send) {
   dialog.setAttribute('aria-labelledby', 'say-title')
   dialog.addEventListener('close', () => dialog.replaceChildren())
   document.body.append(dialog)
+  /** Scrolls what is typed, or the sentence that was written down, above the buttons, which stand over the text's end. */
+  const clear = () => {
+    const at = document.activeElement
+    const part = at?.matches('.say :is(textarea, select, input)') ? at : dialog.querySelector(':scope > .goes:not([hidden])')
+    const buttons = dialog.querySelector(':scope > .buttons')
+    if (!part || !buttons) return
+    const { top, bottom } = part.getBoundingClientRect()
+    const over = top - dialog.getBoundingClientRect().top - 16
+    // One that is higher than its room shows its beginning.
+    dialog.scrollTop += Math.min(over, Math.max(0, bottom + 8 - buttons.getBoundingClientRect().top))
+  }
   const sight = window.visualViewport
   // In Safari a phone's keyboard covers the window's end and changes neither its size nor `dvh`.
+  let high = 0
   const fit = () => {
     if (!sight || sight.scale > 1.01) return
     dialog.style.setProperty('--from', `${sight.offsetTop}px`)
     dialog.style.setProperty('--high', `${sight.height}px`)
+    // A drag moves the sight too, while he reads what stands above.
+    if (sight.height !== high) clear()
+    high = sight.height
   }
   for (const change of ['resize', 'scroll']) sight?.addEventListener(change, fit)
+  dialog.addEventListener('input', clear)
   fit()
 
   /** The second of two quick presses, or a key held down, would fall on what stands here by then. @param {string} words @param {() => void} press */
@@ -70,7 +86,9 @@ export function form(send) {
 
     /** Shows one step. The owner may have closed the form, or opened another, before an answer. @param {...HTMLElement} step */
     function show(...step) {
-      if (dialog.open && head.isConnected) dialog.replaceChildren(head, ...about, ...step)
+      if (!dialog.open || !head.isConnected) return
+      dialog.replaceChildren(head, ...about, ...step)
+      clear()
     }
 
     /** What is typed, with a mark at each character that shows nothing itself. */
@@ -93,6 +111,7 @@ export function form(send) {
       if (why) told.textContent = why
       show(inputs, typed, told, el('div', tools ? 'buttons line' : 'buttons', ...(tools ? [tools] : []), button('Not now', close), ...senders))
       inputs.querySelector('textarea')?.focus()
+      clear()
     }
 
     /** One line, with what can be done about it. @param {string} words @param {...HTMLButtonElement} buttons */
