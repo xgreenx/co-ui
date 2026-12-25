@@ -197,7 +197,7 @@ const LATER = {
   ring: async (place) => (await import('./ring/ring.js')).ring(place, open),
   versions: async (place) => (await import('./versions.js')).versions(place),
   missed: async (place) =>
-    (await styled(import('./missed.js'), 'missed.css')).missed(place, open, () => since, () => void readMissed(), deep && roomy ? () => void playBack() : undefined),
+    (await styled(import('./missed.js'), 'missed.css')).missed(place, open, () => since, () => void readMissed(), deep ? () => void playBack() : undefined),
   notes: async (place) => (await import('./notes.js')).notes(place),
   roles: async (place) => {
     const [{ roles }, { machine }, hand] = await Promise.all([import('./roles.js'), import('./machine.js'), tools()])
@@ -323,9 +323,8 @@ const sight = byId('sight')
 let taken
 /** The parts of the head, which lie over the space. The button of what waits stands at the window's side there. */
 const head = /** @type {HTMLElement[]} */ ([...(document.querySelector('header')?.children ?? [])].filter((one) => one !== needs))
-/** Whether the space can open here: it needs 3D, and more room than a finger on a phone leaves it. */
+/** Whether the space can open here: it needs 3D. */
 const deep = !!document.createElement('canvas').getContext('webgl2')
-const roomy = !matchMedia('(pointer: coarse)').matches
 
 /** Opens the space over the lists or in the empty view. */
 async function enter() {
@@ -1024,6 +1023,6 @@ function visible() {
 }
 document.addEventListener('visibilitychange', visible)
 draw()
-if (deep && roomy) void enter()
-else enlist(deep ? 'The space does not open on a phone yet' : NO_DEPTH)
+if (deep) void enter()
+else enlist(NO_DEPTH)
 visible()

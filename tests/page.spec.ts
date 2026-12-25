@@ -99,8 +99,7 @@ test.describe('before the space is there', () => {
   test.use({ deep: true })
 
   // Break: leave the first view empty where the space's script does not come.
-  test('a space that does not load leaves the lists and a way to load it again', async ({ company, page, isMobile }) => {
-    test.skip(isMobile, 'a phone asks for no space')
+  test('a space that does not load leaves the lists and a way to load it again', async ({ company, page }) => {
     company.missing = { file: 'space/systems.js', told: true }
     await company.open()
     await expect(page.locator('#shape')).toContainText('The space did not load')
@@ -111,23 +110,7 @@ test.describe('before the space is there', () => {
     await expect(page.locator('#priorities')).toBeHidden()
   })
 
-  test.describe('under a finger', () => {
-    test.use({ hasTouch: true, isMobile: true })
-
-    // Break: ask for 3D alone.
-    test('a phone that draws in 3D has the lists all the same, and loads no space', async ({ company, page }, { project }) => {
-      test.skip(project.name !== 'laptop', 'only this browser is told to draw in 3D and to be a phone')
-      const asked: string[] = []
-      page.on('request', (request) => asked.push(new URL(request.url()).pathname))
-      await company.open()
-      await expect(page.locator('#shape')).toContainText('The space does not open on a phone yet')
-      await expect(page.locator('#priorities .name')).toHaveCount(5)
-      expect(asked.filter((path) => path.startsWith('/space/'))).toEqual([])
-    })
-  })
-
-  test('the page is small', async ({ company, page, isMobile }) => {
-    test.skip(isMobile, 'a phone goes on with the lists at once')
+  test('the page is small', async ({ company, page }) => {
     company.missing = { file: 'space/systems.js', told: false }
     await company.open()
     await expect(page.locator('#read')).toContainText('Read at')

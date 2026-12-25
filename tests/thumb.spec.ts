@@ -23,11 +23,6 @@ async function hold(page: Page, name: string) {
 /** Opens the space with nothing drawn; the planets stand still, so a name keeps its place. */
 async function enter(page: Page, company: Company) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  // The page keeps to its lists where a finger points.
-  await page.addInitScript(() => {
-    const real = window.matchMedia.bind(window)
-    window.matchMedia = (query) => real(query === '(pointer: coarse)' ? 'not all' : query)
-  })
   await company.open()
   await page.evaluate(drawNothing)
   await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
