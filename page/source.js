@@ -13,10 +13,16 @@ const LONGEST_WAIT_MS = 75_000
 
 /** The sum of the server's files, as the first answer named it. @type {string | null} */
 let first = null
+/** The sum of the server's files, once an answer named it. */
+export const pageSum = () => first
 /** Hears of each answer from a server with other files than those this page came from. */
 let changed = () => {}
 /** @param {() => void} hears */
 export const onOtherFiles = (hears) => { changed = hears }
+
+/** Whether the server writes down what the owner says: only one without a speech program says that it doesn't. */
+let writes = true
+export const writesSpeech = () => writes
 
 /**
  * The text of each route's last answer, with its address and the server's tag: in this page's memory alone, so none
@@ -55,6 +61,7 @@ export async function read(route, signal, fields = {}, within = ANSWER_MS) {
   const sum = answer.headers.get('page-sum')
   first ??= sum
   if (sum !== null && sum !== first) changed()
+  writes = answer.headers.get('speech') !== 'none'
   const tag = answer.headers.get('etag')
   const text = unchanged ? same.text : await answer.text()
   if (tag && !unchanged) held.set(route, { address, tag, text })

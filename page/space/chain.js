@@ -1,5 +1,5 @@
-// The steps between the pieces of a lit chain: a thin line from each to the one that comes after it, brighter towards
-// that one, with a light that runs along it.
+// The steps between open pieces: a thin, faint line from each to the one that waits for it, brighter towards that one. In
+// a lit chain they are bright, with a light that runs along them, and the others step back.
 
 import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Mesh, ShaderMaterial, Vector2, Vector3 } from '../three/three.js'
 import { colour, MIXED } from './look/square.js'
@@ -12,6 +12,8 @@ import { colour, MIXED } from './look/square.js'
 const OFF = 1.35
 /** So many times a second a light runs the whole line. */
 const RUNS = 0.4
+/** How bright a line is: one of a lit chain, one while no chain is lit, one beside a lit chain. */
+const [LIT, CALM, BACK] = [1, 0.55, 0.2]
 
 // An end behind the viewer is moved to just before the eye.
 const VERTEX = `
@@ -19,8 +21,10 @@ uniform vec2 screen;
 uniform float near;
 attribute vec3 from, to;
 attribute vec2 corner;
-varying float along, side;
+attribute float light;
+varying float along, side, lit;
 void main() {
+  lit = light;
   vec4 a = viewMatrix * vec4(from, 1.), b = viewMatrix * vec4(to, 1.);
   float front = -near * 1.01, low = 0., high = 1.;
   if (a.z > front && b.z < front) low = (front - a.z) / (b.z - a.z);
@@ -37,10 +41,10 @@ void main() {
 const FRAGMENT = `
 uniform vec3 tone;
 uniform float run;
-varying float along, side;
+varying float along, side, lit;
 void main() {
   float off = along - run;
-  gl_FragColor = vec4(tone * (.1 + .65 * along + .9 * exp(-off * off * 260.)) * (1. - smoothstep(.15, 1., abs(side))), 0.);
+  gl_FragColor = vec4(tone * (lit * (.1 + .65 * along) + step(.99, lit) * .9 * exp(-off * off * 260.)) * (1. - smoothstep(.15, 1., abs(side))), 0.);
 }`
 
 export function chained() {
@@ -52,11 +56,15 @@ export function chained() {
   object.visible = false
   const [a, b, way] = [new Vector3(), new Vector3(), new Vector3()]
 
+  /** @type {Chain['steps']} */
+  let lines = []
+
   /** Room for so many lines. @param {number} many */
   function grow(many) {
     geometry.dispose()
     geometry = new BufferGeometry()
     for (const name of ['from', 'to']) geometry.setAttribute(name, new BufferAttribute(new Float32Array(many * 12), 3).setUsage(DynamicDrawUsage))
+    geometry.setAttribute('light', new BufferAttribute(new Float32Array(many * 4), 1))
     geometry.setAttribute('corner', new BufferAttribute(Float32Array.from(Array.from({ length: many }, () => [0, -1, 0, 1, 1, -1, 1, 1]).flat()), 2))
     geometry.setIndex(Array.from({ length: many }, (_, i) => [0, 1, 2, 1, 3, 2].map((corner) => i * 4 + corner)).flat())
     object.geometry = geometry
@@ -64,27 +72,41 @@ export function chained() {
 
   return {
     object,
+    /** Which lines there are. @param {Chain['steps']} steps @param {Chain['steps']} [lit] those of a lit chain, which are among them */
+    set(steps, lit) {
+      if (steps.length !== lines.length) grow(steps.length)
+      lines = steps
+      const light = geometry.getAttribute('light')
+      const shines = lit && new Set(lit)
+      if (!steps.length) return
+      steps.forEach((step, i) => {
+        for (let corner = i * 4; corner < i * 4 + 4; corner++) light.setX(corner, !shines ? CALM : shines.has(step) ? LIT : BACK)
+      })
+      light.needsUpdate = true
+    },
     /**
-     * @param {Chain['steps']} steps @param {Map<string, Body>} bodies
+     * @param {Map<string, Body> | undefined} bodies none hides the lines
      * @param {PerspectiveCamera} eye @param {number} height of the screen, px
      * @param {number} [seconds] none where nothing may move: no light runs
      */
-    frame(steps, bodies, eye, height, seconds) {
-      const ends = steps.flatMap(([from, to]) => {
-        const [first, then] = [bodies.get(from), bodies.get(to)]
-        return first && then ? [{ first, then }] : []
-      })
-      object.visible = ends.length > 0
-      if (!ends.length) return
-      if (ends.length * 4 !== geometry.getAttribute('corner')?.count) grow(ends.length)
+    frame(bodies, eye, height, seconds) {
+      object.visible = !!bodies && lines.length > 0
+      if (!bodies || !lines.length) return
       const [from, to] = [geometry.getAttribute('from'), geometry.getAttribute('to')]
-      ends.forEach(({ first, then }, i) => {
-        way.subVectors(then.seenAt, first.seenAt)
-        const far = way.length() || 1
-        // Between two that nearly touch no line is left.
-        const off = OFF * Math.min(1, far / ((first.radius + then.radius) * OFF)) / far
-        a.copy(first.seenAt).addScaledVector(way, first.radius * off)
-        b.copy(then.seenAt).addScaledVector(way, -then.radius * off)
+      lines.forEach(([one, other], i) => {
+        const [first, then] = [bodies.get(one), bodies.get(other)]
+        // Without both its ends a line has no length, so nothing of it is drawn.
+        if (!first || !then) {
+          a.set(0, 0, 0)
+          b.copy(a)
+        } else {
+          way.subVectors(then.seenAt, first.seenAt)
+          const far = way.length() || 1
+          // Between two that nearly touch no line is left.
+          const off = OFF * Math.min(1, far / ((first.radius + then.radius) * OFF)) / far
+          a.copy(first.seenAt).addScaledVector(way, first.radius * off)
+          b.copy(then.seenAt).addScaledVector(way, -then.radius * off)
+        }
         for (let corner = i * 4; corner < i * 4 + 4; corner++) {
           from.setXYZ(corner, a.x, a.y, a.z)
           to.setXYZ(corner, b.x, b.y, b.z)

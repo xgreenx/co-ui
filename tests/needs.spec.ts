@@ -148,6 +148,35 @@ test('the keys lead to the next and back, and close', async ({ company, page }) 
   await expect(bar(page)).toBeHidden()
 })
 
+/** Break: go on after `leave()` in `turn` though another press came. */
+test('of two presses on the bar while a page of the card closes, the last alone moves', async ({ company, page }) => {
+  await company.open()
+  await edge(page).click()
+  await expect(bar(page)).toContainText('1 of 5')
+  await next(page).click()
+  await next(page).click()
+  await expect(card(page).getByRole('heading', { name: 'Bus times' })).toBeVisible()
+  await expect(card(page).locator('.stage')).not.toHaveAttribute('inert')
+  await card(page).getByRole('button', { name: 'Open Status' }).click({ position: { x: 20, y: 12 } })
+  await expect(card(page).getByRole('button', { name: 'Back' })).toBeVisible()
+  // The browser takes its time to go back, and he presses the other arrow meanwhile.
+  const said = await page.evaluate(async () => {
+    const back = history.back.bind(history)
+    const [before, next] = document.querySelectorAll<HTMLButtonElement>('nav.walk button')
+    const words = document.querySelector('nav.walk p')!
+    const said: string[] = []
+    new MutationObserver(() => said.push(words.textContent!)).observe(words, { childList: true })
+    history.back = () => {
+      before!.click()
+      setTimeout(back, 50)
+    }
+    next!.click()
+    while (!said.some((one) => one.startsWith('2 '))) await new Promise(requestAnimationFrame)
+    return said
+  })
+  expect(said.filter((one) => one.startsWith('Without'))).toEqual([])
+})
+
 /** Break: let the first card take presses at once. */
 test('the second tap of two on the button presses nothing on the card', async ({ company, page }) => {
   await page.clock.install({ time: '2026-05-04T12:00:00Z' })

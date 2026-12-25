@@ -207,7 +207,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     const members = crew.frame(travels() ? dt : 0, still.matches, balls, V.eye, V.size.h, clock)
     deck.write(members.drawn)
     signed(members.drawn, V, deck.written())
-    lines.frame(told === undefined ? (chain?.steps ?? []) : [], planets.all, V.eye, V.size.h, still.matches ? undefined : clock)
+    lines.frame(told === undefined ? planets.all : undefined, V.eye, V.size.h, still.matches ? undefined : clock)
     by.carried.frame()
     if (decided.frame(clock, renderer.getPixelRatio(), sun, deck.written())) lively = true
     if (learned.frame(clock)) lively = true
@@ -295,6 +295,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
       }
       middle = parts.sun
       chain = parts.chain
+      lines.set(parts.steps ?? [], chain?.steps)
       if (other) centre()
       says(parts)
       laid = parts

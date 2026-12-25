@@ -7,10 +7,13 @@ import { finger } from './finger.js'
 import { back, fresh, keeps } from './fresh.js'
 import { underWay } from './orbits.js'
 import { reader } from './reading.js'
+import { heed } from './stumble.js'
 import { onOtherFiles } from './source.js'
 import { staged } from './stage.js'
 import { again, styled, viewed, VIEWS } from './views.js'
 import { all, asked, known, opens } from './waiting.js'
+
+heed()
 
 /** @import { Parts, Shape } from './answers.js' */
 /** @import { Hand } from './stage.js' */
