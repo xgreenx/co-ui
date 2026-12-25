@@ -15,10 +15,11 @@ import { hands } from './hands.js'
 import { big } from './inner.js'
 import { keys } from './keys.js'
 import { FULL, GONE } from './look.js'
-import { chipless, rested } from './look/chip.js'
+import { chipless } from './look/chip.js'
 import { plain } from './look/plain.js'
 import { beat, letter, letters, mark, marked, spots } from './marks.js'
 import { names } from './names.js'
+import { painting } from './painting.js'
 import { pull } from './pull.js'
 import { said } from './said.js'
 import { CARD, EDGE, measure, past, seated, SUN } from './seats.js'
@@ -204,13 +205,11 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   let touched = performance.now()
   let front = true
   let behind = 0
-  let ready = false
-  /** How many planets are not drawn themselves yet. */
-  let coming = 0
   let begun = false
   /** The task whose card is open. @type {string | undefined} */
   let carded
   let sharp = chipless(renderer) ? COARSE : SHARPEST
+  const paint = painting(renderer, scene, V, { heaven, crew, signal, ask })
   let blunt = false
   /** @type {number[]} */
   let took = []
@@ -462,7 +461,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     signed(members.drawn, V, written)
     carried.frame()
     if (decided.frame(clock, renderer.getPixelRatio(), sun, written)) lively = true
-    if (ready) renderer.render(scene, V.eye)
+    if (paint.ready()) renderer.render(scene, V.eye)
     if (lively) {
       watch(gap)
       return ask()
@@ -645,7 +644,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     limits()
     if (shown.length && !begun && V.size.w > 1) begin()
     travel(0)
-    prepare()
+    paint.prepare(order, bodies)
   }
 
   /** Measures once the room has held still and no flight is on: it takes longer than a picture. */
@@ -708,6 +707,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     const next = system && middle ? look.star?.({ id: system, seed: seedOf(system), pieces: middle.pieces, radius: SUN }) : undefined
     star = next
     if (!next) return
+    const opening = paint.opened()
     const live = !!opening
     if (live) {
       await opening
@@ -717,74 +717,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     }
     scene.add(next.object)
     heaven.sun.visible = false
-    if (live) await warm(next.object)
-  }
-
-  /** The space without its planets, painted and compiled once. @type {Promise<void> | undefined} */
-  let opening
-  async function unfold() {
-    await heaven.paint?.(renderer)
-    await crew.paint?.()
-    if (signal.aborted) return
-    await renderer.compileAsync(scene, V.eye)
-    if (signal.aborted) return
-    await warm(scene)
-    ready = !signal.aborted
-    ask()
-  }
-
-  /** Paints and compiles each new planet before it is drawn, the largest on the screen first: the space stands and moves meanwhile. */
-  async function prepare() {
-    const fresh = order.filter((one) => !one.painted)
-    for (const one of fresh) one.painted = true
-    if (!fresh.length) {
-      if (ready) ask()
-      return
-    }
-    /** @param {Body} one */
-    const gone = (one) => signal.aborted || bodies.get(one.id) !== one
-    coming += fresh.length
-    renderer.domElement.ariaBusy = 'true'
-    await (opening ??= unfold())
-    while (fresh.length) {
-      const one = fresh.reduce((most, one) => (one.px > most.px ? one : most))
-      fresh.splice(fresh.indexOf(one), 1)
-      if (!gone(one)) await one.planet.paint?.(renderer)
-      if (!gone(one)) await renderer.compileAsync(one.planet.group, V.eye, scene)
-      if (!gone(one)) {
-        scene.add(one.planet.group)
-        await warm(one.planet.group)
-        one.ready = true
-        ask()
-      }
-      if (!--coming) renderer.domElement.ariaBusy = 'false'
-    }
-  }
-
-  /** Draws each thing of `root` once in one dot, the hidden too, one a turn: the first draw with a program keeps the chip busy. @param {Object3D} root */
-  async function warm(root) {
-    /** @type {Object3D[]} */
-    const parts = []
-    root.traverse((one) => {
-      if ('material' in one) parts.push(one)
-    })
-    for (const part of parts) {
-      if (signal.aborted) return
-      /** @type {[Object3D, boolean][]} */
-      const before = []
-      scene.traverse((one) => {
-        before.push([one, one.visible])
-        one.visible = one === part || !('material' in one)
-      })
-      renderer.setScissor(0, 0, 1, 1)
-      renderer.setScissorTest(true)
-      renderer.render(scene, V.eye)
-      renderer.setScissorTest(false)
-      for (const [one, seen] of before) one.visible = seen
-      // The dot took the picture's place.
-      if (ready) renderer.render(scene, V.eye)
-      await rested(renderer)
-    }
+    if (live) await paint.warm(next.object)
   }
 
   function resize() {
