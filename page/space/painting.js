@@ -3,9 +3,6 @@
 
 import { rested } from './look/chip.js'
 
-/** So many things that share a program are drawn the first time in one turn. */
-const ALIKE = 8
-
 /** @import { Material, Object3D, Scene, WebGLRenderer } from 'three' */
 /** @import { Look } from './look.js' */
 /** @import { crowd } from './crowd.js' */
@@ -13,6 +10,9 @@ const ALIKE = 8
 /** @import { view } from './view.js' */
 
 /** @typedef {Object3D & { material: Material }} Drawn */
+
+/** So many things that share a program are drawn the first time in one turn. */
+const ALIKE = 8
 
 /**
  * @param {WebGLRenderer} renderer @param {Scene} scene @param {ReturnType<typeof view>} V
