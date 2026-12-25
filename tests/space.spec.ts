@@ -521,10 +521,10 @@ test('what happened to the tasks and what was decided is read in 3D alone, and o
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
   const before = company.reads()
-  for (const read of ['page.day', 'page.decisions', 'page.mail']) expect(before).not.toContain(read)
+  for (const read of ['page.day', 'page.decisions', 'page.mail', 'page.notes']) expect(before).not.toContain(read)
   await enter(page)
   const all: string[] = []
-  await expect.poll(() => (all.push(...company.reads()), [...new Set(all)].toSorted())).toEqual(['page.day', 'page.decisions', 'page.mail'])
+  await expect.poll(() => (all.push(...company.reads()), [...new Set(all)].toSorted())).toEqual(['page.day', 'page.decisions', 'page.mail', 'page.notes'])
   // The only form of a moment that the server reads.
   expect(company.queries['page.day']).toMatch(/^\?since=\d{4}-\d\d-\d\dT\d\d%3A\d\d%3A\d\d%2B00%3A00$/)
   company.move('mail')

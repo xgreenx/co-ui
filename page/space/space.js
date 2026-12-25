@@ -10,6 +10,7 @@ import { Scene, Vector3, WebGLRenderer } from '../three/three.js'
 import { waiting } from '../waiting.js'
 import { carry } from './carry.js'
 import { crowd } from './crowd.js'
+import { crystals } from './crystals.js'
 import { ground } from './ground.js'
 import { hands } from './hands.js'
 import { big } from './inner.js'
@@ -140,6 +141,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   place.append(sky, none)
   const chooser = look.chooser?.(sight, () => whole(), () => {
     decided.show(chooser?.decisions() ?? true)
+    learned.show(chooser?.crystals?.() ?? true)
     moved()
   })
   // It covers words, which are drawn again where it stood.
@@ -349,7 +351,9 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   const meant = (q, finger) => !!carried.under(q, finger) || [sun, ...order].some((one) => one.seen && Math.hypot(one.x - q.x, one.y - q.y) < Math.max(LEAST, one.px))
   const decided = said(sky, layer, V, (task) => bodies.get(task), (task) => called(/** @type {Body} */ (bodies.get(task)).task), meant, moved)
   decided.show(chooser?.decisions() ?? true)
-  scene.add(decided.object)
+  const learned = crystals(sky, V, (q, finger) => meant(q, finger) || decided.has(q, finger), () => { location.hash = '#notes' }, moved)
+  learned.show(chooser?.crystals?.() ?? true)
+  scene.add(decided.object, learned.object)
   /** The answer of the tasks with which the decisions were asked last. @type {Tasks | null | undefined} */
   let askedWith
   /** What was written over the last picture. @type {ReturnType<typeof setTitles>} */
@@ -448,6 +452,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     signed(members.drawn, V, written)
     carried.frame()
     if (decided.frame(clock, renderer.getPixelRatio(), sun, written)) lively = true
+    if (learned.frame(clock)) lively = true
     if (ready) renderer.render(scene, V.eye)
     if (lively) {
       watch(gap)
@@ -593,6 +598,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     spread = shown.length ? now : undefined
     floor.orbits(now.lines)
     heaven.belt?.(now.belt)
+    learned.belt(now.belt)
     outer = Math.max(0, ...[...now.at.values()].map(({ distance }) => distance))
     V.limit.outer = outer || 1
     limits()
@@ -814,8 +820,13 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       // tasks the page has put away all it read: what may be shown has changed.
       if (tasks !== askedWith) {
         askedWith = tasks
-        if (tasks) decided.ask()
-        else decided.clear()
+        if (tasks) {
+          decided.ask()
+          learned.ask()
+        } else {
+          decided.clear()
+          learned.clear()
+        }
       }
       ask()
     },
@@ -862,6 +873,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       star?.close()
       small.close()
       decided.close()
+      learned.close()
       carried.close()
       crew.close()
       floor.close()
