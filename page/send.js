@@ -58,6 +58,9 @@ async function send(sent, passkey = false) {
  */
 export const press = (press, passkey) => send({ send: 'press', ...press }, passkey)
 
+/** Takes the press on an item back while it waits. It starts nothing, so it takes no passkey. @param {number} item @returns {Promise<Stand | Refused>} */
+export const takeBack = (item) => send({ send: 'take_back', item })
+
 /**
  * Several at once, or how a list that stopped goes on.
  * @param {ListSent} sent

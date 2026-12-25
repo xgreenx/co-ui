@@ -90,10 +90,10 @@ let hand
 
 /** Loads them: every card and list shares one, which knows what was pressed and answered here. @returns {Promise<Hand>} */
 async function tools() {
-  const [{ buttons }, { ways }, { press, expectPress }] = await Promise.all([import('./press.js'), import('./say/ways.js'), sends()])
+  const [{ buttons }, { ways }, { press, takeBack, expectPress }] = await Promise.all([import('./press.js'), import('./say/ways.js'), sends()])
   if (hand) return hand
   const acts = buttons(
-    { press: (sent, passkey) => answered(press(sent, passkey)), expect: (sent) => expectPress({ send: 'press', ...sent }) },
+    { press: (sent, passkey) => answered(press(sent, passkey)), takeBack: (n) => answered(takeBack(n)), expect: (sent) => expectPress({ send: 'press', ...sent }) },
     look,
     draw,
     sending,

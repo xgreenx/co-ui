@@ -6,11 +6,11 @@ import { facts, next, notes, parts, refusal, said, same } from './stands.js'
 /** @import { Item, Press, Ready, Refused, Shown, Stand } from './answers.js' */
 
 /**
- * @param {{ press: (sent: Press, passkey: boolean) => Promise<Stand | Refused>, expect: (sent: Press) => void }} sends presses,
- * and gets ready for a press that takes the passkey over the internet
+ * @param {{ press: (sent: Press, passkey: boolean) => Promise<Stand | Refused>, takeBack: (n: number) => Promise<Stand | Refused>, expect: (sent: Press) => void }} sends
+ * presses, takes one back, and gets ready for a press that takes the passkey over the internet
  * @param {() => Promise<void>} look reads the items anew
  * @param {() => void} draw draws the items again
- * @param {Set<number>} sending the items with a press on its way: none takes another, whatever the list says meanwhile
+ * @param {Set<number>} sending the items with a press or its end on the way: none takes another, whatever the list says meanwhile
  */
 export function buttons(sends, look, draw, sending) {
   /** @type {Map<number, Item>} */
@@ -18,9 +18,9 @@ export function buttons(sends, look, draw, sending) {
   /** What stood before the owner when he opened it, by the place he reads it at. @type {Map<string, Read>} */
   const read = new Map()
   /**
-   * The answer to the last press of each, null when none told a stand, why it was refused, and the stand that the list
-   * had by then.
-   * @type {Map<number, { at: Stand | null | undefined, answer: Stand | null, refused: string }>}
+   * The answer to what was sent last for each, null when none told a stand, why it was refused, the stand that the list
+   * had by then, and whether it was to take a press back.
+   * @type {Map<number, { at: Stand | null | undefined, answer: Stand | null, refused: string, back: boolean }>}
    */
   const pressed = new Map()
   /** The mark that each button has. @type {import('./dom.js').Shows} */
@@ -39,21 +39,21 @@ export function buttons(sends, look, draw, sending) {
     if (now?.shown.passkey) sends.expect({ item: n, mark: now.mark })
   }
 
-  /** @param {number} n @param {Ready} ready */
-  async function go(n, { shown, mark }) {
+  /** Sends a press, or takes one `back`. @param {number} n @param {() => Promise<Stand | Refused>} what @param {boolean} [back] */
+  async function go(n, what, back = false) {
     if (sending.has(n)) return
     sending.add(n)
     const before = items.get(n)?.stand
     draw()
-    const told = await sends.press({ item: n, mark }, shown.passkey).catch(() => null)
+    const told = await what().catch(() => null)
     const refused = told && 'refused' in told ? told.refused : ''
     const answer = told && 'is' in told ? told : null
-    // It may have started all the same, which the list says.
-    if (!answer) await look()
+    // It may have started all the same, which the list says, as it says what can be pressed after one that was taken back.
+    if (!answer || back) await look()
     sending.delete(n)
     const at = items.get(n)?.stand
-    // A list that knows of the press says more than its answer.
-    if (at?.is === 'ready' || same(at, before)) pressed.set(n, { at, answer, refused })
+    // A list that knows of the press says more than its answer. Why nothing was taken back, no list says.
+    if (same(at, before) || (back ? !answer : at?.is === 'ready')) pressed.set(n, { at, answer, refused, back })
     else pressed.delete(n)
     draw()
   }
@@ -73,16 +73,39 @@ export function buttons(sends, look, draw, sending) {
     button.dataset.item = `${n}`
     button.dataset.mark = mark
     // The second of two quick presses would fall on whatever stands here by then.
-    button.addEventListener('click', ({ detail }) => detail < 2 && takes(marks, n) && void go(n, { shown, mark }))
+    button.addEventListener('click', ({ detail }) => detail < 2 && takes(marks, n) && void go(n, () => sends.press({ item: n, mark }, shown.passkey)))
     button.addEventListener('keydown', once)
     return [
       ...(where === 'list' ? [el('h4', '', 'What the button does'), ...parts(shown, changed)] : notes(shown)),
       ...(changed ? [el('p', 'changed', `This changed while it was open${changed.size ? `: ${[...changed].join(', ')}` : ''}.`)] : []),
-      ...(unanswered && !sending.has(n)
-        ? [el('p', 'changed', last.refused ? refusal(last.refused, (n) => items.get(n)?.what ?? 'this') : 'The press had no answer. The list does not show it yet. It may still start.')]
+      ...(unanswered && !last.back && !sending.has(n)
+        ? [el('p', 'changed', last.refused ? refusal(last.refused, what) : 'The press had no answer. The list does not show it yet. It may still start.')]
         : []),
-      sending.has(n) ? el('p', 'quiet sent', 'Sent. Waiting for the answer…') : el('div', 'buttons', ...beside, button),
+      sending.has(n) ? sent() : el('div', 'buttons', ...beside, button),
     ]
+  }
+
+  /** What another item asks, by its number. @param {number} n */
+  const what = (n) => items.get(n)?.what ?? 'this'
+
+  const sent = () => el('p', 'quiet sent', 'Sent. Waiting for the answer…')
+
+  /** The button that ends a press that waits, and why the last one ended nothing. @param {number} n @param {Stand} stand */
+  function back(n, stand) {
+    const last = pressed.get(n)
+    const failed =
+      last?.back && !last.answer && !sending.has(n) && same(items.get(n)?.stand, last.at)
+        ? [el('p', 'changed', last.refused ? refusal(last.refused, what, 'Nothing was taken back') : 'That had no answer. The press may still wait.')]
+        : []
+    if (stand.is !== 'pressed' || !stand.waits) return failed
+    if (sending.has(n)) return [sent()]
+    stands(marks, n, 'take back')
+    const button = el('button', 'button', 'Take it back')
+    button.type = 'button'
+    button.dataset.item = `${n}`
+    button.addEventListener('click', ({ detail }) => detail < 2 && takes(marks, n) && void go(n, () => sends.takeBack(n), true))
+    button.addEventListener('keydown', once)
+    return [...failed, el('div', 'buttons', button)]
   }
 
   return {
@@ -123,7 +146,7 @@ export function buttons(sends, look, draw, sending) {
       if (open || card) opened(n)
       const way = item.link ? onGitHub(item.link, card ? short(item.link) : undefined) : []
       const beside = card && now && !sending.has(n) ? way : []
-      const drawn = [...(stand.is === 'ready' ? [] : said(stand)), ...(now ? ready(item, now, where, beside, label) : [])]
+      const drawn = [...(stand.is === 'ready' ? [] : said(stand)), ...back(n, stand), ...(now ? ready(item, now, where, beside, label) : [])]
       return [el('section', 'act', ...drawn), ...(beside.length ? [] : way)]
     },
   }
