@@ -40,10 +40,10 @@ export function stars({ time }) {
     const rise = cluster % 3 === 0 ? 0.25 : -0.44 - 0.16 * (cluster % 4)
     // Close in the middle, single ones far out.
     const off = [0, 0, 0].map(() => number() - 0.5)
-    const far = (40 + 420 * number() ** 3) / Math.hypot(...off)
+    const far = (30 + 520 * number() ** 1.7) / Math.hypot(...off)
     const [x, y, z] = [Math.cos(turn) * Math.cos(rise), Math.sin(rise), Math.sin(turn) * Math.cos(rise)]
     at.set([x, y, z].map((one, k) => one * 9000 + off[k] * far), (BEHIND + AMONG + i) * 3)
-    light.set([...(cluster % 2 ? [1, 0.84, 0.66] : [0.72, 0.86, 1]), 0.3 + 0.5 * number() ** 4], (BEHIND + AMONG + i) * 4)
+    light.set([...(cluster % 2 ? [1, 0.84, 0.66] : [0.72, 0.86, 1]), 0.09 + 0.3 * number() ** 5], (BEHIND + AMONG + i) * 4)
   }
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new BufferAttribute(at, 3))

@@ -1,5 +1,5 @@
 // What stands far behind: galaxies, other suns with their planets, and nebulas. A galaxy or a system is a flat disc in
-// space, so it shifts and tilts as the viewer moves; a nebula faces the viewer.
+// space, so it shifts and tilts as the viewer moves; a nebula faces the viewer. All are fainter than any task.
 
 import {
   AdditiveBlending, BufferAttribute, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, Vector3,
@@ -45,7 +45,8 @@ const NEBULA = `
 vec3 nebula(float r) {
   vec4 a = texture2D(tile, q * .13 + l.y * 7.), b = texture2D(tile, q.yx * .34 + l.y * 3.);
   float body = 1. - smoothstep(.1, .95, r + (.55 - a.r) * .9 + (.5 - b.r) * .35);
-  vec3 gas = mix(h, vec3(.35, .5, 1.05), smoothstep(.3, .7, b.a));
+  // Never as red as the sign of what waits.
+  vec3 gas = mix(vec3(min(h.r, h.b * .75), h.gb), vec3(.35, .5, 1.05), smoothstep(.3, .7, b.a));
   return gas * body * (.03 + .27 * b.r * mix(.3, 1.3, a.g)) + mix(gas, vec3(1.), .5) * body * body * b.b * b.b * .2;
 }`
 
@@ -61,7 +62,7 @@ export function beyond({ time, tile }) {
     const round = ((spot + (nebula ? 0.6 : system * 0.5) + (number() - 0.5) * 0.3) / (nebula ? NEBULAS : EACH)) * 2 * Math.PI
     const rise = RISES[(spot + system * 2) % RISES.length] + (number() - 0.5) * 0.14
     const far = 7400 + 1800 * number()
-    const wide = nebula ? 700 + 500 * number() : system ? 120 + 60 * number() : 220 + 250 * number()
+    const wide = nebula ? 700 + 500 * number() : system ? 90 + 50 * number() : 380 + 300 * number()
     const z = new Vector3(Math.cos(round) * Math.cos(rise), Math.sin(rise), Math.sin(round) * Math.cos(rise))
     const x = new Vector3(0, 1, 0).cross(z).normalize()
     const y = new Vector3().crossVectors(z, x)
@@ -74,7 +75,7 @@ export function beyond({ time, tile }) {
     each.at.push(...z.multiplyScalar(far).toArray())
     each.one.push(...one.multiplyScalar(wide).toArray())
     each.two.push(...two.multiplyScalar(wide).toArray())
-    each.look.push(nebula ? 2 : system, number(), number() < 0.5 ? -1 : 1, 0.45 + 0.3 * number())
+    each.look.push(nebula ? 2 : system, number(), number() < 0.5 ? -1 : 1, (nebula ? 0.2 : system ? 0.14 : 0.2) + 0.14 * number())
     each.hue.push(...HUES[Math.floor(number() * HUES.length)])
   }
   const geometry = new InstancedBufferGeometry()
