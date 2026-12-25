@@ -30,25 +30,31 @@ async function enter(page: Page, company: Company) {
 }
 
 // Breaks: leave the window's edge out of what `write` covers in space.js: names reach past the right edge. Let
-// `CARD.narrow` in seats.js be 28: some show one letter.
-test('a held eye names the planets in sight, cuts none at the edge and counts the others', async ({ company, page }) => {
-  const { tasks } = company.answers['page.tasks']!
-  const few = tasks.length
-  while (tasks.length < 39) tasks.push({ ...structuredClone(tasks[tasks.length % few]!), id: `T-1${tasks.length}` })
-  await enter(page, company)
-  await expect(named(page)).toHaveCount(0)
-  const lift = await hold(page, 'Names, while held')
-  await expect.poll(() => named(page).count()).toBeGreaterThan(few)
-  const { width } = page.viewportSize()!
-  const cards = await named(page).evaluateAll((all) => all.map((one) => ({ right: one.getBoundingClientRect().right, width: (one as HTMLElement).offsetWidth, cut: [...one.children].some((words) => words.scrollWidth > words.clientWidth) })))
-  expect(Math.max(...cards.map(({ right }) => right))).toBeLessThanOrEqual(width)
-  // A name cut to its first letters says nothing.
-  expect(cards.filter(({ cut, width }) => cut && width < 60)).toEqual([])
-  await expect(page.locator('.space-thumb b')).toHaveText(`+${39 - cards.length}`)
-  await lift()
-  await expect(named(page)).toHaveCount(0)
-  await expect(page.locator('.space-thumb b')).toBeEmpty()
-})
+// `CARD.narrow` in seats.js be 28: some show one letter. Leave `touch` out of the least in `measure`: a phone on its side,
+// wider than a narrow window, shows one letter.
+for (const side of ['upright', 'on its side'] as const)
+  test(`a held eye names the planets in sight, cuts none at the edge and counts the others, ${side}`, async ({ company, page }) => {
+    if (side === 'on its side') {
+      const { width, height } = page.viewportSize()!
+      await page.setViewportSize({ width: height, height: width })
+    }
+    const { tasks } = company.answers['page.tasks']!
+    const few = tasks.length
+    while (tasks.length < 39) tasks.push({ ...structuredClone(tasks[tasks.length % few]!), id: `T-1${tasks.length}` })
+    await enter(page, company)
+    await expect(named(page)).toHaveCount(0)
+    const lift = await hold(page, 'Names, while held')
+    await expect.poll(() => named(page).count()).toBeGreaterThan(few)
+    const { width } = page.viewportSize()!
+    const cards = await named(page).evaluateAll((all) => all.map((one) => ({ right: one.getBoundingClientRect().right, width: (one as HTMLElement).offsetWidth, cut: [...one.children].some((words) => words.scrollWidth > words.clientWidth) })))
+    expect(Math.max(...cards.map(({ right }) => right))).toBeLessThanOrEqual(width)
+    // A name cut to its first letters says nothing.
+    expect(cards.filter(({ cut, width }) => cut && width < 60)).toEqual([])
+    await expect(page.locator('.space-thumb b')).toHaveText(`+${39 - cards.length}`)
+    await lift()
+    await expect(named(page)).toHaveCount(0)
+    await expect(page.locator('.space-thumb b')).toBeEmpty()
+  })
 
 // Breaks: leave `pressed.next()` out of space.js: the sun's number leads to the list. Leave out the listener on the
 // numbers beside the space: the one in the corner opens a card.
