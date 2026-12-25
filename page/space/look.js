@@ -26,6 +26,8 @@
  * @typedef {{ at: { x: number, y: number, z: number }, px: number, tone: string, light: number }} Light px: its radius on the screen
  */
 
+/** @typedef {{ object: Object3D, time: (seconds: number) => void, close: () => void }} Star its middle is at 0, 0, 0 */
+
 /**
  * @typedef {object} Sky
  * @property {Object3D} sun its middle is at 0, 0, 0
@@ -72,6 +74,8 @@
  * @property {(of: { id: string, seed: number, radius?: number }) => Planet} planet
  * @property {(of: { id: string, seed: number, pieces: number }) => Planet} [system] a task that has pieces of its own
  * @property {() => Far} far whole up to `FULL` px of radius, gone at `GONE`
+ * @property {(of: { id: string, seed: number, pieces: number, radius: number }) => Star} [star] what a system has in its middle, in
+ *   place of the company's sun
  * @property {(of: { radius: number }) => Sky} sky
  * @property {() => Flock} flock
  * @property {() => Pods} pods

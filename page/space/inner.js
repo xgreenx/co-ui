@@ -79,7 +79,7 @@ export function systems({ show, read, open }) {
     const task = company.tasks?.tasks.find(({ id }) => id === inside)
     if (!task || !rows) return show(company)
     const asks = waiting(company.waits).filter((wait) => wait.task === task.id).length
-    const sun = { asks, says: called(task), press: () => open(task.id, asks ? 'needs' : undefined) }
+    const sun = { asks, says: called(task), pieces: task.filled?.all ?? 0, press: () => open(task.id, asks ? 'needs' : undefined) }
     show({ ...company, mail: null, system: task.id, sun, tasks: { tasks: inner(task, rows), unread: 0 } })
   }
   /** @param {string} id */
