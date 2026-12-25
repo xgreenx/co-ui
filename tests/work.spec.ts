@@ -38,13 +38,13 @@ async function work(page: Page, cdp: CDPSession) {
 /**
  * The most that each size may count: about twice what it took when this was written, since the count itself moves by a tenth
  * at most. The search took 26 and 62 million steps while the page opened; one that stalled a phone for seconds took 356 and
- * 1,470. A picture took 15,000 and 21,000 steps and up to 37 draws; more than 65 are too many for a phone at any size.
+ * 1,470. A picture with the cards shown took 15,000 and 21,000 steps, and 19 draws at both sizes.
  */
 const MOST = [
   { many: 40, search: 55e6, steps: 30_000 },
   { many: 60, search: 125e6, steps: 40_000 },
 ]
-const DRAWS = 65
+const DRAWS = 30
 
 // Breaks, each in turn: in cards.js let `write` give the cards new room at every picture; in space.js draw each picture
 // twice, or write what stands over it six times.
@@ -62,9 +62,9 @@ for (const { many, search, steps } of MOST) {
       await page.clock.runFor(3000)
       return work(page, cdp)
     }
-    // The first pictures draw the planets and creatures themselves, once.
     const opens = await look()
-    const rests = await look()
+    // Meanwhile the planets and creatures are painted, once each.
+    for (let i = 0; i < 2; i++) await look()
     await page.keyboard.down('v')
     const cards = await look()
     await expect(page.locator('.space-title[data-task]:not(.space-unseen)')).not.toHaveCount(0)
@@ -72,11 +72,9 @@ for (const { many, search, steps } of MOST) {
       expect.soft(one.search).toBeGreaterThan(0)
       expect.soft(one.search).toBeLessThan(search)
     }
-    for (const one of [rests, cards]) {
-      expect.soft(one.pictures).toBeGreaterThan(0)
-      expect.soft(one.draws).toBeGreaterThan(0)
-      expect.soft(one.steps).toBeLessThan(steps)
-      expect.soft(one.draws).toBeLessThan(DRAWS)
-    }
+    expect.soft(cards.pictures).toBeGreaterThan(0)
+    expect.soft(cards.draws).toBeGreaterThan(0)
+    expect.soft(cards.steps).toBeLessThan(steps)
+    expect.soft(cards.draws).toBeLessThan(DRAWS)
   })
 }
