@@ -118,7 +118,7 @@ test('a merge on hold says who holds it, and takes no "yes"', async ({ company, 
 })
 
 // Breaks: shorten the question while the steps, the decisions or its answers still stand there; or cut a line of theirs in half.
-for (const [kind, width, height, cut] of [['question', 390, 844, false], ['merge', 390, 844, false], ['question', 390, 664, true], ['question', 1280, 800, false]] as const)
+for (const [kind, width, height, less] of [['question', 390, 844, false], ['merge', 390, 844, false], ['question', 390, 664, true], ['question', 1280, 800, false]] as const)
   test(`a long ${kind} at ${width} by ${height} comes before the steps and the decisions, and a tap opens it whole`, async ({ company, page, isMobile }, info) => {
     test.skip(isMobile && width > 1000, 'no phone is as wide')
     if (kind === 'merge') merge(company)
@@ -129,11 +129,11 @@ for (const [kind, width, height, cut] of [['question', 390, 844, false], ['merge
     item!.details!.choices[0]!.then = 'The window opens on Monday, in every town that has a driver, and the seeds stay where they are until the sale is over.'
     await company.open('/#task/T-0001')
     const card = page.locator('#card')
-    await expect(card.locator('.needs').getByRole('button', { name: cut ? 'Read it all' : 'Another answer' })).toBeInViewport({ ratio: 0.99 })
+    await expect(card.locator('.needs').getByRole('button', { name: 'Another answer' })).toBeInViewport({ ratio: 0.99 })
     await page.screenshot({ path: info.outputPath('long.png') })
     const hidden = (one: string) => card.locator(one).evaluate((element) => element.scrollHeight - element.clientHeight)
-    expect((await hidden('.needs .say')) > 1).toBe(cut)
-    if (cut) for (const one of ['.status .steps', '.decisions > .body']) await expect(card.locator(one)).toBeHidden()
+    expect(await hidden('.needs .say')).toBeLessThanOrEqual(1)
+    if (less) for (const one of ['.status .steps', '.decisions > .body']) await expect(card.locator(one)).toBeHidden()
     for (const one of ['.status > .body', '.decisions > .body']) if (await card.locator(one).isVisible()) expect(await hidden(one), one).toBeLessThanOrEqual(1)
     await card.locator('.needs .say').click({ force: true })
     await expect(card.locator('.ask .what').first()).toHaveText(item!.what)
@@ -215,13 +215,13 @@ for (const [width, height, camera] of [[667, 375, false], [734, 343, true], [844
   })
 
 // Breaks: keep the answers beside a question that is cut; or open the page at its first question.
-for (const [width, height, cut] of [[390, 844, false], [360, 640, true]] as const)
+for (const [width, height, letters, cut] of [[390, 844, 200, false], [360, 640, 440, true]] as const)
   test(`at ${width} by ${height} an answer stands on the tile only beside the whole question`, async ({ company, page }, info) => {
     await page.setViewportSize({ width, height })
     const waits = company.answers['page.waits']!
     const [first] = waits.items
-    const what = `${'Decide whether the ten shops get the new calendar on the same Sunday in June, '.repeat(3).slice(0, 192)} or not?`
-    expect(what).toHaveLength(200)
+    const what = `${'Decide whether the ten shops get the new calendar on the same Sunday in June, '.repeat(6).slice(0, letters - 8)} or not?`
+    expect(what).toHaveLength(letters)
     waits.items = [first!, { ...structuredClone(first!), n: 7, mark: 'e7', what }]
     await company.open()
     await page.locator('#needs').click()

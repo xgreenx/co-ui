@@ -183,7 +183,8 @@ test('on its side the phone shows the whole space, with both buttons', async ({ 
       })
       expect(hit, `${name} at ${left}`).toBe(true)
     }
-    const out = await page.locator('header > :visible').evaluateAll((all, edge) => all.flatMap((one) => {
+    // The red number stands at the edge itself, and keeps its own words from it.
+    const out = await page.locator('header > :not(#needs):visible').evaluateAll((all, edge) => all.flatMap((one) => {
       const { left: from, right, bottom, width } = one.getBoundingClientRect()
       return !width || (from >= edge && right <= innerWidth - edge && bottom <= innerHeight - 21) ? [] : [one.id || one.className]
     }), left)

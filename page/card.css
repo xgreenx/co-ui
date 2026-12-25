@@ -338,6 +338,7 @@
   .head { padding-block: 0.25rem; }
   .page:has(.talk:not([hidden])) .inside { padding-bottom: 0.25rem; }
   .write { padding-top: 0.25rem; }
+  .write fieldset { row-gap: 0; }
   .write textarea { max-height: var(--touch); }
 }
 /* What gives way to a question and its answers, one after the other: a line that has no room is left out whole. */
