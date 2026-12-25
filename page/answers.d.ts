@@ -12,6 +12,8 @@ export interface Task {
   /** How much was said in it that the owner has not read. */
   unread?: number
   id: string
+  /** Its own among the open tasks while it is open, the same on every device: its planet and star. None from an older co. */
+  number?: number
   title: string | null
   /** What it is for: its first sentence. */
   goal: string | null
