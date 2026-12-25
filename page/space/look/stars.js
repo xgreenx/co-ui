@@ -1,17 +1,21 @@
-// Fine stars behind the planets and a few among them: most are one dot, few are larger with a soft edge.
+// Fine stars behind the planets, some in clusters, and a few among them: most are one dot, few are larger with a soft
+// edge.
 
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Points, ShaderMaterial } from '../../three/three.js'
 import { numbers } from '../numbers.js'
 
 const BEHIND = 9000
 const AMONG = 260
+const CLUSTERS = 6
+/** The stars of one. */
+const CLOSE = 320
 /** So many of those behind have a glow. */
 const LARGE = 26
 
 /** @param {{ time: { value: number } }} of */
 export function stars({ time }) {
   const number = numbers(4242)
-  const all = BEHIND + AMONG
+  const all = BEHIND + AMONG + CLUSTERS * CLOSE
   const at = new Float32Array(all * 3)
   const light = new Float32Array(all * 4)
   for (let i = 0; i < all; i++) {
@@ -29,6 +33,17 @@ export function stars({ time }) {
     // Few bright ones, many faint: each step brighter is about three times as rare.
     const bright = i < LARGE ? 1.7 + 1.1 * number() : 0.13 + 0.75 * number() ** 7
     light.set([...(number() < 0.16 ? [1, 0.8, 0.62] : [0.74, 0.86, 1]), among ? bright * 0.55 : bright], i * 4)
+  }
+  for (let i = 0; i < CLUSTERS * CLOSE; i++) {
+    const cluster = Math.floor(i / CLOSE)
+    const turn = ((cluster + 0.8) / CLUSTERS) * 2 * Math.PI
+    const rise = cluster % 3 === 0 ? 0.25 : -0.44 - 0.16 * (cluster % 4)
+    // Close in the middle, single ones far out.
+    const off = [0, 0, 0].map(() => number() - 0.5)
+    const far = (40 + 420 * number() ** 3) / Math.hypot(...off)
+    const [x, y, z] = [Math.cos(turn) * Math.cos(rise), Math.sin(rise), Math.sin(turn) * Math.cos(rise)]
+    at.set([x, y, z].map((one, k) => one * 9000 + off[k] * far), (BEHIND + AMONG + i) * 3)
+    light.set([...(cluster % 2 ? [1, 0.84, 0.66] : [0.72, 0.86, 1]), 0.3 + 0.5 * number() ** 4], (BEHIND + AMONG + i) * 4)
   }
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new BufferAttribute(at, 3))
