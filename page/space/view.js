@@ -16,11 +16,10 @@ const KEYS = 0.85
 const LAG = 0.14
 /** What a short tap of a key gives of that speed. */
 const TAP = 0.6
-const USUAL = { turn: 0, slant: 0.92 }
-/** What lies over the view leaves at least this part of its height to the whole. */
-const LEAST = 0.5
-const ANGLE = 32
-const HALF = Math.tan((ANGLE * Math.PI) / 360)
+const USUAL = { turn: 0, slant: 0.5 }
+/** A long lens: a planet at the far side of the system is almost as large as one at the near side. */
+const ANGLE = 12
+export const HALF = Math.tan((ANGLE * Math.PI) / 360)
 /** How far out a flight goes on its way, and how many widths of the view it covers in a second. */
 const BEND = 1.25
 const SPEED = 1.5
@@ -32,15 +31,15 @@ const SOFT = 11
 const DRAWN_IN = 1.45
 
 export function view() {
-  const eye = new PerspectiveCamera(ANGLE, 1, 1, 40_000)
-  const at = { x: 0, y: 0, z: 0, far: 2000, ...USUAL }
+  const eye = new PerspectiveCamera(ANGLE, 1, 1, 400_000)
+  const at = { x: 0, y: 0, z: 0, far: 40_000, ...USUAL }
   const size = { w: 1, h: 1 }
   /** What a card covers at the left and at the right, px: the middle and the width of the view are those of the rest. */
   const room = { left: 0, right: 0 }
   const middle = () => (room.left + size.w - room.right) / 2
   const wide = () => size.w - room.left - room.right
   const lens = () => eye.setViewOffset(size.w, size.h, size.w / 2 - middle(), 0, size.w, size.h)
-  const limit = { outer: 1000, far: 8000 }
+  const limit = { outer: 1000, far: 200_000 }
   const ray = new Raycaster()
   const ground = new Plane(new Vector3(0, 1, 0), 0)
   const point = new Vector2()
@@ -179,17 +178,6 @@ export function view() {
     },
     /** From how far a ball of that radius has that many px. @param {number} radius @param {number} px */
     from: (radius, px) => (radius * size.h) / 2 / HALF / px,
-    /**
-     * From how far, and with what ahead of the sun in the middle, a circle of that radius is seen whole between what
-     * lies over the top of the view and over its foot.
-     * @param {number} radius @param {{ top: number, foot: number }} covered px
-     */
-    whole(radius, { top, foot }) {
-      const steep = Math.sin(USUAL.slant)
-      const share = Math.max((size.h - top - foot) / size.h, LEAST)
-      const far = radius * (Math.max(size.h / wide(), (steep * 1.06) / share) / HALF + 0.35)
-      return { far, z: radius * 0.1 - ((top - foot) * far * HALF) / size.h / steep }
-    },
     /** He travels with this from now on; nothing jumps. @param {Spot | null} to its place, which its owner keeps up to date */
     follow(to) {
       if (to !== (company?.to ?? null)) company = to ? { to, at: { x: to.x, z: to.z } } : undefined
@@ -216,9 +204,10 @@ export function view() {
     /**
      * Flies in one smooth curve: out first when the way is long, then down.
      * @param {Spot | null} to what the flight ends at, none for the sun
-     * @param {{ x?: number, y?: number, z?: number, far: number, usual?: boolean, still: boolean }} goal seen from there
+     * @param {{ x?: number, y?: number, z?: number, far: number, slant?: number, still: boolean }} goal seen from there; with a
+     *   slant he stands upright again
      */
-    fly(to, { x = 0, y = 0, z = 0, far, usual = false, still }) {
+    fly(to, { x = 0, y = 0, z = 0, far, slant, still }) {
       zoom = undefined
       flight = undefined
       wish.set(0, 0, 0)
@@ -227,8 +216,8 @@ export function view() {
       const middle = to ?? { x: 0, z: 0 }
       const from = { x: at.x - middle.x, y: at.y, z: at.z - middle.z, far: at.far, turn: at.turn, slant: at.slant }
       const round = 2 * Math.PI
-      const end = usual
-        ? { x, y, z, far, turn: Math.round(at.turn / round) * round, slant: USUAL.slant }
+      const end = slant !== undefined
+        ? { x, y, z, far, turn: Math.round(at.turn / round) * round, slant }
         : { x, y, z, far, turn: at.turn, slant: at.slant }
       if (still) {
         Object.assign(at, end, { x: middle.x + x, z: middle.z + z })

@@ -1,7 +1,8 @@
 // The orbits as thin lines, and fine dust round the viewer at every depth, by which he sees that he moves.
 
-import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, PlaneGeometry, Points, ShaderMaterial, Vector3, Vector4 } from '../three/three.js'
+import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, PlaneGeometry, Points, ShaderMaterial, Vector3 } from '../three/three.js'
 import { numbers } from './numbers.js'
+import { APART } from './seats.js'
 import { colour, MIXED } from './look/square.js'
 
 const MANY = 260
@@ -29,12 +30,14 @@ void main() {
 
 const LINES = `
 varying vec2 at;
-uniform vec4 rings;
+uniform vec3 rings;
+uniform float apart;
 uniform vec3 tone, hole;
 void main() {
   float r = length(at), px = max(fwidth(r), 1e-4);
-  vec4 near = 1. - smoothstep(vec4(px * .2), vec4(px * 1.3), abs(vec4(r) - rings));
-  gl_FragColor = vec4(tone * (near.x + near.y + near.z + near.w * .5) * .3 * smoothstep(hole.z * .97, hole.z + .001, distance(at, hole.xy)), 0.);
+  float ring = max(1., floor(r / apart + .5)), near = 1. - smoothstep(px * .2, px * 1.3, abs(r - ring * apart));
+  float light = ring > rings.z + .5 ? 0. : ring < rings.x + .5 ? 1. : ring < rings.y + .5 ? .62 : .36;
+  gl_FragColor = vec4(tone * near * light * .3 * smoothstep(hole.z * .97, hole.z + .001, distance(at, hole.xy)), 0.);
 }`
 
 export function ground() {
@@ -46,7 +49,7 @@ export function ground() {
     points.renderOrder = -3
     return points
   })
-  const rings = { value: new Vector4() }
+  const rings = { value: new Vector3() }
   const hole = { value: new Vector3() }
   const orbits = new Mesh(
     new PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
@@ -54,7 +57,7 @@ export function ground() {
       ...MIXED,
       side: DoubleSide,
       depthTest: false,
-      uniforms: { rings, hole, tone: { value: colour('#7fb4cc') } },
+      uniforms: { rings, apart: { value: APART }, hole, tone: { value: colour('#7fb4cc') } },
       vertexShader: `varying vec2 at; void main() { vec4 world = modelMatrix * vec4(position, 1.); at = world.xz; gl_Position = projectionMatrix * viewMatrix * world; }`,
       fragmentShader: LINES,
     }),
@@ -65,10 +68,10 @@ export function ground() {
   for (const one of group.children) one.frustumCulled = false
   return {
     group,
-    /** @param {number[]} radii of the four orbits */
-    orbits(radii) {
-      rings.value.fromArray(radii)
-      orbits.scale.setScalar(Math.max(...radii) * 1.02)
+    /** @param {number[]} last the outmost ring of each orbit, by its number */
+    orbits(last) {
+      rings.value.fromArray(last)
+      orbits.scale.setScalar(Math.max(1, ...last) * APART * 1.02)
     },
     /**
      * @param {{ x: number, y: number, z: number, far: number }} at
