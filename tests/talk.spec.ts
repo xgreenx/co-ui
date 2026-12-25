@@ -482,8 +482,8 @@ for (const late of [0, 400]) test(`a key that scrolls while the first answer is 
   const { log, still } = await read(company, tab, 60)
   let answer = () => {}
   company.held['page.talk'] = new Promise<void>((done) => (answer = done))
+  // The chat stands open again by itself.
   await tab.reload()
-  await tab.getByRole('button', { name: /^Chat/ }).click()
   await still()
   const question = log.locator('.asked').first()
   await expect(question).toContainText(LONG.trim())

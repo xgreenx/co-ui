@@ -102,6 +102,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
     // A window that closes meanwhile cancels it.
     await folds?.finished.catch(() => {})
     if (mine !== turns) return folds?.cancel()
+    await leave()
     if (inRound()) {
       if (stop === undefined) {
         close()
@@ -197,8 +198,10 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
         still: (to) => waits().find((one) => one.at === to.at),
         go(to, way, from) {
           // From a card that waits, however it was opened, he is on the walk from here on.
-          history.replaceState({ ...history.state, round: true }, '')
-          void turn(to, way, from)
+          void leave().then(() => {
+            history.replaceState({ ...history.state, round: true }, '')
+            void turn(to, way, from)
+          })
         },
         held: stay,
         free: pass,
@@ -216,10 +219,12 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
       rests = undefined
     }
     if (made && hand && task) {
-      shown ??= made.card(stage, hand.acts, hand.says, close, pass)
+      shown ??= made.card(stage, hand.acts, hand.says, close, pass, { open: toPage, shut: () => void leave() })
       shown.show(task, reading.parts())
       if (stands) shown.stay(stands)
       stands = undefined
+      // The last question may have been answered elsewhere while its page was open.
+      if (!shown.turn(history.state?.page)) void leave()
       pass()
     } else if (made && hand && last()) {
       rests ??= made.rest(stage, hand.acts, hand.says, close)
@@ -241,11 +246,34 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
       // A link that opened the page has nothing under its card to go back to.
       if (shape().card?.(task.id) && history.state?.card) went()
     }
-    if (stood.endsWith('/needs')) shown?.needs()
+    if (stood.endsWith('/needs') && shown?.asked() && !history.state?.page) toPage('needs')
   }
+
+  /** Opens a page of the card by a step, so that "back" closes it first; from another page it takes that one's step. @param {import('./card.js').Name} page */
+  function toPage(page) {
+    const state = { ...history.state, page }
+    if (history.state?.page) history.replaceState(state, '')
+    else history.pushState(state, '')
+    void drawCard()
+  }
+
+  /** Whether that step is on its way out: what closes next is the card. */
+  let leaving = false
+  /** Takes the step of the open page away, as "back" does; done once the page has heard of it. @returns {Promise<void>} */
+  const leave = () =>
+    new Promise((done) => {
+      if (!history.state?.page) return done()
+      addEventListener('popstate', () => {
+        leaving = false
+        done()
+      }, { once: true })
+      if (!leaving) history.back()
+      leaving = true
+    })
 
   /** Opens a card, at its question where that is asked for. @param {string} task @param {'needs'} [page] */
   function open(task, page) {
+    if (history.state?.page) return void leave().then(() => open(task, page))
     const address = `#task/${task}${page ? `/${page}` : ''}`
     // One card takes the place of another, so that one step back leaves both.
     if (history.state?.card) history.replaceState(over(), '', address)
@@ -259,9 +287,18 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
 
   /** Closes the card as "back" does, or in place when the page was opened at it. */
   function close() {
+    if (history.state?.page) return void leave().then(close)
     if (history.state?.card) return history.back()
     history.replaceState(null, '', location.pathname)
     void drawCard()
+  }
+
+  /** Closes what is open over the card's tiles; whether anything was. */
+  function inner() {
+    if (shown?.fold()) return true
+    if (!history.state?.page || leaving) return false
+    void leave()
+    return true
   }
 
   // Beside the space the key is the card's too while the space has the focus.
@@ -271,23 +308,21 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
       if (event.key !== 'Escape' || !side?.on() || document.querySelector('dialog:modal')) return
       event.preventDefault()
       event.stopPropagation()
-      if (!shown?.back()) close()
-      else void drawCard()
+      if (!inner()) close()
     },
     { capture: true },
   )
   // A page of the card closes first. The key is taken before it cancels the dialog: a browser lets a page stop only the
   // first `cancel` after a press.
   dialog.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && shown?.back()) {
-      event.preventDefault()
-      if (shown) void drawCard()
-    }
+    if (event.key === 'Escape' && inner()) event.preventDefault()
   })
   dialog.addEventListener('cancel', (event) => {
     event.preventDefault()
-    // The gesture "back" of a phone comes without a key.
-    if (!event.cancelable || !shown?.back()) close()
+    // The gesture "back" of a phone comes without a key. A cancel that cannot be stopped closes the window; the card
+    // comes up again once the step of its page is gone.
+    if (history.state?.page && !leaving) void leave()
+    else if (!event.cancelable || !inner()) close()
   })
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog && !side?.on()) close()

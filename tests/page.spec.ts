@@ -33,6 +33,8 @@ test('the card opens by a press, tells the task, and closes by "back"', async ({
   await card.getByRole('button', { name: 'Open Status' }).click({ position: { x: 20, y: 12 } })
   await expect(card.locator('.prs').getByRole('link').first()).toHaveAttribute('href', 'https://github.com/acme/site/pull/12')
   await page.goBack()
+  await expect(card.locator('.page')).toBeHidden()
+  await page.goBack()
   await expect(card).toBeHidden()
   await expect(page).toHaveURL('http://page.test/')
 })
@@ -361,6 +363,63 @@ test('a page of the card goes back to its tile, and the next Escape closes the c
   await expect(opener).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(card).toBeHidden()
+})
+
+// Breaks, in stage.js: open a page without a step; or let a `cancel` that cannot be stopped close the card.
+test('back closes the open page of the card first, each time, and forward opens it again', async ({ company, page }) => {
+  await company.open('/')
+  await page.evaluate(() => history.pushState({ card: true }, '', '#task/T-0001'))
+  await page.reload()
+  const card = page.locator('#card')
+  const opened = card.locator('.page')
+  for (const name of ['Status', 'Pieces']) {
+    await card.getByRole('button', { name: `Open ${name}` }).click()
+    await expect(opened).toContainText(name)
+    await page.goBack()
+    await expect(opened).toBeHidden()
+    await expect(card).toBeVisible()
+  }
+  await page.goForward()
+  await expect(opened).toContainText('Pieces')
+  await page.reload()
+  await expect(opened).toContainText('Pieces')
+  // Chrome on Android lets a page stop only the first `cancel`: from the second one on the window closes by itself.
+  await card.evaluate((dialog: HTMLDialogElement) => {
+    dialog.dispatchEvent(new Event('cancel', { cancelable: false }))
+    dialog.close()
+  })
+  await expect(opened).toBeHidden()
+  await expect(card).toBeVisible()
+  await page.goBack()
+  await expect(card).toBeHidden()
+  await expect(page).toHaveURL(/\/$/)
+})
+
+// Break: push a step for each page in stage.js.
+test('the chat opened from a page takes its place, and one step back shows the card', async ({ company, page }) => {
+  await company.open('/#task/T-0001')
+  const card = page.locator('#card')
+  await card.getByRole('button', { name: 'Open Status' }).click()
+  await expect(card.locator('.page')).toContainText('Status')
+  await card.getByRole('button', { name: /^Chat/ }).click()
+  await expect(card.locator('.talk')).toBeVisible()
+  await page.goBack()
+  await expect(card.locator('.page')).toBeHidden()
+  await expect(card).toBeVisible()
+})
+
+// Break: leave `leaving` out of what hears `cancel` in stage.js.
+test('two quick steps back close the page and the card', async ({ company, page }) => {
+  await company.open('/')
+  await page.evaluate(() => history.pushState({ card: true }, '', '#task/T-0001'))
+  await page.reload()
+  const card = page.locator('#card')
+  await card.getByRole('button', { name: 'Open Status' }).click()
+  await expect(card.locator('.page')).toContainText('Status')
+  // The second comes before the browser has gone the first one.
+  await card.evaluate((dialog) => { for (let i = 0; i < 2; i++) dialog.dispatchEvent(new Event('cancel', { cancelable: true })) })
+  await expect(card).toBeHidden()
+  await expect(page).toHaveURL(/\/$/)
 })
 
 for (const [width, height] of [[390, 664], [360, 560], [1280, 800]]) {
