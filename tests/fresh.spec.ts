@@ -167,7 +167,7 @@ test('what he gave up holds nothing back: a line whose question is answered, and
   company.press = (sent) => (sent.send === 'ask' ? { ask: { sentence: 'Item 1: yes', mark: 'c4' } } : { said: { id: 'W-0001', sentence: 'Item 1: yes', undoable: false } })
   await rest(page)
   await answers.click()
-  await expect(page.locator('dialog.say')).toContainText('Written down')
+  await expect(page.locator('dialog.say .goes')).toBeVisible()
   await press('Close')
   await loads(page)
   // The word alone, with nothing typed.

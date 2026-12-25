@@ -43,21 +43,21 @@ export function said(stand) {
           el(
             'div',
             '',
-            el('h4', '', ...linked(`${nameOf(by)} holds ${part ? `${part}, which it joins,` : 'it'} since ${moment(since)}`)),
+            el('h4', '', ...linked(`${nameOf(by)} put it on hold, ${moment(since)}${part ? `, because of ${part}, which merges together with it` : ''}`)),
             ...reason.map((text) => el('p', '', text)),
           ),
         ),
         ...(stand.why.length ? [el('h4', '', 'This stops it too'), lines(stand.why)] : []),
-        ...(stand.failed ? failure('Its last press failed', stand.failed) : []),
+        ...(stand.failed ? failure('The last try failed', stand.failed) : []),
       ]
     case 'conflict':
-      return [grey(`Conflict, ${nameOf(stand.by)} is fixing it`), ...(stand.why.length ? [lines(stand.why)] : []), ...(stand.failed ? failure('Its last press failed', stand.failed) : [])]
+      return [grey(`Conflict, ${nameOf(stand.by)} is fixing it`), ...(stand.why.length ? [lines(stand.why)] : []), ...(stand.failed ? failure('The last try failed', stand.failed) : [])]
     case 'listed':
       return [el('h4', '', 'Pressed with others'), el('p', '', 'It waits for its turn.')]
     case 'pressed':
       return [
         el('h4', '', `Pressed, ${moment(stand.at)}`),
-        el('p', '', stand.waits ? `It waits: ${stand.waits.replace(/\.?$/, '.')} It merges by itself then.` : 'It runs.'),
+        el('p', '', stand.waits ? `It merges by itself after this: ${stand.waits.replace(/\.?$/, '.')}` : 'It runs.'),
         ...link(stand.link),
       ]
     case 'done':
@@ -66,7 +66,7 @@ export function said(stand) {
       return failure('Not done', stand)
     case 'unanswered':
       return [
-        el('h4', '', `Pressed, ${moment(stand.at)}, and nothing says what became of it`),
+        el('h4', '', `Pressed, ${moment(stand.at)}. We don’t know how it ended.`),
         ...onGitHub(stand.link, 'Look on GitHub'),
       ]
   }

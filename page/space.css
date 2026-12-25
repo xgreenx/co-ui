@@ -36,14 +36,14 @@ body:has(.space:not([hidden])).stopped #say > .quiet { color: var(--you); font-w
   /* What the card leaves is theirs, and it is too little for words. */
   :root[data-card] body .rest > .quiet { display: none; }
   :root[data-card] body .rest { max-width: calc(100% - var(--card-share) - var(--thumb, 0rem) - 1.8rem); }
-  :root[data-card=left] body .rest { left: calc(var(--card-share) + 0.9rem); }
+  :root[data-card=left] body .rest { left: calc(var(--card-share) + var(--thumb, 0rem) + 0.9rem); }
 }
 main:has(> .space:not([hidden])) { display: grid; grid-template-rows: minmax(0, 1fr); flex: 1; padding: 0; }
 .space { position: relative; overflow: hidden; background: #05070c; color: var(--ink); color-scheme: dark; }
 .space > .none { position: absolute; inset: auto 0 5rem; margin: 0; }
 .space-sky { position: absolute; inset: 0; overflow: hidden; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; }
 .space-sky canvas { position: absolute; inset: 0; }
-.space-over, .space-star { cursor: pointer; }
+.space-over, .space-star, .space-crystal { cursor: pointer; }
 .space-said { position: absolute; top: 0; left: 0; display: grid; gap: 0.35rem; width: max-content; max-width: min(20rem, calc(100% - 1rem)); padding: 0.7rem 0.9rem; border-radius: 0.8rem; background: rgb(5 7 12 / 0.9); box-shadow: inset 0 0 0 1px rgb(255 192 97 / 0.35); color: #eaf1f8; pointer-events: auto; }
 .space-said[hidden] { display: none; }
 .space-said time { color: #ffd18a; font-size: 0.875rem; }
@@ -101,6 +101,7 @@ body:has(.space:not([hidden])) #count:has(b) { display: none; }
 
 /* What a thumb has in place of the keys. */
 .space-thumb { display: none; position: absolute; left: max(0.75rem, env(safe-area-inset-left)); bottom: max(0.75rem, env(safe-area-inset-bottom)); gap: 0.6rem; }
+:root[data-card=left] .space-thumb { left: calc(var(--card-share) + max(0.75rem, env(safe-area-inset-left))); }
 .space-thumb .button { width: 3.75rem; height: 3.75rem; border-radius: 50%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 @media (hover: none) {
   .space-thumb { display: flex; }

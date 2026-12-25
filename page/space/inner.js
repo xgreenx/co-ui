@@ -65,7 +65,7 @@ export function inner(task, rows) {
     return [{
       ...task,
       id: `${task.id}${OF}${id ?? `row ${i + 1}`}`,
-      title: label ?? id ?? 'A piece not shown here',
+      title: label ?? id ?? 'A piece hidden on this page',
       number: undefined,
       goal: null,
       step: done ? 'done' : 'execution',

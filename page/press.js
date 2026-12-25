@@ -80,7 +80,7 @@ export function buttons(sends, look, draw, sending) {
       ...(where === 'list' ? [el('h4', '', 'What the button does'), ...parts(shown, changed)] : notes(shown)),
       ...(changed ? [el('p', 'changed', `This changed while it was open${changed.size ? `: ${[...changed].join(', ')}` : ''}.`)] : []),
       ...(unanswered && !last.back && !sending.has(n)
-        ? [el('p', 'changed', last.refused ? refusal(last.refused, what) : 'The press had no answer. The list does not show it yet. It may still start.')]
+        ? [el('p', 'changed', last.refused ? refusal(last.refused, what) : 'No answer came. It may still start: wait a moment before you press again.')]
         : []),
       sending.has(n) ? sent() : el('div', 'buttons', ...beside, button),
     ]
@@ -96,7 +96,7 @@ export function buttons(sends, look, draw, sending) {
     const last = pressed.get(n)
     const failed =
       last?.back && !last.answer && !sending.has(n) && same(items.get(n)?.stand, last.at)
-        ? [el('p', 'changed', last.refused ? refusal(last.refused, what, 'Nothing was taken back') : 'That had no answer. The press may still wait.')]
+        ? [el('p', 'changed', last.refused ? refusal(last.refused, what, 'Nothing was taken back') : 'No answer came. It may not be taken back yet.')]
         : []
     if (stand.is !== 'pressed' || !stand.waits) return failed
     if (sending.has(n)) return [sent()]

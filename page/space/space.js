@@ -12,6 +12,7 @@ import { cards } from './cards.js'
 import { carry } from './carry.js'
 import { chained } from './chain.js'
 import { crowd } from './crowd.js'
+import { crystals } from './crystals.js'
 import { ground } from './ground.js'
 import { hands } from './hands.js'
 import { big } from './inner.js'
@@ -143,6 +144,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
   place.append(sky, none)
   const chooser = look.chooser?.(sight, () => whole(), () => {
     decided.show(chooser?.decisions() ?? true)
+    learned.show(chooser?.crystals?.() ?? true)
     moved()
   })
   // It covers words, which are drawn again where it stood.
@@ -358,7 +360,9 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
   const meant = (q, finger) => !!carried.under(q, finger) || !!hand.at(q)
   const decided = said(sky, layer, V, (task) => bodies.get(task), (task) => called(/** @type {Body} */ (bodies.get(task)).task), meant, moved)
   decided.show(chooser?.decisions() ?? true)
-  scene.add(decided.object)
+  const learned = crystals(sky, V, (q, finger) => meant(q, finger) || decided.has(q, finger), () => { location.hash = '#notes' }, moved)
+  learned.show(chooser?.crystals?.() ?? true)
+  scene.add(decided.object, learned.object)
   /** The answer of the tasks with which the decisions were asked last. @type {Tasks | null | undefined} */
   let askedWith
   /** What is shown. @type {Parts | undefined} */
@@ -463,6 +467,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     lines.frame(told === undefined ? (chain?.steps ?? []) : [], bodies, V.eye, V.size.h, still.matches ? undefined : clock)
     carried.frame()
     if (decided.frame(clock, renderer.getPixelRatio(), sun, deck.written())) lively = true
+    if (learned.frame(clock)) lively = true
     if (paint.ready()) renderer.render(scene, V.eye)
     if (lively) {
       watch(gap)
@@ -592,6 +597,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     settled = shown.length ? own : undefined
     floor.orbits(now.lines)
     heaven.belt?.(now.belt)
+    learned.belt(now.belt)
     outer = Math.max(0, ...[...now.at.values()].map(({ distance }) => distance))
     V.limit.outer = outer || 1
     deck.limits()
@@ -697,7 +703,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
       if (other) centre()
       asksAll = middle ? middle.asks : all(waits)
       count.textContent = asksAll ? `${asksAll}` : ''
-      sunTitle.ariaLabel = middle ? middle.says : !waits ? 'What waits on you' : asksAll ? `${asksAll} ${asksAll === 1 ? 'waits' : 'wait'} on you` : 'Nothing waits on you'
+      sunTitle.ariaLabel = middle ? middle.says : !waits ? 'What waits for you' : asksAll ? `${asksAll} ${asksAll === 1 ? 'waits' : 'wait'} for you` : 'Nothing waits for you'
       sunTitle.classList.toggle('space-asks', asksAll > 0)
       none.hidden = !!tasks?.tasks.length
       none.textContent = tasks ? 'No open task.' : tasks === null ? 'The tasks have no answer now.' : 'Reading the tasks…'
@@ -711,8 +717,13 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
       // tasks the page has put away all it read: what may be shown has changed.
       if (tasks !== askedWith) {
         askedWith = tasks
-        if (tasks) decided.ask()
-        else decided.clear()
+        if (tasks) {
+          decided.ask()
+          learned.ask()
+        } else {
+          decided.clear()
+          learned.clear()
+        }
       }
       ask()
     },
@@ -768,6 +779,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
       star?.close()
       small.close()
       decided.close()
+      learned.close()
       carried.close()
       crew.close()
       floor.close()

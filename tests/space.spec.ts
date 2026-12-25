@@ -50,7 +50,7 @@ test('a red mark stands beside what waits on the owner and what is blocked', asy
   fourth!.blockers = [{ id: 'B1', by: 'dev-1', what: 'The key', to: 'dev-2', since: '2026-05-04T10:35:00Z' }]
   await company.open()
   await enter(page)
-  await expect(page.getByRole('img', { name: 'Waits on you' })).toHaveCount(2)
+  await expect(page.getByRole('img', { name: 'Waits for you' })).toHaveCount(2)
   const mark = page.getByRole('img', { name: 'Blocked' })
   await expect(mark).toBeVisible()
   await expect(mark).not.toHaveClass(/space-unseen/)
@@ -70,7 +70,7 @@ test('a press takes the sign off its planet and one off the sun before the list 
   company.press = () => ({ is: 'pressed', at: '2026-05-04T11:00:00Z', link: null })
   await company.open()
   await enter(page)
-  const signs = page.getByRole('img', { name: 'Waits on you' })
+  const signs = page.getByRole('img', { name: 'Waits for you' })
   await expect(signs).toHaveCount(2)
   await expect(page.locator('.space-sun')).toHaveText('4')
   await page.evaluate(() => (location.hash = '#waits/2'))
@@ -833,13 +833,13 @@ test('what happened to the tasks and what was decided is read in 3D alone, and o
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
   const before = company.reads()
-  for (const read of ['page.day', 'page.decisions', 'page.mail']) expect(before).not.toContain(read)
+  for (const read of ['page.day', 'page.decisions', 'page.mail', 'page.notes']) expect(before).not.toContain(read)
   company.missing = null
   await page.reload()
   await enter(page)
   const all: string[] = []
   const past = () => (all.push(...company.reads()), [...new Set(all)].filter((read) => !before.includes(read)).toSorted())
-  await expect.poll(past).toEqual(['page.day', 'page.decisions', 'page.mail'])
+  await expect.poll(past).toEqual(['page.day', 'page.decisions', 'page.mail', 'page.notes'])
   // The only form of a moment that the server reads.
   expect(company.queries['page.day']).toMatch(/^\?since=\d{4}-\d\d-\d\dT\d\d%3A\d\d%3A\d\d%2B00%3A00$/)
   company.move('mail')
@@ -1522,12 +1522,12 @@ async function finger(page: Page, way: 'at once' | 'rests' | 'goes over' | 'lift
   }, [way, from, to] as const)
 }
 
-/** Until a member lies in the finger: they move, so where one was a moment ago nobody may be. */
+/** Until a member lies in the finger: they move, so where one was a moment ago nobody may be, or a planet. */
 const rests = (page: Page) =>
   expect(async () => {
     await finger(page, 'is lost')
     await finger(page, 'rests')
-    await expect(page.locator('.space-carry')).toBeVisible({ timeout: 1000 })
+    await expect(page.locator('.space-carry')).toContainText('let go on a task', { timeout: 1000 })
   }).toPass()
 
 // Breaks: take a member as the finger comes down; let a finger that rests take none; mean a planet before it is pulled; put the member there
@@ -1556,7 +1556,7 @@ test('a finger takes a member once it rested there, and turns the view when it m
     await finger(page, end)
     await expect(carry).toBeHidden()
   }
-  await expect(page.locator('dialog.say')).toContainText('Written down as W-0001.')
+  await expect(page.locator('dialog.say .goes')).toBeVisible()
   const words = company.sent.flatMap((sent) => (sent.send === 'word' ? [sent.word] : []))
   expect(words).toEqual([{ says: 'assign', member: expect.any(String), task: 'T-0004' }])
 })
@@ -1612,7 +1612,7 @@ test('a member pulled onto a task is put on it, and let go elsewhere it is not',
   await expect(carry).toHaveText(/^Put .* on /)
   await page.screenshot({ path: info.outputPath('carried.png') })
   await page.mouse.up()
-  await expect(page.locator('dialog.say')).toContainText('Written down as W-0001.')
+  await expect(page.locator('dialog.say .goes')).toBeVisible()
   const words = company.sent.flatMap((sent) => (sent.send === 'word' ? [sent.word] : []))
   expect(words).toEqual([{ says: 'assign', member: expect.any(String), task: 'T-0004' }])
 })

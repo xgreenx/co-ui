@@ -6,7 +6,7 @@ const more = (page: Page) => page.getByRole('button', { name: 'More', exact: tru
 const panel = (page: Page) => page.locator('#under')
 const press = (page: Page, name: string) => panel(page).getByRole('button', { name, exact: true }).click()
 
-const FIRST = ['Tasks', 'Waits on you', 'Missed', 'Priorities', 'Merges', 'Test runs', 'Interactions', 'Wishes', 'Disk']
+const FIRST = ['Tasks', 'Waits for you', 'Missed', 'Priorities', 'Merges', 'Test runs', 'Interactions', 'What you asked for', 'Disk']
 const ALL = [...FIRST.slice(0, -1), 'Versions', 'What we know', 'Roles', 'Disk']
 /** A view's name alone: the disk's has the room left behind it. */
 const names = (page: Page) => tabs(page).filter({ visible: true }).locator('span').evaluateAll((all) => all.map((one) => one.firstChild!.textContent))
@@ -35,7 +35,7 @@ test('the owner chooses the views in the menu and their order, and gets the firs
   await page.screenshot({ path: info.outputPath('menu.png') })
   await page.keyboard.press('Escape')
   await expect(panel(page)).toBeHidden()
-  const mine = ['Tasks', 'Waits on you', 'Missed', 'Merges', 'Test runs', 'Interactions', 'Disk', 'Wishes']
+  const mine = ['Tasks', 'Waits for you', 'Missed', 'Merges', 'Test runs', 'Interactions', 'Disk', 'What you asked for']
   await shows(page, mine)
   await page.reload()
   await shows(page, mine)
@@ -74,10 +74,10 @@ test('what is not in the menu opens by its link, and the number of what waits st
   await shows(page, ['Tasks', 'Test runs', 'Disk'])
   await expect(page.locator('#count b').filter({ hasText: /^5$/, visible: true })).toHaveCount(1)
   await more(page).click()
-  await panel(page).getByRole('link', { name: 'Waits on you' }).click()
+  await panel(page).getByRole('link', { name: 'Waits for you' }).click()
   await expect(panel(page)).toBeHidden()
-  await expect(page.getByRole('region', { name: 'Waits on you' })).toBeVisible()
-  await shows(page, ['Tasks', 'Test runs', 'Waits on you'])
+  await expect(page.getByRole('region', { name: 'Waits for you' })).toBeVisible()
+  await shows(page, ['Tasks', 'Test runs', 'Waits for you'])
 })
 
 // Break: take a kept text for a choice that is none.

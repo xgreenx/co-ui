@@ -80,12 +80,14 @@ export function chooser(place, whole, changed) {
     row('Sun', SUNS, (id) => `radial-gradient(#fff 10%, ${css(deep(SUNS[id].light))} 80%)`, 'sun'),
     button('Change by itself', () => choose({ self: !now.self }, QUICK), () => now.self),
     button('Decisions as stars', () => { choose({ decisions: !now.decisions }, QUICK); changed() }, () => now.decisions),
+    button('Notes as crystals', () => { choose({ crystals: !now.crystals }, QUICK); changed() }, () => now.crystals),
   ]
   mark()
   place.append(...entries)
 
   return {
     decisions: () => now.decisions,
+    crystals: () => now.crystals,
     step(dt, still) {
       seconds += dt
       // Where the browser asks for less motion, colours change by a press alone.
