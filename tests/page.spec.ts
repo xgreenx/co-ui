@@ -325,7 +325,7 @@ test('a piece shows its name and a sentence, and all that the plan says behind a
 test('the status opens with how far the task is and whom it waits for', async ({ company, page }, info) => {
   const task = company.answers['page.tasks']!.tasks[3]!
   company.answers['page.deploys']!.deploys = []
-  Object.assign(task, { goal: 'discovery only.', step: 'discovery' })
+  Object.assign(task, { goal: 'discovery only.', step: 'discovery', last: new Date().toISOString() })
   task.blockers = [{ id: 'B1', by: 'dev-1', what: 'The list of maps', to: 'dev-2', since: '2026-05-04T10:35:00Z' }]
   await company.open('/#task/T-0004')
   const card = page.getByRole('dialog')
@@ -333,6 +333,26 @@ test('the status opens with how far the task is and whom it waits for', async ({
   await page.screenshot({ path: info.outputPath('status.png') })
   await card.getByRole('button', { name: 'Open Status' }).click({ position: { x: 20, y: 12 } })
   await expect(card.locator('.page .goal')).toHaveText('discovery only.')
+})
+
+// Breaks, each in turn: let `quietSince` in page/dom.js name the day from the first hour, or its date alone; leave `task.paused` out in page/card/status.js.
+test('the card of a task in which nothing happened for a day says since when', async ({ company, page }) => {
+  // A Thursday.
+  await page.clock.setFixedTime('2026-05-07T12:00:00Z')
+  const [task] = company.answers['page.tasks']!.tasks
+  company.answers['page.deploys']!.deploys = []
+  const says = async (last: string, paused: string | null = null) => {
+    Object.assign(task!, { last, paused })
+    await page.goto('about:blank')
+    await company.open('/#task/T-0001')
+    const aim = page.locator('#card .status .aim')
+    await expect(aim).toContainText('Being built')
+    return aim.textContent()
+  }
+  expect(await says('2026-05-06T12:00:01Z')).toBe('Being built')
+  expect(await says('2026-05-05T12:00:00Z')).toBe('Being built, quiet since Tuesday')
+  expect(await says('2026-04-20T12:00:00Z')).toBe('Being built, quiet since 20 Apr')
+  expect(await says('2026-05-05T12:00:00Z', '2026-05-05T12:00:00Z')).toBe('Being built')
 })
 
 test('a blocker stands on the card once, whoever it waits for', async ({ company, page }) => {
