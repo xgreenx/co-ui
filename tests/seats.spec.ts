@@ -1,7 +1,7 @@
 // Where the planets stand round the sun.
 
 import { expect, test } from '@playwright/test'
-import { measure, past, seated } from '../page/space/seats.js'
+import { CARD, measure, past, seated } from '../page/space/seats.js'
 import { HALF } from '../page/space/view.js'
 import { PerspectiveCamera, Vector3 } from '../page/three/three.js'
 
@@ -108,4 +108,17 @@ test('while the cards are shown no second line comes, and few go', () => {
   }
   expect(had).toBeGreaterThan(13 * 20)
   expect(went).toBeLessThan(had / 10)
+})
+
+// Break: leave `touch` out of the least in `measure`: a phone on its side, wider than a narrow window, cuts names to a
+// letter or two, and no pointer shows the rest.
+test('on a touch screen wider than a narrow window no card is narrower than a finger needs', () => {
+  const all = tasks(39)
+  const spread = seated(all, radius)
+  const planet = (id: string) => ({ radius: radius(id), mark: { hidden: true }, mail: null })
+  const { cards } = measure(spread, planet, { w: 915, h: 412, top: 56, foot: 56, right: 0, touch: true })
+  for (let turned = 0; turned < 2 * Math.PI; turned += 0.5) {
+    const narrow = [...cards(turned, 0.16)].filter(([, { wide }]) => wide < CARD.narrow)
+    expect(narrow, `at ${turned}`).toEqual([])
+  }
 })
