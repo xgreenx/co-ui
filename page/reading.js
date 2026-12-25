@@ -57,14 +57,9 @@ export function reader(page) {
   /** Whether the marks themselves got none. */
   let offline = false
 
-  /** Reads anew what waits. An old list shows no press, so without an answer none stays. */
+  /** Reads anew what waits. */
   const look = () =>
-    take('waits', 'page.waits', AbortSignal.timeout(LOOK_MS)).then(() => {}, () => {
-      old = began
-      parts = { ...parts, waits: null }
-      page.draw()
-      awaitNext(null)
-    })
+    take('waits', 'page.waits', new AbortController().signal, {}, LOOK_MS).then(() => {})
   /** When the next thing put off comes back, which moves no mark. @type {ReturnType<typeof setTimeout> | undefined} */
   let returns
   /** @param {Parts['waits']} waits */
@@ -110,15 +105,16 @@ export function reader(page) {
    * @param {keyof Routes} route
    * @param {AbortSignal} signal
    * @param {Record<string, string>} [fields] of its ask
+   * @param {number} [within] how long the ask may take
    * @returns {Promise<boolean>} whether an answer came
    */
-  async function take(part, route, signal, fields) {
+  async function take(part, route, signal, fields, within) {
     const mine = ++began
-    const answer = await (part === 'traffic' ? messages(signal) : read(route, signal, fields)).catch(() => null)
+    const answer = await (part === 'traffic' ? messages(signal) : read(route, signal, fields, within)).catch(() => null)
     if (part !== 'look') await naming
     signal.throwIfAborted()
     if (part === 'waits') {
-      if (mine <= old) return take(part, route, signal, fields)
+      if (mine <= old) return take(part, route, signal, fields, within)
       old = mine
       awaitNext(/** @type {Parts['waits']} */ (answer))
     }
@@ -126,8 +122,8 @@ export function reader(page) {
     // marked in it and a press that has begun.
     if (answer) lost.delete(part)
     else lost.add(part)
-    // What was read before stays without an answer, but for the list of what waits: an old one shows no press.
-    const now = answer ?? (part === 'waits' ? null : (parts[part] ?? null))
+    // What was read before stays without an answer. Of what waits the page then takes no press.
+    const now = answer ?? parts[part] ?? null
     const same = !PARTS.some(([one]) => one === part) && JSON.stringify(now) === JSON.stringify(parts[part])
     if (part === 'members' && answer && parts.members) renamed ||= names(/** @type {Parts['members']} */ (answer)) !== names(parts.members)
     if (!same) parts = { ...parts, [part]: now }
