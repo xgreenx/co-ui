@@ -37,6 +37,7 @@ test('the owner chooses the views in the menu and their order, and gets the firs
   await expect(panel(page)).toBeHidden()
   const mine = ['Tasks', 'Waits for you', 'Missed', 'Merges', 'Test runs', 'Interactions', 'Disk', 'What you asked for']
   await shows(page, mine)
+  await expect.poll(() => page.evaluate(() => history.state?.window)).toBeUndefined()
   await page.reload()
   await shows(page, mine)
   await more(page).click()
@@ -45,6 +46,8 @@ test('the owner chooses the views in the menu and their order, and gets the firs
   await shows(page, FIRST)
   await page.mouse.click(5, page.viewportSize()!.height - 5)
   await expect(panel(page)).toBeHidden()
+  // Its step is on the way out, which breaks off a load that begins meanwhile.
+  await expect.poll(() => page.evaluate(() => history.state?.window)).toBeUndefined()
   await page.reload()
   await shows(page, FIRST)
 })

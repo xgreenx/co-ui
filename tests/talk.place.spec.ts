@@ -127,11 +127,11 @@ test('a sign takes a press while the chat still rolls, and stands where it stood
   /** Its middle: a button that is pressed is drawn a little smaller. */
   const middle = () => sign.boundingBox().then((box) => ({ x: Math.round(box!.x + box!.width / 2), y: Math.round(box!.y + box!.height / 2) }))
   const { x, y } = await middle()
-  await tab.mouse.move(x, y)
-  await tab.mouse.down()
   says(61)
   await expect(place.getByRole('button', { name: '1 new below' })).toBeVisible()
   expect(await middle()).toEqual({ x, y })
+  await tab.mouse.move(x, y)
+  await tab.mouse.down()
   for (let i = 0; i < 5; i++) {
     await log.evaluate((one) => new Promise((done) => {
       one.addEventListener('scroll', () => requestAnimationFrame(done), { once: true })
