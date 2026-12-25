@@ -450,11 +450,11 @@ export type Still =
       for: 'run' | 'review' | 'answer' | 'merge' | null
       task: string | null
       row: string | null
-      /** The members it waits for; none for a run, a merge, or an answer of the owner. */
+      /** The members it waits for; none for a run or a merge, and where nobody known is named. */
       whom: string[]
       since: string | null
     }
-  | { is: 'unable'; why: 'off' | 'limit' | 'question' | 'down'; until: string | null }
+  | { is: 'unable'; why: 'off' | 'limit' | 'question' | 'down' }
 
 /** `page.switches`: what the owner turned off for the whole company. */
 export interface Switches {
@@ -670,7 +670,7 @@ export interface Standing {
   role: string | null
   state: 'work' | 'wait' | 'rest' | 'unable'
   task: string | null
-  /** Whom it waits for: a member, `null` for the owner; `undefined` where it waits for no answer. */
+  /** Whom it waits for: a member, `null` for the owner; `undefined` where it waits for nobody that is known. */
   to: string | null | undefined
   /** It waits at its task's planet: the daemon says that it waits. */
   stays?: boolean

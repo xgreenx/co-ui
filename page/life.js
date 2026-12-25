@@ -39,8 +39,7 @@ export function standings({ members }, { tasks }, { asks }, now) {
 function still(why, task) {
   if (!why) return { state: 'rest', task, to: undefined }
   if (why.is === 'unable') return { state: 'unable', task: null, to: undefined }
-  const to = why.for === 'answer' || why.for === 'review' ? why.whom[0] ?? null : undefined
-  return { state: 'wait', task: why.task ?? task, to, stays: true }
+  return { state: 'wait', task: why.task ?? task, to: why.whom[0], stays: true }
 }
 
 /**

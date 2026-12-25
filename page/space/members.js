@@ -1,5 +1,6 @@
-// Where each member is, from what it does: round its task's planet while it works or waits, on its way as its task changes, by
-// the sun at rest, or in a still row over the sun while it can't work. Two of whom one waits for the other's answer are side by side at the planet of the one who asked.
+// Where each member is, from what it does: round its task's planet while it works or waits, on its way as its task changes,
+// by the sun at rest, or in a still row over the sun while it can't work. Two of whom one waits for the other's answer are
+// side by side at the planet of the one who asked.
 
 import { aligned, flown, long, ring, soft } from './way.js'
 
@@ -114,7 +115,7 @@ export function members(spot, far = usual) {
   }
 
   /** Whether it asks the owner something. @param {Member} one */
-  const asksOwner = ({ now, speech }) => (now.state === 'wait' && now.to === null && !now.stays) || (!!speech && speech.whom === null)
+  const asksOwner = ({ now, speech }) => (now.state === 'wait' && now.to === null) || (!!speech && speech.whom === null)
 
   /** Its place; where that was once its planet is gone. @param {Member} one */
   function home(one) {

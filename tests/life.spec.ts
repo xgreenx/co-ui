@@ -34,7 +34,7 @@ test('a member is at work, waits for the last it asked, or rests', () => {
 })
 
 /** Breaks, each in turn: take the last ask of one whom nothing holds; send who waits to its first task in place of the one
- * it waits with; tell a wait for a run from one for the owner by nothing; let one that waits or can't work meet another. */
+ * it waits with; send the look of one that waits to the owner where nobody is named; let one that waits or can't work meet another. */
 test('what holds a member is what the daemon says, not its last ask', () => {
   const { tasks } = sample()['page.tasks']
   const [task] = tasks
@@ -45,7 +45,7 @@ test('what holds a member is what the daemon says, not its last ask', () => {
     bo: waits,
     cy: { ...waits, for: 'review' as const, task: 'T-0001', whom: ['ana'] },
     di: { ...waits, for: 'answer' as const },
-    eve: { is: 'unable' as const, why: 'limit' as const, until: at(9) },
+    eve: { is: 'unable' as const, why: 'limit' as const },
   }).map(([name, stands]): Member => ({ name, role: null, state: 'idle', since: at(0), stands }))
   const asks = ['ana', 'eve'].flatMap((from) => [ask(1, from, 'bo'), ask(2, 'di', from)])
   const now = standings({ members }, all, { asks, messages: [], more: false }, Date.parse(at(9)))
@@ -53,7 +53,7 @@ test('what holds a member is what the daemon says, not its last ask', () => {
     ['ana', 'rest', 'T-0004', undefined, false, 'di'],
     ['bo', 'wait', 'T-0004', undefined, true, undefined],
     ['cy', 'wait', 'T-0001', 'ana', true, undefined],
-    ['di', 'wait', 'T-0004', null, true, 'ana'],
+    ['di', 'wait', 'T-0004', undefined, true, 'ana'],
     ['eve', 'unable', null, undefined, false, undefined],
   ])
 })

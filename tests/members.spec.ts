@@ -89,7 +89,7 @@ test('who stops working stays for a short rest, and then flies to the sun', () =
 // Breaks: send who waits to the sun; let its question to the owner draw it there; seat who can't work on the sun's ring; or
 // let that row go round.
 test('who waits stays at its planet, who is free is by the sun, and who can’t work stands still over it', () => {
-  const waits = stands('Ada', 'T-0001', { state: 'wait', to: null, stays: true })
+  const waits = stands('Ada', 'T-0001', { state: 'wait', to: undefined, stays: true })
   const all = crowd(waits, stands('Bo', null, { state: 'rest' }), stands('Cy', 'T-0002'), stands('Di', null, { state: 'unable' }))
   all.stand([waits, stands('Bo', null, { state: 'rest' }), stands('Cy', null, { state: 'unable' }), stands('Di', null, { state: 'unable' })])
   const { Ada, Bo, Cy, Di } = after(all, 200)

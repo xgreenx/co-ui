@@ -66,7 +66,7 @@ test('a member whom a question in their window holds up says so on the task, who
 test('on a task who waits, who is free and who can’t work are told apart, with what for and why', async ({ company, page }, info) => {
   three(company)
   const [ann, bo, rev] = company.answers['page.members']!.members
-  Object.assign(ann!, { state: 'idle', stands: { is: 'unable', why: 'off', until: null } })
+  Object.assign(ann!, { state: 'idle', stands: { is: 'unable', why: 'off' } })
   Object.assign(bo!, { state: 'idle', stands: null })
   Object.assign(rev!, { state: 'idle', stands: { is: 'waits', for: 'merge', task: 'T-0001', row: null, whom: [], since: rev!.since } })
   await company.open('/#task/T-0001')
