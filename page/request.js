@@ -6,9 +6,13 @@ import { away, el, ending, GITHUB } from './dom.js'
 
 const counted = new Intl.NumberFormat('en-GB')
 
-/** On one line, whether its size is known yet or not. Where that is too narrow the start of the address is cut. @param {SizedRequest} request */
-export function request({ owner, repo, number, size }) {
-  const link = away(`${GITHUB}${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pull/${number}`, '')
+/** Its page on GitHub. @param {SizedRequest} request */
+export const page = ({ owner, repo, number }) => `${GITHUB}${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pull/${number}`
+
+/** On one line, whether its size is known yet or not. Where that is too narrow the start of the address is cut. @param {SizedRequest} one */
+export function request(one) {
+  const { owner, repo, number, size } = one
+  const link = away(page(one), '')
   link.append(el('span', 'start', `${GITHUB}${owner}/`), el('span', '', `${repo}/pull/${number}`))
   const { files = 0, added = 0, removed = 0 } = size ?? {}
   const says = `${counted.format(files)} ${files === 1 ? 'file' : 'files'}, +${counted.format(added)} \u2212${counted.format(removed)}`
