@@ -1,10 +1,11 @@
 // A field to type in, with files beside the text: pasted, dropped or picked.
 
-import { el, once } from '../dom.js'
+import { el, once, plainButton } from '../dom.js'
 import { PICTURES, picture, size } from '../files.js'
 import { keeps } from '../fresh.js'
 import { keep } from '../send.js'
 import { svg } from '../svg.js'
+import { writesSpeech } from '../source.js'
 import { speak } from './speak.js'
 import { inSight } from './words.js'
 
@@ -82,10 +83,8 @@ export function field(words, counts = () => true) {
 
   /** @param {string | Node} shown @param {() => void} press */
   function button(shown, press) {
-    const made = el('button', 'button', shown)
-    made.type = 'button'
+    const made = plainButton('button', press, shown)
     made.addEventListener('keydown', once)
-    made.addEventListener('click', press)
     return made
   }
 
@@ -192,7 +191,7 @@ export function field(words, counts = () => true) {
   return {
     place,
     /** What puts something into it, for the row of its form's buttons. */
-    tools: el('div', 'tools', more, speak(text, told, counts), picker),
+    tools: el('div', 'tools', more, ...(writesSpeech() ? [speak(text, told, counts)] : []), picker),
     text: () => text.value.trim(),
     /** @returns {Picked[]} */
     files: () => held.flatMap(({ sum, file: { name } }) => (sum ? [{ sum, name }] : [])),

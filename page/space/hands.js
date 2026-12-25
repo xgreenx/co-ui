@@ -20,7 +20,9 @@ import { onSky } from './view.js'
  * @property {number} y
  * @property {boolean} seen
  * @property {ReturnType<typeof touch>} [touch]
- * @property {HTMLElement} [title] its words, which mean it too
+ * @property {HTMLElement} [title] its words, which mean it too, as its signs do
+ * @property {HTMLElement} [mark]
+ * @property {HTMLElement | null} [mail]
  *
  * @typedef {object} Does
  * @property {() => Thing[]} things
@@ -113,12 +115,12 @@ export function hands(sky, V, does, close, signal) {
   }
 
   /**
-   * What the pointer means: the thing whose words it is on, else the thing under it or close to it whose middle is
+   * What the pointer means: the thing whose words or signs it is on, else the thing under it or close to it whose middle is
    * nearest, in its own size. Hover, press, drag and the wheel all ask this, so what lights up is what opens.
    * @param {{ x: number, y: number }} q @param {EventTarget | null} [on] what the pointer is over
    */
   function at({ x, y }, on) {
-    const named = on instanceof Node && does.things().find(({ title }) => title?.contains(on))
+    const named = on instanceof Node && does.things().find((one) => [one.title, one.mark, one.mail].some((of) => of?.contains(on)))
     if (named) return named
     /** @type {Thing | null} */
     let best = null
@@ -363,7 +365,7 @@ export function hands(sky, V, does, close, signal) {
     (event) => {
       const q = onSky(sky, event)
       const spot = V.under(q.x, q.y)
-      if (spot && !at(q)) does.toward(spot)
+      if (spot && !at(q, event.target)) does.toward(spot)
     },
     { signal },
   )

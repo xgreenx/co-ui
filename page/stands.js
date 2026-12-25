@@ -34,8 +34,30 @@ export const notes = ({ notes }) => [
 /** All of a press: every part, then what is good to know. @param {Shown} shown @param {Set<string>} [changed] */
 export const parts = (shown, changed) => [facts(shown, changed), ...notes(shown)]
 
+/**
+ * What became of a press, as its head and what follows it; nothing where none was made.
+ * @param {Stand} stand
+ * @returns {[head: string, then?: string] | undefined}
+ */
+export function became(stand) {
+  switch (stand.is) {
+    case 'listed':
+      return ['Pressed with others', 'It waits for its turn.']
+    case 'pressed':
+      return [`Pressed, ${moment(stand.at)}`, stand.waits ? `It merges by itself after this: ${stand.waits.replace(/\.?$/, '.')}` : 'It is on its way.']
+    case 'done':
+      return [`Done, ${moment(stand.at)}`]
+    case 'failed':
+      return [`Not done, ${moment(stand.at)}`, stand.why]
+    case 'unanswered':
+      return [`Pressed, ${moment(stand.at)}`, 'We don’t know how it ended.']
+  }
+}
+
 /** What became of a press, or why there is none. @param {Exclude<Stand, { is: 'ready' }>} stand */
 export function said(stand) {
+  const [head = '', then] = became(stand) ?? []
+  const both = [el('h4', '', head), ...(then ? [el('p', '', then)] : [])]
   switch (stand.is) {
     case 'stopped':
       return [el('h4', '', 'It can’t be pressed now'), lines(stand.why)]
@@ -56,22 +78,13 @@ export function said(stand) {
     case 'conflict':
       return [grey(`Conflict, ${nameOf(stand.by)} is fixing it`), ...(stand.why.length ? [lines(stand.why)] : []), ...(stand.failed ? failure('The last try failed', stand.failed) : [])]
     case 'listed':
-      return [el('h4', '', 'Pressed with others'), el('p', '', 'It waits for its turn.')]
+      return both
     case 'pressed':
-      return [
-        el('h4', '', `Pressed, ${moment(stand.at)}`),
-        el('p', '', stand.waits ? `It merges by itself after this: ${stand.waits.replace(/\.?$/, '.')}` : 'It runs.'),
-        ...link(stand.link),
-      ]
     case 'done':
-      return [el('h4', '', `Done, ${moment(stand.at)}`), ...link(stand.link)]
     case 'failed':
-      return failure('Not done', stand)
+      return [...both, ...link(stand.link)]
     case 'unanswered':
-      return [
-        el('h4', '', `Pressed, ${moment(stand.at)}. We don’t know how it ended.`),
-        ...onGitHub(stand.link, 'Look on GitHub'),
-      ]
+      return [...both, ...onGitHub(stand.link, 'Look on GitHub')]
   }
 }
 

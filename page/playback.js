@@ -1,8 +1,9 @@
 // What happened while the owner was away, played back in the space: beat after beat, each with its words.
 
-import { el, moment } from './dom.js'
+import { el, moment, plainButton } from './dom.js'
 import { acts } from './life.js'
 import { change } from './missed.js'
+import { some } from './parts.js'
 
 /** @import { Act, Happened, Missed, Shape } from './answers.js' */
 
@@ -57,12 +58,11 @@ export async function playback(place, shape, missed, called, look, read, signal)
   const title = el('strong', '', '')
   const what = el('span', '', '')
   const told = el('button', 'beat', when, title, what)
-  const stop = el('button', 'button', 'Stop')
+  const stop = plainButton('button', () => off.abort(), 'Stop')
   const bar = el('i', '')
   const panel = el('div', 'playback', told, stop, bar)
   /** @type {string | undefined} */
   let task
-  stop.addEventListener('click', () => off.abort())
   told.addEventListener('click', () => {
     if (task !== undefined) look(task)
   })
@@ -82,7 +82,7 @@ export async function playback(place, shape, missed, called, look, read, signal)
     shape().tell?.()
     when.textContent = 'Now'
     title.textContent = 'That was all'
-    what.textContent = left ? `${left} smaller ${left === 1 ? 'change' : 'changes'} left out` : ''
+    what.textContent = left ? `${some(left, 'smaller change')} left out` : ''
     await rest(LONGEST, until)
   } catch (why) {
     if (!until.aborted) throw why

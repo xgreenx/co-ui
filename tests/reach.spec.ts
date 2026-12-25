@@ -88,23 +88,23 @@ test('P reaches a planet that waits on nobody, and Enter opens it', async ({ com
   for (const task of tasks) task.filled = null
   await enter(company, page, 0, 0)
   const marked = page.locator('.space-title[data-task]:not(.space-unseen)')
-  const came = new Set<string>()
-  for (let i = 0; i < tasks.length; i++) {
-    await page.keyboard.press('p')
-    await expect(marked).toHaveCount(1)
-    await expect.poll(async () => came.has((await marked.getAttribute('data-task'))!)).toBe(false)
-    came.add((await marked.getAttribute('data-task'))!)
+  /** The planet that the key comes to. The card of the one before stands until the next picture. */
+  const next = async (key: string, before?: string) => {
+    await page.keyboard.press(key)
+    let stand: string[] = []
+    await expect.poll(async () => {
+      stand = await marked.evaluateAll((cards) => cards.map((one) => (one as HTMLElement).dataset.task!))
+      return stand.length === 1 && stand[0] !== before
+    }).toBe(true)
+    return stand[0]!
   }
-  expect([...came].sort()).toEqual(tasks.map(({ id }) => id).sort())
-  await page.keyboard.press('Tab')
-  await expect(marked).toHaveCount(1)
-  const waits = await marked.getAttribute('data-task')
-  await page.keyboard.press('p')
-  await expect(marked).not.toHaveAttribute('data-task', waits!)
-  const at = await marked.getAttribute('data-task')
+  const came: string[] = []
+  while (came.length < tasks.length) came.push(await next('p', came.at(-1)))
+  expect(came.toSorted()).toEqual(tasks.map(({ id }) => id).sort())
+  const at = await next('p', await next('Tab', came.at(-1)))
   await page.keyboard.press('Enter')
   await expect(page.locator('dialog.card')).toBeVisible()
-  expect(page.url()).toContain(at!)
+  expect(page.url()).toContain(at)
 })
 
 // Break: ask for the key before `hasKeys`.

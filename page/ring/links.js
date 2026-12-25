@@ -1,5 +1,6 @@
 // Who works with whom, from the page's answers.
 
+import { taskOf } from '../parts.js'
 import { all, waiting } from '../waiting.js'
 
 /** @import { OpenAsk, Parts } from '../answers.js' */
@@ -24,7 +25,7 @@ function onOwner({ waits, tasks }) {
     (details?.holds ?? []).flatMap((hold) => {
       if ('member' in hold) return [hold.member]
       if (!('row' in hold)) return []
-      const task = tasks?.tasks.find(({ id }) => id === hold.row.task)
+      const task = taskOf({ tasks }, hold.row.task)
       return task?.rows.find(({ id }) => id === hold.row.row)?.owners ?? []
     }),
   )

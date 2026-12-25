@@ -25,7 +25,9 @@ export function titles() {
     const kind = `${whole} ${brief}`
     if (!one.sizes[kind]?.w) {
       element.classList.toggle('space-brief', brief)
-      one.sizes[kind] = { w: element.offsetWidth, h: element.offsetHeight }
+      // Whole pixels up: the room of a card must hold its last part of one.
+      const { width, height } = element.getBoundingClientRect()
+      one.sizes[kind] = { w: Math.ceil(width), h: Math.ceil(height) }
     }
     return { one, size: one.sizes[kind] }
   }

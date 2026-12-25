@@ -16,6 +16,7 @@ import { FULL, GONE } from './look.js'
 import { chipless } from './look/chip.js'
 import { plain } from './look/plain.js'
 import { beat } from './marks.js'
+import { SEEN } from './members.js'
 import { names } from './names.js'
 import { LAP, pace } from './pace.js'
 import { painting } from './painting.js'
@@ -48,10 +49,10 @@ const COARSE = 0.5
  * It throws where the browser has no 3D.
  * @param {HTMLElement} place
  * @param {(task: string, page?: 'needs') => void} open
- * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, move?: Move, moves?: ReturnType<typeof underWay>,
+ * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], asks?: () => void, put?: Put, move?: Move, moves?: ReturnType<typeof underWay>,
  *   out?: () => boolean, press?: (id: string) => boolean, letGo?: () => boolean, went?: (task?: string) => void, returned?: (still?: boolean) => void, into?: string,
  *   pieces?: () => void }} head the window of what changes the view, what lies
- *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; put puts a member on a task, move a task on another orbit; moves are those under way;
+ *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; asks opens the first that waits on him; put puts a member on a task, move a task on another orbit; moves are those under way;
  *   out leads from the inside of a task back to the company, and says whether there was a way; press hears of a press on
  *   the planet itself, before its card opens, and says whether it lit a chain; letGo lets a lit chain go, and says whether one was
  *   lit; went hears that he goes closer to something, or into a task, returned that the whole is in sight again, or still
@@ -61,7 +62,7 @@ const COARSE = 0.5
  * @param {Look} [look]
  * @returns {Shape}
  */
-export function space(place, open, { sight, over, beside = [], put, move, moves = underWay(), out, press, letGo, went, returned }, lost, look = plain) {
+export function space(place, open, { sight, over, beside = [], asks, put, move, moves = underWay(), out, press, letGo, went, returned }, lost, look = plain) {
   const renderer = new WebGLRenderer({ powerPreference: 'low-power' })
   const off = new AbortController()
   const { signal } = off
@@ -73,15 +74,17 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
   const floor = ground()
   const crew = crowd(look.flock(), look.pods(), (task) => (task === null ? sun : planets.all.get(task)))
   const lines = chained()
-  scene.add(heaven.behind, heaven.sun, floor.group, lines.object, small.object, crew.object)
+  scene.add(heaven.behind, heaven.sun, floor.group, lines.object, small.object)
   renderer.setClearColor('#05070c')
 
   const { sunTitle, coming, layer, none, says } = above((event) => {
-    // Under a thumb the number leads to the next one that waits.
-    if (!middle && !matchMedia('(hover: none)').matches) return
+    // The number leads where the one beside the space does: under a thumb to the next planet that waits, else to its card.
+    const thumbs = matchMedia('(hover: none)').matches
+    if (!middle && !thumbs && !asks) return
     event.preventDefault()
     if (middle) middle.press()
-    else by.next()
+    else if (thumbs) by.next()
+    else asks?.()
   })
   /** The task that a playback tells of: its planet alone shines. An ended one is told at the sun. @type {string | undefined} */
   let told
@@ -90,7 +93,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
   /** @param {Body} one */
   const shines = ({ id }) => (told !== undefined ? id === told : !chain || chain.pieces.has(id))
   /** @param {Body} one */
-  const light = (one) => Math.min(shines(one) ? 1 : BACK, told === undefined && one.task.step === 'done' ? DONE : 1)
+  const light = (one) => Math.min(shines(one) ? 1 : BACK, told === undefined && one.task.step === 'done' && !crew.visited().has(one.id) ? DONE : 1)
   const sky = el('div', 'space-sky', renderer.domElement, layer)
   sky.tabIndex = -1
   place.classList.add('space')
@@ -129,8 +132,10 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
       trip.leaves(one)
     },
   })
-  const deck = cards(V, { sky, over, sun, sunTitle, bodies: planets.all, beside, crewNames, ask, lap: LAP, near: NEAR }, () => ({
-    named: by.named, turned: pictures.turned, pointed: by.pointed, told, came: trip.came, chain, order: planets.order, spread: planets.spread, begun, drawn: paint.settled(),
+  const deck = cards(V, { sky, over, sun, sunTitle, bodies: planets.all, beside, crewNames, ask, lap: LAP, near: NEAR }, () => ({ inside: system !== undefined,
+    named: by.named, turned: pictures.turned, pointed: by.pointed, told, came: trip.came, chain, order: planets.order, spread: planets.spread,
+    // With no planet the eye stays where it stands.
+    begun: begun || !planets.order.length, drawn: paint.settled(),
     thumbs: by.thumbs, decided, coming,
   }))
   const trip = flight(V, still, planets, deck, { large: NEAR, moved, returned })
@@ -202,13 +207,13 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     if (!lively) trip.join()
     const { company } = trip
     floor.frame(V.at, renderer.getPixelRatio(), company && { x: company.at.x, z: company.at.z, wide: company.radius * company.reach })
-    const lights = planets.order.filter((one) => one.seen).map((one) => ({ at: one.seenAt, px: one.ready ? one.px : Math.min(one.px, FULL), tone: one.planet.tone, light: light(one) }))
+    const lights = planets.order.filter((one) => one.seen).map((one) => ({ at: one.seenAt, px: one.ready ? one.px : Math.min(one.px, FULL), tone: one.planet.tone, light: light(one), least: crew.visited().has(one.id) ? SEEN : undefined }))
     small.frame(lights, V.eye, V.size.h, clock)
     const balls = [sun, ...planets.order.filter((one) => one.seen && one.px >= FULL)]
     const members = crew.frame(travels() ? dt : 0, still.matches, balls, V.eye, V.size.h, clock)
     deck.write(members.drawn)
     signed(members.drawn, V, deck.written())
-    lines.frame(told === undefined ? (chain?.steps ?? []) : [], planets.all, V.eye, V.size.h, still.matches ? undefined : clock)
+    lines.frame(told === undefined ? planets.all : undefined, V.eye, V.size.h, still.matches ? undefined : clock)
     by.carried.frame()
     if (decided.frame(clock, renderer.getPixelRatio(), sun, deck.written())) lively = true
     if (learned.frame(clock)) lively = true
@@ -226,7 +231,8 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     deck.limits()
     if (planets.spread && !begun && V.size.w > 1) begin()
     planets.travel(0)
-    paint.prepare(planets.order, planets.all)
+    // The first picture waits until it is known which planets there are.
+    if (parts.tasks) paint.prepare(planets.order, planets.all)
   }
 
   function begin() {
@@ -296,6 +302,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
       }
       middle = parts.sun
       chain = parts.chain
+      lines.set(parts.steps ?? [], chain?.steps)
       if (other) centre()
       says(parts)
       laid = parts

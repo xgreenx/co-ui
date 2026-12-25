@@ -24,12 +24,22 @@ const styles = new Map()
 /** Loads the style of a script that the page starts without, once. @param {string} href @returns {Promise<void>} */
 export function style(href) {
   const one = styles.get(href) ?? new Promise((done, failed) => {
+    // Chromium asks for a sheet that doesn't count yet last of all; asked for ahead, it comes at once.
+    const ahead = el('link', '')
+    ahead.rel = 'preload'
+    ahead.as = 'style'
+    ahead.href = href
     const sheet = el('link', '')
     sheet.rel = 'stylesheet'
     sheet.href = href
-    sheet.addEventListener('load', () => done())
+    // While a sheet that counts is on its way, Safari takes the keyboard from a button that is drawn anew.
+    sheet.media = 'print'
+    sheet.addEventListener('load', () => {
+      if (sheet.sheet) sheet.sheet.media.mediaText = 'all'
+      done()
+    })
     sheet.addEventListener('error', failed)
-    document.head.append(sheet)
+    document.head.append(ahead, sheet)
   })
   styles.set(href, one)
   one.catch(() => styles.delete(href))
@@ -168,12 +178,18 @@ export function once(event) {
   if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
 }
 
+/** A button that takes every click. @param {string} className @param {(event: MouseEvent) => void} press @param {...(Node | string)} children */
+export function plainButton(className, press, ...children) {
+  const made = el('button', className, ...children)
+  made.type = 'button'
+  made.addEventListener('click', press)
+  return made
+}
+
 /** The second of two quick presses, or a key held down, would fall on what stands here by then. @param {string} words @param {() => void} press */
 export function button(words, press, advise = false) {
-  const made = el('button', advise ? 'button advise' : 'button', words)
-  made.type = 'button'
+  const made = plainButton(advise ? 'button advise' : 'button', ({ detail }) => detail < 2 && press(), words)
   made.addEventListener('keydown', once)
-  made.addEventListener('click', ({ detail }) => detail < 2 && press())
   return made
 }
 

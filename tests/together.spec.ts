@@ -322,14 +322,23 @@ test('a refused list says why, and what changed is chosen no longer', async ({ c
   expect(company.sent).toHaveLength(1)
 })
 
-test('what is chosen stays when one answer fails', async ({ company, page }) => {
+// Break: leave `.several` out of `SENDS` in main.js.
+test('what is chosen stays when one answer fails, and is not sent from the old list', async ({ company, page }) => {
   three(company)
   await company.open('/#waits')
   await several(page).getByLabel('Order new paper').check()
   const answer = company.answers['page.waits']
   delete company.answers['page.waits']
   company.move('waits')
-  await expect(several(page).getByRole('checkbox')).toHaveCount(0)
+  await expect(page.locator('#lost')).toContainText('You see the last state.')
+  await expect(several(page).getByLabel('Order new paper')).toBeChecked()
+  // The old list sends nothing.
+  const all = several(page).getByRole('button', { name: /^Do / })
+  await expect(all).toHaveCSS('opacity', '0.35')
+  await all.click()
+  await all.press('Enter')
+  await page.waitForTimeout(300)
+  expect(company.sent).toEqual([])
   company.answers['page.waits'] = answer
   company.move('waits')
   await expect(several(page).getByLabel('Order new paper')).toBeChecked()

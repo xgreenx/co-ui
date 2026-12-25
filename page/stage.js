@@ -5,6 +5,7 @@ import { byId, el, SETTLES } from './dom.js'
 import { gentle } from './gentle.js'
 import { nextCard, REST, stops } from './needs.js'
 import './sight.js'
+import { gone } from './window.js'
 
 /** @import { Parts, Shape } from './answers.js' */
 
@@ -67,17 +68,21 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   /** How many cards came up so far. */
   let turns = 0
 
-  needs.addEventListener('click', () => {
+  needs.addEventListener('click', asks)
+  /** Opens the card of the first that waits, from which the walk leads on. */
+  function asks() {
     const [first] = waits()
     if (first === undefined) return nothing()
-    history.pushState({ ...over(), round: true }, '', address(first.at))
     stage.inert = true
-    void drawCard().then(() => {
+    void (gone() ?? Promise.resolve()).then(() => {
+      history.pushState({ ...over(), round: true }, '', address(first.at))
+      return drawCard()
+    }).then(() => {
       // The window gives it to its first open button, the arrow back.
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       settle(++turns)
     })
-  })
+  }
 
   /** A press meant for what stood there before is not taken by the card that came up as the mineth. @param {number} mine */
   function settle(mine) {
@@ -118,8 +123,9 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
     const folds = calm ? undefined : stage.animate(leaves, { duration: 220, easing: 'ease-in', fill: 'forwards' })
     // A window that closes meanwhile cancels it.
     await folds?.finished.catch(() => {})
+    if (mine === turns) await leave()
+    // Another press came meanwhile, and turns to where it leads.
     if (mine !== turns) return folds?.cancel()
-    await leave()
     if (inRound()) {
       if (stop === undefined) {
         close()
@@ -272,6 +278,8 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
 
   /** Opens a page of the card by a step, so that "back" closes it first; from another page it takes that one's step. @param {import('./card.js').Name} page */
   function toPage(page) {
+    const wait = gone()
+    if (wait) return void wait.then(() => toPage(page))
     const state = { ...history.state, page }
     if (history.state?.page) history.replaceState(state, '')
     else history.pushState(state, '')
@@ -281,8 +289,11 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   /** Whether that step is on its way out: what closes next is the card. */
   let leaving = false
   /** Takes the step of the open page away, as "back" does; done once the page has heard of it. @returns {Promise<void>} */
-  const leave = () =>
-    new Promise((done) => {
+  const leave = async () => {
+    const wait = gone()
+    // Else it goes at once: a second quick "back" has to find it on its way.
+    if (wait) await wait
+    await new Promise((/** @type {(value?: unknown) => void} */ done) => {
       if (!history.state?.page) return done()
       addEventListener('popstate', () => {
         leaving = false
@@ -291,9 +302,12 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
       if (!leaving) history.back()
       leaving = true
     })
+  }
 
   /** Opens a card, at its question where that is asked for. @param {string} task @param {'needs'} [page] */
   function open(task, page) {
+    const wait = gone()
+    if (wait) return void wait.then(() => open(task, page))
     if (history.state?.page) return void leave().then(() => open(task, page))
     const to = address(task, page)
     // One card takes the place of another, so that one step back leaves both.
@@ -308,6 +322,8 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
 
   /** Closes the card as "back" does, or in place when the page was opened at it. */
   function close() {
+    const wait = gone()
+    if (wait) return void wait.then(close)
     if (history.state?.page) return void leave().then(close)
     if (history.state?.card) return history.back()
     history.replaceState(null, '', location.pathname)
@@ -360,6 +376,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
 
   return {
     open,
+    asks,
     draw: drawCard,
     over,
     closed: cardClosed,

@@ -1,6 +1,6 @@
 // What every tile of the card is made of: its sign, its button, its page's title, and the pieces that stand on it.
 
-import { el, swap } from '../dom.js'
+import { el, plainButton, swap } from '../dom.js'
 import { svg } from '../svg.js'
 
 /** So many lines a tile holds at most; a small one shows fewer. */
@@ -14,23 +14,22 @@ const ICONS = {
   needs: 'M12 5v8M12 18v.01',
   landed: 'M5 12.500l4.500 4.500L19 7.500',
   decisions: 'M4 6.500A2.500 2.500 0 016.500 4h11A2.500 2.500 0 0120 6.500v7a2.500 2.500 0 01-2.500 2.500H11l-5 4v-4.100M8.500 10l2.500 2.500 4.500-4.500',
+  spec: 'M4 6.500l1.500 1.500L8 5.500M4 12.500l1.500 1.500L8 11.500M11.500 7H20M11.500 13H20M11.500 19H20M5.500 19v.01',
   parts: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z',
   team: 'M9 11a3.500 3.500 0 100-7 3.500 3.500 0 000 7zM2.500 20c.5-4 3-6 6.500-6s6 2 6.500 6M16 4.500a3.500 3.500 0 010 6M18 14.500c2 .8 3.200 2.700 3.500 5.500',
   chat: 'M4 6.500A2.500 2.500 0 016.500 4h11A2.500 2.500 0 0120 6.500v7a2.500 2.500 0 01-2.500 2.500H11l-5 4v-4.100A2.500 2.500 0 014 13.500z',
 }
-/** @typedef {'status' | 'needs' | 'decisions' | 'parts' | 'team' | 'chat'} Name */
+/** @typedef {'status' | 'needs' | 'decisions' | 'spec' | 'parts' | 'team' | 'chat'} Name */
 /** @type {Record<Name, string>} */
-export const TITLES = { status: 'Status', needs: 'Waits for you', decisions: 'Your decisions', parts: 'Pieces', team: 'Team', chat: 'Chat' }
+export const TITLES = { status: 'Status', needs: 'Waits for you', decisions: 'Your decisions', spec: 'Features', parts: 'Pieces', team: 'Team', chat: 'Chat' }
 
 /** @param {keyof typeof ICONS} name */
 export const icon = (name) => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: ICONS[name] }))
 
 /** @param {string} className @param {string} label @param {() => void} press @param {...Node} children */
 export function button(className, label, press, ...children) {
-  const made = el('button', className, ...children)
-  made.type = 'button'
+  const made = plainButton(className, press, ...children)
   made.ariaLabel = label
-  made.addEventListener('click', press)
   return made
 }
 

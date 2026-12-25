@@ -32,6 +32,8 @@ export interface Task {
   prs: TaskPr[]
   /** The task's own that hold, the newest first. */
   decisions: Decision[]
+  /** How many of its features are in each state; null without a specification. None from an older co. */
+  spec?: Record<Feature['state'], number> | 'unread' | null
   blockers: Blocker[]
   /** When its log last grew. */
   last: string
@@ -74,6 +76,8 @@ export interface Row {
 /** `page.rows`: the rows of a task's plan, in its order. */
 export interface Rows {
   rows: PlanRow[]
+  /** The features the task is to have in the end, in their order; null without a specification. None from an older co. */
+  spec?: Feature[] | 'unread' | null
 }
 
 export interface PlanRow {
@@ -105,6 +109,16 @@ export interface TaskPr {
   move: 'author' | 'reviewers' | 'merge'
   /** Since when. */
   since: string
+}
+
+/** A feature of a task, in its final form; a text that the page does not show is null. */
+export interface Feature {
+  area: string | null
+  /** The short word that names it. */
+  name: string | null
+  /** What it does, in one sentence. */
+  feature: string | null
+  state: 'done' | 'building' | 'missing'
 }
 
 export interface Decision {
@@ -234,6 +248,26 @@ export interface Shown {
   /** When its last press failed. */
   failed?: string | null
 }
+
+/** What `POST /stumble` takes: the page's faults by kind and place, never a text. */
+export interface Stumbles {
+  /** The sum of the server's files, once the page has one. */
+  page?: string
+  stumbles: Stumble[]
+}
+
+/** A place in one of the page's own scripts: its path from the page's folder. */
+export interface Place { file: string; line: number; column: number }
+
+/** One kind of fault at one place, and how often it came. */
+export type Stumble =
+  | { kind: 'error'; name?: string; at?: Place; times: number }
+  /** A promise nobody caught. */
+  | { kind: 'promise'; times: number }
+  /** The space's picture was lost. */
+  | { kind: 'picture'; times: number }
+  /** A press answered after more than a second; `ms` is the longest wait. */
+  | { kind: 'slow'; press: Sent['send']; ms: number; times: number }
 
 /** What the page sends; each names the item it is about. */
 export type Sent =
@@ -418,7 +452,23 @@ export interface Member {
   state: 'working' | 'idle' | 'stuck' | 'headless' | 'down' | 'off'
   /** Since when it works, idles or is held up. */
   since: string | null
+  /** What holds it; `null` where nothing does: it works or is free. An older daemon leaves it out. */
+  stands?: Still | null
 }
+
+/** What holds a member: it waits, or can't work. */
+export type Still =
+  | {
+      is: 'waits'
+      /** `null`, and nothing else told, where nothing says what for or this page may not show it. */
+      for: 'run' | 'review' | 'answer' | 'merge' | null
+      task: string | null
+      row: string | null
+      /** The members it waits for; none for a run or a merge, and where nobody known is named. */
+      whom: string[]
+      since: string | null
+    }
+  | { is: 'unable'; why: 'off' | 'limit' | 'question' | 'down' }
 
 /** `page.switches`: what the owner turned off for the whole company. */
 export interface Switches {
@@ -632,9 +682,12 @@ export interface Moved {
 export interface Standing {
   name: string
   role: string | null
-  state: 'work' | 'wait' | 'rest'
+  state: 'work' | 'wait' | 'rest' | 'unable'
   task: string | null
-  to: string | null
+  /** Whom it waits for: a member, `null` for the owner; `undefined` where it waits for nobody that is known. */
+  to: string | null | undefined
+  /** It waits at its task's planet: the daemon says that it waits. */
+  stays?: boolean
   /** The other of the two while one waits for the other's answer; `hosts` for the one who asked. */
   meets: { whom: string, hosts: boolean } | null
 }
@@ -755,6 +808,8 @@ export interface Parts {
   tasks?: Tasks | null
   /** The planets that shine while the others step back; without one, all shine. */
   chain?: Chain
+  /** Each step from an open piece to one that waits for it. */
+  steps?: Chain['steps']
   switches?: Switches | null
   waits?: Asked | null
   members?: Members | null

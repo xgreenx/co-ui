@@ -1,7 +1,7 @@
 // How a task stands: whether somebody works on it, its deployments, what holds it up, and what the owner can do with it.
 
 import { deployments } from '../deploys.js'
-import { el, moment, prLink, swap } from '../dom.js'
+import { day, el, moment, prLink, swap } from '../dom.js'
 import { STEPS } from '../map/planet.js'
 import { nameOf } from '../named.js'
 import { past } from '../past.js'
@@ -16,6 +16,15 @@ import { SHOWN, edge, part } from './tile.js'
 
 /** Who moves next on a pull request, in words. */
 const MOVES = { author: 'its author works on it', reviewers: 'waits for its reviewers', merge: 'ready to merge' }
+
+const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long' })
+const DAY = 86_400_000
+
+/** The day since which nothing happened: its name within a week, then its date; nothing in the first 24 hours. @param {string} at */
+function quietSince(at) {
+  const long = Date.now() - Date.parse(at)
+  return long < DAY ? '' : long < 6 * DAY ? weekday.format(new Date(at)) : day(at)
+}
 
 /** @param {ReturnType<typeof tile>} status @param {ReturnType<typeof ways>} says @param {HTMLElement} back gets the focus of a button that is gone */
 export function standing(status, says, back) {
@@ -52,10 +61,11 @@ export function standing(status, says, back) {
       if (piece) deploys.clear()
       else deploys.show(task.id)
       const holding = task.blockers.find((blocker) => blocker.to && !own.some((wait) => wait.key === `${task.id}-${blocker.id}`))?.to
+      const quiet = task.paused || working ? '' : quietSince(task.last)
       drawDeploys = () => {
         const goes = deploys.now()
         now.textContent = goes ? goes.name : task.paused ? 'Paused' : working ? 'In work' : left ? 'Waits for you' : 'Nobody works on it now'
-        aim.textContent = goes ? (goes.title === goes.name ? '' : goes.title) : [STEPS[task.step], ...(holding ? [`waits for ${nameOf(holding)}`] : [])].join(', ')
+        aim.textContent = goes ? (goes.title === goes.name ? '' : goes.title) : [STEPS[task.step], ...(holding ? [`waits for ${nameOf(holding)}`] : []), ...(quiet ? [`quiet since ${quiet}`] : [])].join(', ')
         aim.hidden = !aim.textContent
         status.more.textContent = goes?.place ?? ''
         work.hidden = goes ? goes.waits : !working

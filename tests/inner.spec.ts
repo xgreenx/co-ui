@@ -1,9 +1,9 @@
 // The inside of a big task: a planet for each of its pieces, and the ways in and out.
 
 import { expect, test } from '@playwright/test'
-import type { Parts, PlanRow, Task } from '../page/answers.js'
+import type { Members, Parts, PlanRow, Task } from '../page/answers.js'
 import { kind, numbered, settle } from '../page/planets.js'
-import { chain, inner, systems } from '../page/space/inner.js'
+import { chain, here, inner, steps, systems } from '../page/space/inner.js'
 import { sample } from './answers.js'
 
 const row = (id: string, state: PlanRow['state'], ...after: string[]): PlanRow =>
@@ -40,6 +40,29 @@ test('the pieces of a task the company numbered have planets of their own', () =
   settle(pieces.map(({ id }) => id))
   expect(new Set(pieces.map(({ id }) => kind(id))).size).toBe(pieces.length)
   numbered([])
+})
+
+// Breaks: leave out the first task of all, or whether a piece is theirs.
+test('inside a task those at work are who works on a piece of it now', () => {
+  const { tasks } = company()
+  const owned = (id: string, ...owners: string[]) => ({ ...tasks[0]!.rows[0]!, id, owners })
+  const garden = { ...tasks[0]!, rows: [owned('Beds', 'Ada'), owned('Paths', 'Bo'), owned('Unlisted', 'Eve')] }
+  const bus = { ...tasks[1]!, rows: [owned('Stops', 'Bo', 'Cy')] }
+  const staff = { members: ['Ada', 'Bo', 'Cy', 'Di', 'Eve'].map((name) => ({ name, role: null, state: name === 'Di' ? 'idle' : 'working' })) } as Members
+  const pieces = inner(garden, [{ ...row('Beds', 'held'), owners: ['Ada'] }, { ...row('Paths', 'held'), owners: ['Bo'] }])
+  expect(here(staff, garden, pieces, [bus, garden]).members.map(({ name }) => name)).toEqual(['Ada', 'Di'])
+  expect(here(staff, garden, pieces, [garden, bus]).members.map(({ name }) => name)).toEqual(['Ada', 'Bo', 'Di'])
+})
+
+// Breaks: show those that wait in another task; or leave each at its first piece.
+test('inside a task those that wait are who does it here, each at the piece it waits with', () => {
+  const { tasks } = company()
+  const garden = { ...tasks[0]!, rows: [{ ...tasks[0]!.rows[0]!, id: 'Beds', owners: ['Ada', 'Bo'] }] }
+  const at = (id: string) => `${garden.id}/${id}`
+  const waits = (task: string | null, row: string | null) => ({ is: 'waits' as const, for: 'run' as const, task, row, whom: [], since: null })
+  const staff = { members: Object.entries({ Ada: waits(garden.id, 'Paths'), Bo: waits(null, null), Cy: waits('T-0009', 'Paths'), Di: null }).map(([name, stands]) => ({ name, role: null, state: 'idle', since: null, stands })) } as Members
+  const pieces = inner(garden, [{ ...row('Beds', 'held'), owners: ['Ada', 'Bo'] }, row('Paths', 'waiting')])
+  expect(here(staff, garden, pieces, [garden]).members.map(({ name, stands }) => [name, stands?.is === 'waits' ? stands.task : null])).toEqual([['Ada', at('Paths')], ['Bo', at('Beds')], ['Di', null]])
 })
 
 // Breaks: show the pieces that come after he has left; open the card of a big task, or the task's for a piece; or give
@@ -94,15 +117,15 @@ test('a chain holds all a piece waits for and all it holds up, the whole way', (
     row('Old', 'done'), row('First', 'held', 'Old'), row('Second', 'waiting', 'First'), row('Beside', 'waiting', 'First'), row('Third', 'waiting', 'Second'),
     row('Other', 'waiting'), row('Last', 'waiting', 'Third', 'Other'), row('Alone', 'waiting', 'Old'),
   ]
-  const steps = (of: string) => chain(of, rows)?.steps.map((step) => step.join(' > ')).sort()
-  expect(steps('Second')).toEqual(['First > Second', 'Second > Third', 'Third > Last'])
-  expect(steps('Last')).toEqual(['First > Second', 'Other > Last', 'Second > Third', 'Third > Last'])
-  expect([...chain('Second', rows)!.pieces].sort()).toEqual(['First', 'Last', 'Second', 'Third'])
-  expect([steps('Old'), steps('Alone')]).toEqual([undefined, undefined])
+  const its = (of: string) => chain(of, steps(rows))?.steps.map((step) => step.join(' > ')).sort()
+  expect(its('Second')).toEqual(['First > Second', 'Second > Third', 'Third > Last'])
+  expect(its('Last')).toEqual(['First > Second', 'Other > Last', 'Second > Third', 'Third > Last'])
+  expect([...chain('Second', steps(rows))!.pieces].sort()).toEqual(['First', 'Last', 'Second', 'Third'])
+  expect([its('Old'), its('Alone')]).toEqual([undefined, undefined])
   // A finished piece in between has ended the wait before it.
-  expect(chain('C', [row('A', 'held'), row('B', 'done', 'A'), row('C', 'waiting', 'B')])).toBeUndefined()
+  expect(chain('C', steps([row('A', 'held'), row('B', 'done', 'A'), row('C', 'waiting', 'B')]))).toBeUndefined()
   // A plan can go round in a ring.
-  expect(chain('A', [row('A', 'waiting', 'B'), row('B', 'waiting', 'A')])?.steps).toHaveLength(2)
+  expect(chain('A', steps([row('A', 'waiting', 'B'), row('B', 'waiting', 'A')]))?.steps).toHaveLength(2)
 })
 
 // Breaks: keep the chain as it was when the plan changes; keep it on the way out; leave the pressed one out of
@@ -128,6 +151,7 @@ test('a lit chain follows the plan, and ends with its piece and on each way out'
   expect([[...pieces].sort(), steps]).toEqual([[`${task.id}/First`, second], [[`${task.id}/First`, second]]])
   // The same planets, so nothing is read again for them.
   expect(seen.at(-1)!.tasks).toBe(seen.at(-2)!.tasks)
+  expect(seen.at(-2)!.steps).toEqual(steps)
 
   await anew([...first, row('Third', 'waiting', 'Second')])
   expect(lit()).toBe(2)
