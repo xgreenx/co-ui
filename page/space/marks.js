@@ -58,9 +58,29 @@ export function letter(count) {
   return sign
 }
 
-/** Those signs stand at the lower left. @param {(Thing & { mail: HTMLElement | null })[]} all @param {(one: Thing) => boolean} inside @returns {Title[]} */
-export const letters = (all, inside) =>
-  all.flatMap((one) => (one.mail ? [{ element: one.mail, spots: inside(one) ? [{ x: one.x - out(one), y: one.y + 1, up: 0, side: -1 }] : [], always: true }] : []))
+/** The sign that the pieces of a task are on their way. */
+export function dots() {
+  const sign = el('i', 'space-comes space-unseen', el('b', ''), el('b', ''), el('b', ''))
+  sign.role = 'img'
+  sign.ariaLabel = 'Its pieces are on their way'
+  sign.hidden = true
+  return sign
+}
+
+/**
+ * Those signs stand at the lower left, that of the pieces in the letter's place.
+ * @param {(Thing & { id: string, mail: HTMLElement | null })[]} all @param {(one: Thing) => boolean} inside
+ * @param {{ task: string | undefined, sign: HTMLElement }} coming whose pieces are on their way @returns {Title[]}
+ */
+export const letters = (all, inside, { task, sign }) =>
+  all.flatMap((one) => {
+    const spots = inside(one) ? [{ x: one.x - out(one), y: one.y + 1, up: 0, side: -1 }] : []
+    const comes = one.id === task
+    return [
+      ...(comes ? [{ element: sign, spots, always: true }] : []),
+      ...(one.mail ? [{ element: one.mail, spots: comes ? [] : spots, always: true }] : []),
+    ]
+  })
 
 /** Goes with the pictures of the space, so it asks for none of its own. @param {Marked[]} all @param {number} seconds */
 export function beat(all, seconds) {

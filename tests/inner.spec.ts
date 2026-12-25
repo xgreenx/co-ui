@@ -72,3 +72,43 @@ test('a press flies into a big task and opens a small one, and the way out leads
   await left
   expect(seen.at(-1)).toBe('company: 2')
 })
+
+// Breaks: tell of no pieces on their way; or read them again for a second press; or leave the sign when he goes or none come.
+test('a big task tells that its pieces are on their way until they stand, he leaves or none come', async () => {
+  const tasks = company()
+  const [first, second] = [large(tasks.tasks[0]!), large(tasks.tasks[1]!)]
+  tasks.tasks = [first, second]
+  const answers: ((rows: PlanRow[] | null) => void)[] = []
+  const seen: string[] = []
+  let sign: string | undefined
+  const all = systems({
+    show: ({ system }) => seen.push(`${system ?? 'company'}, sign ${sign ?? 'gone'}`),
+    read: () => new Promise((resolve) => answers.push(resolve)),
+    open: (task) => seen.push(`card ${task}, sign ${sign ?? 'gone'}`),
+    comes: (task) => { sign = task },
+  })
+  await all.update({ tasks } as Parts)
+  const entered = all.press(first.id)
+  expect(sign).toBe(first.id)
+  await all.press(first.id)
+  expect(answers).toHaveLength(1)
+  await all.update({ tasks } as Parts)
+  expect(sign).toBe(first.id)
+  answers[0]!(ROWS)
+  await entered
+  expect(seen.at(-1)).toBe(`${first.id}, sign gone`)
+
+  all.out()
+  const left = all.press(first.id)
+  all.out()
+  expect(sign).toBeUndefined()
+  answers[1]!(ROWS)
+  await left
+
+  void all.press(first.id)
+  const other = all.press(second.id)
+  expect(sign).toBe(second.id)
+  answers[3]!(null)
+  await other
+  expect(seen.at(-1)).toBe(`card ${second.id}, sign gone`)
+})
