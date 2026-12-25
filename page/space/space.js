@@ -118,7 +118,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   renderer.setClearColor('#05070c')
 
   const count = el('b', '')
-  const sunTitle = el('a', 'space-title space-sun', count)
+  const sunTitle = el('a', 'space-title space-sun space-unseen', count)
   sunTitle.href = '#waits'
   sunTitle.draggable = false
   sunTitle.addEventListener('click', (event) => {
@@ -485,11 +485,17 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     const first = (one) => one === pointed || one.id === told || one.id === came || one.title === focused
     /** @param {Body} one @returns {Title} */
     const card = (one) => {
-      const shown = inside(one) && (named || first(one))
-      one.title.classList.toggle('space-all', first(one))
+      const whole = first(one)
+      const shown = inside(one) && (named || whole)
+      one.title.classList.toggle('space-all', whole)
       // Beside a large one there is no room left: its card stands over its edge.
       const x = one.px > NEAR ? Math.min(one.x + past(one.px), w - V.room.right - CARD.most - EDGE) : one.x + past(one.px)
-      return { element: one.title, spots: shown ? [{ x, y: one.y + (named ? one.down : 0), up: 0.5, side: 1 }] : [], always: shown && first(one) }
+      const y = one.y + (named ? one.down : 0)
+      /** @type {Title['spots']} */
+      const spots = [{ x, y, up: 0.5, side: 1 }]
+      // Its whole words may be wider than what the window has at its right: then left of it, else under it.
+      if (whole) spots.push({ x: one.x - past(one.px), y, up: 0.5, side: -1 }, { x: w - V.room.right - EDGE, y: one.y + past(one.px), up: 0, side: -1 })
+      return { element: one.title, spots: shown ? spots : [], always: shown && whole, whole }
     }
     const head = covers()
     const { top } = edges(head)
@@ -503,7 +509,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     ]
     const covered = [...head, ...covers([...beside, thumbs.element])]
     // No card is cut by the window's edge; the eye tells how many found no room.
-    written = setTitles(shown, [...covered, { x: w, y: 0, right: Infinity, bottom: h }])
+    written = setTitles(shown, [...covered, { x: w, y: 0, right: Infinity, bottom: h }, { x: -Infinity, y: 0, right: 0, bottom: h }])
     if (named) thumbs.left(order.filter((one) => inside(one) && one.title.classList.contains('space-unseen')).length)
     decided.write(covered, edges(head))
   }
@@ -519,7 +525,8 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   function body(task) {
     const seed = seedOf(task.id)
     const planet = look.system && big(task) ? look.system({ id: task.id, seed, pieces: task.filled?.all ?? 0 }) : look.planet({ id: task.id, seed, radius: PLANET })
-    const title = el('button', 'space-title')
+    // Not seen before it has its place.
+    const title = el('button', 'space-title space-unseen')
     title.type = 'button'
     title.dataset.task = task.id
     title.addEventListener('click', ({ target }) => open(task.id, target instanceof Element && target.closest('em') ? 'needs' : undefined))

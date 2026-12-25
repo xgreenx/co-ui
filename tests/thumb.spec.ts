@@ -29,7 +29,8 @@ async function enter(page: Page, company: Company) {
   await expect(page.locator('.space-thumb')).toBeVisible()
 }
 
-// Break: leave the window's edge out of what `write` covers in space.js: names reach past the right edge.
+// Breaks: leave the window's edge out of what `write` covers in space.js: names reach past the right edge. Let
+// `CARD.least` in seats.js be 28: some show one letter.
 test('a held eye names the planets in sight, cuts none at the edge and counts the others', async ({ company, page }) => {
   const { tasks } = company.answers['page.tasks']!
   const few = tasks.length
@@ -39,8 +40,10 @@ test('a held eye names the planets in sight, cuts none at the edge and counts th
   const lift = await hold(page, 'Names, while held')
   await expect.poll(() => named(page).count()).toBeGreaterThan(few)
   const { width } = page.viewportSize()!
-  const cards = await named(page).evaluateAll((all) => all.map((one) => one.getBoundingClientRect().right))
-  expect(Math.max(...cards)).toBeLessThanOrEqual(width)
+  const cards = await named(page).evaluateAll((all) => all.map((one) => ({ right: one.getBoundingClientRect().right, width: (one as HTMLElement).offsetWidth, cut: one.scrollWidth > one.clientWidth })))
+  expect(Math.max(...cards.map(({ right }) => right))).toBeLessThanOrEqual(width)
+  // A name cut to its first letters says nothing.
+  expect(cards.filter(({ cut, width }) => cut && width < 60)).toEqual([])
   await expect(page.locator('.space-thumb b')).toHaveText(`+${39 - cards.length}`)
   await lift()
   await expect(named(page)).toHaveCount(0)
@@ -62,4 +65,30 @@ test('the red numbers lead from one planet that waits to the next, and "The whol
   await page.getByRole('button', { name: 'The whole', exact: true }).tap()
   await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
   await expect(named(page)).toHaveCount(0)
+})
+
+// Break: give the one pointed out in space.js its place at the right alone: long words run off the window.
+test('the words of the planet that waits stand whole in the window', async ({ company, page }) => {
+  for (const task of company.answers['page.tasks']!.tasks) task.title = 'Every request over the network has a limit of its own'
+  await enter(page, company)
+  const { width } = page.viewportSize()!
+  const seen = new Set<string | null>()
+  for (let i = 0; i < 2; i++) {
+    await page.locator('#needs').tap()
+    await expect(named(page)).toHaveCount(1)
+    await expect.poll(async () => seen.has(await named(page).getAttribute('data-task'))).toBe(false)
+    seen.add(await named(page).getAttribute('data-task'))
+    await expect.poll(async () => {
+      const { x, width: wide } = (await named(page).boundingBox())!
+      return x >= 0 && x + wide <= width
+    }).toBe(true)
+  }
+})
+
+// Break: leave `space-unseen` out of what a title begins with in space.js: all lie at the top left until the first picture.
+test('no title is seen before the space has given it a place', async ({ company, page }) => {
+  await page.addInitScript(() => { window.requestAnimationFrame = () => 0 })
+  await company.open()
+  await expect.poll(() => page.locator('.space-title[data-task]').count()).toBeGreaterThan(1)
+  await expect(page.locator('.space-title:not(.space-unseen)')).toHaveCount(0)
 })

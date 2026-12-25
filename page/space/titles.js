@@ -8,8 +8,8 @@ import { within } from '../map/camera.js'
  * @typedef {{ x: number, y: number, r: number }} Disc
  * @typedef {{ x: number, y: number, up: number, side: number }} Spot up: how much of the words stands above it;
  *   side: -1 left of it, 0 round it, 1 right of it
- * @typedef {{ element: HTMLElement, spots: Spot[], discs?: Disc[], always?: boolean }} Title discs: balls that
- *   words must not cover; always: with no free place it stands at the first
+ * @typedef {{ element: HTMLElement, spots: Spot[], discs?: Disc[], always?: boolean, whole?: boolean }} Title discs: balls that
+ *   words must not cover; always: with no free place it stands at the first; whole: its words are not cut to a card's room
  */
 
 /** @param {string} [unseen] the class of words that find no place */
@@ -17,9 +17,9 @@ export function titles(unseen = 'space-unseen') {
   /** @type {WeakMap<HTMLElement, { said: string, w: number, h: number, seen?: boolean, side?: number, x?: number, y?: number }>} */
   const known = new WeakMap()
 
-  /** @param {HTMLElement} element */
-  function measured(element) {
-    const said = element.textContent
+  /** @param {Title} title */
+  function measured({ element, whole = false }) {
+    const said = `${whole} ${element.textContent}`
     let one = known.get(element)
     if (one?.said !== said || !one.w) {
       one = { ...one, said, w: element.offsetWidth, h: element.offsetHeight }
@@ -36,7 +36,7 @@ export function titles(unseen = 'space-unseen') {
   return function place(all, covered) {
     /** @type {Box[]} */
     const taken = []
-    const sizes = all.map(({ element }) => measured(element))
+    const sizes = all.map(measured)
     all.forEach(({ element, spots, discs = [], always = false }, i) => {
       const one = sizes[i]
       const boxes = spots.map(({ x, y, up, side }) => {
