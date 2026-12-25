@@ -179,7 +179,10 @@ test.describe('in the space', () => {
     expect(company.sent).toEqual([])
 
     // It swings home.
-    await page.waitForTimeout(2500)
+    await expect.poll(async () => {
+      const now = await ends(page)
+      return Math.hypot(now.from.x - from.x, now.from.y - from.y)
+    }).toBeLessThan(12)
     await pulled(page)
     await page.mouse.up()
     const dialog = page.locator('dialog.say')
