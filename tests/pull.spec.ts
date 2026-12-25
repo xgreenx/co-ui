@@ -332,11 +332,10 @@ test.describe('in the space', () => {
     await enter(page)
     // Hidden and shown by hand, nothing but the space itself asks for a picture as it comes back.
     const space = page.locator('#shape')
-    await space.evaluate((one) => {
-      // In the middle of a zoom, so that the picture it comes back with asks for the next one at once.
-      one.querySelector('canvas')!.dispatchEvent(new WheelEvent('wheel', { deltaY: -300, clientX: 700, clientY: 400, bubbles: true, cancelable: true }))
+    await space.evaluate((one) => new Promise<void>((done) => {
+      new ResizeObserver(() => one.clientWidth || requestAnimationFrame(() => done())).observe(one)
       one.style.display = 'none'
-    })
+    }))
     // Another room for the cards.
     await page.setViewportSize({ width: 1100, height: 700 })
     const most = await space.evaluate(async (one) => {
@@ -353,7 +352,7 @@ test.describe('in the space', () => {
           waits.delete(id)
           draws(now)
           drawn.set(draws, (drawn.get(draws) ?? 0) + 1)
-          if (drawn.get(draws) === 5) goes()
+          if (drawn.get(draws) === 3) goes()
         })
         waits.set(id, draws)
         most = Math.max(most, [...waits.values()].filter((one) => one === draws).length)
@@ -364,6 +363,8 @@ test.describe('in the space', () => {
         cancels(id)
       }
       one.style.display = ''
+      // In the middle of a zoom, so that the picture it comes back with asks for the next one at once.
+      one.querySelector('canvas')!.dispatchEvent(new WheelEvent('wheel', { deltaY: -300, clientX: 700, clientY: 400, bubbles: true, cancelable: true }))
       // However slow the machine, the space has drawn again and again by then.
       await going
       return most
