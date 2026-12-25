@@ -5,7 +5,10 @@ import type { OwnerSaid } from '../page/answers.js'
 import { drawNothing, expect as soon, test } from './open.js'
 
 test.use({ deep: true, viewport: { width: 900, height: 600 } })
-test.beforeEach(() => test.slow())
+test.beforeEach(({}, info) => {
+  test.skip(info.project.name === 'android', 'a phone has no space')
+  test.slow()
+})
 const expect = soon.configure({ timeout: 30_000 })
 
 const one = (id: number, task: string | null, more: Partial<OwnerSaid> = {}): OwnerSaid =>

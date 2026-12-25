@@ -140,7 +140,8 @@ export class Company {
     })
     if (!this.deep) await this.page.addInitScript(noDepth)
     if (this.inside) await this.page.addInitScript((pass) => localStorage.setItem('press', pass), this.pass)
-    await this.page.goto(`http://page.test${path}`)
+    // Safari's page is not loaded while a script it asked for is on its way.
+    await this.page.goto(`http://page.test${path}`, { waitUntil: this.missing ? 'commit' : 'load' })
   }
 
   /** Moves marks as a write in the company does. */
