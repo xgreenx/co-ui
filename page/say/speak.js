@@ -27,8 +27,13 @@ const AGAIN = 'The text did not come: press Send again, and what you said goes o
 /** What it tells where a piece of the sound was lost on the way, so the text ends early. */
 const CUT = 'A piece of what you said was lost on the way: the text may end early.'
 
+/** What it tells while the browser asks whether the page may use the microphone. */
+const ASKS = 'The browser asks whether this page may use the microphone: answer it there, or press again to stop.'
+
 /** Why the server gave no text, in its own words. */
 class Declined extends Error {}
+/** The second press came while the browser still asked for the microphone. */
+class Unasked extends Error {}
 
 /** A recording the server listens to, or why it does not. @typedef {{ recording: string } | Refused} Listening */
 /** The text the server heard, empty where it heard no speech. @typedef {{ text: string } | Refused} Heard */
@@ -170,7 +175,20 @@ export function speak(text, told, counts = () => true) {
       /** @type {AudioWorkletNode | undefined} */
       let pieces
       if (context) {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: SOUND })
+        const asking = navigator.mediaDevices.getUserMedia({ audio: SOUND })
+        // A microphone given after the press that ended the wait goes off at once.
+        void asking.then((late) => late === stream || hushed(late, undefined), () => {})
+        void navigator.permissions?.query({ name: /** @type {PermissionName} */ ('microphone') }).then(
+          (mic) => mic.state === 'prompt' && !stream && (told.textContent = ASKS),
+          () => {},
+        )
+        stream = await Promise.race([
+          asking,
+          pressed.then(() => {
+            throw new Unasked()
+          }),
+        ])
+        if (told.textContent === ASKS) told.textContent = ''
         await context.audioWorklet.addModule(new URL('pieces.js', import.meta.url))
         pieces = new AudioWorkletNode(context, 'pieces')
         context.createMediaStreamSource(stream).connect(pieces)
@@ -226,6 +244,7 @@ export function speak(text, told, counts = () => true) {
         put(text)
         if (lost) told.textContent = CUT
       } else if (denied) told.textContent = 'The microphone is not allowed on this page.'
+      else if (error instanceof Unasked) told.textContent = ''
       else if (sound.length > 0) {
         kept = sound
         told.replaceChildren(AGAIN, ' ', drop)

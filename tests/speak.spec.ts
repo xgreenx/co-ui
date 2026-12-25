@@ -7,6 +7,7 @@ import { test as inCompany } from './open.js'
 
 const PASS = 'b'.repeat(64)
 const AGAIN = 'The text did not come: press Send again, and what you said goes once more.'
+const ASKS = 'The browser asks whether this page may use the microphone: answer it there, or press again to stop.'
 const TYPES: Record<string, string> = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css' }
 
 /**
@@ -220,6 +221,32 @@ test('a piece lost on the way puts the text it has and says that it may end earl
   await expect(page.getByRole('textbox')).toHaveValue('The first half', { timeout: 15_000 })
   await expect(page.locator('.told')).toHaveText('A piece of what you said was lost on the way: the text may end early.')
   expect(heard).toMatchObject({ ended: 1, stopped: 0 })
+})
+
+// Breaks: wait on the browser's question without a word; let the second press wait for it too; or leave on a microphone
+// given after that press.
+test('while the browser asks for the microphone the page says so, and the next press ends the wait', async ({ page }) => {
+  const heard = await speaking(page, { text: 'Merge it.' })
+  await page.evaluate(() => {
+    const given: { to: (stream: MediaStream) => void } = { to: () => {} }
+    Object.assign(window, { given })
+    MediaDevices.prototype.getUserMedia = () => new Promise((to) => (given.to = to))
+    Object.defineProperty(navigator, 'permissions', { value: { query: async () => ({ state: 'prompt' }) } })
+  })
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect(page.locator('.told')).toHaveText(ASKS)
+  await page.getByRole('button', { name: 'Stop and write' }).click()
+  await expect(page.getByRole('button', { name: 'Speak' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.told')).toHaveText('')
+  await expect.poll(() => heard.stopped).toBe(1)
+  const late = await page.evaluate(async () => {
+    const stream = new AudioContext().createMediaStreamDestination().stream
+    ;(Reflect.get(window, 'given') as { to: (stream: MediaStream) => void }).to(stream)
+    await new Promise((later) => setTimeout(later, 100))
+    return stream.getTracks().map((track) => track.readyState)
+  })
+  expect(late).toEqual(['ended'])
+  expect(heard).toMatchObject({ ended: 0, pieces: [] })
 })
 
 // Break: stop the microphone only once the text came, and it stays on while the server writes.
