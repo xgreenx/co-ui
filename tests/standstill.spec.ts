@@ -38,12 +38,14 @@ test('a walk into a big task and back, its longest frames', async ({ company, pa
     const r = all.map((e) => e.getBoundingClientRect()).find(free)!
     return [r.x + r.width / 2, r.y + r.height / 2] as const
   })
-  if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start') }
+  if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start'); await cdp.send('Profiler.startPreciseCoverage', { callCount: true, detailed: false }) }
   await page.touchscreen.tap(...at)
   await page.waitForFunction((s) => document.querySelector<HTMLElement>('.space-sun')?.innerText !== s, sun)
   await span('entering', 4000)
   if (cdp) {
     const { profile } = await cdp.send('Profiler.stop')
+    const { result } = await cdp.send('Profiler.takePreciseCoverage')
+    console.log('CALLS', JSON.stringify(result.filter(({ url }) => /space\/(seats|cards|space)\.js$/.test(url)).flatMap(({ url, functions }) => functions.filter(({ functionName }) => ['cards', 'give', 'measure', 'widen', 'space'].includes(functionName)).map(({ functionName, ranges }) => `${url.split('/').pop()} ${functionName} ${ranges[0]!.count}`))))
     const self = new Map<string, number>(), by = new Map(profile.nodes.map((n) => [n.id, n]))
     const dt = profile.timeDeltas ?? []
     profile.samples?.forEach((id, i) => { const f = by.get(id)!.callFrame; const k = `${f.functionName || '(anon)'} ${f.url.split('/').slice(-2).join('/')}:${f.lineNumber + 1}`; self.set(k, (self.get(k) ?? 0) + (dt[i] ?? 0) / 1000) })
