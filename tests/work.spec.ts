@@ -38,9 +38,9 @@ async function work(page: Page, cdp: CDPSession) {
 /**
  * The most that each size may count. The search took 9.7 and 24.5 million steps while the page opened, the same each time:
  * a fifth more is room for a small change, and no more, since it stands in the page's longest stall on a phone. One that
- * stalled a phone for seconds took 356 and 1,470. An answer that changes nothing sets off none. A picture with the cards shown took 15,000 to 15,300 and
- * 20,200 to 20,600 steps, and 18.6 to 19.2 draws, sixteen tests at once too: it may take twice the steps. Drawn twice it
- * took 38 draws.
+ * stalled a phone for seconds took 356 and 1,470. A picture with the cards shown took 15,000 to 15,300 and 20,200 to
+ * 20,600 steps, and 18.6 to 19.2 draws, sixteen tests at once too: it may take twice the steps. Drawn twice it took 38
+ * draws.
  */
 const MOST = [
   { many: 40, search: 12e6, steps: 30_000 },
