@@ -81,8 +81,9 @@ export function stays(log, ended) {
     if (!log.clientHeight || !now.read) return
     const part = mark && (log.contains(mark.part) ? mark.part : now.lines.get(mark.key)?.line)
     if (mark && part) {
-      // The browser has cut a log that shrank under him to an end of its own already.
-      const from = log.scrollHeight < tall ? Math.max(log.scrollTop, stood) : log.scrollTop
+      const { scrollTop, scrollHeight, clientHeight } = log
+      // The browser has cut a log that shrank under him to its new end already.
+      const from = scrollHeight < tall && scrollHeight - clientHeight - scrollTop < 1 ? Math.max(scrollTop, stood) : scrollTop
       const moved = top(part) - mark.at
       // Less is what rounding leaves, and Safari ends a scroll that goes on at any write.
       if (Math.abs(moved) >= 2) log.scrollTop = from + moved
