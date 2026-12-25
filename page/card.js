@@ -7,11 +7,12 @@ import { slider } from './glass.js'
 import { held } from './held.js'
 import { nameOf } from './named.js'
 import { crew, everyone, mates } from './team.js'
-import { SETTLES, another, called, day, el, ending, linked, moment, prLink, stands, style, swap, takes } from './dom.js'
+import { SETTLES, another, called, day, el, ending, linked, moment, prLink, style, swap } from './dom.js'
 import { loose, opens } from './needs.js'
 import { past } from './past.js'
 import { history, plan, reading, said } from './source.js'
 import { row, yes } from './say/ways.js'
+import { still } from './still.js'
 import { svg } from './svg.js'
 import { talk } from './talk.js'
 import { answer, listed, missing, whole } from './waiting.js'
@@ -252,18 +253,7 @@ function urgent(one, home, acts, says) {
   one.body.replaceChildren(what, why, act)
   /** @type {Wait[]} */
   let own = []
-  /** Where each button stands, by its words. @type {import('./dom.js').Shows<string | null>} */
-  const spots = new Map()
-  /** @param {Element} button */
-  const words = (button) => (button.querySelector('b') ?? button).textContent
-  // A tap was meant for what stood there before a button moved; a key goes to its button wherever that stands.
-  for (const place of [act, one.aside])
-    place.addEventListener('click', (event) => {
-      const button = event.target instanceof Element && event.target.closest('.button')
-      if (!button || !event.detail || takes(spots, words(button))) return
-      event.preventDefault()
-      event.stopPropagation()
-    }, true)
+  const settle = still([act, one.aside])
   /** The key of the one that stands here. @type {string | undefined} */
   let at
   /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -319,13 +309,7 @@ function urgent(one, home, acts, says) {
       home.dataset.tight = tight
       if (one.body.scrollHeight <= one.body.clientHeight) break
     }
-    for (const button of [...act.querySelectorAll('.button'), ...one.aside.querySelectorAll('.button')]) {
-      // By the layout: a pressed button that shrinks a little has not moved.
-      let [x, y] = [0, 0]
-      for (let at = /** @type {Element | null} */ (button); at instanceof HTMLElement && at !== home; at = at.offsetParent) [x, y] = [x + at.offsetLeft, y + at.offsetTop]
-      const { offsetWidth, offsetHeight } = /** @type {HTMLElement} */ (button)
-      if (offsetHeight) stands(spots, words(button), `${x} ${y} ${offsetWidth} ${offsetHeight}`)
-    }
+    settle()
   }
   const sizes = new ResizeObserver(fit)
   // It shrinks or moves too when what stands beside it grows.

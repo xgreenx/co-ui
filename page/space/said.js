@@ -288,7 +288,7 @@ void main() {
         if (one.homed !== !!its) Object.assign(one, placed(said, its))
         const { off } = one
         at.copy(off)
-        if (its) at.add(spot.set(its.at.x, 0, its.at.z))
+        if (its) at.add(its.at)
         const { x, y, deep, unit } = V.seen(at)
         uniforms.tall.value = unit * Math.abs(deep)
         const chosen = one === over || one === open

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { Ready, Stand } from '../page/answers.js'
 import { sample } from './answers.js'
-import { type Company, expect, test } from './open.js'
+import { type Company, expect, rest, test } from './open.js'
 
 const AT = '2026-05-04T11:00:00Z'
 const RUN = 'https://github.com/acme/site/actions/runs/7'
@@ -24,6 +24,8 @@ test('a press sends the mark of what stands there in full, and says what became 
   await company.open('/#waits/2')
   for (const { name, text } of ready(company).shown.facts) await expect(open(page).locator('dl')).toContainText(name + text)
   await page.screenshot({ path: info.outputPath('press.png'), fullPage: true })
+  // The picture of the whole page lays it out anew.
+  await rest(page)
   await button(page).dblclick()
   await expect(open(page)).toContainText('It runs.')
   await expect(button(page)).toHaveCount(0)
@@ -247,7 +249,7 @@ test('a refused press says why, and what stands there now can be pressed', async
   expect(company.sent).toHaveLength(1)
 })
 
-test('a note that comes while it is open is marked, and a press goes at once', async ({ company, page }) => {
+test('a note that comes while it is open is marked, and a press goes once the button stands still', async ({ company, page }) => {
   await page.clock.install({ time: new Date(AT) })
   company.press = () => pressed
   await company.open('/#waits/2')
@@ -257,6 +259,7 @@ test('a note that comes while it is open is marked, and a press goes at once', a
   now.shown.notes.push('A check is red: tests.')
   stand(company, { is: 'ready', ...now })
   await expect(open(page)).toContainText('This changed while it was open: a note.')
+  await page.clock.runFor(500)
   await button(page).click()
   await expect(open(page)).toContainText('It runs.')
   expect(company.sent).toEqual([{ send: 'press', item: 2, mark: MARK }])
@@ -273,6 +276,7 @@ test('a press without an answer asks the list, and only what did not start is of
     merge(company).stand = pressed
     return undefined
   }
+  await rest(page)
   await button(page).click()
   await expect(open(page)).toContainText('It runs.')
   await expect(button(page)).toHaveCount(0)
@@ -349,6 +353,7 @@ test('each stand says itself, and a failed one can be pressed again', async ({ c
   stand(company, { is: 'failed', at: AT, why: 'The branch moved.', link: RUN, next: again })
   await expect(button(page)).toHaveText('Merge')
   company.press = () => pressed
+  await rest(page)
   await button(page).click()
   await expect(open(page)).toContainText('It runs.')
 })

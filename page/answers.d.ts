@@ -9,6 +9,8 @@ export interface Tasks {
 }
 
 export interface Task {
+  /** How much was said in it that the owner has not read. */
+  unread?: number
   id: string
   title: string | null
   /** What it is for: its first sentence. */
@@ -728,6 +730,10 @@ export interface Routes {
 
 /** A part of the page: its answer, or none when its route gave none. */
 export interface Parts {
+  /** The system that these are the planets of; none for the company's own. */
+  system?: string
+  /** What stands in its middle; none for what waits on the owner. */
+  sun?: { asks: number; says: string; press: () => void }
   tasks?: Tasks | null
   switches?: Switches | null
   waits?: Waits | null
@@ -745,6 +751,10 @@ export interface Parts {
   runs?: TestRuns | null
   titles?: MergeTitles | null
   look?: PageLook | null
+  /** Whose planets the space shows: a task's, for its pieces; none for the company's. */
+  system?: string
+  /** What stands in the middle; without it, what waits on the owner. */
+  sun?: { asks: number; says: string; press: () => void }
 }
 
 /** The kinds to delete, each with the mark of the names that were read. */
