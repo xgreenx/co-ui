@@ -1,8 +1,7 @@
 // A task as a planet: whether it moves, and what is said of it in a line and to a voice.
 
 import { called } from '../dom.js'
-import { nameOf } from '../named.js'
-import { ORBITS } from '../orbits.js'
+import { nameOf, orbitOf } from '../named.js'
 
 /** @import { Step, Task } from '../answers.js' */
 
@@ -58,12 +57,11 @@ export function standing(task, asks) {
 export function spoken(task, asks) {
   const names = people(task)
   const share = part(task)
-  const orbit = ORBITS.find(([one]) => one === task.orbit)?.[1]
   return [
     called(task),
     share === undefined ? 'no plan to count' : `${Math.floor(share * 100)} percent done`,
     STEPS[task.step].toLowerCase(),
-    orbit ? `on ${orbit}` : 'not placed yet',
+    task.orbit ? `on ${orbitOf(task.orbit)}` : orbitOf(null).toLowerCase(),
     ...(names.length ? [`on it: ${names.map(nameOf).join(', ')}`] : []),
     ...(asks ? [`${asks} ${asks === 1 ? 'waits' : 'wait'} for you`] : []),
   ].join(', ')
