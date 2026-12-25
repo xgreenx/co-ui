@@ -447,11 +447,13 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     }
     const head = covers()
     const { top } = edges(head)
+    // On the sun's edge at its upper left, where a planet has its sign: in its middle it would hide a small star.
+    const brim = sun.px * Math.SQRT1_2
     const shown = [
       ...byDepth.filter(first).map(card),
       ...spots(byDepth, inside, { right: w - V.room.right, top }),
       ...letters(byDepth, inside),
-      { element: sunTitle, spots: inside(sun) ? [{ x: sun.x, y: sun.y, up: 0.5, side: 0 }] : [], always: true },
+      { element: sunTitle, spots: inside(sun) ? [{ x: sun.x - brim, y: sun.y - brim, up: 0.5, side: 0 }] : [], always: true },
       ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks).map(card),
       ...crewNames(fliers.filter(({ place }) => named || (place !== null && place === pointed?.id)), V),
     ]

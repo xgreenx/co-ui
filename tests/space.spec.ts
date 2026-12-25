@@ -885,17 +885,17 @@ test('a thin limb far away is as wide as a dot, and as much fainter', async ({ c
   expect(thick.near).toBe(1)
 })
 
-/** How red and how blue the middle of the sun is, each against the third colour. */
+/** How red and how blue the sun is, each against the third colour. */
 async function hue(page: Page) {
+  // Its number stands on its edge at the upper left; the words are left out, by a script, for the page takes no foreign style.
   const { x, y, width, height } = (await page.locator('.space-sun').boundingBox())!
-  const side = 8
-  // The number stands in the sun, so the words are left out; the page takes no style that a picture brings along.
   const words = (visibility: 'hidden' | '') => page.locator('.space-titles').evaluate((it: HTMLElement, to) => { it.style.visibility = to }, visibility)
   await words('hidden')
+  const [side, wide] = [8, 48]
   // One pixel for each point, also where the window has more.
-  const picture = await page.screenshot({ clip: { x, y, width, height }, scale: 'css' })
+  const picture = await page.screenshot({ clip: { x: x + width / 2, y: y + height / 2, width: wide, height: wide }, scale: 'css' })
   await words('')
-  const places = [[width / 2, side], [width / 2, height - side], [side, height / 2], [width - side, height / 2]].map(([x, y]) => [x! - side / 2, y! - side / 2])
+  const places = [8, 16, 24, 32].map((at) => [at, at])
   return page.evaluate(async ({ from, places, side }) => {
     const image = await createImageBitmap(new Blob([Uint8Array.from(atob(from), (one) => one.charCodeAt(0))]))
     const canvas = new OffscreenCanvas(image.width, image.height)
