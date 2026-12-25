@@ -30,9 +30,66 @@ test('"no" on the line is written down, and the line says so', async ({ company,
   writes(company)
   await company.open('/#waits')
   await quick(page, 'Offer delivery').getByRole('button', { name: 'no' }).click()
-  await expect(quick(page, 'Offer delivery')).toHaveText('You answered: no')
+  await expect(line(page, 'Offer delivery').locator('summary strong')).toHaveText('You said no: Offer delivery on Sundays?')
+  await expect(quick(page, 'Offer delivery').getByRole('button')).toHaveText(['Change it'])
   expect(words(company)).toMatchObject([{ says: 'answer', item: 1, text: 'no' }])
   await expect(page.locator('#waits .waits-line > [open]')).toHaveCount(0)
+})
+
+// Break: cut the words of a line, by an ellipsis or after two lines.
+for (const [where, width, height] of [['a phone', 390, 844], ['a laptop', 1280, 800]] as const) {
+  test(`on ${where} the whole question stands where its yes and no stand`, async ({ company, page }, info) => {
+    const [first] = company.answers['page.waits']!.items
+    first!.what = `${'Decide whether the ten shops get the new calendar on the same Sunday in June, '.repeat(3).slice(0, 192)} or not?`
+    expect(first!.what).toHaveLength(200)
+    await page.setViewportSize({ width, height })
+    writes(company)
+    await company.open('/#waits')
+    /** The lines of its words of which nothing is cut off or covered, and all of its lines. */
+    const seen = () => line(page, first!.what).locator('summary strong').evaluate((words) => {
+      const range = document.createRange()
+      range.selectNodeContents(words)
+      const box = words.getBoundingClientRect()
+      const lines = [...range.getClientRects()]
+      const whole = lines.filter(({ left, right, top, bottom }) =>
+        left >= box.left - 1 && right <= box.right + 1 && top >= box.top - 1 && bottom <= box.bottom + 1 &&
+        [left + 2, right - 2].every((x) => words.contains(document.elementFromPoint(x, (top + bottom) / 2))))
+      return { whole: whole.length, lines: lines.length }
+    })
+    const all = async () => {
+      const { whole, lines } = await seen()
+      expect(lines).toBeGreaterThan(1)
+      expect(whole).toBe(lines)
+    }
+    await expect(quick(page, first!.what).getByRole('button')).toHaveText(['yes', 'no'])
+    await all()
+    await page.screenshot({ path: info.outputPath('whole.png') })
+    await quick(page, first!.what).getByRole('button', { name: 'no' }).click()
+    await expect(line(page, first!.what).locator('summary strong')).toHaveText(`You said no: ${first!.what}`)
+    await all()
+    await page.screenshot({ path: info.outputPath('answered.png') })
+  })
+}
+
+// Break: leave the button that changes the answer inside.
+test('an answer is changed on its line', async ({ company, page }) => {
+  writes(company)
+  await company.open('/#waits')
+  await quick(page, 'Offer delivery').getByRole('button', { name: 'no' }).click()
+  await quick(page, 'Offer delivery').getByRole('button', { name: 'Change it' }).click()
+  await expect(quick(page, 'Offer delivery').getByRole('button')).toHaveText(['yes', 'no'])
+  await expect(page.locator('#waits .waits-line > [open]')).toHaveCount(0)
+})
+
+// Break: leave the line closed.
+test('an answer other than yes and no is changed where the others stand', async ({ company, page }) => {
+  const [first] = company.answers['page.waits']!.items
+  first!.details!.choices.forEach((choice, i) => { choice.say = ['In June', 'In July'][i]! })
+  first!.answered = { at: '2026-05-04T08:00:00Z', words: 'In June.' }
+  await company.open('/#waits')
+  await expect(line(page, 'Offer delivery').locator('summary strong')).toHaveText('You said In June: Offer delivery on Sundays?')
+  await quick(page, 'Offer delivery').getByRole('button', { name: 'Change it' }).click()
+  await expect(line(page, 'Offer delivery').getByRole('button', { name: 'Another answer' })).toBeVisible()
 })
 
 // Breaks: offer on the line an answer that ends a decision; or a button whose notes nobody has read.

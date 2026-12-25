@@ -85,6 +85,12 @@ export function ways({ send, button, turn }, draw) {
     send,
     /** Whether it was answered, here or before. @param {Wait} wait */
     answered: (wait) => told(wait).answered !== undefined && !changing.has(read(wait)),
+    /** What he said to it, as the beginning of its line; nothing before he did. @param {Wait} wait */
+    said(wait) {
+      const { answered: answer } = told(wait)
+      if (answer === undefined || changing.has(read(wait))) return ''
+      return answer ? `You said ${answer.replace(/[.:]+$/, '')}: ` : 'You answered: '
+    },
     /**
      * The forms at one that waits; none for one that is off the list.
      * @param {Wait} wait @param {'list' | 'card' | 'tile'} where a card and its tile say themselves that an answer was written down, so no window stays over them
@@ -137,20 +143,29 @@ export function ways({ send, button, turn }, draw) {
       return [...(answer === undefined ? [] : said), ...asked, ...ends, all]
     },
     /**
-     * Yes and no on the line of one that waits, or what he answered. An answer that ends a decision is given where that
-     * is told, and one that waits for its button where the button stands.
+     * Yes and no on the line of one that waits, or the way to change what he answered. An answer that ends a decision is
+     * given where that is told, and one that waits for its button where the button stands.
      * @param {Wait} wait
-     * @param {HTMLElement | null} [press] the button that says yes; null while it takes no press here
+     * @param {HTMLElement | null | undefined} press the button that says yes; null while it takes no press here
+     * @param {() => void} unfold shows the whole of it, where its other answers stand
+     * @returns {HTMLElement[]}
      */
-    quick(wait, press) {
+    quick(wait, press, unfold) {
       const { answered: answer } = told(wait)
-      if (answer !== undefined && !changing.has(read(wait))) return [el('span', 'given', answer ? `You answered: ${answer}` : 'You answered.')]
+      if (answer !== undefined && !changing.has(read(wait))) {
+        if (wait.question) return []
+        return [plain('Change it', () => {
+          changing.add(read(wait))
+          draw()
+          if (!this.quick(wait, press, unfold).length) unfold()
+        })]
+      }
       const { n, mark, details, recommend } = wait
       if (n === undefined || !mark) return []
       /** @param {string} text @returns {Word} */
       const words = (text) => ({ says: 'answer', item: n, mark, text })
-      const plain = (details?.choices ?? []).filter(({ say, ends }) => !ends && /^(yes|no)$/i.test(say))
-      return plain.flatMap(({ say }) => {
+      const either = (details?.choices ?? []).filter(({ say, ends }) => !ends && /^(yes|no)$/i.test(say))
+      return either.flatMap(({ say }) => {
         if (say.toLowerCase() === 'yes' && press !== undefined) return press ? [press] : []
         const one = button(say, ({ answer }) => answer(words, wait, keeper(wait), true, say))
         one.classList.toggle('advise', say === recommend)
