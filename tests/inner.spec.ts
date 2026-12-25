@@ -59,8 +59,10 @@ test('a moved piece stays where he put it until the plan is read again', async (
   await inside
   moves.written(moves.start(id, 'later'))
   expect(moves.of(id)?.to).toBe('later')
-  const anew = all.update({ tasks: { ...tasks } } as Parts)
-  await all.update({ tasks, waits: null } as Parts)
+  const later = { ...tasks }
+  const anew = all.update({ tasks: later } as Parts)
+  // What waits came meanwhile, and the plan has not.
+  await all.update({ tasks: later, waits: null } as Parts)
   expect(moves.of(id)?.to).toBe('later')
   come([{ ...row('Walls', 'waiting'), orbit: 'later' }])
   await anew
