@@ -1,4 +1,4 @@
-// Buttons that take no tap for a moment after they moved: it was meant for what stood there before.
+// Buttons that take no tap for a moment after they came or moved: it was meant for what stood there before.
 
 import { stands, takes } from './dom.js'
 
@@ -12,6 +12,8 @@ export function still(places) {
   const spots = new Map()
   /** What each is known by, however often it is drawn. @type {WeakMap<Element, string>} */
   const names = new WeakMap()
+  /** Whether some stood already: those that are there from the start take a tap at once. */
+  let looked = false
   for (const place of places)
     place.addEventListener('click', (event) => {
       const button = event.target instanceof Element && event.target.closest('.button')
@@ -27,12 +29,16 @@ export function still(places) {
         const words = `${button.closest('[id]')?.id ?? ''} ${(button.querySelector('b') ?? button).textContent}`
         const nth = (seen.get(words) ?? 0) + 1
         seen.set(words, nth)
-        names.set(button, `${words} ${nth}`)
+        const name = `${words} ${nth}`
+        names.set(button, name)
         // By the layout: a pressed button that shrinks a little has not moved.
         let [x, y] = [0, 0]
         for (let at = /** @type {Element | null} */ (button); at instanceof HTMLElement; at = at.offsetParent) [x, y] = [x + at.offsetLeft, y + at.offsetTop]
         const { offsetWidth, offsetHeight } = button
-        if (offsetHeight) stands(spots, `${words} ${nth}`, `${x} ${y} ${offsetWidth} ${offsetHeight}`)
+        if (!offsetHeight) continue
+        if (looked && !spots.has(name)) spots.set(name, { what: '', since: 0 })
+        stands(spots, name, `${x} ${y} ${offsetWidth} ${offsetHeight}`)
       }
+    looked ||= spots.size > 0
   }
 }
