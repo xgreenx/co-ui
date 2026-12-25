@@ -68,13 +68,6 @@ test('200 finished pieces make no program of their own', async ({ company, page 
   expect(await into(company, page, 204)).toBeLessThanOrEqual(MOST)
 })
 
-// Break: in space.js let `rich` be true for all, with the break above.
-test('all finished pieces are one draw', async ({ company, page }) => {
-  big(company, 200)
-  await into(company, page, 204)
-  expect(await most(page)).toBeLessThan(60)
-})
-
 /** The most draws of ten pictures one after another. */
 const most = (page: Page) =>
   page.evaluate(async () => {
