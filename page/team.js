@@ -1,7 +1,7 @@
 // Who works on a task: each with their role, what they have in hand and since when.
 
 import { lasted } from './deploys.js'
-import { STANDS } from './doing.js'
+import { STANDS, short } from './doing.js'
 import { el, moment } from './dom.js'
 import { nameOf } from './named.js'
 import { sigil } from './sigils.js'
@@ -70,9 +70,10 @@ export function everyone(all, parts) {
     const now = works ? ((sure && (row?.label ?? row?.id)) || 'At work') : waits ? `Waits for ${nameOf(waits)}` : member ? STANDS[member.state] : 'Not known here'
     const has = !sure && row ? `has ${row.label ?? row.id ?? 'a piece not shown here'}` : ''
     const from = since ? `since ${moment(since)}` : ''
+    const piece = row && (sure || !works) ? short(row) : ''
     return el('li', `${state(mate)}${under(mate) ? ' under' : ''}`,
       emblem(mate, parts, 40),
-      el('div', '', el('small', '', [role(mate), nameOf(name)].filter(Boolean).join(', ')), el('b', '', now), el('small', '', [from, has].filter(Boolean).join(', '))),
+      el('div', '', el('small', '', [role(mate), nameOf(name)].filter(Boolean).join(', ')), el('b', '', now), el('small', '', [from, has, piece].filter(Boolean).join(', '))),
       el('span', 'long', long(mate)))
   }))
 }
