@@ -3,16 +3,17 @@
 import { el } from '../dom.js'
 import { nameOf } from '../named.js'
 import { plan, reading } from '../source.js'
-import { fold } from './tile.js'
+import { fold, part } from './tile.js'
 
-/** @import { Row } from '../answers.js' */
+/** @import { PlanRow, Row, Task } from '../answers.js' */
+/** @import { tile } from './tile.js' */
 
 /** Who has a piece, or what it waits for. @param {Row} row */
-export const state = ({ owners, free_for, on_hold }) =>
+const state = ({ owners, free_for, on_hold }) =>
   [...owners.map(nameOf), ...(on_hold ? [`on hold: ${on_hold}`] : []), ...(free_for ? [`free for a ${nameOf(free_for)}`] : [])].join(', ') || 'nobody'
 
 /** The pieces that are done, read once the fold is open. */
-export function finished() {
+function finished() {
   const all = fold()
   /** Whose they are, and how many. @type {{ task: string, done: number } | undefined} */
   let of
@@ -55,5 +56,61 @@ export function finished() {
       of = stands = undefined
       all.fill('', [])
     },
+  }
+}
+
+/** @param {Row} row */
+export const pieceName = (row) => row.label ?? row.id ?? 'A piece hidden on this page'
+
+/** What is open and what is done. @param {ReturnType<typeof tile>} pieces */
+export function listing(pieces) {
+  const rows = part('Open', 'rows')
+  /** Says that more of the pieces is on its way, on a line that is there anyway. */
+  const reading = el('small', 'quiet')
+  reading.role = 'status'
+  rows.place.querySelector('h3')?.append(reading)
+  const done = finished()
+  /** All that the label of each row says. @type {Map<string | null, string | null>} */
+  let texts = new Map()
+  /** The rows that are open to be read. @type {Set<string | null>} */
+  const unfolded = new Set()
+  let drawPieces = () => {}
+  return {
+    page: [rows.place, done.place],
+    /** Another task stands on the card: none of its pieces is unfolded. */
+    fold: () => unfolded.clear(),
+    /** Its plan is on the way. */
+    another() {
+      texts = new Map()
+      reading.textContent = 'Reading what each one says…'
+    },
+    /** The plan was read. @param {PlanRow[]} rows */
+    read(rows) {
+      texts = new Map(rows.map((row) => [row.id, row.text]))
+      reading.textContent = ''
+      drawPieces()
+    },
+    /** The plan didn't come. */
+    lost() {
+      if (!texts.size) reading.textContent = 'What each one says can’t be read right now.'
+    },
+    /** @param {Task} task */
+    show(task) {
+      pieces.fill(el('p', '', el('b', '', `${task.rows.length}`), ' open'), el('p', 'quiet', `${task.filled?.done ?? 0} done`))
+      drawPieces = () => rows.fill(task.rows.length ? [el('ul', 'pieces', ...task.rows.map((row) => el('li', '', piece(row), el('span', 'quiet', state(row)))))] : [])
+      /** The name of a piece with the sentence on it; behind a press all that the plan says. @param {Row} row */
+      const piece = (row) => {
+        const name = [el('span', '', pieceName(row)), ...(row.says ? [el('small', '', row.says)] : [])]
+        const text = texts.get(row.id)
+        if (!text || text.length <= pieceName(row).length + (row.says?.length ?? 0) + 2) return el('div', '', ...name)
+        const all = el('details', '', el('summary', '', el('div', '', ...name)), el('p', '', text))
+        all.open = unfolded.has(row.id)
+        all.addEventListener('toggle', () => (all.open ? unfolded.add(row.id) : unfolded.delete(row.id)))
+        return all
+      }
+      drawPieces()
+      done.show(task.id, task.filled?.done ?? 0)
+    },
+    clear: done.clear,
   }
 }

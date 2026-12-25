@@ -1,0 +1,84 @@
+// How a task stands: whether somebody works on it, its deployments, what holds it up, and what the owner can do with it.
+
+import { deployments } from '../deploys.js'
+import { el, moment, prLink, swap } from '../dom.js'
+import { STEPS } from '../map/planet.js'
+import { nameOf } from '../named.js'
+import { past } from '../past.js'
+import { history } from '../source.js'
+import { pieceName } from './pieces.js'
+import { SHOWN, edge, part } from './tile.js'
+
+/** @import { Parts, Task } from '../answers.js' */
+/** @import { ways } from '../say/ways.js' */
+/** @import { Wait } from '../waiting.js' */
+/** @import { tile } from './tile.js' */
+
+/** Who moves next on a pull request, in words. */
+const MOVES = { author: 'its author works on it', reviewers: 'waits for its reviewers', merge: 'ready to merge' }
+
+/** @param {ReturnType<typeof tile>} status @param {ReturnType<typeof ways>} says @param {HTMLElement} back gets the focus of a button that is gone */
+export function standing(status, says, back) {
+  const now = el('b', 'now')
+  const aim = el('p', 'aim')
+  const doing = el('ul', 'some')
+  status.body.append(now, aim, doing)
+  const steps = el('div', 'steps')
+  status.body.append(steps)
+  const work = edge()
+  status.place.append(work)
+  const goal = el('p', 'goal')
+  const rules = el('div', 'rules')
+  const runs = part('Deployments', 'deploys')
+  const holds = part('What holds it up', 'holds')
+  const turns = el('div', '')
+  const prs = part('Pull requests', 'prs')
+  let drawDeploys = () => {}
+  const deploys = deployments(() => drawDeploys())
+  const before = past(history)
+  return {
+    page: [goal, rules, runs.place, holds.place, prs.place, turns, before.place],
+    /** Its page opens. */
+    opened: before.show,
+    /** @param {Task} task @param {Parts} parts @param {Wait[]} own what waits on the owner in it @param {number} left how many of them are open @param {Set<string>} busy who works on it */
+    show(task, parts, own, left, busy) {
+      goal.textContent = task.goal
+      goal.hidden = !task.goal
+      const working = !task.paused && busy.size > 0
+      deploys.show(task.id)
+      const holding = task.blockers.find((blocker) => blocker.to && !own.some((wait) => wait.key === `${task.id}-${blocker.id}`))?.to
+      drawDeploys = () => {
+        const goes = deploys.now()
+        now.textContent = goes ? goes.name : task.paused ? 'Paused' : working ? 'In work' : left ? 'Waits for you' : 'Nobody works on it now'
+        aim.textContent = goes ? (goes.title === goes.name ? '' : goes.title) : [STEPS[task.step], ...(holding ? [`waits for ${nameOf(holding)}`] : [])].join(', ')
+        aim.hidden = !aim.textContent
+        status.more.textContent = goes?.place ?? ''
+        work.hidden = goes ? goes.waits : !working
+        doing.hidden = !!goes
+        swap(steps, el('div', '', ...(goes ? [goes.road] : [])))
+        runs.fill(deploys.all())
+      }
+      drawDeploys()
+      const underWay = task.rows.filter((row) => row.owners.some((owner) => busy.has(owner)))
+      swap(doing, el('ul', '', ...(working ? underWay : []).slice(0, SHOWN).map((row) => el('li', '', el('span', '', pieceName(row)), el('small', '', row.owners.map(nameOf).join(', '))))))
+
+      swap(rules, el('div', '',
+        ...(task.paused ? [el('p', '', `Paused since ${moment(task.paused)}: nothing new starts in it.`)] : []),
+        ...(task.merges_without_owner ? [] : [el('p', '', 'Each of its pull requests waits for your yes.')]),
+      ))
+      swap(turns, el('div', '', says.task(task, parts)), back)
+      // Those on the owner stand on their own page, in full.
+      const others = task.blockers
+        .filter((blocker) => !own.some((wait) => wait.key === `${task.id}-${blocker.id}`))
+        .map(({ id, what, to }) => el('li', '', el('span', '', what ?? id ?? 'Hidden on this page'), el('span', 'quiet', to ? `waits for ${nameOf(to)}` : '')))
+      holds.fill(others.length ? [el('ul', 'pieces', ...others)] : [])
+      prs.fill(task.prs.map((pr) => el('p', '', prLink(pr), el('span', 'quiet', ` ${MOVES[pr.move]}`))))
+    },
+    /** Reads its deployments anew. */
+    deployed: deploys.again,
+    clear() {
+      deploys.clear()
+      before.clear()
+    },
+  }
+}
