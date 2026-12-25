@@ -26,6 +26,16 @@ export function listed(waits) {
   ]
 }
 
+/**
+ * The question of this key, one that he put off too; none once it is gone, null while nothing says so: no list has come,
+ * or a task can't be read.
+ * @param {Waits | null | undefined} waits @param {string} key @returns {Pick<Wait, 'answered'> | null | undefined}
+ */
+export function asked(waits, key) {
+  if (!waits) return null
+  return listed(waits).find((wait) => wait.key === key) ?? waits.later.find(({ n }) => `${n}` === key) ?? (waits.unread ? null : undefined)
+}
+
 /** What may wait besides, in words: what is not shown, and what can't be read. @param {Waits | null | undefined} waits */
 export function missing(waits) {
   const { hidden = 0, unread = 0 } = waits ?? {}

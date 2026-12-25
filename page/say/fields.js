@@ -38,7 +38,7 @@ const minute = (at) => stamp(at).slice(0, 16)
 
 /**
  * @param {Parameters<typeof form>[0]} send
- * @param {(key: string) => Wait | null | undefined} find what waits by this key; null while no list came
+ * @param {(key: string) => Pick<Wait, 'answered'> | null | undefined} find the question of this key; none once it is gone, null while nothing says so
  */
 export function fields(send, find) {
   const open = form(send)
@@ -70,7 +70,7 @@ export function fields(send, find) {
       } })
     }
     typed.set(key, answered?.at)
-    // Once he answered it elsewhere, or it left the list, what he typed here is old: it holds no new page back.
+    // Once he answered it elsewhere, or it is gone, what he typed here is old: it holds no new page back.
     const own = text(`answer ${key}`, 'Your answer', () => {
       const now = find(key)
       return now === null || (!!now && now.answered?.at === typed.get(key))
