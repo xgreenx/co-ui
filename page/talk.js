@@ -1,103 +1,20 @@
 // A talk: all that was said, the newest last. It stands in any place and reads any talk.
 
-import { clock, day, el, linked, moment } from './dom.js'
+import { day, el } from './dom.js'
 import { attached } from './files.js'
-import { nameOf } from './named.js'
-import { field } from './say/field.js'
-import { LOST, SENDING, tooLong } from './say/words.js'
 import { reading as reads } from './source.js'
 import { still } from './still.js'
 import { svg } from './svg.js'
-import { numbered } from './waiting.js'
+import { after, known, line, patience } from './talk/line.js'
+import { writing } from './talk/write.js'
 
-/** @import { Said, Settled, Stands, Talk, Word, WordReader } from './answers.js' */
-/** @import { sending, Went } from './say/sending.js' */
+/** @import { Talk, Word } from './answers.js' */
+/** @import { Drawn } from './talk/line.js' */
+/** @import { sending } from './say/sending.js' */
 
 /** Reads a talk, below `before` where that is given. @typedef {(before: string | undefined, signal: AbortSignal) => Promise<Talk>} Read */
 
-/** A member reads a word within seconds, or at the end of the step it is in. */
-const LATE_MS = 2 * 60_000
-
-/** A `question` is none of them: it stands here with its buttons, as one that waits on him. */
-const KINDS = ['word', 'said', 'answer', 'note', 'merged', 'finished']
-/** An entry that this page draws. @typedef {Exclude<Said, { kind: 'question' }>} Drawn */
-/**
- * Whether it is one: a later `co` may tell of kinds that it does not know.
- * @param {Said} entry
- * @returns {entry is Drawn}
- */
-const known = (entry) => KINDS.includes(entry.kind)
-
-/** How long until a word that nobody has read is late, in ms; none for any other. @param {Said} entry */
-const patience = (entry) => (entry.kind === 'word' && (entry.stands?.is === 'sent' || entry.stands?.is === 'unsent') ? Date.parse(entry.stands.since) + LATE_MS - Date.now() : undefined)
-
-/** The decisions that stand on a sentence. @param {Settled[]} settled */
-const outcome = (settled) =>
-  settled.map(({ id, text, replaced_by }) =>
-    el('p', `settled${replaced_by ? ' over' : ''}`, el('small', '', replaced_by ? `Decision, replaced by ${replaced_by}` : 'Decision'), ...(text === null ? numbered('A decision of yours that is hidden on this page', id) : [text])),
-  )
-
-/** When a member answers. @param {string} until a moment, or what it waits for */
-const answers = (until) => (/^\d{4}-\d\d-\d\dT/.test(until) ? `answers after ${moment(until)}` : `waits for ${until}`)
-
-/** Whether those who were asked have read a sentence. @param {WordReader[]} readers */
-function reading(readers) {
-  const asked = readers.filter((reader) => reader.asked)
-  const names = (/** @type {WordReader[]} */ some) => some.map(({ member }) => (member ? nameOf(member) : 'a member')).join(', ')
-  const read = asked.filter((reader) => reader.read)
-  const until = asked.find((reader) => reader.until)?.until
-  if (read.length) return `Read by ${names(read)}${until ? `, ${answers(until)}` : ''}`
-  return asked.length ? `Not read yet by ${names(asked)}` : 'On its way'
-}
-
-/** Who has a word that is not answered yet, and what they wait for. @param {Extract<Stands, { by: string | null }>} stands @param {WordReader[]} readers */
-function having({ is, by, since }, readers) {
-  const until = readers.find((reader) => reader.member === by && reader.until)?.until
-  const has = [by ? nameOf(by) : 'A member', ...(is === 'writing' ? ['is on it', ...(since ? [`since ${moment(since)}`] : [])] : ['has read it'])].join(' ') + (until ? `, ${answers(until)}` : '')
-  const said = el('strong', is, has)
-  // Three dots that move, as where somebody writes.
-  if (is === 'writing') said.prepend(el('span', 'dots', el('i', ''), el('i', ''), el('i', '')))
-  return said
-}
-
-/** @param {Extract<Stands, { is: 'unsent' | 'sent' }>} stands @param {boolean} late */
-const sent = (stands, late) => {
-  if (stands.is === 'unsent') return late ? 'Not sent to anybody yet' : 'On its way'
-  const to = stands.to && nameOf(stands.to)
-  if (late) return `${to ?? 'Nobody'} ${to ? 'hasn’t' : 'has'} read it yet`
-  return to ? `Sent to ${to}` : 'Sent'
-}
-
-/** The pieces finished on one day: their names, and how many more the page may not name. @param {Extract<Said, { kind: 'finished' }>} entry */
-function finished({ pieces, hidden }) {
-  if (!pieces.length) return `${hidden} ${hidden === 1 ? 'piece' : 'pieces'}`
-  const more = hidden ? [`${hidden} more`] : []
-  const all = [...pieces, ...more]
-  return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0]
-}
-
-/** @param {Drawn} entry @param {HTMLElement[]} files as `attached` made them */
-function line(entry, files) {
-  const time = entry.at ? clock(new Date(entry.at)) : ''
-  /** @param {...string} words */
-  const foot = (...words) => el('small', 'quiet', [...words, time].filter(Boolean).join(' · '))
-  if (entry.kind === 'merged') return el('li', 'theirs', el('p', '', ...linked(entry.prs.join(' '))), foot('Merged'))
-  if (entry.kind === 'finished') return el('li', 'theirs', el('p', '', `Finished: ${finished(entry)}`), foot())
-  if (entry.kind === 'answer' || entry.kind === 'note') {
-    return el('li', 'theirs', el('p', '', ...(entry.text === null ? [`${entry.kind === 'note' ? 'A note' : 'An answer'} that is hidden on this page`] : linked(entry.text))), ...files, foot(entry.by ? nameOf(entry.by) : 'A member'))
-  }
-  const words = entry.kind === 'word' && !entry.stands ? foot(reading(entry.readers)) : foot()
-  if (entry.kind === 'word' && entry.stands) {
-    const { stands, readers } = entry
-    words.prepend(stands.is === 'sent' || stands.is === 'unsent' ? el('strong', 'sent', sent(stands, Number(patience(entry)) <= 0)) : having(stands, readers), ...(time ? [' · '] : []))
-  }
-  return el('li', 'yours', el('p', '', ...linked(entry.text)), ...files, words, ...outcome(entry.settled))
-}
-
 /** One that waits on the owner, with the buttons that answer it. @typedef {{ key: string, place: HTMLElement, since: string, open: boolean }} Asked */
-
-/** Whether a sentence was said after `since`; one without a time stands at the start of its day. @param {Said} entry @param {string} since */
-const after = (entry, since) => (entry.at ? Date.parse(entry.at) > Date.parse(since) : entry.day > since.slice(0, 10))
 
 /** The newest answer over what is held: what is older than its last entry stays. @param {Talk} fresh @param {Talk} held @returns {Talk} */
 export function joined(fresh, held) {
@@ -122,9 +39,10 @@ function fill(parent, children) {
 
 /**
  * @param {ReturnType<typeof sending>} send
+ * @param {(name: string) => boolean} goes whether the talk of this name can still be opened
  * @param {(name: string, place: string) => Promise<unknown>} seen hears how far he has seen a talk
  */
-export function talk(send, seen) {
+export function talk(send, goes, seen) {
   const log = el('div', 'log')
   log.tabIndex = 0
   log.role = 'region'
@@ -141,81 +59,17 @@ export function talk(send, seen) {
   const told = new Map()
   /** The talks where nobody heard of it: told once more when they are read again. @type {Set<string>} */
   const unheard = new Set()
-  /** What was typed or picked in each talk and not sent, until the page is loaded again. @type {Map<string, HTMLElement[]>} */
-  const drafts = new Map()
 
-  /** The field below the talk named `name`. @param {string} name @param {(text: string) => Word} word */
-  function writes(name, word) {
-    const own = field('Write here')
-    own.rows(1)
-    const go = el('button', 'button advise', svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M12 19V5m-6 6 6-6 6 6' })))
-    go.type = 'button'
-    go.ariaLabel = go.title = 'Send'
-    const inputs = el('fieldset', '', own.tools, own.place, go)
-    inputs.ariaLabel = 'Write in this talk'
-    const told = el('p', 'going')
-    told.role = 'status'
-    const check = () => {
-      const long = tooLong(own.text())
-      go.disabled = !own.ready() || !!long
-      told.replaceChildren(long)
-    }
-
-    /** @param {string} why */
-    function edit(why) {
-      inputs.disabled = false
-      check()
-      if (why) told.replaceChildren(why)
-      // The browser drops the focus of what was disabled to what holds it, and Safari only some time later.
-      const at = document.activeElement
-      if (at?.contains(inputs) || inputs.contains(at)) own.focus()
-    }
-
-    /** @param {Went} answer */
-    function went(answer) {
-      if ('refused' in answer) return edit(answer.refused)
-      if ('said' in answer) {
-        own.clear()
-        edit('')
-        // Another talk may stand here by now.
-        if (name !== id) return
-        if (!held?.entries.some((one) => one.kind === 'word' && one.id === answer.said.id)) sentence = answer.said.id
-        log.scrollTop = log.scrollHeight
-        look()
-        return newest.again()
-      }
-      /** @param {string} words @param {() => void} press */
-      const button = (words, press) => {
-        const made = el('button', 'button', words)
-        made.type = 'button'
-        made.addEventListener('click', press)
-        return made
-      }
-      const again = button('Send it again', () => {
-        told.replaceChildren(SENDING)
-        void answer.again().then(went)
-      })
-      told.replaceChildren(LOST, again, button('Leave it', () => edit('')))
-    }
-
-    async function press() {
-      if (inputs.disabled || go.disabled) return
-      inputs.disabled = true
-      told.replaceChildren(SENDING)
-      went(await send(word(own.text()), own.files()))
-    }
-    go.addEventListener('click', () => void press())
-    inputs.addEventListener('input', check)
-    inputs.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter' || event.shiftKey || !(event.target instanceof HTMLTextAreaElement)) return
-      // On a phone the key makes a new line, and in a word that is still being composed it ends the word.
-      if (event.isComposing || !matchMedia('(pointer: fine)').matches) return
-      event.preventDefault()
-      if (!event.repeat) void press()
-    })
-    check()
-    return [told, inputs]
+  /** His sentence of the talk named `name` was written down. @param {string} name @param {string} said */
+  function wrote(name, said) {
+    // Another talk may stand here by now.
+    if (name !== id) return
+    if (!held?.entries.some((one) => one.kind === 'word' && one.id === said)) sentence = said
+    log.scrollTop = log.scrollHeight
+    look()
+    newest.again()
   }
+  const write = writing(send, goes, wrote)
 
   /** Which talk stands here. @type {string | undefined} */
   let id
@@ -552,9 +406,7 @@ export function talk(send, seen) {
       asks = sorted
       id = name
       read = reader
-      const draft = drafts.get(name) ?? writes(name, word)
-      drafts.set(name, draft)
-      foot.replaceChildren(...draft)
+      foot.replaceChildren(...write(name, word))
       draw()
     },
     /** Reads it, and stands at the question of the card, else where `stand` says. @param {string} [key] */
