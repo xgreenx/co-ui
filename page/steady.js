@@ -14,15 +14,15 @@ export function rested() {
   return left > 0 ? new Promise((done) => setTimeout(done, left)) : undefined
 }
 
-/** Whether a change goes on here: what is drawn within it is held with it. */
-let changes = false
-/** @param {() => void} change */
-function makes(change) {
-  changes = true
+/** What scrolls and is held now: a change within a change is held with it. @type {Set<Element>} */
+const held = new Set()
+/** @param {Element} box @param {() => void} change */
+function makes(box, change) {
+  held.add(box)
   try {
     change()
   } finally {
-    changes = false
+    held.delete(box)
   }
 }
 
@@ -49,7 +49,7 @@ function lines(box, within) {
 /** Makes the `change`; the first of `ones` that still stands, or was drawn anew with the same words, then stands where it stood. @param {Element} box what scrolls @param {Element[]} ones @param {() => void} change */
 export function hold(box, ones, change) {
   const were = ones.map((one) => ({ one, top: one.getBoundingClientRect().top, words: one.textContent }))
-  makes(change)
+  makes(box, change)
   for (const { one, top, words } of were) {
     const same = one.isConnected ? [one] : words ? [...box.getElementsByTagName(one.localName)].filter((other) => other.textContent === words) : []
     const [stands, second] = same.filter(drawn)
@@ -64,15 +64,15 @@ export function hold(box, ones, change) {
 
 /** Makes the `change`, and leaves what he reads in `box` where it stands. @param {Element} box what scrolls @param {Element} within what holds the lines @param {() => void} change */
 export function steady(box, within, change) {
-  if (changes) change()
-  else if (box.scrollTop < 1) makes(change)
+  if (held.has(box)) change()
+  else if (box.scrollTop < 1) makes(box, change)
   else hold(box, lines(box, within), change)
 }
 
 /** The same for a change within `place` alone: on the card's page that holds it, or on the page of the lists. @param {Element} place @param {() => void} change */
 export function still(place, change) {
-  const card = changes ? null : place.closest('#card .page > .inside')
-  const lists = changes || card ? null : place.closest('main')
+  const card = place.closest('#card .page > .inside')
+  const lists = place.closest('main')
   if (card) steady(card, card, change)
   else if (lists) steady(document.documentElement, lists, change)
   else change()
@@ -90,7 +90,7 @@ export function steadies(main, { tasks, waits }, change) {
     root.style.overflowAnchor = 'none'
   }
   if (!main.style.minHeight) return steady(root, main, change)
-  makes(change)
+  makes(root, change)
   if (tasks === undefined || waits === undefined) return
   main.style.minHeight = ''
   // Laid out before the browser holds on to something again.
