@@ -12,6 +12,7 @@ import { onOtherFiles } from './source.js'
 import { staged } from './stage.js'
 import { again, styled, viewed, VIEWS } from './views.js'
 import { all, asked, known, opens } from './waiting.js'
+import { closed, gone, opened, turned } from './window.js'
 
 heed()
 
@@ -43,6 +44,8 @@ const says = forms(async () => {
   const [{ sending }, { askWord, say }] = await Promise.all([import('./say/sending.js'), sends()])
   return sending(askWord, (sent) => reading.answered(say(sent)))
 }, (key) => asked(reading.parts().waits, key))
+/** Loads what sends his words, and the forms, once what he looks at is drawn: a line that breaks later would leave them out. */
+const ready = () => requestAnimationFrame(() => setTimeout(says.ready))
 /** The buttons about the whole company. */
 const whole = company(byId('say'), says)
 /** The buttons and the forms at what waits, once a card or a list has loaded them. @type {Hand | undefined} */
@@ -65,9 +68,7 @@ async function tools() {
     sending,
   )
   acts.update(reading.parts().waits?.items ?? [])
-  // Once the card or list that waited for these is drawn: a line that breaks before his first word or form would leave
-  // it nothing to go out with.
-  setTimeout(says.ready)
+  ready()
   return (hand = { acts, says: ways(says, draw, moves, lasts) })
 }
 
@@ -192,6 +193,7 @@ async function enter() {
   shape.update(now())
   card.again()
   reading.space()
+  ready()
 }
 
 /** Puts a member on a task, as the form of the task's card does. @type {import('./space/carry.js').Put} */
@@ -207,6 +209,7 @@ function enlist(why, ...way) {
   enlisted = true
   byId('shape').replaceChildren(el('p', 'none', `${why}, so what waits for you and the tasks stand here as lists; a task’s card has its chat.`), ...way)
   views.draw()
+  ready()
 }
 
 /** The lists stand in until the browser gives the space its 3D back. @param {HTMLCanvasElement} canvas */
@@ -236,6 +239,26 @@ const views = viewed({
   left: () => playing?.abort(),
 })
 
+const under = byId('under')
+const shut = () => under.hidePopover()
+under.addEventListener('toggle', () => (under.matches(':popover-open') ? opened(shut) : closed(shut)))
+// A link in the window takes over its step; one beside it closes the window and waits until the step is gone.
+addEventListener('click', (event) => {
+  const link = event.target instanceof Element && event.target.closest('a')
+  const to = link ? link.getAttribute('href') : undefined
+  if (!link || !to?.startsWith('#') || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey) return
+  const inside = under.contains(link)
+  const wait = inside ? undefined : gone()
+  if (!inside && !wait) return
+  event.preventDefault()
+  if (wait) {
+    // A key on the link leaves the window open.
+    shut()
+    void wait.then(() => (location.hash = to))
+  } else if (link.hash === location.hash) shut()
+  else location.replace(to)
+})
+
 /** Whether he is closer to something in the space, by a step that "back" undoes. */
 let inside = !!history.state?.inside
 /** The big task he is in. Its step names it, so that a page loaded anew finds the way in again. @type {string | undefined} */
@@ -253,6 +276,8 @@ let owed = false
 /** Going closer in the space is a step, so that "back" shows the whole again and doesn't leave the page. @param {string} [task] the one he goes into */
 function went(task) {
   if (views.view() !== 'shape') return
+  const wait = gone()
+  if (wait) return void wait.then(() => went(task))
   inside = true
   far = false
   // Closer to a piece he is still in its task.
@@ -275,6 +300,8 @@ function went(task) {
 
 /** The whole is in sight again by another way, so "back" has nothing to undo; or he is in no task any more, but still closer to something. @param {boolean} [still] */
 function returned(still) {
+  const wait = gone()
+  if (wait) return void wait.then(() => returned(still))
   within = undefined
   far = !still
   if (!inside) return
@@ -292,6 +319,7 @@ function returned(still) {
 }
 
 addEventListener('popstate', ({ state }) => {
+  if (turned(state)) return
   const before = views.view()
   views.draw()
   views.role()

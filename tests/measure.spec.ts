@@ -2,7 +2,7 @@
 // under no other card and no bar.
 
 import type { Page } from '@playwright/test'
-import { type Company, drawNothing, expect as soon, test } from './open.js'
+import { type Company, drawNothing, expect as soon, names, rest, test } from './open.js'
 
 test.use({ deep: true, viewport: { width: 1440, height: 790 } })
 test.beforeEach(() => test.setTimeout(300_000))
@@ -91,9 +91,9 @@ async function enter(page: Page, company: Company, many: number) {
   await page.clock.runFor(3000)
 }
 
-/** Lets the whole pattern go round once, with a look at each step. */
-async function round(page: Page, company: Company, look?: (at: number) => Promise<void>) {
-  for (let at = 0; at < LAP_S; at += STEP_S) {
+/** Lets the whole pattern go round once, or for so many of the page's `seconds`, with a look at each step. */
+async function round(page: Page, company: Company, look?: (at: number) => Promise<void>, seconds = LAP_S) {
+  for (let at = 0; at < seconds; at += STEP_S) {
     // A hand on the space keeps the full pace. No planet comes to this corner: one under the pointer opens its card over others.
     await page.mouse.move(40 + (at % 2), 100)
     // The server ends each wait for news in time, else the page says that it has no connection.
@@ -167,3 +167,72 @@ for (const [many, names] of [[40, false], [60, true]] as const)
     expect(seen.signs, 'blocked tasks, letters and the sun').toBe((2 * many) / 5 + 1)
     expect(seen.under).toEqual([])
   })
+
+/** Breaks: leave `least` out of the width in `give` of cards.js: names stand as "T…"; or put no open piece before a finished one in `write`. */
+/** The first task gets 259 pieces, 65 of them open, each with a name of six words. */
+function pieces(company: Company) {
+  const words = 'each member reads why a run waits and what comes after it when the server answers no more'.split(' ')
+  const label = (i: number) => Array.from({ length: 6 }, (_, k) => words[(i * 7 + k * 5) % words.length]).join(' ')
+  const [task] = company.answers['page.tasks']!.tasks
+  task!.filled = { done: 194, all: 259 }
+  company.answers['page.rows'] = {
+    rows: Array.from({ length: 259 }, (_, i) => ({ id: `P${i}`, label: label(i), text: label(i), owners: [], taken: null, state: i < 194 ? 'done' : 'held', after: [], elsewhere: [], words: [] })),
+  }
+  return task!.id
+}
+
+test('inside a task of 259 pieces a name stands with its first two words or not at all, open pieces first', async ({ company, page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  pieces(company)
+  await company.open()
+  await page.evaluate(drawNothing)
+  const big = page.locator('.space-title[data-task="T-0001"]')
+  await expect(page.locator('.space-sun:not(.space-unseen)')).toHaveCount(1)
+  await big.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.space-title[data-task^="T-0001/"]')).toHaveCount(259)
+  await rest(page)
+  await names(page)
+  const seen = () => page.evaluate(() => {
+    const shown = [...document.querySelectorAll<HTMLElement>('.space-title[data-task]:not(.space-unseen)')]
+    const cut = shown.map(({ children: [name] }) => {
+      const two = document.createRange()
+      two.setStart(name!.firstChild!, 0)
+      two.setEnd(name!.firstChild!, /^\S+ \S+/.exec(name!.textContent!)![0].length)
+      return two.getBoundingClientRect().right > name!.getBoundingClientRect().right
+    })
+    return { shown: shown.length, open: shown.filter((one) => !one.classList.contains('space-done')).length, cut: cut.filter(Boolean).length }
+  })
+  await expect.poll(async () => (await seen()).shown).toBeGreaterThan(130)
+  const { shown, open, cut } = await seen()
+  expect(cut).toBe(0)
+  expect(open).toBeGreaterThan(31)
+  expect(shown).toBeLessThan(259)
+})
+
+/** Break: give the places anew by depth alone, and twice as many names go and come. */
+test('inside a task of 259 pieces a name that stands keeps its place while the planets move', async ({ company, page }) => {
+  tasks(company, 39)
+  const id = pieces(company)
+  await enter(page, company, 39)
+  await page.locator(`.space-title[data-task="${id}"]`).focus()
+  await page.keyboard.press('Enter')
+  const inner = page.locator(`.space-title[data-task^="${id}/"]`)
+  await expect(async () => {
+    company.move()
+    await page.clock.runFor(1000)
+    expect(await inner.count()).toBe(259)
+  }).toPass()
+  await page.keyboard.down('v')
+  await page.clock.runFor(2000)
+  const stand = async () => new Set(await inner.evaluateAll((all) => all.flatMap((one) => (one.classList.contains('space-unseen') ? [] : [(one as HTMLElement).dataset.task]))))
+  let before = await stand()
+  expect(before.size).toBeGreaterThan(100)
+  let came = 0
+  await round(page, company, async () => {
+    const now = await stand()
+    came += [...now].filter((one) => !before.has(one)).length
+    before = now
+  }, 120)
+  expect(came).toBeLessThan(300)
+})
