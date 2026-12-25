@@ -323,13 +323,15 @@ function urgent(one, home, acts, says, turned) {
 
   /**
    * Until the whole question and its answers have room, the steps give way, then the decisions, then why it is asked.
-   * Last the answers do: they stand where one reads the question.
+   * Then a question of more than a few lines stands without its answers: they are where one reads it whole. Beside a
+   * shorter one they scroll.
    */
   const fit = () => {
     for (const tight of ['', 'steps', 'decisions', 'words', 'answers']) {
       home.dataset.tight = tight
       if (one.body.scrollHeight <= one.body.clientHeight) break
     }
+    if (home.dataset.tight === 'answers' && what.scrollHeight <= what.clientHeight + 1) home.dataset.tight = 'words'
     settle()
   }
   const sizes = new ResizeObserver(fit)
