@@ -495,7 +495,7 @@ for (const where of ['the page of the card', 'its chat', 'the card without a tas
     if (loose) for (const { details } of waits.items) delete (details as { task?: string }).task
     await company.open(loose ? '/' : '/#task/T-0001')
     if (loose) await page.locator('#needs').click()
-    else await page.locator('#card').getByRole('button', { name: where === 'its chat' ? /^Chat/ : 'Open Waits for you' }).click()
+    else await page.locator('#card').getByRole('button', { name: where === 'its chat' ? /^Chat/ : 'Open Waits for you' }).click({ position: { x: 20, y: 12 } })
     const asked = page.locator('#card .ask').filter({ hasText: first.what })
     await expect(asked).toBeVisible()
     await rest(page)
@@ -524,7 +524,7 @@ for (const where of ['the page of the card', 'its chat', 'the card without a tas
 /** Breaks: close the card once its task is off the list, or its page once nothing waits there. */
 test('the card and its page stay when the task and its last question leave the lists', async ({ company, page }) => {
   await company.open('/#task/T-0001')
-  await page.locator('#card').getByRole('button', { name: 'Open Waits for you' }).click()
+  await page.locator('#card').getByRole('button', { name: 'Open Waits for you' }).click({ position: { x: 20, y: 12 } })
   await expect(page.locator('#card .page .ask').first()).toBeVisible()
   const waits = company.answers['page.waits']!
   waits.items = waits.items.filter(({ details }) => details?.task !== 'T-0001')
