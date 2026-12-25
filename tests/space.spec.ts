@@ -465,6 +465,33 @@ test('a planet that went and came back is painted again', async ({ company, page
   expect(painted).toEqual([5, 5, 5, 10])
 })
 
+// Break: close the planets of the system he leaves, or let the way back forget them.
+test('the way into a system and out of it paints no planet anew', async ({ company, page }) => {
+  plain(company)
+  await company.open()
+  const seen = await page.evaluate(async (tasks) => {
+    const [{ space }, { plain }] = await Promise.all(['/space/space.js', '/space/look/plain.js'].map((file) => import(file)))
+    let [painted, closed] = [0, 0]
+    const planet = (of: object) => {
+      const one = plain.planet(of)
+      return { ...one, paint: async () => { painted++ }, close: () => { closed++; one.close() } }
+    }
+    const place = document.body.appendChild(document.createElement('div'))
+    const shape = space(place, () => {}, { sight: place, over: [], beside: [], put: () => {} }, () => {}, { ...plain, planet, system: undefined })
+    const inner = { tasks: tasks!.tasks.slice(0, 2).map((task: object, nth: number) => ({ ...task, id: `Piece ${nth}` })), unread: 0 }
+    const after: number[][] = []
+    const fewer = { ...tasks, tasks: tasks!.tasks.slice(1) }
+    for (const parts of [{ tasks }, { tasks: inner, system: 'one' }, { tasks }, { tasks: inner, system: 'one' }, { tasks: fewer }, { tasks }]) {
+      shape.update(parts)
+      while (place.querySelector('canvas')!.ariaBusy === 'true') await new Promise((done) => setTimeout(done))
+      after.push([painted, closed])
+    }
+    shape.close()
+    return { after, left: painted - closed }
+  }, company.answers['page.tasks'])
+  expect(seen).toEqual({ after: [[5, 0], [7, 0], [7, 0], [7, 0], [7, 0], [7, 0]], left: 0 })
+})
+
 // Break: leave `z-index` out of `.space-sun`.
 test('no mark stands over the number that waits', async ({ company, page }) => {
   await company.open()

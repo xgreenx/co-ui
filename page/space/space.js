@@ -163,6 +163,11 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
   let spread
   /** @type {Map<string | undefined, ReturnType<typeof seated>>} */
   const kept = new Map()
+  /**
+   * The planets of the systems he left, painted and compiled: the way back finds them as they were.
+   * @type {Map<string, Pick<Body, 'planet' | 'touch'> & { large: boolean }>}
+   */
+  const left = new Map()
   /** Which system it is; none for the company's own. @type {string | undefined} */
   let system
   /** What stands in the middle in place of what waits on him. @type {Parts['sun']} */
@@ -465,7 +470,12 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
   /** @param {Task} task */
   function body(task) {
     const seed = [...task.id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 7)
-    const planet = look.system && big(task) ? look.system({ id: task.id, seed, pieces: task.filled?.all ?? 0 }) : look.planet({ id: task.id, seed, radius: PLANET })
+    const large = big(task)
+    const before = left.get(task.id)
+    left.delete(task.id)
+    if (before && before.large !== large) before.planet.close()
+    const known = before?.large === large ? before : undefined
+    const planet = known?.planet ?? (look.system && large ? look.system({ id: task.id, seed, pieces: task.filled?.all ?? 0 }) : look.planet({ id: task.id, seed, radius: PLANET }))
     const title = el('button', 'space-title')
     title.type = 'button'
     title.dataset.task = task.id
@@ -473,17 +483,18 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     const sign = mark()
     layer.append(title, sign)
     planet.group.visible = false
+    if (known) scene.add(planet.group)
     /** @type {Body} */
     const one = {
       id: task.id, task, asks: 0, share: 0, awake: false, title, mark: sign, mail: null, deep: 0, down: 0, angle: 0, distance: 0, height: 0, orbit: 0,
-      goal: { angle: 0, distance: 0, height: 0 }, planet, touch: touch({ radius: planet.radius, seed: seed % 97 }),
-      at: new Vector3(), seenAt: new Vector3(), radius: planet.radius, reach: Math.max(1.24, planet.reach), px: 0, x: 0, y: 0, seen: false, painted: false, ready: false,
+      goal: { angle: 0, distance: 0, height: 0 }, planet, touch: known?.touch ?? touch({ radius: planet.radius, seed: seed % 97 }),
+      at: new Vector3(), seenAt: new Vector3(), radius: planet.radius, reach: Math.max(1.24, planet.reach), px: 0, x: 0, y: 0, seen: false, painted: !!known, ready: !!known,
     }
     return one
   }
 
-  /** @param {Body} one */
-  function drop(one) {
+  /** @param {Body} one @param {boolean} [comes] whether he may come back to it */
+  function drop(one, comes = false) {
     if (company === one) company = undefined
     hand.drop(one)
     V.follow(company?.at ?? null)
@@ -492,7 +503,8 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
     one.mail?.remove()
     if (pointed === one) pointed = undefined
     scene.remove(one.planet.group)
-    one.planet.close()
+    if (comes && one.ready) left.set(one.id, { planet: one.planet, touch: one.touch, large: big(one.task) })
+    else one.planet.close()
     bodies.delete(one.id)
   }
 
@@ -729,6 +741,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
         if (spread) kept.set(system, spread)
         system = parts.system
         spread = kept.get(system)
+        for (const one of [...bodies.values()]) drop(one, true)
         measured = ''
       }
       middle = parts.sun
@@ -789,6 +802,7 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       clearTimeout(behind)
       clearTimeout(settling)
       for (const one of [...bodies.values()]) drop(one)
+      for (const { planet } of left.values()) planet.close()
       heaven.close()
       small.close()
       decided.close()
