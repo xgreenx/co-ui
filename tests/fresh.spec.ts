@@ -235,7 +235,7 @@ for (const [how, elsewhere] of [
     const waits = company.answers['page.waits']!
     delete company.answers['page.waits']
     company.move('waits')
-    await expect(page.locator('#waits')).not.toContainText(waits.items[0]!.what)
+    await expect(page.locator('#lost')).toContainText('You see the last state.')
     await leaves(page, 3)
     await expect(old(page)).toHaveCount(1)
     // Nor does one that lacks it while a task can't be read, or once he has put it off.
