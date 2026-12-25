@@ -315,8 +315,6 @@ function urgent(one, home, acts, says, turned, talks) {
    * answers, cut only where it has no room: they are where one reads it whole. Beside a shorter one they scroll.
    */
   const fit = () => {
-    // Before the card is laid out all of it is 0 high, and nothing would seem too much.
-    if (!one.body.clientHeight) return settle()
     for (const tight of ['', 'steps', 'decisions', 'words', 'beside', 'answers']) {
       home.dataset.tight = tight
       if (one.body.scrollHeight <= one.body.clientHeight) break
