@@ -157,6 +157,12 @@ export interface Waits {
   unread: number
 }
 
+/** What waits on the owner, as the page knows it. */
+export interface Asked extends Waits {
+  /** The keys of what he answered or pressed here, which the list may not know yet. */
+  settled?: ReadonlySet<string>
+}
+
 /** An item of the owner's list. */
 export interface Item {
   n: number
@@ -742,7 +748,7 @@ export interface Parts {
   sun?: { asks: number; says: string; pieces: number; press: () => void }
   tasks?: Tasks | null
   switches?: Switches | null
-  waits?: Waits | null
+  waits?: Asked | null
   members?: Members | null
   mail?: Mail | null
   /** The messages, and since when they are counted. */
