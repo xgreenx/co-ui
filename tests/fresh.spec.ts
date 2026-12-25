@@ -57,7 +57,8 @@ test('a page left open loads the new one by itself, once, and stands where it st
   await expect(old(page)).toHaveCount(1)
 })
 
-// Breaks: leave `name` out of the toggle in waits.js, or out of its `hashchange`; use `pushState` in it.
+// Breaks: leave `name` out of the toggle in waits.js, or out of its `hashchange`; use `pushState` in it; let
+// `back()` in fresh.js return where the page stood at its top.
 test('the question he reads unfolded stands open again after the load, and "back" leaves the page as before', async ({ company, page }) => {
   await page.setViewportSize({ width: 393, height: 340 })
   await page.clock.install()
@@ -75,6 +76,16 @@ test('the question he reads unfolded stands open again after the load, and "back
   await line.locator('summary').first().click()
   await expect(page).toHaveURL(/#waits\/1$/)
   expect(await page.evaluate(() => history.length)).toBe(steps)
+  // A card over the middle of it closes, and the page hasn't moved.
+  const middle = await line.evaluate((it) => {
+    scrollTo(0, it.getBoundingClientRect().top + scrollY + 30)
+    return scrollY
+  })
+  await page.evaluate(() => (location.hash = '#task/T-0001'))
+  await expect(page.locator('dialog.card')).toBeVisible()
+  await page.goBack()
+  await expect(page.locator('dialog.card')).toBeHidden()
+  expect(await page.evaluate(() => scrollY)).toBe(middle)
   // He looks at another view meanwhile.
   await page.evaluate(() => (location.hash = '#priorities'))
   await expect(line).toBeHidden()
