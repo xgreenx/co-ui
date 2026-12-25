@@ -89,6 +89,7 @@ test('an answer that he began to change is open after a reload too, until he kee
   await line(page, 'Offer delivery').locator('summary').click()
   const keeps = page.locator('#waits-1').getByRole('button', { name: 'Keep my answer' })
   await expect(keeps).toBeVisible()
+  await expect(page).toHaveURL(/#waits\/1$/)
   await page.reload()
   await keeps.click()
   await expect(page.locator('#waits-1').getByRole('button', { name: 'Change it' })).toBeVisible()
