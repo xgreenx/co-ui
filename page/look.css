@@ -113,10 +113,10 @@ button.plain { cursor: pointer; }
 .doing { display: grid; gap: 0.1rem; margin: 0; }
 .doing b { font-size: 1.05rem; line-height: 1.25; }
 
-/* A pull request keeps to its one line as its size comes: the start of its address is cut first, then the rest of it. */
+/* A pull request keeps to its one line as its size comes: the start of its address is cut. */
 /* Its own width is a fixed one, so what stands round it, a bubble of the chat, doesn't grow with the size. */
 .request { contain: inline-size; contain-intrinsic-inline-size: 21rem; display: flex; align-items: baseline; column-gap: 0.7rem; max-width: 100%; white-space: nowrap; }
-.request > a { display: flex; flex: 0 1 auto; min-width: 0; color: inherit; }
-.request > a > * { overflow: hidden; text-overflow: ellipsis; }
-.request > a > .start { flex: 0 1000 auto; min-width: 0; }
+.request > a { display: flex; flex: 0 1 auto; overflow: hidden; color: inherit; }
+.request > a > * { flex: none; }
+.request > a > .start { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
 .request > .size { flex: none; font-variant-numeric: tabular-nums; opacity: 0.75; }

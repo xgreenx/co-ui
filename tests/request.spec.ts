@@ -87,8 +87,14 @@ test('at the width of a phone the repository, the number and the size stand whol
   const line = lines(page, '#waits')
   await expect(line).toBeVisible()
   for (const part of ['a > :last-child', '.size']) {
-    const cut = await line.locator(part).evaluate((one) => one.scrollWidth - one.clientWidth)
-    expect(cut, part).toBeLessThanOrEqual(0)
+    // Of a word a fraction of a pixel too wide the browser cuts a whole letter.
+    const cut = await line.locator(part).evaluate((one) => {
+      const words = document.createRange()
+      words.selectNodeContents(one)
+      const box = [one, one.parentElement!].map((it) => it.getBoundingClientRect().right)
+      return words.getBoundingClientRect().right - Math.min(...box)
+    })
+    expect(cut, part).toBeLessThan(0.02)
     await expect(line.locator(part)).toBeInViewport({ ratio: 1 })
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
