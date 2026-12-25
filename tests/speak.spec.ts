@@ -183,7 +183,8 @@ test('a button scrolled out of the window records on', async ({ page }) => {
   await page.evaluate(() => void ((document.querySelector('button.speak') as HTMLElement).style.transform = 'translateY(-10000px)'))
   await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(before + 1)
   expect(heard).toMatchObject({ ended: 0, stopped: 0 })
-  await page.getByRole('button', { name: 'Stop and write' }).click({ force: true })
+  await page.evaluate(() => void ((document.querySelector('button.speak') as HTMLElement).style.transform = ''))
+  await page.getByRole('button', { name: 'Stop and write' }).click()
   await expect(page.getByRole('textbox')).toHaveValue('Merge it.')
 })
 
