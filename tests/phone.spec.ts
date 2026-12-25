@@ -72,7 +72,7 @@ test('a keyboard that lies over the window leaves the buttons in sight', async (
   await whole(dialog(page).getByRole('button'), TYPING.height)
 })
 
-// Breaks: scroll nothing as the keyboard comes, as he types, or as the sentence comes.
+// Breaks: scroll nothing as the keyboard comes, as he types, or as the sentence comes; or scroll at each drag too.
 test('what he types stays in sight above the buttons and the keyboard, and so does what was written down', async ({ company, page }, info) => {
   const sentence = `The answer to a long question: ${'yes, from July; '.repeat(8)}`
   company.press = (sent) => {
@@ -89,8 +89,12 @@ test('what he types stays in sight above the buttons and the keyboard, and so do
   await dialog(page).evaluate((one) => one.scrollTo(0, 0))
   await text.pressSequentially(' or later')
   await above(text)
-  // He reads the question again before he sends.
-  await dialog(page).evaluate((one) => one.scrollTo(0, 0))
+  // He reads the question again before he sends, and a drag past its beginning leaves him there.
+  await dialog(page).evaluate((one) => {
+    one.scrollTo(0, 0)
+    visualViewport!.dispatchEvent(new Event('scroll'))
+  })
+  expect(await dialog(page).evaluate((one) => one.scrollTop)).toBe(0)
   await dialog(page).getByRole('button', { name: 'Send' }).click()
   await expect(dialog(page)).toContainText('Written down as')
   await above(dialog(page).locator('.goes'))

@@ -1,5 +1,5 @@
 /* The dialog of the forms. What one sees of the page is --high from --from on: a phone's keyboard covers the rest. */
-.again { inset: calc(var(--from, 0px) + var(--high, 100dvh) / 2) 0 auto; box-sizing: border-box; width: min(46rem, 100%); max-height: calc(var(--high, 100dvh) - 2rem); margin: 0 auto; overflow: auto; color: var(--ink); transform: translateY(-50%); }
+.again { inset: calc(var(--from, 0px) + var(--high, 100dvh) / 2) 0 auto; box-sizing: border-box; width: min(46rem, 100%); max-height: calc(var(--high, 100dvh) - 2rem); margin: 0 auto; overflow: auto; overscroll-behavior: contain; color: var(--ink); transform: translateY(-50%); }
 /* The text scrolls behind the buttons, which end where the dialog does. */
 .again:has(> .buttons) { padding-bottom: 0; }
 .again > .buttons { position: sticky; z-index: 1; bottom: 0; margin-top: 0.5rem; padding: 0.5rem 0 1rem; background: inherit; }

@@ -44,11 +44,14 @@ export function form(send) {
   }
   const sight = window.visualViewport
   // In Safari a phone's keyboard covers the window's end and changes neither its size nor `dvh`.
+  let high = 0
   const fit = () => {
     if (!sight || sight.scale > 1.01) return
     dialog.style.setProperty('--from', `${sight.offsetTop}px`)
     dialog.style.setProperty('--high', `${sight.height}px`)
-    clear()
+    // A drag moves the sight too, while he reads what stands above.
+    if (sight.height !== high) clear()
+    high = sight.height
   }
   for (const change of ['resize', 'scroll']) sight?.addEventListener(change, fit)
   dialog.addEventListener('input', clear)
