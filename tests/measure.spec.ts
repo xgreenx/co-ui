@@ -87,6 +87,8 @@ for (const many of [39, 60])
       window.cancelAnimationFrame = (frame) => clearTimeout(frame)
     }, PICTURE_MS)
     await expect(page.locator(`.space-title[data-task]`)).toHaveCount(many)
+    // Names and signs come with the space's first picture, which may take longer than the clock that runs on below.
+    await expect(page.locator('.space-sun:not(.space-unseen)')).toHaveCount(1)
     await page.clock.runFor(3000)
     await page.keyboard.down('v')
     const reds: string[] = []
