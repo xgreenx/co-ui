@@ -1,4 +1,4 @@
-// The buttons about the whole company: a new task, the stop of all work and what lifts it, and the machine's speed.
+// The buttons about the whole company: a new task, the stop of all work and what lifts it.
 
 import { el, moment } from '../dom.js'
 import { svg } from '../svg.js'
@@ -33,28 +33,18 @@ export function company(place, { button, reach, turn }) {
   const stopped = el('span', 'quiet')
   goOn.hidden = stopped.hidden = true
   place.append(create, el('span', 'holds', stop, short), stopped, goOn)
-  const machine = /** @type {HTMLElement} */ (document.getElementById('machine'))
-  /** What the last answer said, so a new one with the same leaves the button that has the keyboard. */
-  let drawn = ''
+  /** What the last answer said, so a new one with the same leaves the button that has the keyboard. @type {string | null | undefined} */
+  let drawn
 
   return {
-    /** Draws what stands still or runs slowly. @param {Parts} parts */
+    /** Draws whether all work stands still. @param {Parts} parts */
     update({ switches }) {
-      const now = JSON.stringify(switches ?? null)
-      if (now === drawn) return
-      drawn = now
-      stop.hidden = short.hidden = !!switches?.stopped
-      goOn.hidden = stopped.hidden = !stop.hidden
-      stopped.textContent = switches?.stopped ? `All work stands still since ${moment(switches.stopped)}` : ''
-      const quiet = switches?.quiet
-      machine.hidden = !quiet
-      if (!quiet) return machine.replaceChildren()
-      machine.replaceChildren(
-        el('span', 'quiet', quiet.since ? `This machine builds one thing at a time since ${moment(quiet.since)}` : 'This machine builds at full speed'),
-        quiet.since
-          ? turn('Build at full speed', 'What runs goes on.', { says: 'quiet', on: false })
-          : turn('Build slowly', 'One build at a time, on the slow cores. Nothing that runs stops.', { says: 'quiet', on: true }),
-      )
+      const since = switches?.stopped ?? null
+      if (since === drawn) return
+      drawn = since
+      stop.hidden = short.hidden = !!since
+      goOn.hidden = stopped.hidden = !since
+      stopped.textContent = since ? `All work stands still since ${moment(since)}` : ''
     },
   }
 }

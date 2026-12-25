@@ -195,8 +195,16 @@ const LATER = {
     (await styled(import('./missed.js'), 'missed.css')).missed(place, open, () => since, () => void readMissed(), () => void playBack()),
   notes: async (place) => (await import('./notes.js')).notes(place),
   roles: async (place) => {
-    const [{ roles }, { says }] = await Promise.all([import('./roles.js'), tools()])
-    return roles(place, says)
+    const [{ roles }, { machine }, hand] = await Promise.all([import('./roles.js'), import('./machine.js'), tools()])
+    const list = roles(place, hand.says)
+    const speed = machine(byId('machine'), says)
+    return {
+      ...list,
+      update(parts, role) {
+        speed(parts)
+        list.update(parts, role)
+      },
+    }
   },
   wishes: async (place) => (await styled(import('./wishes.js'), 'wishes.css')).wishes(place),
   merges: async (place) => {
