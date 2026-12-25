@@ -12,11 +12,13 @@ const names = (company: Company, ...requests: SizedRequest[]) => {
   item.requests = requests
   return item
 }
-const lines = (page: Page, where: string) => page.locator(where).locator('.request')
+const lines = (page: Page, where: string) => page.locator(where).locator('.request').filter({ visible: true })
 
 /** Where he reads it, and what opens it. */
 const PLACES: Record<string, { path: string, where: string, opens?: string }> = {
+  'the list, folded': { path: '/#waits', where: '#waits .waits-line:nth-child(2)' },
   'the list': { path: '/#waits/2', where: '#waits' },
+  'the tile of the card': { path: '/#task/T-0001', where: '#card .needs' },
   "the card's page": { path: '/#task/T-0001', where: '#card .page', opens: 'Open Waits for you' },
   'the chat': { path: '/#task/T-0001', where: '#card .log', opens: 'Chat' },
 }
@@ -33,7 +35,7 @@ for (const [name, { path, where, opens }] of Object.entries(PLACES)) {
     const link = line.getByRole('link')
     await expect(link).toHaveAttribute('href', ADDRESS)
     await expect(link).toHaveAttribute('target', '_blank')
-    const button = page.locator(where).locator('button.press:not(.quick *)')
+    const button = page.locator(where).locator('button.press').filter({ visible: true })
     await expect(button).toBeVisible()
     await expect(button.locator('.request')).toHaveCount(0)
     await line.scrollIntoViewIfNeeded()
@@ -48,7 +50,7 @@ for (const [name, { path, where, opens }] of Object.entries(PLACES)) {
     if (opens) await page.locator('#card').getByRole('button', { name: new RegExp(`^${opens}`) }).first().click({ position: { x: 20, y: 12 } })
     const line = lines(page, where)
     await expect(line).toHaveText(ADDRESS)
-    const button = page.locator(where).locator('button.press:not(.quick *)')
+    const button = page.locator(where).locator('button.press').filter({ visible: true })
     await page.waitForTimeout(600)
     const stood = await button.boundingBox()
     item.requests = [{ ...bare, size: size! }]

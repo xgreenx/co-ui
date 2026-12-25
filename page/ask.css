@@ -28,9 +28,9 @@ details.ask:is(:not([open]), .answered) { border-color: var(--line); background:
 /* The buttons are no part of the summary: a press on them opens nothing. */
 .waits-line:has(> :not([open]) + .quick:not(:empty)) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 0.6rem; }
 .quick { display: flex; gap: 0.5rem; }
-.waits-line > [open] ~ :is(.quick, .became) { display: none; }
-.became { grid-column: 1 / -1; }
-.became p { margin: 0.35rem 0; padding-inline: 0.9rem; }
+.waits-line > [open] ~ :is(.quick, .requests, .became) { display: none; }
+:is(.requests, .became) { grid-column: 1 / -1; }
+:is(.requests, .became) p { margin: 0.35rem 0; padding-inline: 0.9rem; }
 .quick .button { min-width: 3.5rem; padding: 0 0.9rem; }
 @media (max-width: 37.5rem) {
   .waits-line > .ask { padding-inline: 0.7rem; }
