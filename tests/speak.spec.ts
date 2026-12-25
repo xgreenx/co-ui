@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { type Server, createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname } from 'node:path'
-import { type Locator, type Page, expect, test } from '@playwright/test'
+import { type Locator, type Page, devices, expect, test } from '@playwright/test'
 import { test as inCompany } from './open.js'
 
 const PASS = 'b'.repeat(64)
@@ -41,7 +41,8 @@ interface Heard {
 
 /**
  * A page with one field and its microphone, on a server that answers `/speech` with `answer` once a recording ends;
- * the microphone gives a tone, and the page notes what it asked of it.
+ * the microphone gives a tone, and the page notes what it asked of it. A test's own script that runs first may set
+ * `silent` (the tone waits for `speakUp()`) or `fails` (the name of the microphone's failure).
  */
 async function speaking(page: Page, answer: unknown, start: unknown = { recording: 'r1' }) {
   const heard: Heard = { started: 0, pieces: [], passes: [], ended: 0, stopped: 0 }
@@ -61,10 +62,13 @@ async function speaking(page: Page, answer: unknown, start: unknown = { recordin
     Object.assign(window, { asked, streams })
     MediaDevices.prototype.getUserMedia = async (wanted) => {
       asked.push(wanted ?? {})
+      const fails = Reflect.get(window, 'fails')
+      if (fails) throw new DOMException('', fails)
       const context = new AudioContext()
       const tone = context.createOscillator()
       const out = context.createMediaStreamDestination()
-      tone.connect(out)
+      if (Reflect.get(window, 'silent')) Object.assign(window, { speakUp: () => tone.connect(out) })
+      else tone.connect(out)
       tone.start()
       streams.push(out.stream)
       return out.stream
@@ -273,8 +277,9 @@ test('the kept sounds of all fields together stay within one recording, the olde
         set(told: (event: { data: unknown }) => void) {
           let first = true
           real?.set?.call(this, ({ data }: MessageEvent) => {
+            // The first piece of sound, past the message that sound came.
             const big = first && data instanceof ArrayBuffer
-            first = false
+            if (big) first = false
             told({ data: big ? new ArrayBuffer(size) : data })
           })
         },
@@ -369,6 +374,7 @@ test('the microphone is off while the server writes', async ({ page }) => {
   await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(0)
   await page.getByRole('button', { name: 'Stop and write' }).click()
   await expect(page.getByRole('button', { name: 'Writing\u2026' })).toBeDisabled()
+  await expect(page.locator('.speak-time')).toHaveText('Writing\u2026')
   const tracks = () =>
     page.evaluate(() => (Reflect.get(window, 'streams') as MediaStream[]).flatMap((stream) => stream.getTracks().map((track) => track.readyState)))
   await expect.poll(tracks).toEqual(['ended'])
@@ -510,4 +516,152 @@ for (const second of ['the first', '']) test(`a second try that hears ${second ?
   await expect(page.getByRole('button', { name: 'Speak' })).toBeEnabled()
   await expect(field).toHaveValue('the first half and the second')
   expect(heard.stopped).toBe(0)
+})
+
+/** What a phone shows: the size and touch of an iPhone, in the browser of its project. */
+const { viewport, deviceScaleFactor, hasTouch } = devices['iPhone 13']
+test.describe('on a phone', () => {
+  test.use({ viewport, deviceScaleFactor, hasTouch })
+
+  /** A script of the test's own, run before the page's fake microphone, that sets what the microphone does. */
+  const before = (page: Page, set: Record<string, unknown>) => page.addInitScript((set) => Object.assign(window, set), set)
+  const button = (page: Page) => page.locator('button.speak')
+
+  // Break: let speak.js show that it hears at the tap, as `hears(true)` right after `shows('Stop and write')`.
+  test('the sign that it listens comes with the first sound, not with the tap', async ({ page }) => {
+    await before(page, { silent: true })
+    const heard = await speaking(page, { text: 'Merge it.' })
+    await page.getByRole('button', { name: 'Speak' }).tap()
+    // A second of silence went to the server: the microphone runs, and gives no sound yet.
+    await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(0)
+    await expect(button(page)).not.toHaveClass(/hears/)
+    await expect(page.locator('.speak-time')).toHaveText('')
+    await page.evaluate(() => (Reflect.get(window, 'speakUp') as () => void)())
+    await expect(button(page)).toHaveClass(/hears/)
+    await expect(button(page).locator('path')).toHaveAttribute('d', /^M8 7h8/)
+    await expect(page.getByRole('button', { name: 'Stop and write' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  /** Keeps the sound thread's listener as `port`, so a test can tell it what the thread did not say yet. */
+  const listened = (page: Page) =>
+    page.addInitScript(() => {
+      const real = Object.getOwnPropertyDescriptor(MessagePort.prototype, 'onmessage')
+      Object.defineProperty(MessagePort.prototype, 'onmessage', {
+        configurable: true,
+        get() {
+          return real?.get?.call(this)
+        },
+        set(told: (event: { data: unknown }) => void) {
+          Object.assign(window, { port: told })
+          real?.set?.call(this, told)
+        },
+      })
+    })
+
+  // Break: take `button.disabled ||` out of the 'sounds' line of speak.js.
+  test('a first sound told after the second press leaves it writing', async ({ page }) => {
+    await before(page, { silent: true })
+    await listened(page)
+    const heard = await speaking(page, { text: 'Merge it.' })
+    let go = () => {}
+    const held = new Promise<void>((done) => (go = done))
+    await page.route(`${SITE}/speech/r1/end`, async (route) => {
+      await held
+      await route.fulfill({ json: { text: 'Merge it.' } })
+    })
+    await page.getByRole('button', { name: 'Speak' }).tap()
+    await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(0)
+    await page.getByRole('button', { name: 'Stop and write' }).tap()
+    await expect(page.getByRole('button', { name: 'Writing\u2026' })).toBeDisabled()
+    await page.evaluate(() => (Reflect.get(window, 'port') as (event: { data: unknown }) => void)({ data: 'sounds' }))
+    await expect(button(page)).not.toHaveClass(/hears/)
+    await expect(page.locator('.speak-time')).toHaveText('Writing\u2026')
+    go()
+    await expect(page.getByRole('textbox')).toHaveValue('Merge it.')
+  })
+
+  // Break: let the first sound start the seconds at 0:00, `hears(true)` without the bytes.
+  test('the seconds start at what was recorded before the first sound', async ({ page }) => {
+    await before(page, { silent: true })
+    const heard = await speaking(page, { text: 'Merge it.' })
+    await page.getByRole('button', { name: 'Speak' }).tap()
+    // Two seconds of silence reached the server.
+    await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(1)
+    // What the seconds say from the moment the button glows, before a later piece can mend them.
+    const said = await page.evaluate(() => new Promise<string>((done) => {
+      const sign = document.querySelector('button.speak')!
+      new MutationObserver((_, watch) => {
+        if (!sign.classList.contains('hears')) return
+        watch.disconnect()
+        done(sign.querySelector('.speak-time')!.textContent!)
+      }).observe(sign, { attributes: true, attributeFilter: ['class'] })
+      ;(Reflect.get(window, 'speakUp') as () => void)()
+    }))
+    expect(said).toMatch(/^0:0[2-9]$/)
+  })
+
+  // Break: write the seconds with `time.textContent =` in `clock` and take `pointer-events: none` off them.
+  test('a press held on the seconds while they change still ends the recording', async ({ page }) => {
+    await speaking(page, { text: 'Merge it.' })
+    await page.addStyleTag({ url: '/say/field.css' })
+    await page.getByRole('button', { name: 'Speak' }).tap()
+    await expect(page.locator('.speak-time')).toHaveText('0:00')
+    const { x, y, width, height } = (await page.locator('.speak-time').boundingBox())!
+    await page.mouse.move(x + width / 2, y + height / 2)
+    await page.mouse.down()
+    await expect(page.locator('.speak-time')).toHaveText('0:01', { timeout: 15_000 })
+    await page.mouse.up()
+    await expect(page.getByRole('textbox')).toHaveValue('Merge it.')
+  })
+
+  // Break: let speak.js leave the seconds at 0:00, `clock(0)` alone.
+  test('while it listens the seconds run beside the stop', async ({ page }) => {
+    await speaking(page, { text: 'Merge it.' })
+    await page.getByRole('button', { name: 'Speak' }).tap()
+    await expect(page.locator('.speak-time')).toHaveText('0:00')
+    await expect(page.locator('.speak-time')).toHaveText('0:01', { timeout: 15_000 })
+    await page.getByRole('button', { name: 'Stop and write' }).tap()
+    await expect(page.getByRole('textbox')).toHaveValue('Merge it.')
+    await expect(page.locator('.speak-time')).toHaveText('')
+    await expect(button(page)).not.toHaveClass(/hears/)
+  })
+
+  // Break: leave the NotFoundError line out of speak.js.
+  test('a device without a microphone says so', async ({ page }) => {
+    await before(page, { fails: 'NotFoundError' })
+    await speaking(page, { text: 'Merge it.' })
+    await page.getByRole('button', { name: 'Speak' }).tap()
+    await expect(page.locator('.told')).toHaveText('This device has no microphone.')
+    await expect(page.getByRole('button', { name: 'Speak' })).toBeEnabled()
+  })
+
+  // Break: leave the NotReadableError line out of speak.js.
+  test('a microphone that another program holds says so', async ({ page }) => {
+    await before(page, { fails: 'NotReadableError' })
+    await speaking(page, { text: 'Merge it.' })
+    await page.getByRole('button', { name: 'Speak' }).tap()
+    await expect(page.locator('.told')).toHaveText('Another program holds the microphone.')
+  })
+
+  // Break: take `animation: none !important` out of look.css's reduced motion.
+  test('the glow of a button that listens stands still where movement is off, in a colour that is not red', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await speaking(page, { text: 'Merge it.' })
+    await page.addStyleTag({ url: '/look.css' })
+    await page.addStyleTag({ url: '/say/field.css' })
+    await page.getByRole('button', { name: 'Speak' }).tap()
+    await expect(button(page)).toHaveClass(/hears/)
+    const style = await button(page).evaluate((one) => {
+      const { animationName, color } = getComputedStyle(one)
+      const probe = document.body.appendChild(document.createElement('i'))
+      probe.style.color = 'var(--work)'
+      const work = getComputedStyle(probe).color
+      probe.style.color = 'var(--you)'
+      const you = getComputedStyle(probe).color
+      return { animationName, color, work, you }
+    })
+    expect(style.animationName).toBe('none')
+    expect(style.color).toBe(style.work)
+    expect(style.color).not.toBe(style.you)
+  })
 })
