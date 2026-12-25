@@ -235,6 +235,21 @@ for (const changed of [false, true]) test(`a piece lost on the way keeps the who
   expect(heard.pieces.length).toBeGreaterThan(1)
 })
 
+// Break: remember the part past "Drop it", and what is said next writes over it.
+test('a recording after a dropped sound joins the short text', async ({ page }) => {
+  const heard = await speaking(page, { text: 'the first half' })
+  const field = page.getByRole('textbox')
+  await page.route(`${SITE}/speech/r1`, (route) => route.abort('internetdisconnected'))
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect(page.locator('.told')).toHaveText(`${CUT} Drop it`, { timeout: 15_000 })
+  await page.getByRole('button', { name: 'Drop it' }).click()
+  await page.unroute(`${SITE}/speech/r1`)
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Stop and write' }).click()
+  await expect(field).toHaveValue('the first half the first half')
+})
+
 // Break: let each field keep its sound whatever the others hold, and the page's memory grows with each closed card.
 test('the kept sounds of all fields together stay within one recording, the oldest going first', async ({ page }) => {
   const heard = await speaking(page, { refused: 'The program did not answer.' })
