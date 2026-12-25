@@ -58,7 +58,7 @@ export function buttons(sends, look, draw, sending) {
     draw()
   }
 
-  /** @param {Item} item @param {Ready} ready @param {'list' | 'card'} where @param {HTMLElement[]} beside what stands beside the button @param {Label} label */
+  /** @param {Item} item @param {Ready} ready @param {'list' | 'card' | 'line'} where @param {HTMLElement[]} beside what stands beside the button @param {Label} label */
   function ready(item, { shown, mark }, where, beside, label) {
     const { n, stand, unread, recommend } = item
     const last = pressed.get(n)
@@ -110,11 +110,34 @@ export function buttons(sends, look, draw, sending) {
 
   return {
     stand: standOf,
-    opened,
+    /** He unfolds it: what stands there now is what its line stands for from here on. @param {number} n */
+    opened(n) {
+      opened(n)
+      const now = next(standOf(n))
+      if (!now) return
+      const before = read.get(`line ${n}`)
+      read.set(`line ${n}`, now)
+      if (before && changes(before, now)) draw()
+    },
     /** All that a press does now; nothing where there is none. @param {number} n */
     facts(n) {
       const now = next(standOf(n))
       return now ? [el('section', 'act', el('h4', '', 'What the button does'), facts(now.shown))] : []
+    },
+    /**
+     * The button alone, for the line of an item: undefined where none ends it, null where something is to be read
+     * before a press: also what changed since the line first had its button, and each act that takes the passkey.
+     * @param {number} n
+     */
+    quick(n) {
+      const item = items.get(n)
+      const stand = standOf(n)
+      if (!item || !stand) return undefined
+      if (stand.is !== 'ready' || sending.has(n) || item.unread || stand.shown.passkey || stand.shown.notes.length || pressed.get(n)?.answer === null) return null
+      const before = read.get(`line ${n}`)
+      if (!before) read.set(`line ${n}`, stand)
+      else if (changes(before, stand)) return null
+      return ready(item, stand, 'line', [], (words) => [words]).at(-1)?.querySelector('button') ?? null
     },
     /** @param {Item[]} all */
     update(all) {

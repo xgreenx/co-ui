@@ -69,6 +69,8 @@ const BACK = 0.4
 const SETTLES_MS = 150
 /** For so many seconds a card keeps its width. */
 const STRETCH = 12
+/** So far up or down the card of the one he points at goes, where a sign stands in its way, px. */
+const ASIDE = [0, ...Array.from({ length: 10 }, (_, i) => [-4 * (i + 1), 4 * (i + 1)]).flat()]
 /** From this one he travels with it: more than any planet has with the whole in sight. */
 const COMPANY = 60
 const STEP_OUT = 34
@@ -157,6 +159,10 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   let aside = 0
   /** @type {Omit<ReturnType<typeof measure>, 'cards'> & Partial<ReturnType<typeof measure>>} */
   let seenWhole = { far: 0, slant: 0, x: 0, z: 0 }
+  /** The whole as he last flew to it: new tasks measure another one, and leave the view where it is. */
+  let flown = seenWhole
+  /** @param {typeof flown} place */
+  const at = ({ far, slant, x, z }) => Math.abs(V.at.far / far - 1) < 0.02 && Math.abs(V.at.slant - slant) < 0.02 && Math.hypot(V.at.x - x, V.at.z - z) < NEARLY
   /** The timer of a room that changes, and whether it has settled since the last measure. */
   let settling = 0
   let settled = false
@@ -220,7 +226,8 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   }
   function whole(quick = false) {
     fresh()
-    const { far, slant, x, z } = seenWhole
+    flown = seenWhole
+    const { far, slant, x, z } = flown
     V.fly(null, { far, slant, x, z, still: quick || still.matches })
     moved()
   }
@@ -319,8 +326,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
     /** Goes to where the whole system is in sight; answers whether it was so already. */
     whole() {
       fresh()
-      const { far, slant, x, z } = seenWhole
-      const was = Math.abs(V.at.far / far - 1) < 0.02 && Math.abs(V.at.slant - slant) < 0.02 && Math.hypot(V.at.x - x, V.at.z - z) < NEARLY
+      const was = at(seenWhole)
       came = undefined
       whole()
       return was
@@ -495,16 +501,17 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       if (line.textContent !== says) line.textContent = says
       // Beside a large one there is no room left: its card stands over its edge.
       const x = one.px > NEAR ? Math.min(one.x + past(one.px), w - V.room.right - aside - CARD.most - EDGE) : one.x + past(one.px)
-      return { element: one.title, spots: shown ? [{ x, y: one.y + (named ? one.down : 0), up: 0.5, side: 1 }] : [], always: shown && first(one) }
+      const y = one.y + (named ? one.down : 0)
+      return { element: one.title, spots: shown ? (first(one) ? ASIDE : [0]).map((by) => ({ x, y: y + by, up: 0.5, side: 1 })) : [], always: shown && first(one), whole: first(one) }
     }
     const head = covers()
     const { top } = edges(head)
     // On the sun's edge at its upper left, where a planet has its sign: in its middle it would hide a small star.
     const brim = sun.px * Math.SQRT1_2
     const shown = [
-      ...byDepth.filter(first).map(card),
       ...spots(byDepth, inside, { right: w - V.room.right, top }),
       ...letters(byDepth, inside),
+      ...byDepth.filter(first).map(card),
       { element: sunTitle, spots: inside(sun) ? [{ x: sun.x - brim, y: sun.y - brim, up: 0.5, side: 0 }] : [], always: true },
       ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks).map(card),
       ...crewNames(fliers.filter(({ place }) => named || (place !== null && place === pointed?.id)), V),
@@ -838,6 +845,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       settle()
       moved()
     },
+    away: () => begun && !at(flown),
     card(id) {
       carded = id
       const one = begun && order.find((one) => one.id === id)

@@ -9,6 +9,7 @@ import { STEPS } from './map/planet.js'
 import { nameOf } from './named.js'
 import { crew, everyone, mates } from './team.js'
 import { SETTLES, another, called, day, el, ending, linked, moment, prLink, style, swap } from './dom.js'
+import { single } from './links.js'
 import { loose, opens } from './needs.js'
 import { past } from './past.js'
 import { history, plan, reading, said } from './source.js'
@@ -17,11 +18,14 @@ import { still } from './still.js'
 import { svg } from './svg.js'
 import { talk } from './talk.js'
 import { answer, listed, missing, whole } from './waiting.js'
+import { walk } from './walk.js'
 
 /** @import { Parts, Row, Task } from './answers.js' */
 /** @import { buttons } from './press.js' */
 /** @import { ways } from './say/ways.js' */
 /** @import { Wait } from './waiting.js' */
+
+export { walk }
 
 export { beside } from './beside.js'
 
@@ -222,19 +226,23 @@ function ask(acts, says, title) {
       const { n, details, link, recommend } = wait
       what.textContent = wait.what
       why.hidden = !details
-      swap(why, el('p', '', ...linked(details?.why ?? '')))
       const button = pressed(acts, wait, read)
       read = true
       const advice = recommend === null || button ? [] : [el('p', '', `We advise: ${recommend}`)]
       place.classList.toggle('landed', says.answered(wait))
-      swap(act, el('div', '', ...answer(wait), ...(button ?? [...advice, ...(link ? ending(link) : [])]), ...says.wait(wait, 'card', !!button)), title)
-      all.fill('All about it', [...(n === undefined ? [] : acts.facts(n)), ...whole(wait, parts, [])])
+      const reason = el('p', '', ...linked(details?.why ?? ''))
+      const does = el('div', '', ...answer(wait), ...(button ?? [...advice, ...(link ? ending(link) : [])]), ...says.wait(wait, 'card', !!button))
+      const lines = [...(n === undefined ? [] : acts.facts(n)), ...whole(wait, parts, [])]
+      single(el('div', '', reason, does, ...lines))
+      swap(why, reason)
+      swap(act, does, title)
+      all.fill('All about it', lines)
     },
   }
 }
 
-/** The tile that waits on the owner: one question at a time, answered where it stands. @param {ReturnType<typeof tile>} one @param {HTMLElement} home @param {ReturnType<typeof buttons>} acts @param {ReturnType<typeof ways>} says */
-function urgent(one, home, acts, says) {
+/** The tile that waits on the owner: one question at a time, answered where it stands. @param {ReturnType<typeof tile>} one @param {HTMLElement} home @param {ReturnType<typeof buttons>} acts @param {ReturnType<typeof ways>} says @param {() => void} turned */
+function urgent(one, home, acts, says, turned) {
   const what = el('p', 'say')
   const why = el('p', 'why')
   const act = el('div', 'acts')
@@ -249,11 +257,12 @@ function urgent(one, home, acts, says) {
   /** @param {Wait | undefined} wait */
   const open = (wait) => !!wait && opens(acts, says)(wait)
 
-  /** The next open one takes the place, and no press for a moment. */
-  function turn() {
+  /** The next open one takes the place, or the one named, and no press for a moment. @param {string} [key] */
+  function turn(key) {
+    clearTimeout(next)
     next = undefined
-    const wait = own.find(open)
-    if (!wait) return
+    const wait = own.find((one) => (key === undefined ? open(one) : one.key === key))
+    if (!wait || wait.key === at) return
     const before = at
     at = wait.key
     if (before) {
@@ -265,6 +274,12 @@ function urgent(one, home, acts, says) {
       one.body.classList.add('comes')
     }
     draw()
+  }
+
+  /** Turns to one while the card stands. @param {string} [key] */
+  function ask(key) {
+    turn(key)
+    turned()
   }
 
   function draw() {
@@ -306,6 +321,9 @@ function urgent(one, home, acts, says) {
   return {
     /** How many are still open. */
     left: () => own.filter(open).length,
+    /** The key of the one that stands. */
+    asks: () => at,
+    ask,
     /** @param {Wait[]} waits */
     show(waits) {
       own = waits
@@ -320,7 +338,7 @@ function urgent(one, home, acts, says) {
         // It may be open again: he changes his answer.
         clearTimeout(next)
         next = undefined
-      } else if (own.some(open)) next ??= setTimeout(turn, STAYS)
+      } else if (own.some(open)) next ??= setTimeout(ask, STAYS)
       draw()
     },
     clear() {
@@ -410,8 +428,9 @@ let spoken
  * @param {ReturnType<typeof buttons>} acts
  * @param {ReturnType<typeof ways>} says
  * @param {() => void} close
+ * @param {() => void} turned another question stands on it
  */
-export function card(place, acts, says, close) {
+export function card(place, acts, says, close, turned) {
   const title = el('h2', '')
   title.id = 'card-title'
   title.tabIndex = -1
@@ -452,7 +471,7 @@ export function card(place, acts, says, close) {
   const chat = button('bubble glass', 'Chat', () => open('chat'), icon('chat'), mark)
   const unread = el('p', 'tile glass unread', 'What waits on you has no answer now.')
   const home = el('div', 'home', top, ...[status, needs, decisions, pieces, team].map((one) => one.place), unread)
-  const first = urgent(needs, home, acts, says)
+  const first = urgent(needs, home, acts, says, turned)
 
   const back = button('round glass', 'Back', shut, icon('back'))
   const asking = questions(acts, says, back)
@@ -678,6 +697,9 @@ export function card(place, acts, says, close) {
     needs() {
       if (first.left()) open('needs')
     },
+    /** The key of the question that stands, and the way to another. */
+    asks: first.asks,
+    ask: first.ask,
     /** Whether a page of it is open. */
     reads: () => !!at,
     /** No text of a task that may no longer be shown stays in the page. */

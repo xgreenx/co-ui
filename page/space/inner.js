@@ -117,6 +117,7 @@ export function systems({ show, read, open }) {
       if (task && big(task) && !page) await enter(id)
       else open(id, page)
     },
+    inside: () => inside !== undefined,
     /** Back to the company; whether there was a way out. */
     out() {
       const was = inside !== undefined

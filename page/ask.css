@@ -18,3 +18,24 @@ details.ask:is(:not([open]), .answered) { border-color: var(--line); background:
   .ask .advise { flex: 1 0 100%; min-height: 3.5rem; font-size: 1.0625rem; }
   .ask .advise ~ .button { flex: 1 0 40%; min-height: 3.125rem; }
 }
+/* One line of the page of all that waits: its words, then yes and no, until it unfolds */
+.waits-line { position: relative; margin-top: 0.6rem; }
+.waits-line > .ask { margin: 0; padding: 0.35rem 0.9rem; border-width: 1px; box-shadow: none; }
+.waits-line > .ask:not([open]) { border-color: var(--line); background: none; }
+.waits-line > .ask[open] { padding: 0.7rem 1.05rem 1rem; }
+.waits-line > :not([open]) > summary { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 1rem; }
+.waits-line > :not([open]) > summary > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The buttons are no part of the summary: a press on them opens nothing. */
+.waits-line:has(> :not([open]) + .quick:not(:empty)) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; }
+.quick { display: flex; gap: 0.5rem; }
+.waits-line > [open] + .quick { display: none; }
+.quick .button { min-width: 3.5rem; padding: 0 0.9rem; }
+.quick .given { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 37.5rem) {
+  .waits-line > .ask { padding-inline: 0.7rem; }
+  .waits-line > :not([open]) > summary { grid-template-columns: minmax(0, 1fr); }
+  .waits-line > :not([open]) > summary > strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+  .quick { gap: 0.35rem; }
+  .quick .button { min-width: var(--touch); flex: none; min-height: var(--touch); padding: 0 0.7rem; font-size: 1rem; }
+  .quick .given { max-width: 7rem; }
+}
