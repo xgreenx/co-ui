@@ -14,6 +14,7 @@ import { slider } from './glass.js'
 import { held } from './held.js'
 import { another, called, el, style } from './dom.js'
 import { plan, said } from './source.js'
+import { steady } from './steady.js'
 import { talk } from './talk.js'
 import { listed } from './waiting.js'
 
@@ -126,8 +127,8 @@ export function card(place, acts, says, close, turned, step) {
   /** @type {string | undefined} */
   let id
 
-  /** @param {Name} which @param {boolean} [anew] whether it stood open until the card was read anew, so the chat stays where he read */
-  function open(which, anew) {
+  /** @param {Name} which @param {number} [stood] how far down it stood until the card was read anew: nothing leads him elsewhere then */
+  function open(which, stood) {
     at = which
     const from = which === 'chat' ? chat : { status, needs, decisions, spec: features, parts: pieces, team }[which].place
     const [box, whole] = [from.getBoundingClientRect(), home.getBoundingClientRect()]
@@ -139,11 +140,11 @@ export function card(place, acts, says, close, turned, step) {
     home.inert = drop.hidden = true
     fold()
     chat.hidden = which === 'chat'
-    body.scrollTop = 0
-    if (which === 'chat') words.opened(first.left() && !anew ? first.asks() : undefined)
-    if (which === 'needs') asking.to(first.asks())
+    body.scrollTop = stood ?? 0
+    if (which === 'chat') words.opened(first.left() && stood === undefined ? first.asks() : undefined)
+    if (which === 'needs' && stood === undefined) asking.to(first.asks())
     if (which === 'status' && id) stands.opened(id)
-    back.focus({ preventScroll: true })
+    if (stood === undefined) back.focus({ preventScroll: true })
   }
 
   /** Goes back to the tiles. */
@@ -162,6 +163,11 @@ export function card(place, acts, says, close, turned, step) {
 
   /** @param {Task} task @param {Parts} parts */
   function show(task, parts) {
+    steady(body, body, () => fill(task, parts))
+  }
+
+  /** @param {Task} task @param {Parts} parts */
+  function fill(task, parts) {
     const { waits, members } = parts
     if (task.id !== id) {
       id = task.id
@@ -208,13 +214,13 @@ export function card(place, acts, says, close, turned, step) {
   return {
     show,
     /** Which page of it is open, at which question, and what has the keyboard there, for `stay`; none where the tiles stand. */
-    stands: () => (at ? { page: at, key: first.asks(), had: page.contains(document.activeElement) ? document.activeElement : null } : undefined),
-    /** Opens a page as it stood in the card that was cleared. @param {{ page: Name, key?: string, had: Element | null }} was */
-    stay({ page: which, key, had }) {
+    stands: () => (at ? { page: at, key: first.asks(), y: body.scrollTop, had: page.contains(document.activeElement) ? document.activeElement : null } : undefined),
+    /** Opens a page as it stood in the card that was cleared. @param {{ page: Name, key?: string, y: number, had: Element | null }} was */
+    stay({ page: which, key, y, had }) {
       if (key !== undefined) first.ask(key)
       page.style.animation = 'none'
-      open(which, true)
-      if (had instanceof HTMLElement && page.contains(had)) had.focus({ preventScroll: true })
+      open(which, y)
+      if (had) (had instanceof HTMLElement && page.contains(had) ? had : back).focus({ preventScroll: true })
     },
     /** Reads what was said since. */
     again() {

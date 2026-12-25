@@ -1,6 +1,7 @@
 // The views: which one the address names, their scripts, the tabs and the menu.
 
 import { byId, el, style } from './dom.js'
+import { steady } from './steady.js'
 import { readTo } from './visit.js'
 
 /** @import { DockerWish, Parts, Shape, Switching } from './answers.js' */
@@ -255,7 +256,16 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
     entry: showNamed,
     /** @param {Parts} parts */
     update(parts) {
-      for (const one of opened.values()) one?.update(parts, role)
+      const place = byId(view)
+      const draws = () => { for (const one of opened.values()) one?.update(parts, role) }
+      // Where what may be shown changes all of it goes: the page keeps its height, and with it his place, until what waits
+      // and the tasks, whose names stand in it, are read.
+      if (parts.tasks === undefined && parts.waits === undefined) place.style.minHeight = `${place.offsetHeight}px`
+      if (VIEWS.every(([name]) => !byId(name).style.minHeight)) steady(document.documentElement, place, draws)
+      else {
+        draws()
+        if (parts.tasks !== undefined && parts.waits !== undefined) for (const [name] of VIEWS) byId(name).style.minHeight = ''
+      }
       drawRole()
       drawView()
     },

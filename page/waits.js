@@ -2,6 +2,7 @@
 
 import { called, el, moment, once, style, swap } from './dom.js'
 import { single } from './links.js'
+import { hold } from './steady.js'
 import { still } from './still.js'
 import { answer, listed, missing, waiting, whole } from './waiting.js'
 
@@ -52,6 +53,11 @@ export function waits(view, acts, above, says) {
     const title = el('summary', '', what, task)
     // It takes the focus of a button that is gone, with the key still held.
     title.addEventListener('keydown', once)
+    // The one that was open above it folds, and this one stays under his hand.
+    title.addEventListener('click', (event) => {
+      event.preventDefault()
+      hold(document.documentElement, [title], () => { item.open = !item.open })
+    })
     const item = el('details', 'ask', title, body)
     // The browser closes the one that was open.
     item.name = 'waits'
@@ -70,19 +76,21 @@ export function waits(view, acts, above, says) {
     return made
   }
 
-  /** @param {string} key */
+  /** Opens the one that his press named, and leads there. @param {string} key */
   function show(key) {
     const one = drawn.get(key)
     if (!one) return
     one.item.open = true
     one.line.scrollIntoView({ block: 'start' })
   }
+  /** Whether the list stood here before. */
+  let stood = false
 
   return {
     show,
     /**
      * @param {Parts} parts
-     * @param {string} [named] the one to open first, and to bring into sight
+     * @param {string} [named] the one to open first, and the first time to bring into sight
      */
     update(parts, named) {
       // What is answered stays where it stood, with its button to change the answer, until the manager takes it off.
@@ -115,7 +123,12 @@ export function waits(view, acts, above, says) {
         swap(body, fresh, item.querySelector('summary'))
         if (place.children[i] !== line) place.insertBefore(line, place.children[i] ?? null)
       })
-      if (first && named) show(named)
+      const its = named === undefined ? undefined : drawn.get(named)
+      if (first && its) {
+        if (!stood) show(/** @type {string} */ (named))
+        else its.item.open = true
+      }
+      stood ||= drawn.size > 0
       settle()
       const { later: put = [], later_hidden: more = 0 } = parts.waits ?? {}
       if (!put.length && !more) return later.remove()
