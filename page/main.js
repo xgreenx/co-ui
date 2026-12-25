@@ -5,7 +5,8 @@ import { learn } from './named.js'
 import { opens, REST, stops, walk } from './needs.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
-import { AGAIN_MS, follow, lately, read, reading } from './source.js'
+import { back, fresh, keeps } from './fresh.js'
+import { AGAIN_MS, follow, lately, read, reading, onOtherFiles } from './source.js'
 import { arrive, leave, readTo } from './visit.js'
 import { waiting } from './waiting.js'
 
@@ -345,7 +346,9 @@ async function enter() {
   stood = ''
   side?.again()
   void drawCard()
-  if (running) void takeDay(running.signal).catch(() => {})
+  if (!running) return
+  void takeDay(running.signal).catch(() => {})
+  void take('mail', 'page.mail', running.signal).catch(() => {})
 }
 
 /** Puts a member on a task, as the form of the task's card does. @type {import('./space/carry.js').Put} */
@@ -898,6 +901,7 @@ async function playBack() {
   const names = new Map(tasks?.tasks.map((task) => [task.id, called(task)]))
   const name = (/** @type {string} */ task) => missed.titles[task] ?? names.get(task) ?? task
   await playback(byId('shape'), () => shape, missed, name, cardOf, cardClosed, signal)
+  if (playing?.signal === signal) playing = undefined
 }
 
 /** Opens a task's card; an ended task has none. @param {string} task */
@@ -999,6 +1003,9 @@ async function live(signal) {
       // A list of what waits that did not come is asked for again by `awaitNext`.
       for (const one of now) keep(one[0], stirs(one), (own) => (one[0] === 'waits' ? take(one[0], one[1], own) : sure(take(one[0], one[1], own))))
       if (shape.live && (!day || has?.store !== next.store)) keep('day', has?.store !== next.store, takeDay)
+      // Only the space shows it. A merge moves the mark of the tasks, and what he has read that of what waits.
+      const letters = has?.mail !== next.mail || has?.store !== next.store || has?.waits !== next.waits
+      if (shape.live && (!parts.mail || letters)) keep('mail', letters, (own) => sure(take('mail', 'page.mail', own)))
       marks = next
       whole()
     } catch {
@@ -1026,6 +1033,10 @@ function visible() {
   void live(running.signal)
 }
 document.addEventListener('visibilitychange', visible)
+// A tab behind another one shows him no place in the space that a load could take.
+keeps(() => !!playing || (!document.hidden && !!shape.away?.()))
+onOtherFiles(fresh())
+back()
 draw()
 if (deep && roomy) void enter()
 else enlist(deep ? 'The space does not open on a phone yet' : NO_DEPTH)
