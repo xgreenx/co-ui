@@ -140,6 +140,61 @@ for (const [kind, width, height, cut] of [['question', 390, 844, false], ['merge
     await expect(card.locator('.ask .what').first()).toBeInViewport({ ratio: 1 })
   })
 
+// Breaks: take the low card's own `grid-template` out of card.css; the safe area out of `dialog.card`, or out of the
+// red number, in frame.css.
+// A small iPhone has no camera in its window.
+for (const [width, height, camera] of [[667, 375, false], [734, 343, true], [844, 390, true]] as const)
+  test(`on a phone's side, ${width} by ${height}, no tile lies over another, and the question has its answers`, async ({ company, page, browserName }, info) => {
+    await page.setViewportSize({ width, height })
+    // Only Chromium can be told of a camera at the edge.
+    const edge = camera && browserName === 'chromium' ? { left: 59, right: 59, bottom: 21 } : { left: 0, right: 0, bottom: 0 }
+    if (edge.left) await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: edge })
+    const { items } = company.answers['page.waits']!
+    const long = `${'Decide whether the ten shops get the new calendar on the same Sunday in June, '.repeat(3)} or not?`
+    items.splice(1, items.length, { ...structuredClone(items[0]!), n: 7, mark: 'e7', what: long })
+    await company.open()
+    const free = async (box: Promise<{ x: number; y: number; width: number; height: number } | null>, what: string) => {
+      const { x, y, width: wide, height: high } = (await box)!
+      expect(x, what).toBeGreaterThanOrEqual(edge.left)
+      expect(x + wide, what).toBeLessThanOrEqual(width - edge.right)
+      expect(y + high, what).toBeLessThanOrEqual(height - edge.bottom)
+    }
+    const number = page.locator('#needs')
+    await expect(number).toHaveText('4')
+    await free(number.evaluate((one) => {
+      const words = document.createRange()
+      words.selectNodeContents(one)
+      return words.getBoundingClientRect().toJSON()
+    }), 'the number')
+    /** That no tile lies over another, and a tap at its middle meets each of these buttons. */
+    const stands = async (...names: RegExp[]) => {
+      const boxes = await page.locator('#card .home > .tile:visible').evaluateAll((all) => all.map((one) => {
+        const { left, top, right, bottom } = one.getBoundingClientRect()
+        return { name: one.className, left, top, right, bottom }
+      }))
+      expect(boxes.length).toBe(5)
+      const over = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).map((b) => `${a.name} and ${b.name}`))
+      expect(over).toEqual([])
+      const say = page.locator(tile).locator('.say')
+      await expect(say).toBeInViewport({ ratio: 1 })
+      await free(say.boundingBox(), 'the question')
+      for (const name of names) {
+        const button = page.locator(tile).getByRole('button', { name })
+        await expect(button).toBeInViewport({ ratio: 0.99 })
+        await button.click({ trial: true })
+        await free(button.boundingBox(), `${name}`)
+      }
+    }
+    await number.click()
+    await expect(page.locator(tile).locator('.say')).toHaveText('Offer delivery on Sundays?')
+    await page.screenshot({ path: info.outputPath('side.png') })
+    await stands(/^yes/i, /^no/i)
+    await page.getByRole('button', { name: 'The next one' }).click()
+    await expect(page.locator(tile).locator('.say')).toHaveText(long)
+    await page.screenshot({ path: info.outputPath('side-long.png') })
+    await stands(/^Read it all/)
+  })
+
 // Breaks: keep the answers beside a question that is cut; or open the page at its first question.
 for (const [width, height, cut] of [[390, 844, false], [360, 640, true]] as const)
   test(`at ${width} by ${height} an answer stands on the tile only beside the whole question`, async ({ company, page }, info) => {
