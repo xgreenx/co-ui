@@ -103,6 +103,22 @@ test('a move that failed is told, and leaves its task in place, also after anoth
   await expect(orbit(page, 'Later').locator('.name')).toHaveText(['Recipe book'])
 })
 
+// Break: let the button send the word alone.
+test('a move by the button of a task’s card shows in the list at once, until its form closes with nothing written down', async ({ company, page }) => {
+  company.press = () => ({ refused: 'Not now.' })
+  await company.open()
+  const next = page.locator('#priorities section').filter({ hasText: /^Next \d/ }).locator('.name')
+  await expect(next).toHaveText(['Recipe book'])
+  await page.locator('#priorities').getByRole('button', { name: /Garden shop/ }).first().click()
+  await page.getByRole('button', { name: 'Open Status' }).click({ position: { x: 20, y: 12 } })
+  await page.getByRole('button', { name: 'Move to Next' }).click()
+  const dialog = page.locator('dialog.say')
+  await expect(dialog).toContainText('Not now.')
+  await expect(next).toHaveText(['Recipe book', 'Garden shop'])
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(next).toHaveText(['Recipe book'])
+})
+
 // Breaks: wait for the next reading also where the last one has the task there; or let a move that is over end a later one.
 test('a move is over once its word is written down and the tasks were read with it, whichever comes first', () => {
   const on = (orbit: 'now' | 'next') => {

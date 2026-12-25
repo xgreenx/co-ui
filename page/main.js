@@ -57,7 +57,7 @@ async function tools() {
     sending,
   )
   acts.update(reading.parts().waits?.items ?? [])
-  return (hand = { acts, says: ways(says, draw) })
+  return (hand = { acts, says: ways(says, draw, moves) })
 }
 
 /** Asks for the machine that Docker runs in, or lets it go. @param {DockerWish['wish']} wish */
