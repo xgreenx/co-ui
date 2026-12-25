@@ -223,3 +223,70 @@ test.describe('in the space', () => {
     await loads(page)
   })
 })
+
+test.describe('in the space', () => {
+  test.use({ deep: true })
+
+  // Breaks: leave `into` out of what main.js gives the space; or `task ?? ` out of `went`; or forget `within` in every `popstate`.
+  test('the new page stands in the big task he was in, and one step back leads out', async ({ company, page }) => {
+    test.slow()
+    const step = () => page.evaluate(() => history.state as unknown)
+    const task = page.locator('.space-title[data-task="T-0001"]')
+    const pieces = page.locator('.space-title[data-task^="T-0001/"]')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.addInitScript(drawNothing)
+    await page.clock.install()
+    await company.open()
+    await task.press('Enter')
+    await expect(pieces.first()).toBeAttached()
+    // Another view and back: he is still in it.
+    await page.evaluate(() => { location.hash = '#roles' })
+    await expect.poll(step).toBeNull()
+    await page.goBack()
+    await expect.poll(step).toEqual({ inside: 'T-0001' })
+    await mark(page)
+    // In front of him it stays as it is.
+    installs(company)
+    await leaves(page, 3)
+    await expect(old(page)).toHaveCount(1)
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await loads(page)
+    await expect(pieces.first()).toBeAttached()
+    await expect(task).toHaveCount(0)
+    expect(await step()).toEqual({ inside: 'T-0001' })
+    await page.goBack()
+    await expect(task).toBeAttached()
+    await expect(pieces).toHaveCount(0)
+    expect(await step()).toBeNull()
+  })
+
+  // Breaks: in systems.js, hand `returned` on as it is; or tell nothing where he is closer to something.
+  test('a way closer that he took while the pieces did not come keeps its step', async ({ company, page }) => {
+    test.slow()
+    const step = () => page.evaluate(() => history.state as unknown)
+    const sun = page.locator('.space-sun:not(.space-unseen)')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.addInitScript(drawNothing)
+    await company.open()
+    await page.locator('.space-title[data-task="T-0001"]').press('Enter')
+    await expect.poll(step).toEqual({ inside: 'T-0001' })
+    let come = () => {}
+    company.held['page.rows'] = new Promise((done) => { come = done })
+    delete company.answers['page.rows']
+    await page.reload()
+    await expect(sun).toBeVisible()
+    await page.locator('.space-sky').focus()
+    await page.keyboard.press('Tab')
+    await expect(sun).toHaveCount(0)
+    come()
+    await expect(page.locator('.space-comes')).toBeHidden()
+    await expect(page.locator('dialog.card')).toBeHidden()
+    await expect.poll(step).toEqual({ inside: true })
+    await page.goBack()
+    await expect(sun).toBeVisible()
+    expect(await step()).toBeNull()
+  })
+})

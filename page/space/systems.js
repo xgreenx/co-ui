@@ -14,6 +14,9 @@ export function space(place, open, head, lost, look) {
     read: async (task) => (await plan(task, off.signal).catch(() => null))?.rows ?? null,
     open,
     went: head.went,
+    // He may have flown to a planet while the pieces were on their way.
+    returned: () => head.returned?.(!!shape.away?.()),
+    into: head.into,
     comes: (task) => shape.comes?.(task),
   })
   /** @type {Shape} */
