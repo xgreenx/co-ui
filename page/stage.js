@@ -51,7 +51,9 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   /** How many cards came up so far. */
   let turns = 0
 
-  needs.addEventListener('click', () => {
+  needs.addEventListener('click', asks)
+  /** Opens the card of the first that waits, from which the walk leads on. */
+  function asks() {
     const [first] = waits()
     if (first === undefined) return nothing()
     history.pushState({ ...over(), round: true }, '', `#task/${first.at}`)
@@ -61,7 +63,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       settle(++turns)
     })
-  })
+  }
 
   /** A press meant for what stood there before is not taken by the card that came up as the mineth. @param {number} mine */
   function settle(mine) {
@@ -344,6 +346,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
 
   return {
     open,
+    asks,
     draw: drawCard,
     over,
     closed: cardClosed,
