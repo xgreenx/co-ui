@@ -4,10 +4,11 @@
 let shut
 /** Where the page was as it opened. */
 let at = ''
-/** Whether its step is on the way out. */
-let leaving = false
+/** Whether its step is on the way out. A page loaded anew at one has no window for it. */
+let leaving = !!history.state?.window
 /** What waits until no such step stands. @type {(() => void)[]} */
 const late = []
+if (leaving) history.back()
 
 const step = () => {
   at = location.href
@@ -54,7 +55,7 @@ export function turned(state) {
     free()
     return location.href === at
   }
-  // The page was loaded anew at a window's step, or a link led on from it: no window stands there.
+  // "Forward" leads to a step whose window is gone.
   if (!close && state?.window) {
     history.back()
     return true

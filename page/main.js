@@ -201,12 +201,18 @@ const views = viewed({
 const under = byId('under')
 const shut = () => under.hidePopover()
 under.addEventListener('toggle', () => (under.matches(':popover-open') ? opened(shut) : closed(shut)))
-// A link leads on from the window's own step.
-under.addEventListener('click', (event) => {
+// A link in the window takes over its step; one beside it, whose press closed the window, waits until the step is gone.
+addEventListener('click', (event) => {
   const link = event.target instanceof Element && event.target.closest('a')
-  if (!link || !link.hash || event.ctrlKey || event.metaKey || event.shiftKey) return
+  const to = link ? link.getAttribute('href') : undefined
+  if (!link || !to?.startsWith('#') || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey) return
+  const inside = under.contains(link)
+  const wait = inside ? undefined : gone()
+  if (!inside && !wait) return
   event.preventDefault()
-  location.replace(link.hash)
+  if (wait) void wait.then(() => (location.hash = to))
+  else if (link.hash === location.hash) shut()
+  else location.replace(to)
 })
 
 /** Whether he is closer to something in the space, by a step that "back" undoes. */
@@ -250,6 +256,8 @@ function went(task) {
 
 /** The whole is in sight again by another way, so "back" has nothing to undo; or he is in no task any more, but still closer to something. @param {boolean} [still] */
 function returned(still) {
+  const wait = gone()
+  if (wait) return void wait.then(() => returned(still))
   within = undefined
   far = !still
   if (!inside) return

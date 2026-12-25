@@ -86,3 +86,33 @@ test('a view opened from "More" comes, and one "back" leads out of it', async ({
   await expect(page.locator('#priorities')).toBeVisible()
   await expect.poll(() => page.evaluate(() => 'window' in (history.state ?? {}))).toBe(false)
 })
+
+// Break: let a link beside the window go at once: the step's own way back takes the new view away again.
+test('a tab pressed while "More" stands open leads to its view', async ({ company, page }) => {
+  await company.open('/#priorities')
+  const tab = page.locator('#to-waits')
+  await page.locator('#more').click()
+  await expect(more(page)).toBeVisible()
+  const { x, y, width, height } = (await tab.boundingBox())!
+  await page.mouse.click(x + width / 2, y + height / 2)
+  await expect(page.locator('#waits')).toBeVisible()
+  // The way back of the window's step would come in this time.
+  await page.waitForTimeout(500)
+  await expect(page).toHaveURL(/#waits/)
+  await expect(page.locator('#waits')).toBeVisible()
+  await back(page)
+  await expect(page).toHaveURL(/#priorities$/)
+})
+
+// Break: leave the step of a window that the load took away.
+test('a page loaded anew under a window has no step of it', async ({ company, page }) => {
+  await card(company, page)
+  await page.locator('#card').getByRole('button', { name: 'Another answer' }).first().click()
+  await expect(form(page)).toBeVisible()
+  await page.reload()
+  await expect(page.locator('#card')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => 'window' in (history.state ?? {}))).toBe(false)
+  await back(page)
+  await expect(page.locator('#card')).toBeHidden()
+  await expect(page).toHaveURL(/#priorities$/)
+})
