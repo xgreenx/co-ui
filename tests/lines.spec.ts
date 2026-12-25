@@ -57,6 +57,16 @@ test('a tap on a line that has just moved away sends nothing for the one that to
   const waits = company.answers['page.waits']!
   const [first] = waits.items
   waits.items = [first!, { ...structuredClone(first!), n: 7, mark: 'e7', what: 'Paint the door blue?' }]
+  // Told as the page sends: what the server has heard by then says less.
+  await page.addInitScript(() => {
+    const sent: string[] = []
+    const fetch = window.fetch
+    window.fetch = (to, how) => {
+      if (how?.method === 'POST') sent.push(`${how.body}`)
+      return fetch(to, how)
+    }
+    Object.assign(window, { sent })
+  })
   await company.open('/#waits')
   const no = quick(page, 'Offer delivery').getByRole('button', { name: 'no' })
   await expect(no).toBeVisible()
@@ -72,7 +82,7 @@ test('a tap on a line that has just moved away sends nothing for the one that to
   expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent, point)).toBe('no')
   await page.mouse.click(...point)
   await page.clock.runFor(200)
-  expect(company.sent).toEqual([])
+  expect(await page.evaluate(() => (window as unknown as { sent: string[] }).sent)).toEqual([])
   await page.clock.runFor(600)
   await page.mouse.click(...point)
   await expect.poll(() => words(company)).toMatchObject([{ item: 7, text: 'no' }])
