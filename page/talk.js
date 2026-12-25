@@ -19,7 +19,7 @@ import { numbered } from './waiting.js'
 const LATE_MS = 2 * 60_000
 
 /** A `question` is none of them: it stands here with its buttons, as one that waits on him. */
-const KINDS = ['word', 'said', 'answer', 'note', 'merged']
+const KINDS = ['word', 'said', 'answer', 'note', 'merged', 'finished']
 /** An entry that this page draws. @typedef {Exclude<Said, { kind: 'question' }>} Drawn */
 /**
  * Whether it is one: a later `co` may tell of kinds that it does not know.
@@ -68,12 +68,21 @@ const sent = (stands, late) => {
   return to ? `Sent to ${to}` : 'Sent'
 }
 
+/** The pieces finished on one day: their names, and how many more the page may not name. @param {Extract<Said, { kind: 'finished' }>} entry */
+function finished({ pieces, hidden }) {
+  if (!pieces.length) return `${hidden} ${hidden === 1 ? 'piece' : 'pieces'}`
+  const more = hidden ? [`${hidden} more`] : []
+  const all = [...pieces, ...more]
+  return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0]
+}
+
 /** @param {Drawn} entry @param {HTMLElement[]} files as `attached` made them */
 function line(entry, files) {
   const time = entry.at ? clock(new Date(entry.at)) : ''
   /** @param {...string} words */
   const foot = (...words) => el('small', 'quiet', [...words, time].filter(Boolean).join(' · '))
   if (entry.kind === 'merged') return el('li', 'theirs', el('p', '', ...linked(entry.prs.join(' '))), foot('Merged'))
+  if (entry.kind === 'finished') return el('li', 'theirs', el('p', '', `Finished: ${finished(entry)}`), foot())
   if (entry.kind === 'answer' || entry.kind === 'note') {
     return el('li', 'theirs', el('p', '', ...(entry.text === null ? [`${entry.kind === 'note' ? 'A note' : 'An answer'} that is hidden on this page`] : linked(entry.text))), ...files, foot(entry.by ? nameOf(entry.by) : 'A member'))
   }
