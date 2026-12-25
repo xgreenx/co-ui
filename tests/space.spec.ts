@@ -388,7 +388,7 @@ test('a window that is dragged wider is measured once, when it holds still, or a
   expect(await measures()).toBe(before + 2)
 })
 
-// Breaks, each in turn: leave `waits` out of `letters` in main.js; leave `one.asks` out of `unread` in space.js.
+// Breaks, each in turn: leave `waits`, `store` or `mail` out of `letters` in main.js; leave `one.asks` out of `unread` in space.js.
 test('a letter stands at a planet with something unread, until he has read it or something waits on him there', async ({ company, page }) => {
   const mail = (...tasks: string[]) => { company.answers['page.mail'] = { tasks: tasks.map((task) => ({ task, unread: 2 })) } }
   const asks = new Set(waiting(company.answers['page.waits']).map(({ task }) => task))
@@ -407,6 +407,9 @@ test('a letter stands at a planet with something unread, until he has read it or
   mail(red, one!, other!)
   company.move('mail')
   await expect(letters).toHaveCount(2)
+  mail(red, other!)
+  company.move('store')
+  await expect(letters).toHaveCount(1)
 })
 
 test('a new answer changes a planet and leaves the view', async ({ company, page }) => {
