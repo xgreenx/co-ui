@@ -53,6 +53,9 @@
 .body > ul.some { flex: 1; display: flex; flex-flow: column wrap; align-content: flex-start; min-height: 0; overflow: hidden; }
 .body > ul.some > li { width: 100%; }
 .status { grid-area: status; } .needs { grid-area: needs; } .unread { grid-area: needs; } .decisions { grid-area: decisions; } .parts { grid-area: parts; } .team { grid-area: team; }
+/* One line under all others, in every layout; without a specification there is no such row. */
+.spec { grid-column: 1 / -1; }
+.spec .body { display: none; }
 .now { display: block; font-size: 1.6rem; font-weight: 650; line-height: 1.15; letter-spacing: -0.025em; }
 .some li { display: flex; align-items: baseline; justify-content: space-between; gap: 0.8rem; padding: 0.3rem 0; font-weight: 500; line-height: 1.25; }
 .some li + li { border-top: 1px solid #ffffff24; }
@@ -206,6 +209,11 @@
 .decided li { flex-wrap: nowrap; }
 .decided small { display: block; color: var(--quiet); font-size: var(--t-small); }
 .past .button { margin-top: 0.7rem; }
+.features h3 { margin-top: 1.2rem; }
+.features li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0; }
+.features li + li { border-top: 1px solid #ffffff24; }
+.features small { flex: none; }
+.features :is(.building, .missing) small { color: inherit; font-weight: 600; }
 .decided time { flex: none; color: var(--quiet); font-size: var(--t-small); }
 
 /* The talk */

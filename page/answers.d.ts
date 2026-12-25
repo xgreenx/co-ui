@@ -74,6 +74,8 @@ export interface Row {
 /** `page.rows`: the rows of a task's plan, in its order. */
 export interface Rows {
   rows: PlanRow[]
+  /** The features the task is to have in the end, in their order; null without a specification. None from an older co. */
+  spec?: Feature[] | 'unread' | null
 }
 
 export interface PlanRow {
@@ -105,6 +107,16 @@ export interface TaskPr {
   move: 'author' | 'reviewers' | 'merge'
   /** Since when. */
   since: string
+}
+
+/** A feature of a task, in its final form; a text that the page does not show is null. */
+export interface Feature {
+  area: string | null
+  /** The short word that names it. */
+  name: string | null
+  /** What it does, in one sentence. */
+  feature: string | null
+  state: 'done' | 'building' | 'missing'
 }
 
 export interface Decision {
