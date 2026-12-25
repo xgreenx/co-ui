@@ -4,6 +4,8 @@ import type { Page } from '@playwright/test'
 import { kind, KINDS } from '../page/planets.js'
 import { expect, test } from './open.js'
 
+test.use({ deep: true })
+
 /** An id whose planet is of this kind. */
 const one = (wanted: string) => Array.from({ length: 999 }, (_, i) => `T-${i}`).find((id) => kind(id) === wanted)!
 

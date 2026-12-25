@@ -1,5 +1,8 @@
+import { awake, spoken } from '../page/map/planet.js'
+import { learn } from '../page/named.js'
 import { kind, KINDS, settle } from '../page/planets.js'
 import { COLOURS } from '../page/planets/colours.js'
+import { sample } from './answers.js'
 import { expect, test } from './open.js'
 
 /** What the card's ground is painted in, as the browser says it. */
@@ -43,6 +46,23 @@ test('each kind has colours, and none is that of a sign', () => {
     expect(r > 2.4 * Math.max(g, b), `${one} is like the red sign`).toBe(false)
     expect(g > 1.25 * Math.max(r, b), `${one} is like the mail sign`).toBe(false)
   }
+})
+
+// Break: say a member's key where they have a name.
+test('a planet tells a voice its share, its orbit, its people and what waits', () => {
+  const tasks = sample()['page.tasks']!.tasks
+  learn({ 'dev-1': 'Ada' })
+  expect(spoken(tasks[0]!, 2)).toBe('Garden shop, 72 percent done, on Now, on it: Ada, dev-2, rev-1, 2 wait on you')
+  expect(spoken(tasks[4]!, 0)).toBe('Choir plan, no plan to count, not placed yet')
+})
+
+// Break: leave out what waits on the owner.
+test('only a planet that nobody and nothing moves stands still', () => {
+  const [garden, buses, , maps] = sample()['page.tasks']!.tasks
+  for (const task of [garden!, buses!]) for (const row of task.rows) row.owners = []
+  garden!.prs = []
+  // It waits on the owner; its pull request is read; nothing of either.
+  expect([awake(garden!, 1), awake(buses!, 0), awake(maps!, 0)]).toEqual([true, true, false])
 })
 
 // Breaks: leave the colours of the first task to the next one; or show a card without its picture as empty.
