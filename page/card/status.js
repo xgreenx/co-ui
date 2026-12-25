@@ -47,7 +47,7 @@ export function standing(status, says, back) {
       const working = !task.paused && busy.size > 0
       deploys.show(task.id)
       const holding = task.blockers.find((blocker) => blocker.to && !own.some((wait) => wait.key === `${task.id}-${blocker.id}`))?.to
-      const quiet = task.paused ? '' : quietSince(task.last)
+      const quiet = task.paused || working ? '' : quietSince(task.last)
       drawDeploys = () => {
         const goes = deploys.now()
         now.textContent = goes ? goes.name : task.paused ? 'Paused' : working ? 'In work' : left ? 'Waits for you' : 'Nobody works on it now'

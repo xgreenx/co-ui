@@ -335,24 +335,28 @@ test('the status opens with how far the task is and whom it waits for', async ({
   await expect(card.locator('.page .goal')).toHaveText('discovery only.')
 })
 
-// Breaks, each in turn: let `quietSince` in page/dom.js name the day from the first hour, or its date alone; leave `task.paused` out in page/card/status.js.
+// Breaks, each in turn: let `quietSince` in page/dom.js name the day from the first hour, or its date alone; leave `task.paused` or `working` out in page/card/status.js.
 test('the card of a task in which nothing happened for a day says since when', async ({ company, page }) => {
   // A Thursday.
   await page.clock.setFixedTime('2026-05-07T12:00:00Z')
   const [task] = company.answers['page.tasks']!.tasks
   company.answers['page.deploys']!.deploys = []
-  const says = async (last: string, paused: string | null = null) => {
+  const { members } = company.answers['page.members']!
+  const says = async (last: string, paused: string | null = null, state: (typeof members)[number]['state'] = 'idle') => {
     Object.assign(task!, { last, paused })
+    for (const member of members) member.state = state
     await page.goto('about:blank')
     await company.open('/#task/T-0001')
     const aim = page.locator('#card .status .aim')
     await expect(aim).toContainText('Being built')
+    if (state === 'working') await expect(page.locator('#card .status')).toContainText('In work')
     return aim.textContent()
   }
   expect(await says('2026-05-06T12:00:01Z')).toBe('Being built')
   expect(await says('2026-05-05T12:00:00Z')).toBe('Being built, quiet since Tuesday')
   expect(await says('2026-04-20T12:00:00Z')).toBe('Being built, quiet since 20 Apr')
   expect(await says('2026-05-05T12:00:00Z', '2026-05-05T12:00:00Z')).toBe('Being built')
+  expect(await says('2026-05-05T12:00:00Z', null, 'working')).toBe('Being built')
 })
 
 test('a blocker stands on the card once, whoever it waits for', async ({ company, page }) => {
