@@ -775,7 +775,7 @@ test('a long file name is cut short beside its Save', async ({ company, page }) 
   await page.setViewportSize({ width: 390, height: 800 })
   const said = company.answers['page.talk']!.entries[0]!
   if (said.kind !== 'word') throw new Error('no word')
-  said.files = [{ sum: 's2', name: `${'a-plan-of-the-new-garden-'.repeat(5)}.pdf`, kind: 'pdf', size: 1_234_567 }]
+  said.files = [{ sum: 's2', name: `${'a-plan-of-the-new-garden-'.repeat(5)}.txt`, kind: 'text', size: 1_234_567 }]
   const talk = await opened(company, page)
   const line = talk.locator('.files li')
   await line.scrollIntoViewIfNeeded()

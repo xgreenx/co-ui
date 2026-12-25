@@ -72,6 +72,19 @@ test('a keyboard that lies over the window leaves the buttons in sight', async (
   await whole(dialog(page).getByRole('button'), TYPING.height)
 })
 
+// Break: give the card the window's height in frame.css.
+test('while he types in the chat its head stays in sight above the keyboard', async ({ company, page }, info) => {
+  await page.setViewportSize(PHONE)
+  await company.open('/#task/T-0001')
+  await page.getByRole('button', { name: /^Chat/ }).click()
+  const card = page.locator('#card')
+  await card.getByRole('textbox').fill('Please open on Sundays')
+  await cover(page)
+  await whole(card.getByRole('button', { name: 'Back' }), TYPING.height)
+  await whole(card.getByRole('button', { name: 'Send' }), TYPING.height)
+  await page.screenshot({ path: info.outputPath('chat.png') })
+})
+
 // Breaks: scroll nothing as the keyboard comes, as he types, or as the sentence comes; or scroll at each drag too.
 test('what he types stays in sight above the buttons and the keyboard, and so does what was written down', async ({ company, page }, info) => {
   const sentence = `The answer to a long question: ${'yes, from July; '.repeat(8)}`
