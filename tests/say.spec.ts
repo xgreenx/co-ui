@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { Sent } from '../page/answers.js'
+import { EVERY_MS } from '../page/stumble.js'
 import { sample } from './answers.js'
 import { type Company, expect, rest, test } from './open.js'
 
@@ -48,6 +49,24 @@ test('a word that the server cannot read says so, and not that no answer came', 
   await expect(dialog(page)).toContainText('Our tool could not read what this page sent, so nothing went out.')
   await expect(dialog(page)).not.toContainText('No answer came')
   expect(words(company)).toEqual([])
+})
+
+// Breaks: tell a press without an answer by its kind alone; or tell what he typed.
+test('a press without an answer is told with its form and what came instead', async ({ company, page }) => {
+  await page.clock.install()
+  const kinds: (() => 'unfit' | undefined)[] = [() => 'unfit', () => undefined]
+  for (const answer of kinds) {
+    company.press = answer
+    await page.goto('about:blank')
+    await company.open('/#waits/1')
+    await page.locator('#waits details[open]').getByRole('button', { name: 'Answer: yes' }).click()
+    await expect(dialog(page)).toContainText('othing went out')
+    await page.clock.runFor(EVERY_MS)
+  }
+  await expect.poll(() => company.stumbles.flatMap(({ stumbles }) => stumbles).filter(({ kind }) => kind === 'unanswered')).toEqual([
+    { kind: 'unanswered', press: 'ask', says: 'answer', why: 'unfit', times: 1 },
+    { kind: 'unanswered', press: 'ask', says: 'answer', why: 'unserved', times: 1 },
+  ])
 })
 
 // Break: offer "Change it" at each answer, and it is refused once the question is off the list.
