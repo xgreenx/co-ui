@@ -209,6 +209,17 @@ test('sound kept to send again holds the new page back until it is dropped', asy
   }).toPass({ timeout: 30_000 })
 })
 
+// Break: leave the note on a lost piece out, and a cut text looks whole.
+test('a piece lost on the way puts the text it has and says that it may end early', async ({ page }) => {
+  const heard = await speaking(page, { text: 'The first half' })
+  let sent = 0
+  await page.route(`${SITE}/speech/r1`, (route) => (++sent === 2 ? route.abort('internetdisconnected') : route.fulfill({ status: 204 })))
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect(page.getByRole('textbox')).toHaveValue('The first half', { timeout: 15_000 })
+  await expect(page.locator('.told')).toHaveText('A piece of what you said was lost on the way: the text may end early.')
+  expect(heard).toMatchObject({ ended: 1, stopped: 0 })
+})
+
 test('a server that will not listen ends the recording at once', async ({ page }) => {
   const heard = await speaking(page, { text: 'unused' }, { refused: 'Another recording is on its way.' })
   await page.getByRole('button', { name: 'Speak' }).click()

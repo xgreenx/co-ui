@@ -24,6 +24,8 @@ const PRESS = 'press'
 const NONE = 'The text did not come'
 /** What it tells where the page keeps its sound: the next press sends it again. */
 const AGAIN = 'The text did not come: press Send again, and what you said goes once more.'
+/** What it tells where a piece of the sound was lost on the way, so the text ends early. */
+const CUT = 'A piece of what you said was lost on the way: the text may end early.'
 
 /** Why the server gave no text, in its own words. */
 class Declined extends Error {}
@@ -142,6 +144,8 @@ export function speak(text, told) {
     // Made within the press, which lets the sound run; after an await Safari keeps it suspended.
     const context = again ? undefined : new AudioContext({ sampleRate: 16_000 })
     let recording = ''
+    // Whether a piece of the sound did not reach the server.
+    let lost = false
     try {
       /** @type {AudioWorkletNode | undefined} */
       let pieces
@@ -162,7 +166,10 @@ export function speak(text, told) {
       const send = (piece) => {
         sent = sent.then(() => heard(recording, piece, signal))
         // A piece the server refuses ends the recording as if pressed.
-        sent.catch(() => end())
+        sent.catch(() => {
+          lost = true
+          end()
+        })
       }
       sound.forEach(send)
       if (pieces) {
@@ -193,8 +200,10 @@ export function speak(text, told) {
       // A start that the server took after the failure is dropped there.
       if (!recording) void started.then((listening) => 'recording' in listening && unheard(listening.recording), () => {})
       const text = recording ? await rescued(recording) : undefined
-      if (text !== undefined) put(text)
-      else if (denied) told.textContent = 'The microphone is not allowed on this page.'
+      if (text !== undefined) {
+        put(text)
+        if (lost) told.textContent = CUT
+      } else if (denied) told.textContent = 'The microphone is not allowed on this page.'
       else if (sound.length > 0) {
         kept = sound
         told.replaceChildren(AGAIN, ' ', drop)
