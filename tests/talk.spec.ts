@@ -634,7 +634,7 @@ test('what grows above is made good before it is drawn', async ({ company, page:
   expect(Math.abs(moved)).toBeLessThan(1)
 })
 
-/** Breaks, each in turn: hear his hand in the wheel and the finger alone; draw an answer at once (WebKit). */
+/** Breaks, each in turn: hear his hand in the wheel and the finger alone; draw an answer at once (WebKit and Firefox). */
 test('a key that scrolls while the first answer is on its way: the answer moves nothing', async ({ company, page: tab }) => {
   for (const one of company.answers['page.waits']!.items) if (one.details) one.details.because = LONG.repeat(40)
   const { log, still } = await read(company, tab, 60)
