@@ -642,10 +642,14 @@ function went(task) {
   history.pushState({ ...state, ...over() }, '', hash)
 }
 
-/** The whole is in sight again by another way, so "back" has nothing to undo. */
-function returned() {
+/** The whole is in sight again by another way, so "back" has nothing to undo; or he is in no task any more, but still closer to something. @param {boolean} [still] */
+function returned(still) {
   within = undefined
   if (!inside) return
+  if (still) {
+    if (history.state?.inside) history.replaceState({ ...history.state, ...closer() }, '')
+    return
+  }
   inside = false
   if (!history.state?.inside || leaves) return
   if (history.state.card) undone = true

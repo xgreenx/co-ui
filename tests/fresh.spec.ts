@@ -263,7 +263,7 @@ test.describe('in the space', () => {
     expect(await step()).toBeNull()
   })
 
-  // Break: in systems.js, hand `returned` on as it is.
+  // Breaks: in systems.js, hand `returned` on as it is; or tell nothing where he is closer to something.
   test('a way closer that he took while the pieces did not come keeps its step', async ({ company, page }) => {
     test.slow()
     const step = () => page.evaluate(() => history.state as unknown)
@@ -284,7 +284,7 @@ test.describe('in the space', () => {
     come()
     await expect(page.locator('.space-comes')).toBeHidden()
     await expect(page.locator('dialog.card')).toBeHidden()
-    expect(await step()).not.toBeNull()
+    await expect.poll(step).toEqual({ inside: true })
     await page.goBack()
     await expect(sun).toBeVisible()
     expect(await step()).toBeNull()
