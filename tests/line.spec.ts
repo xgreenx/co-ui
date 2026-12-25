@@ -108,3 +108,17 @@ for (const [gap, ms] of [
     })
   })
 }
+
+// Break: drop `made = undefined` in say.js's `fetched`, and the form stays "did not load" for the whole visit.
+test('the forms that failed to load as the card was drawn load at the next press', async ({ company, page }) => {
+  let down = true
+  await page.route(/\/say\/(fields|sending)\.js$/, (route) => (down ? route.abort('internetdisconnected') : route.fallback()))
+  await writing(company, page)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('dialog.card')).toBeHidden()
+  down = false
+  await company.unfold()
+  await page.getByRole('button', { name: 'New task' }).click()
+  await expect(dialog(page).getByRole('textbox')).toBeVisible()
+})
