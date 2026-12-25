@@ -270,29 +270,29 @@ test.describe('in the space', () => {
     await expect.poll(off).toBeLessThan(12)
   })
 
-  // Breaks: leave the tasks on their way out of `after`; or draw nothing as a way begins.
+  // Breaks: leave the tasks on their way out of `after`; or draw nothing as a way begins; or seat the tasks by where they were on their way.
   test('a move made in the list shows in the space before the tasks are read again, and a pulled planet in the list', async ({ company, page }) => {
     writes(company)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await company.open()
     await enter(page)
-    const far = async () => {
-      const { from, sun } = await ends(page)
-      return Math.hypot(from.x - sun.x, from.y - sun.y)
+    const { from } = await ends(page)
+    const off = async () => {
+      const now = await ends(page)
+      return Math.hypot(now.from.x - from.x, now.from.y - from.y)
     }
     const goes = (hash: string) => page.evaluate((hash) => { location.hash = hash }, hash)
     const choice = page.getByRole('combobox', { name: 'Orbit of Garden shop' })
-    const near = await far()
     await goes('priorities')
     await choice.selectOption('Later')
     await expect(page.locator('#priorities aside')).toContainText('Moved.')
     await goes('')
-    await expect.poll(far).toBeGreaterThan(near + 30)
+    await expect.poll(off).toBeGreaterThan(20)
 
     await goes('priorities')
     await choice.selectOption('Now')
     await goes('')
-    await expect.poll(far).toBeLessThan(near + 12)
+    await expect.poll(off).toBeLessThan(12)
     await pulled(page)
     await page.mouse.up()
     const dialog = page.locator('dialog.say')

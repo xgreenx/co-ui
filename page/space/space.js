@@ -509,7 +509,8 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
   /** @param {Parts} parts */
   function lay({ tasks, waits, mail }) {
     // The pieces inside a big task go no way.
-    const shown = system ? (tasks?.tasks ?? []) : after(tasks?.tasks ?? [])
+    const read = tasks?.tasks ?? []
+    const shown = system ? read : after(read)
     const all = waiting(waits)
     // Inside a big task the pieces have no number, and the company's stay: its star among them.
     if (!system) numbered(shown)
@@ -521,7 +522,10 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
     }
     const fresh = new Set(shown.filter(({ id }) => !bodies.has(id)))
     for (const task of fresh) bodies.set(task.id, body(task))
-    const now = seated(shown, (id) => bodies.get(id)?.radius ?? 0, spread)
+    const radius = (/** @type {string} */ id) => bodies.get(id)?.radius ?? 0
+    // One that comes back from its way finds its old seat.
+    spread = read.length ? seated(read, radius, spread) : undefined
+    const now = shown === read && spread ? spread : seated(shown, radius, spread)
     order = shown.flatMap((task) => {
       const at = now.at.get(task.id)
       const one = bodies.get(task.id)
@@ -547,7 +551,6 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
       marked(one)
       return [one]
     })
-    spread = shown.length ? now : undefined
     floor.orbits(now.lines)
     heaven.belt?.(now.belt)
     outer = Math.max(0, ...[...now.at.values()].map(({ distance }) => distance))
