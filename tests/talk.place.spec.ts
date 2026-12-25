@@ -111,6 +111,24 @@ async function long(company: Company, tab: Page) {
   return { place, log, top, grows, says: (n: number) => (talk.entries.unshift(at(n, '11:30')), company.move('mail')) }
 }
 
+/** Break: measure in `top` without the size that the page is drawn at. */
+test('what comes while the chat still opens is new below, and moves nothing', async ({ company, page: tab }) => {
+  // As slow as it takes to see it.
+  await tab.addInitScript(() => addEventListener('animationstart', ({ target }) => {
+    if (target instanceof Element && target.matches('.page')) for (const one of target.getAnimations()) one.playbackRate = 0.1
+  }, true))
+  company.answers['page.talk'] = page(60, 1)
+  const place = await opened(company, tab)
+  const log = place.locator('.log')
+  await expect(log.getByText('Sentence 60', { exact: true })).toBeAttached()
+  const stood = await log.evaluate((one) => one.scrollTop)
+  company.answers['page.talk'] = page(61, 1)
+  company.move('mail')
+  await expect(place.getByRole('button', { name: '1 new below' })).toBeVisible()
+  expect(await tab.locator('#card .page').evaluate((one) => one.getAnimations().length)).toBeGreaterThan(0)
+  expect(await log.evaluate((one) => one.scrollTop)).toBe(stood)
+})
+
 /** Break: leave out what `keep` puts back; Safari does it by itself nowhere, and the page tells it to do nothing. */
 test('the reader keeps his place while the question above grows and sentences come', async ({ company, page: tab }) => {
   const { log, top, grows, says, place } = await long(company, tab)

@@ -37,8 +37,13 @@ export function stays(log, ended) {
   const fresh = button('', () => goes([...now.lines].find(([key]) => unseen.has(key))?.[1].line))
   const asks = button('', () => goes(out()[0]?.place))
 
-  /** How far down the log's content `one` begins. @param {Element} one */
-  const top = (one) => one.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop
+  /** How far down the log's content `one` begins. While the page grows into its place it is measured smaller than it is. @param {Element} one */
+  function top(one) {
+    const box = log.getBoundingClientRect()
+    // Not `offsetHeight`: it is rounded, which is many pixels for a line that stands far away.
+    const height = Number.parseFloat(getComputedStyle(log).height)
+    return log.scrollTop + ((one.getBoundingClientRect().top - box.top) * height) / (box.height || 1)
+  }
 
   /** The open questions that he does not see, the oldest first. */
   function out() {
