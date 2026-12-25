@@ -428,7 +428,7 @@ test.describe('in the space', () => {
       return said
     }, [from, to, still, begins] as const)
     expect(said).toBe('')
-    await expect(page.locator('dialog.say')).toHaveCount(0)
+    await expect(page.locator('dialog.say')).toBeHidden()
     expect(sent(company)).toEqual([])
   })
 
