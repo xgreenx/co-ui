@@ -227,7 +227,7 @@ const views = viewed({
 const under = byId('under')
 const shut = () => under.hidePopover()
 under.addEventListener('toggle', () => (under.matches(':popover-open') ? opened(shut) : closed(shut)))
-// A link in the window takes over its step; one beside it, whose press closed the window, waits until the step is gone.
+// A link in the window takes over its step; one beside it closes the window and waits until the step is gone.
 addEventListener('click', (event) => {
   const link = event.target instanceof Element && event.target.closest('a')
   const to = link ? link.getAttribute('href') : undefined
@@ -236,8 +236,11 @@ addEventListener('click', (event) => {
   const wait = inside ? undefined : gone()
   if (!inside && !wait) return
   event.preventDefault()
-  if (wait) void wait.then(() => (location.hash = to))
-  else if (link.hash === location.hash) shut()
+  if (wait) {
+    // A key on the link leaves the window open.
+    shut()
+    void wait.then(() => (location.hash = to))
+  } else if (link.hash === location.hash) shut()
   else location.replace(to)
 })
 

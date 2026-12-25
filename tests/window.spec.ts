@@ -127,6 +127,18 @@ test('a tab pressed while "More" stands open leads to its view', async ({ compan
   await expect(page).toHaveURL(/#priorities$/)
 })
 
+// Break: let it wait for the window's step without closing the window: the key does nothing.
+test('a tab reached by key while "More" stands open closes it and leads to its view', async ({ company, page }) => {
+  await company.open('/#priorities')
+  await page.locator('#more').click()
+  await expect(more(page)).toBeVisible()
+  await page.locator('#to-waits').press('Enter')
+  await expect(page.locator('#waits')).toBeVisible()
+  await expect(more(page)).toBeHidden()
+  await back(page)
+  await expect(page).toHaveURL(/#priorities$/)
+})
+
 // Break: leave the step of a window that the load took away.
 test('a page loaded anew under a window has no step of it', async ({ company, page }) => {
   await card(company, page)
