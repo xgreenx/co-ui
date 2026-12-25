@@ -47,6 +47,7 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
     coming += fresh.length
     renderer.domElement.ariaBusy = 'true'
     await (opening ??= unfold().catch((error) => {
+      if (signal.aborted) return
       failed = true
       reportError(error)
       ask()
