@@ -56,9 +56,13 @@ test(`no sign or name stands before the space's first picture, in ${OPENINGS} op
 
 // Break: take `|| failed` out of `settled` in page/space/painting.js, and no sign stands at all.
 test('where the sky can’t be painted, the signs and names stand all the same', async ({ company, page }) => {
-  // The painting waits for the chip by a fence; without one it fails at its first step.
+  // The painting waits for the chip by a fence: the sky's, the first one asked for, fails, and the planets' come.
   await page.addInitScript(() => {
-    WebGL2RenderingContext.prototype.fenceSync = () => {
+    const fence = WebGL2RenderingContext.prototype.fenceSync
+    let first = true
+    WebGL2RenderingContext.prototype.fenceSync = function (...args) {
+      if (!first) return fence.apply(this, args)
+      first = false
       throw new Error('no fence')
     }
   })
