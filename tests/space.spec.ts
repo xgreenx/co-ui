@@ -482,7 +482,7 @@ test('the card of the planet he points at covers no sign of another', async ({ c
   expect(covered).toEqual([])
 })
 
-// Breaks, each in turn: leave `waits`, `store` or `mail` out of `letters` in main.js; leave `one.asks` out of `unread` in space.js.
+// Breaks, each in turn: leave `waits`, `store` or `mail` out of `letters` in reading.js; leave `one.asks` out of `unread` in space.js.
 test('a letter stands at a planet with something unread, until he has read it or something waits on him there', async ({ company, page }) => {
   const mail = (...tasks: string[]) => { company.answers['page.mail'] = { tasks: tasks.map((task) => ({ task, unread: 2 })) } }
   const asks = new Set(waiting(company.answers['page.waits']).map(({ task }) => task))
