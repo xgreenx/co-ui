@@ -102,6 +102,9 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
     const byDepth = order.toSorted((a, b) => a.deep - b.deep)
     /** @param {Body} one */
     const first = (one) => one === pointed || one.id === told || one.id === came || one.id === chain?.of || one.title === focused
+    // A name that stands keeps its place before another comes, so few go and come while the planets move.
+    /** @param {Body} one */
+    const unseen = (one) => Number(one.title.classList.contains('space-unseen'))
     /** @param {Body} one @returns {Title} */
     const card = (one) => {
       const whole = first(one)
@@ -128,7 +131,7 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
       ...letters(byDepth, inside, coming),
       { element: sunTitle, spots: inside(sun) ? [{ x: sun.x - brim, y: sun.y - brim, up: 0.5, side: 0 }] : [], always: true },
       ...byDepth.filter(first).map(card),
-      ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks || Number(a.task.step === 'done') - Number(b.task.step === 'done')).map(card),
+      ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks || unseen(a) - unseen(b) || Number(a.task.step === 'done') - Number(b.task.step === 'done')).map(card),
       ...crewNames(fliers.filter(({ place }) => named || (place !== null && place === pointed?.id)), V),
     ]
     const covered = [...head, ...covers([...beside, thumbs.element])]
