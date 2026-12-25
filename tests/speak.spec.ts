@@ -1,0 +1,122 @@
+import { readFile } from 'node:fs/promises'
+import { type Server, createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { extname } from 'node:path'
+import { type Page, expect, test } from '@playwright/test'
+
+const PASS = 'b'.repeat(64)
+const TYPES: Record<string, string> = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css' }
+
+/**
+ * The page's files from a server of the test's own on `localhost`: a microphone and a sound thread are given to a secure
+ * page alone, and the browser fetches a sound thread's module past any route.
+ */
+let server: Server
+let SITE = ''
+test.beforeAll(async () => {
+  server = createServer(async (asked, answer) => {
+    const { pathname } = new URL(asked.url ?? '/', 'http://localhost')
+    const file = pathname === '/' ? null : await readFile(new URL(`../page${pathname}`, import.meta.url)).catch(() => null)
+    if (pathname === '/') answer.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>Speak</title>')
+    else if (file) answer.writeHead(200, { 'content-type': TYPES[extname(pathname)] ?? 'text/plain' }).end(file)
+    else answer.writeHead(404).end()
+  })
+  await new Promise<void>((done) => server.listen(0, 'localhost', done))
+  SITE = `http://localhost:${(server.address() as AddressInfo).port}`
+})
+test.afterAll(() => new Promise<void>((done) => server.close(() => done())))
+
+/** What the made-up server heard of one recording. */
+interface Heard {
+  started: number
+  pieces: Buffer[]
+  passes: string[]
+  ended: number
+  stopped: number
+}
+
+/**
+ * A page with one field and its microphone, on a server that answers `/speech` with `answer` once a recording ends;
+ * the microphone gives a tone, and the page notes what it asked of it.
+ */
+async function speaking(page: Page, answer: unknown, start: unknown = { recording: 'r1' }) {
+  const heard: Heard = { started: 0, pieces: [], passes: [], ended: 0, stopped: 0 }
+  await page.route(`${SITE}/speech**`, async (route) => {
+    const { pathname } = new URL(route.request().url())
+    heard.passes.push(route.request().headers()['press-pass'] ?? '')
+    if (pathname === '/speech') return (heard.started++, route.fulfill({ json: start }))
+    if (pathname === '/speech/r1') return (heard.pieces.push(route.request().postDataBuffer() ?? Buffer.of()), route.fulfill({ status: 204 }))
+    if (pathname === '/speech/r1/end') return (heard.ended++, route.fulfill({ json: answer }))
+    if (pathname === '/speech/r1/stop') return (heard.stopped++, route.fulfill({ status: 204 }))
+    return route.fulfill({ status: 404 })
+  })
+  await page.addInitScript((pass) => {
+    localStorage.setItem('press', pass)
+    const asked: MediaStreamConstraints[] = []
+    Object.assign(window, { asked })
+    MediaDevices.prototype.getUserMedia = async (wanted) => {
+      asked.push(wanted ?? {})
+      const context = new AudioContext()
+      const tone = context.createOscillator()
+      const out = context.createMediaStreamDestination()
+      tone.connect(out)
+      tone.start()
+      return out.stream
+    }
+  }, PASS)
+  await page.goto(SITE)
+  await page.evaluate(async (file) => {
+    const { speak } = await import(file)
+    const text = document.createElement('textarea')
+    const told = document.createElement('p')
+    told.className = 'told'
+    document.body.append(text, speak(text, told), told)
+  }, '/say/speak.js')
+  return heard
+}
+
+test('a press records, the next writes the text into the field, to be changed', async ({ page }) => {
+  const heard = await speaking(page, { text: 'Merge it.' })
+  const field = page.getByRole('textbox')
+  await field.fill('Please')
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect(page.getByRole('button', { name: 'Stop and write' })).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => heard.pieces.length, { timeout: 5_000 }).toBeGreaterThan(1)
+  await page.getByRole('button', { name: 'Stop and write' }).click()
+  await expect(field).toHaveValue('Please Merge it.')
+  await expect(field).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Speak' })).toHaveAttribute('aria-pressed', 'false')
+  expect(heard).toMatchObject({ started: 1, ended: 1, stopped: 0 })
+  expect(heard.passes.every((pass) => pass === PASS)).toBe(true)
+  // A second at 16 kHz in 16-bit samples, the last piece shorter; none of odd length.
+  expect(heard.pieces.slice(0, -1).map((piece) => piece.length)).toEqual(heard.pieces.slice(0, -1).map(() => 32_000))
+  expect(heard.pieces.every((piece) => piece.length % 2 === 0 && piece.length <= 32_000)).toBe(true)
+  expect(await page.evaluate(() => (window as unknown as { asked: MediaStreamConstraints[] }).asked)).toEqual([
+    { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } },
+  ])
+})
+
+test('no speech heard says so and leaves the field as it was', async ({ page }) => {
+  await speaking(page, { text: '' })
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await page.getByRole('button', { name: 'Stop and write' }).click()
+  await expect(page.locator('.told')).toHaveText('No speech was heard.')
+  await expect(page.getByRole('textbox')).toHaveValue('')
+})
+
+test('a refused recording tells that the text did not come, and drops it at the server', async ({ page }) => {
+  const heard = await speaking(page, { refused: 'The program did not answer.' })
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await page.getByRole('button', { name: 'Stop and write' }).click()
+  await expect(page.locator('.told')).toHaveText('The text did not come.')
+  await expect.poll(() => heard.stopped).toBe(1)
+  await expect(page.getByRole('button', { name: 'Speak' })).toBeEnabled()
+})
+
+test('a server that will not listen ends the recording at once', async ({ page }) => {
+  const heard = await speaking(page, { text: 'unused' }, { refused: 'Another recording is on its way.' })
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect(page.locator('.told')).toHaveText('The text did not come.')
+  await expect(page.getByRole('button', { name: 'Speak' })).toHaveAttribute('aria-pressed', 'false')
+  expect(heard).toMatchObject({ started: 1, ended: 0 })
+})
