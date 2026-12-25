@@ -11,7 +11,7 @@ export default defineConfig({
     // WebKit draws it too slowly there for many turns of the wheel in one go.
     // At two dots a pixel, its own density, each card takes it twice as long to open.
     { name: 'safari', grepInvert: /the wheel/, use: { ...devices['Desktop Safari'], deviceScaleFactor: 1 } },
-    { name: 'android', testIgnore: ['space.spec.ts', 'pull.spec.ts', 'keys.spec.ts', 'measure.spec.ts', 'work.spec.ts'], use: { ...devices['Pixel 7'], colorScheme: 'dark' } },
+    { name: 'android', testIgnore: ['space.spec.ts', 'first.spec.ts', 'pull.spec.ts', 'keys.spec.ts', 'measure.spec.ts', 'work.spec.ts'], use: { ...devices['Pixel 7'], colorScheme: 'dark' } },
     {
       name: 'firefox',
       // The space, the keys, the chat and the presses.

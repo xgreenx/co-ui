@@ -130,7 +130,7 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
     },
   })
   const deck = cards(V, { sky, over, sun, sunTitle, bodies: planets.all, beside, crewNames, ask, lap: LAP, near: NEAR }, () => ({
-    named: by.named, turned: pictures.turned, pointed: by.pointed, told, came: trip.came, chain, order: planets.order, spread: planets.spread, begun,
+    named: by.named, turned: pictures.turned, pointed: by.pointed, told, came: trip.came, chain, order: planets.order, spread: planets.spread, begun, drawn: paint.settled(),
     thumbs: by.thumbs, decided, coming,
   }))
   const trip = flight(V, still, planets, deck, { large: NEAR, moved, returned })

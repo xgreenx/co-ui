@@ -1317,6 +1317,33 @@ test('the lists stand in while the browser has taken its 3D away', async ({ comp
   await expect(page.locator('#eye')).toBeVisible()
 })
 
+// Break: let `ask` in pace.js ask for a picture whatever `signal` says.
+test('a space whose 3D is taken away while it is being painted draws no more', async ({ company, page }) => {
+  await page.addInitScript(() => {
+    const real = requestAnimationFrame.bind(window)
+    const counted = Object.assign(window, { pictures: 0 })
+    window.requestAnimationFrame = (draws) => {
+      counted.pictures++
+      return real(draws)
+    }
+    // It draws each part in one dot first, before the first picture.
+    const scissor = WebGL2RenderingContext.prototype.scissor
+    WebGL2RenderingContext.prototype.scissor = function (...dot) {
+      scissor.apply(this, dot)
+      if (dot[2] === 1) setTimeout(() => this.getExtension('WEBGL_lose_context')?.loseContext())
+    }
+  })
+  const pictures = () => page.evaluate(() => (window as unknown as { pictures: number }).pictures)
+  await company.open()
+  await expect(page.locator('#shape')).toContainText('The browser has taken the 3D away for a moment')
+  await expect(page.locator('#priorities').getByRole('button', { name: 'Garden shop' })).toBeVisible()
+  // Whatever was on its way has come.
+  await page.waitForTimeout(1000)
+  const before = await pictures()
+  await page.waitForTimeout(1000)
+  expect(await pictures()).toBe(before)
+})
+
 /** Has the graphics card move points of a body, each given by its attributes; `size` is a unit's length in dots. */
 const moved = (page: Page, size: number, points: Record<string, number[]>[]) =>
   page.evaluate(

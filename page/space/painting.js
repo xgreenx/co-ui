@@ -15,6 +15,8 @@ import { rested } from './look/chip.js'
  */
 export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
   let ready = false
+  /** Whether the space without its planets could not be painted: then nothing waits for it. */
+  let failed = false
   /** How many planets are not drawn themselves yet. */
   let coming = 0
   /** The space without its planets, painted and compiled once. @type {Promise<void> | undefined} */
@@ -27,6 +29,7 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
     if (signal.aborted) return
     await warm(scene)
     ready = !signal.aborted
+    if (ready) performance.mark('space: sky')
     ask()
   }
 
@@ -43,7 +46,12 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
     const gone = (one) => signal.aborted || bodies.get(one.id) !== one
     coming += fresh.length
     renderer.domElement.ariaBusy = 'true'
-    await (opening ??= unfold())
+    await (opening ??= unfold().catch((error) => {
+      if (signal.aborted) return
+      failed = true
+      reportError(error)
+      ask()
+    }))
     while (fresh.length) {
       const one = fresh.reduce((most, one) => (one.px > most.px ? one : most))
       fresh.splice(fresh.indexOf(one), 1)
@@ -53,6 +61,7 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
         scene.add(one.planet.group)
         await warm(one.planet.group)
         one.ready = true
+        if (!performance.getEntriesByName('space: planet').length) performance.mark('space: planet')
         ask()
       }
       if (!--coming) renderer.domElement.ariaBusy = 'false'
@@ -92,5 +101,7 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
     opened: () => opening,
     /** Whether the space without its planets is drawn. */
     ready: () => ready,
+    /** Whether it is drawn, or never will be. */
+    settled: () => ready || failed,
   }
 }
