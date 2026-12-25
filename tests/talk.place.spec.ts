@@ -111,6 +111,27 @@ async function long(company: Company, tab: Page) {
   return { place, log, top, grows, says: (n: number) => (talk.entries.unshift(at(n, '11:30')), company.move('mail')) }
 }
 
+/** Breaks: put the words of a sign in anew at each scroll (WebKit); centre both signs in one row. */
+test('a sign takes a press while the chat still rolls, and stands where it stood once the other comes', async ({ company, page: tab }) => {
+  const { place, log, says } = await long(company, tab)
+  const sign = place.getByRole('button', { name: /questions above$/ })
+  await expect(sign).toBeVisible()
+  const box = (await sign.boundingBox())!
+  await tab.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await tab.mouse.down()
+  says(61)
+  await expect(place.getByRole('button', { name: '1 new below' })).toBeVisible()
+  expect(await sign.boundingBox()).toEqual(box)
+  for (let i = 0; i < 5; i++) {
+    await log.evaluate((one) => new Promise((done) => {
+      one.addEventListener('scroll', () => requestAnimationFrame(done), { once: true })
+      one.scrollTop -= 5
+    }))
+  }
+  await tab.mouse.up()
+  await expect(place.locator('.asked').first().locator('.what')).toBeInViewport({ ratio: 1 })
+})
+
 /** Break: measure in `top` without the size that the page is drawn at. */
 test('what comes while the chat still opens is new below, and moves nothing', async ({ company, page: tab }) => {
   // As slow as it takes to see it.

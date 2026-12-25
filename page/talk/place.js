@@ -51,6 +51,12 @@ export function stays(log, ended) {
     return now.asks.filter(({ open, place }) => open && log.contains(place) && (top(place) >= to || top(place) + place.offsetHeight <= from))
   }
 
+  /** Shows a sign with these words, or none. The same words stay as they stand: Safari sends no click to a button whose text is put in anew under the finger. @param {HTMLElement} sign @param {number} many @param {string} words */
+  function says(sign, many, words) {
+    sign.hidden = !many
+    if (many && sign.textContent !== words) sign.textContent = words
+  }
+
   /** Notes where he stands and what he has seen. */
   function look() {
     if (!log.clientHeight || !now.read) return
@@ -59,13 +65,11 @@ export function stays(log, ended) {
     const to = stood + log.clientHeight
     if (tall - to < 24) ended()
     for (const key of unseen) if (top(/** @type {{ line: HTMLElement }} */ (now.lines.get(key)).line) < to) unseen.delete(key)
-    fresh.hidden = !unseen.size
-    fresh.textContent = `${unseen.size} new below`
+    says(fresh, unseen.size, `${unseen.size} new below`)
     const hides = out()
     const above = !!hides[0] && top(hides[0].place) < stood
     const same = hides.filter(({ place }) => top(place) < stood === above).length
-    asks.hidden = !same
-    asks.textContent = `${same === 1 ? 'A question' : `${same} questions`} ${above ? 'above' : 'below'}`
+    says(asks, same, `${same === 1 ? 'A question' : `${same} questions`} ${above ? 'above' : 'below'}`)
     const [key, first] = [...now.lines].find(([, { line }]) => top(line) + line.offsetHeight > stood) ?? []
     if (key === undefined || !first) return void (mark = undefined)
     let part = first.line
