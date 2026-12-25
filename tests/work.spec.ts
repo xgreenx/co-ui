@@ -36,20 +36,22 @@ async function work(page: Page, cdp: CDPSession) {
 }
 
 /**
- * The most that each size may count. The search took 19.3 and 48.3 million steps while the page opened, the same each time:
+ * The most that each size may count. The search took 9.7 and 24.5 million steps while the page opened, the same each time:
  * a fifth more is room for a small change, and no more, since it stands in the page's longest stall on a phone. One that
- * stalled a phone for seconds took 356 and 1,470. A picture with the cards shown took 15,000 to 15,300 and
- * 20,200 to 20,600 steps, and 18.6 to 19.2 draws, sixteen tests at once too: it may take twice the steps. Drawn twice it
- * took 38 draws.
+ * stalled a phone for seconds took 356 and 1,470. A picture with the cards shown took 15,000 to 15,300 and 20,200 to
+ * 20,600 steps, and 18.6 to 19.2 draws, sixteen tests at once too: it may take twice the steps. Drawn twice it took 38
+ * draws.
  */
 const MOST = [
-  { many: 40, search: 23e6, steps: 30_000 },
-  { many: 60, search: 58e6, steps: 40_000 },
+  { many: 40, search: 12e6, steps: 30_000 },
+  { many: 60, search: 30e6, steps: 40_000 },
 ]
 const DRAWS = 30
+/** What giving all planets their seats again may count, with no search. */
+const SEATS = 1e5
 
 // Breaks, each in turn: in cards.js let `write` give the cards new room at every picture; in space.js draw each picture
-// twice, or write what stands over it six times.
+// twice, or write what stands over it six times; in seats.js reckon a kept seat anew.
 for (const { many, search, steps } of MOST) {
   test(`with ${many} tasks a phone finds room for the cards, and draws a picture, with little work`, async ({ company, page }) => {
     const { tasks } = company.answers['page.tasks']!
@@ -70,9 +72,19 @@ for (const { many, search, steps } of MOST) {
       await look()
       return page.locator('canvas[aria-busy]').first().getAttribute('aria-busy')
     }, { timeout: 120_000 }).toBe('false')
+    // The tasks come anew, and no planet moves for it.
+    tasks[0]!.title = 'Another name'
+    company.move('store')
+    await expect.poll(async () => {
+      await page.clock.runFor(3000)
+      return page.locator('.space-title[data-task]', { hasText: 'Another name' }).count()
+    }).toBe(1)
+    const still = await work(page, cdp)
     await page.keyboard.down('v')
     const cards = await look()
     await expect(page.locator('.space-title[data-task]:not(.space-unseen)')).not.toHaveCount(0)
+    expect.soft(still.search).toBeGreaterThan(0)
+    expect.soft(still.search).toBeLessThan(SEATS)
     for (const one of [opens, cards]) {
       expect.soft(one.search).toBeGreaterThan(0)
       expect.soft(one.search).toBeLessThan(search)
