@@ -49,8 +49,8 @@
 }
 :root[data-theme="dark"] { color-scheme: dark; }
 :root[data-theme="light"] { color-scheme: light; }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --lt: initial; --dk: ; --liquid: 34%; --glow: 14%; } }
-:root[data-theme="light"] { --lt: initial; --dk: ; --liquid: 34%; --glow: 14%; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --lt: initial; --dk: ; --glow: 14%; } }
+:root[data-theme="light"] { --lt: initial; --dk: ; --glow: 14%; }
 
 *, ::before, ::after { box-sizing: border-box; }
 /* A bar that comes only when the page grows would move what the pointer is on. */
@@ -93,8 +93,7 @@ button.plain { cursor: pointer; }
 .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; }
 
 /* How far a task is */
-.bar { height: 0.44rem; margin: 0.9rem 0 0.4rem; border-radius: 1rem; background: var(--soft); }
-.bar { overflow: hidden; }
+.bar { height: 0.44rem; margin: 0.9rem 0 0.4rem; border-radius: 1rem; background: var(--soft); overflow: hidden; }
 .bar i { display: block; height: 100%; transform: translateX(calc((var(--p, 0) - 1) * 100%)); border-radius: inherit; background: var(--done); transition: transform var(--slow); }
 
 /* Red sign: the number of things that wait on the reader */

@@ -1,6 +1,7 @@
 // What was done in a task: its merges, what the owner decided and what was asked of the owner, the newest first.
 
-import { day, el, linked, swap } from './dom.js'
+import { day, el, linked, plainButton, swap } from './dom.js'
+import { absent } from './parts.js'
 import { reading } from './source.js'
 import { deeper } from './talk/joined.js'
 import { numbered } from './waiting.js'
@@ -44,9 +45,7 @@ function line(entry) {
  * @param {(task: string, before: string | undefined, signal: AbortSignal) => Promise<Past>} read
  */
 export function past(read) {
-  const further = el('button', 'button', '')
-  further.type = 'button'
-  further.addEventListener('click', () => void older())
+  const further = plainButton('button', () => void older())
   const body = el('div', '')
   const place = el('section', 'past', el('h3', '', 'What was done'), body, further)
   /** @type {string | undefined} */
@@ -68,11 +67,8 @@ export function past(read) {
 
   function draw() {
     if (!held) {
-      const again = el('button', 'button', 'Read again')
-      again.type = 'button'
-      again.addEventListener('click', newest.again)
       further.hidden = true
-      return swap(body, el('div', '', el('p', 'quiet', held === null ? 'The history can’t be read right now.' : 'Reading the history…'), ...(held === null ? [again] : [])))
+      return swap(body, el('div', '', el('p', 'quiet', absent(held, 'the history')), ...(held === null ? [plainButton('button', newest.again, 'Read again')] : [])))
     }
     const { entries, next, hidden } = held
     further.textContent = digs ? 'Reading…' : failed ? 'No answer. Read again' : 'Earlier'

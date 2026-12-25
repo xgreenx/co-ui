@@ -336,7 +336,7 @@ test('the status opens with how far the task is and whom it waits for', async ({
   await expect(card.locator('.page .goal')).toHaveText('discovery only.')
 })
 
-// Breaks, each in turn: let `quietSince` in page/dom.js name the day from the first hour, or its date alone; leave `task.paused` or `working` out in page/card/status.js.
+// Breaks, each in turn: let `quietSince` in page/card/status.js name the day from the first hour, or its date alone; leave `task.paused` or `working` out in page/card/status.js.
 test('the card of a task in which nothing happened for a day says since when', async ({ company, page }) => {
   // A Thursday.
   await page.clock.setFixedTime('2026-05-07T12:00:00Z')
