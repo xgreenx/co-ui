@@ -466,7 +466,7 @@ test('a planet that went and came back is painted again', async ({ company, page
   expect(painted).toEqual([5, 5, 5, 10])
 })
 
-// Break: close the planets of the system he leaves, or let the way back forget them.
+// Break: close the planets of the system he leaves, let the way back forget them, or keep the planet of a task that ended.
 test('the way into a system and out of it paints no planet anew', async ({ company, page }) => {
   plain(company)
   await company.open()
@@ -490,7 +490,8 @@ test('the way into a system and out of it paints no planet anew', async ({ compa
     shape.close()
     return { after, left: painted - closed }
   }, company.answers['page.tasks'])
-  expect(seen).toEqual({ after: [[5, 0], [7, 0], [7, 0], [7, 0], [7, 0], [7, 0]], left: 0 })
+  // A task that ended while he was in the system lets go of its planet.
+  expect(seen).toEqual({ after: [[5, 0], [7, 0], [7, 0], [7, 0], [7, 1], [8, 1]], left: 0 })
 })
 
 // Breaks: keep the planets of each system he was in; keep a system as it was drawn while its task has more pieces.
