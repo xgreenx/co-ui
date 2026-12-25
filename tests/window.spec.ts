@@ -49,12 +49,12 @@ test('"forward" to a window that is gone stays at its card', async ({ company, p
   await back(page)
   await expect(form(page)).toBeHidden()
   await page.evaluate(() => {
-    const steps = ((window as unknown as { steps: number[] }).steps = [])
-    addEventListener('popstate', () => void steps.push(1))
+    const told = Object.assign(window, { steps: 0 })
+    addEventListener('popstate', () => void told.steps++)
     history.forward()
   })
   // There, and back again.
-  await expect.poll(() => page.evaluate(() => (window as unknown as { steps: number[] }).steps.length)).toBe(2)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { steps: number }).steps)).toBe(2)
   await expect(form(page)).toBeHidden()
   await expect(page.locator('#card')).toBeVisible()
   await back(page)
