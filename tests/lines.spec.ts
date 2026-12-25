@@ -50,6 +50,24 @@ test('what has to be read first is not on the line', async ({ company, page }) =
   await expect(line(page, 'Merge the calendar').locator('.press')).toBeVisible()
 })
 
+// Breaks: keep the button of a line whose commit changed; or leave it out also once its item was unfolded.
+test('a commit that changed while the list stands open takes the button off its line until the item is unfolded', async ({ company, page }) => {
+  const { items } = company.answers['page.waits']!
+  const second = items[1]!
+  if (second.stand?.is !== 'ready') throw new Error('it has a button')
+  await company.open('/#waits')
+  const press = quick(page, 'Merge the calendar').locator('.press')
+  await expect(press).toBeVisible()
+  second.stand = { ...structuredClone(second.stand), mark: 'a902' }
+  company.move('waits')
+  await expect(press).toHaveCount(0)
+  await line(page, 'Merge the calendar').locator('summary').click()
+  await expect(line(page, 'Merge the calendar').locator('.ask .press')).toHaveAttribute('data-mark', 'a902')
+  await line(page, 'Merge the calendar').locator('summary').click()
+  await expect(press).toHaveAttribute('data-mark', 'a902')
+  expect(company.sent).toEqual([])
+})
+
 // Break: take a press at once after the line moved.
 test('a tap on a line that has just moved away sends nothing for the one that took its place', async ({ company, page }) => {
   writes(company)
