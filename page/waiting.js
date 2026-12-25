@@ -3,15 +3,41 @@
 import { called, day, el, ending, linked, moment } from './dom.js'
 import { nameOf } from './named.js'
 
-/** @import { Details, Ended, Hold, Item, Owned, Parts, Stand, Task, Waits } from './answers.js' */
+/** @import { Asked, Details, Ended, Hold, Item, Owned, Parts, Stand, Task, Waits } from './answers.js' */
+/** @import { buttons } from './press.js' */
+/** @import { ways } from './say/ways.js' */
 
 /** @typedef {{ key: string, n?: number, by: string | null, what: string, recommend: string | null, since: string, task?: string, link?: string, mark?: string | null, details?: Details, stand?: Stand | null, answered?: Item['answered'], wrote?: Item['wrote'], question?: boolean }} Wait */
 
+/** Whether nothing is left to do for the owner. @param {Stand | null | undefined} stand */
+const settled = (stand) => !!stand && ['listed', 'pressed', 'done'].includes(stand.is)
+
 /**
- * What waits on him, without what he answered.
- * @param {Waits | null | undefined} waits
+ * Whether one still waits: neither answered nor pressed. Before the buttons and the forms are there, the list alone knows.
+ * @param {ReturnType<typeof buttons>} [acts]
+ * @param {ReturnType<typeof ways>} [says]
  */
-export const waiting = (waits) => listed(waits).filter(({ answered }) => !answered)
+export const opens = (acts, says) => (/** @type {Wait} */ wait) =>
+  !(says ? says.answered(wait) : wait.answered) &&
+  !(wait.n !== undefined && settled(acts ? acts.stand(wait.n) : wait.stand))
+
+/** The list, with what `open` says that he settled here. @param {Waits} waits @param {(wait: Wait) => boolean} open @returns {Asked} */
+export const known = (waits, open) => ({
+  ...waits,
+  settled: new Set(listed(waits).filter((wait) => !open(wait)).map(({ key }) => key)),
+})
+
+/**
+ * What waits on him, without what he answered or pressed.
+ * @param {Asked | null | undefined} waits
+ */
+export const waiting = (waits) => listed(waits).filter(({ key, answered }) => !answered && !waits?.settled?.has(key))
+
+/** How many wait on him at one task. @param {Asked | null | undefined} waits @param {string} task */
+export const asksOf = (waits, task) => waiting(waits).filter((wait) => wait.task === task).length
+
+/** How many wait on him in all, with those whose words are not shown. @param {Asked | null | undefined} waits */
+export const all = (waits) => waiting(waits).length + (waits?.hidden ?? 0)
 
 /**
  * All of his list, answered or not.
@@ -24,6 +50,16 @@ export function listed(waits) {
     ...waits.items.map((item) => ({ ...item, key: `${item.n}`, task: item.details?.task })),
     ...waits.blockers.map(({ blocker, ...rest }) => ({ ...rest, key: `${blocker.task}-${blocker.id}`, task: blocker.task })),
   ]
+}
+
+/**
+ * The question of this key, one that he put off too; none once it is gone, null while nothing says so: no list has come,
+ * or a task can't be read.
+ * @param {Waits | null | undefined} waits @param {string} key @returns {Pick<Wait, 'answered'> | null | undefined}
+ */
+export function asked(waits, key) {
+  if (!waits) return null
+  return listed(waits).find((wait) => wait.key === key) ?? waits.later.find(({ n }) => `${n}` === key) ?? (waits.unread ? null : undefined)
 }
 
 /** What may wait besides, in words: what is not shown, and what can't be read. @param {Waits | null | undefined} waits */

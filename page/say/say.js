@@ -6,8 +6,11 @@ import { el, once } from '../dom.js'
 /** @import { sending } from './sending.js' */
 /** @import { fields } from './fields.js' */
 
-/** @param {() => Promise<ReturnType<typeof sending>>} load what sends a word */
-export function forms(load) {
+/**
+ * @param {() => Promise<ReturnType<typeof sending>>} load what sends a word
+ * @param {Parameters<typeof fields>[1]} find
+ */
+export function forms(load, find) {
   /** Sends a word that has no form. @type {ReturnType<typeof sending>} */
   const send = (word, files) =>
     load().then((go) => go(word, files), () => ({ refused: 'What sends it did not load. Load the page again.' }))
@@ -20,7 +23,7 @@ export function forms(load) {
     // The click acts, so the second of two quick ones must not act once more.
     if (opening) return true
     opening = true
-    made ??= Promise.all([import('./fields.js'), load()]).then(([{ fields }, go]) => fields(go))
+    made ??= Promise.all([import('./fields.js'), load()]).then(([{ fields }, go]) => fields(go, find))
     const all = await made.catch(() => null)
     opening = false
     if (all) press(all)

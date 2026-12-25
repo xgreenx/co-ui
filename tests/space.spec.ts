@@ -63,6 +63,26 @@ test('a red mark stands beside what waits on the owner and what is blocked', asy
   await page.screenshot({ path: info.outputPath('marks.png') })
 })
 
+// Break: count in `asksOf` or in `all` of waiting.js what he has just pressed.
+test('a press takes the sign off its planet and one off the sun before the list knows of it', async ({ company, page }) => {
+  const waits = company.answers['page.waits']!
+  waits.items = waits.items.filter(({ n }) => n !== 1)
+  company.press = () => ({ is: 'pressed', at: '2026-05-04T11:00:00Z', link: null })
+  await company.open()
+  await enter(page)
+  const signs = page.getByRole('img', { name: 'Waits on you' })
+  await expect(signs).toHaveCount(2)
+  await expect(page.locator('.space-sun')).toHaveText('4')
+  await page.evaluate(() => (location.hash = '#waits/2'))
+  const item = page.locator('#waits details[open]')
+  await item.locator('.press').click()
+  await expect(item).toContainText('It runs.')
+  await page.evaluate(() => (location.hash = '#shape'))
+  await expect(page.locator('.space-sun')).toHaveText('3')
+  await expect(page.locator('#needs')).toHaveText('3')
+  await expect(signs).toHaveCount(1)
+})
+
 test('the head lies over the space, the buttons about the company in one bar at the bottom left', async ({ company, page }) => {
   await company.open()
   const { width, height } = page.viewportSize()!

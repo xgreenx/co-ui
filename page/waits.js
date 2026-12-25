@@ -3,7 +3,7 @@
 import { called, el, moment, once, style, swap } from './dom.js'
 import { single } from './links.js'
 import { still } from './still.js'
-import { answer, listed, missing, whole } from './waiting.js'
+import { answer, listed, missing, waiting, whole } from './waiting.js'
 
 /** @import { Parts } from './answers.js' */
 /** @import { buttons } from './press.js' */
@@ -74,7 +74,7 @@ export function waits(view, acts, above, says) {
       const all = listed(parts.waits)
       const first = drawn.size === 0
       note.textContent = parts.waits
-        ? missing(parts.waits).join(' ') || (all.some(({ answered }) => !answered) ? '' : 'Nothing waits on you.')
+        ? missing(parts.waits).join(' ') || (waiting(parts.waits).length ? '' : 'Nothing waits on you.')
         : parts.waits === null
           ? 'What waits on you has no answer now.'
           : 'Reading what waits on you\u2026'

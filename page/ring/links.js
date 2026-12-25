@@ -1,6 +1,6 @@
 // Who works with whom, from the page's answers.
 
-import { waiting } from '../waiting.js'
+import { all, waiting } from '../waiting.js'
 
 /** @import { OpenAsk, Parts } from '../answers.js' */
 
@@ -63,7 +63,7 @@ export function links(parts) {
     written: traffic.messages.length,
     more: traffic.more,
     onOwner: held,
-    things: waiting(waits).length + (waits?.hidden ?? 0),
+    things: all(waits),
   }
 }
 
