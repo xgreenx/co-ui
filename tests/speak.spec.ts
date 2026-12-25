@@ -107,6 +107,31 @@ test('a press records, the next writes the text into the field, to be changed', 
   ])
 })
 
+/** Another tab covers the page: a load that takes nothing of his comes then. */
+const covers = (page: Page) => page.evaluate(() => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+  document.dispatchEvent(new Event('visibilitychange'))
+})
+
+/** The server has other files: a line offers them, and no load comes by itself, nor by the first press on the line. */
+async function holds(page: Page) {
+  await page.evaluate(async (file) => (await import(file)).fresh()(), '/fresh.js')
+  const line = page.locator('.newer')
+  await expect(line).toContainText('A newer page is here.')
+  await covers(page)
+  await line.getByRole('button', { name: 'Load it' }).click()
+  await expect(line).toContainText('is not sent yet')
+  await expect(page.locator('html[data-old]')).toHaveCount(1)
+}
+
+/** Nothing is lost by a load any more. */
+async function loads(page: Page) {
+  await expect(page.locator('html[data-old]')).toHaveCount(1)
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await covers(page).catch(() => {})
+  await expect(page.locator('html[data-old]')).toHaveCount(0, { timeout: 15_000 })
+}
+
 // Break: leave `keeps` out of speak.js, and the page loads anew in the middle of a recording.
 test('a recording holds the new page back until its text came', async ({ page }) => {
   await page.clock.install()
@@ -114,16 +139,11 @@ test('a recording holds the new page back until its text came', async ({ page })
   await page.evaluate(() => { document.documentElement.dataset.old = 'yes' })
   await page.getByRole('button', { name: 'Speak' }).click()
   await expect(page.getByRole('button', { name: 'Stop and write' })).toBeVisible()
-  await page.evaluate(async (file) => (await import(file)).fresh()(), '/fresh.js')
-  for (let time = 0; time < 3; time++) await page.clock.fastForward(21_000)
-  await expect(page.locator('html[data-old]')).toHaveCount(1)
+  await holds(page)
   await page.getByRole('button', { name: 'Stop and write' }).click()
   await expect(page.getByRole('textbox')).toHaveValue('Merge it.')
   await page.evaluate(() => (document.activeElement as HTMLElement).blur())
-  await expect(async () => {
-    await page.clock.fastForward(21_000)
-    await expect(page.locator('html[data-old]')).toHaveCount(0, { timeout: 3_000 })
-  }).toPass({ timeout: 30_000 })
+  await loads(page)
 })
 
 test('no speech heard says so and leaves the field as it was', async ({ page }) => {
@@ -205,16 +225,11 @@ test('sound kept to send again holds the new page back until it is dropped', asy
   await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(0)
   await page.getByRole('button', { name: 'Stop and write' }).click()
   await expect(page.locator('.told')).toHaveText(`${AGAIN} Drop it`)
-  await page.evaluate(async (file) => (await import(file)).fresh()(), '/fresh.js')
-  for (let time = 0; time < 3; time++) await page.clock.fastForward(21_000)
-  await expect(page.locator('html[data-old]')).toHaveCount(1)
+  await holds(page)
   await page.getByRole('button', { name: 'Drop it' }).click()
   await expect(page.getByRole('button', { name: 'Speak' })).toBeEnabled()
   await expect(page.locator('.told')).toHaveText('')
-  await expect(async () => {
-    await page.clock.fastForward(21_000)
-    await expect(page.locator('html[data-old]')).toHaveCount(0, { timeout: 3_000 })
-  }).toPass({ timeout: 30_000 })
+  await loads(page)
 })
 
 // Breaks: forget the sound once a shorter text came, or join the whole text to the part of it.
