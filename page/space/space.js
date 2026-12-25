@@ -156,8 +156,8 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   /** @type {Omit<ReturnType<typeof measure>, 'cards'> & Partial<ReturnType<typeof measure>>} */
   let seenWhole = { far: 0, slant: 0, x: 0, z: 0 }
   /** The whole as he last flew to it: new tasks measure another one, and leave the view where it is. */
-  let home = seenWhole
-  /** @param {typeof home} place */
+  let flown = seenWhole
+  /** @param {typeof flown} place */
   const at = ({ far, slant, x, z }) => Math.abs(V.at.far / far - 1) < 0.02 && Math.abs(V.at.slant - slant) < 0.02 && Math.hypot(V.at.x - x, V.at.z - z) < NEARLY
   /** The timer of a room that changes, and whether it has settled since the last measure. */
   let settling = 0
@@ -222,8 +222,8 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   }
   function whole(quick = false) {
     fresh()
-    home = seenWhole
-    const { far, slant, x, z } = home
+    flown = seenWhole
+    const { far, slant, x, z } = flown
     V.fly(null, { far, slant, x, z, still: quick || still.matches })
     moved()
   }
@@ -829,7 +829,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
       settle()
       moved()
     },
-    away: () => begun && !at(home),
+    away: () => begun && !at(flown),
     card(id) {
       carded = id
       const one = begun && order.find((one) => one.id === id)
