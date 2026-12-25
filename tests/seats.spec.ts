@@ -11,7 +11,7 @@ const tasks = (many: number) => Array.from({ length: many }, (_, i) => ({ id: `T
 const radius = (id: string) => (Number(id.slice(2)) % 3 ? 40 : 100)
 
 // Breaks, each in turn, in seats.js: put each on its orbit's middle, or all in one plane; let `fits` answer yes to any.
-for (const many of [5, 39, 60]) {
+for (const many of [5, 39, 60, 250]) {
   test(`${many} planets stand in groups and gaps, over and under the plane, none in another`, () => {
     const { at } = seated(tasks(many), radius)
     expect(at.size).toBe(many)

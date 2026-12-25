@@ -76,6 +76,25 @@ export function seated(tasks, radius, before) {
   function placed(far, high) {
     const reach = bands(far)
     const spots = [...stay]
+    // No two stand further apart than this when they must keep apart, so only the cells around a spot are asked.
+    const rMost = Math.max(0, ...all.map(({ r }) => r))
+    const upMost = Math.max(high, ...stay.map(({ up }) => Math.abs(up)))
+    const cell = least({ id: '', r: rMost, up: upMost }, { id: '', r: rMost, up: -upMost }, WIDE)
+    /** @type {Map<string, Spot[]>} */
+    const grid = new Map()
+    const put = (/** @type {Spot} */ one) => {
+      const key = `${Math.floor(one.x / cell)},${Math.floor(one.y / cell)}`
+      const bin = grid.get(key)
+      if (bin) bin.push(one)
+      else grid.set(key, [one])
+    }
+    for (const one of spots) put(one)
+    /** Whether `one` keeps its distance from every spot. @param {Spot} one */
+    const free = (one) => {
+      const [i, j] = [Math.floor(one.x / cell), Math.floor(one.y / cell)]
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) if (!fits(grid.get(`${i + di},${j + dj}`) ?? [], one, WIDE)) return false
+      return true
+    }
     for (const { id, r } of come) {
       const next = numbers(seed(id, 9, 99991))
       const group = of.get(id)
@@ -89,10 +108,11 @@ export function seated(tasks, radius, before) {
         const off = other ? least({ id, r, up }, other, WIDE) * (1 + next() * (LOOSE - 1)) : Math.sqrt(from ** 2 + next() * (to ** 2 - from ** 2))
         const spot = { id, r, x: (other?.x ?? 0) + Math.cos(way) * off, y: (other?.y ?? 0) + Math.sin(way) * off, up }
         const out = Math.hypot(spot.x, spot.y)
-        if (out >= from && out <= to && Math.abs(up) <= out * SIN - CLEAR && fits(spots, spot, WIDE)) one = spot
+        if (out >= from && out <= to && Math.abs(up) <= out * SIN - CLEAR && free(spot)) one = spot
       }
       if (!one) return undefined
       spots.push(one)
+      put(one)
     }
     return spots
   }
@@ -211,17 +231,36 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
     const over = spots.map(({ planet }, n) => Math.max(HIGH / 2, px[n] + 2, planet.mark.hidden ? 0 : left[n]))
     const under = spots.map(({ planet }, n) => Math.max(HIGH / 2, px[n] + 2, planet.mail ? left[n] : 0))
     const highest = HIGH / 2 + Math.max(...over)
+    const count = spots.length
+    const xs = new Float64Array(count)
+    const ys = new Float64Array(count)
+    // From top to foot, the same order as a stable sort by height: the moment before is nearly sorted already.
+    const order = Int32Array.from(spots.keys())
     for (const [t, turned] of turns.entries()) {
       // A card's room only shrinks from one moment to the next, and so does its worth.
       if (t % CHECK === CHECK - 1 && lost(room)) return undefined
-      const now = spots.map(({ r, a, y }, n) => ({ n, ...seen(r, a + turned, y, view) })).sort((a, b) => a.y - b.y)
-      for (const [i, one] of now.entries()) {
-        room[one.n] = Math.min(room[one.n], edge - one.x - begins[one.n])
-        if (one.x < 0) room[one.n] = Math.min(room[one.n], beforeSun(one.x + begins[one.n], one.y, HIGH, sun))
-        for (let k = i + 1; k < now.length && now[k].y - one.y < highest; k++) {
-          const [first, next] = one.x < now[k].x ? [one, now[k]] : [now[k], one]
-          if (now[k].y - one.y >= HIGH / 2 + (next === one ? under : over)[next.n]) continue
-          room[first.n] = Math.min(room[first.n], next.x - first.x - left[next.n] - begins[first.n] - 4)
+      for (let n = 0; n < count; n++) {
+        const { r, a, y } = spots[n]
+        const at = seen(r, a + turned, y, view)
+        xs[n] = at.x
+        ys[n] = at.y
+      }
+      for (let i = 1; i < count; i++) {
+        const n = order[i]
+        let j = i - 1
+        while (j >= 0 && (ys[order[j]] > ys[n] || (ys[order[j]] === ys[n] && order[j] > n))) order[j + 1] = order[j--]
+        order[j + 1] = n
+      }
+      for (let i = 0; i < count; i++) {
+        const one = order[i]
+        const [x, y] = [xs[one], ys[one]]
+        room[one] = Math.min(room[one], edge - x - begins[one])
+        if (x < 0) room[one] = Math.min(room[one], beforeSun(x + begins[one], y, HIGH, sun))
+        for (let k = i + 1; k < count && ys[order[k]] - y < highest; k++) {
+          const other = order[k]
+          const [first, next] = x < xs[other] ? [one, other] : [other, one]
+          if (ys[other] - y >= HIGH / 2 + (next === one ? under : over)[next]) continue
+          room[first] = Math.min(room[first], xs[next] - xs[first] - left[next] - begins[first] - 4)
         }
       }
     }
