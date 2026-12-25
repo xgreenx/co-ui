@@ -200,3 +200,77 @@ test('the view that an address names is opened with the head of the page', async
   await expect.poll(() => page.url()).toMatch(/#waits$/)
   expect(await page.evaluate(() => scrollY)).toBe(0)
 })
+
+/** Break: take a press in the list at once after its button moved. */
+test('a tap on an answer sends nothing when an item above grows and the merge moves under it', async ({ company, page }) => {
+  await page.clock.install({ time: '2026-05-04T08:15:00Z' })
+  await page.setViewportSize({ width: 390, height: 1600 })
+  await company.open('/#waits/2')
+  const open = page.locator('#waits details[open]')
+  const merge = open.getByRole('button', { name: 'Merge', exact: true })
+  await expect(merge).toBeVisible()
+  const answer = (await open.getByRole('button', { name: 'Answer: no' }).boundingBox())!
+  const point = { x: answer.x + 20, y: answer.y + answer.height / 2 }
+  // The page's clock stands from here on, so a slow machine taps as soon as a fast one.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  const above = company.answers['page.waits']!.items.find(({ n }) => n === 1)!
+  await expect(async () => {
+    above.what += ' In each town that has a driver.'
+    const grown = above.what
+    company.move('waits')
+    await expect.poll(async () => {
+      await page.clock.runFor(20)
+      return page.locator('#waits details strong').allTextContents()
+    }, { intervals: [20] }).toContain(grown)
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.textContent, point)).toBe('Merge')
+  }).toPass({ intervals: [1] })
+  await page.mouse.click(point.x, point.y)
+  await page.clock.runFor(100)
+  await expect(merge).toBeVisible()
+  expect(company.sent.filter(({ send }) => send === 'press' || send === 'ask')).toEqual([])
+  // Once it has stood there for a moment it takes the press.
+  await page.clock.runFor(600)
+  await page.mouse.click(point.x, point.y)
+  await expect.poll(() => company.sent.some(({ send }) => send === 'press')).toBe(true)
+})
+
+/** Breaks: let a button that was not there before take a tap at once; remember one that has gone. */
+test('a merge that comes into an open item, or back into it, takes no tap in its first moment', async ({ company, page }) => {
+  await page.clock.install({ time: '2026-05-04T08:15:00Z' })
+  const item = company.answers['page.waits']!.items.find(({ n }) => n === 2)!
+  const ready: typeof item.stand = item.stand
+  const away: typeof ready = { is: 'listed', list: 1 }
+  item.stand = away
+  await company.open('/#waits/2')
+  const open = page.locator('#waits details[open]')
+  const merge = open.getByRole('button', { name: 'Merge', exact: true })
+  await expect(open.getByRole('button', { name: 'Answer: no' })).toBeVisible()
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  const stands = async (stand: typeof ready, count: number) => {
+    item.stand = stand
+    company.move('waits')
+    await expect.poll(async () => {
+      await page.clock.runFor(20)
+      return merge.count()
+    }, { intervals: [20] }).toBe(count)
+  }
+  const tap = async () => {
+    const { x, y, width, height } = (await merge.boundingBox())!
+    await page.mouse.click(x + width / 2, y + height / 2)
+    await page.clock.runFor(100)
+  }
+  const presses = () => company.sent.filter(({ send }) => send === 'press')
+  await expect(merge).toHaveCount(0)
+  await stands(ready, 1)
+  await tap()
+  expect(presses()).toEqual([])
+  await page.clock.runFor(600)
+  await stands(away, 0)
+  await page.clock.runFor(600)
+  await stands(ready, 1)
+  await tap()
+  expect(presses()).toEqual([])
+  await page.clock.runFor(600)
+  await tap()
+  await expect.poll(presses).toHaveLength(1)
+})

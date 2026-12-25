@@ -1,6 +1,7 @@
 // The page of all that waits on the owner: each opens where it stands.
 
 import { called, el, moment, once, style, swap } from './dom.js'
+import { still } from './still.js'
 import { answer, listed, missing, whole } from './waiting.js'
 
 /** @import { Parts } from './answers.js' */
@@ -25,6 +26,10 @@ export function waits(view, acts, above, says) {
   const back = el('ul', '')
   const later = el('details', 'later', off, back)
   view.append(above, place)
+  const settle = still([view])
+  // Whatever moves a button changes the height of one of these.
+  const sizes = new ResizeObserver(settle)
+  for (const part of [above, place]) sizes.observe(part)
 
   /** @param {string} key */
   function make(key) {
@@ -91,6 +96,7 @@ export function waits(view, acts, above, says) {
         if (first && i === open && !(named && keys.has(named))) item.open = true
       })
       if (first && named) show(named)
+      settle()
       const { later: put = [], later_hidden: more = 0 } = parts.waits ?? {}
       if (!put.length && !more) return later.remove()
       off.textContent = [`${put.length + more} put off`, ...(put[0] ? [`the next comes back at ${moment(put[0].until)}`] : [])].join(', ')
