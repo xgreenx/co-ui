@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { PressedList, Ready, Stand } from '../page/answers.js'
-import { type Company, expect, test } from './open.js'
+import { type Company, expect, rest, test } from './open.js'
 
 const AT = '2026-05-04T11:00:00Z'
 const RUN = 'https://github.com/acme/site/actions/runs/7'
@@ -129,6 +129,7 @@ test('what is pressed alone goes into no list until its answer is there', async 
   await several(page).getByLabel('All of them').check()
   const read = several(page).getByRole('button', { name: 'Run all 3' })
   await expect(read).toBeEnabled()
+  await rest(page)
   await page.locator('#waits details[open] .press').click()
   await expect(read).toBeDisabled()
   answer.resolve(done)
@@ -192,6 +193,7 @@ test('a list that stopped offers what its item allows, each way names the item, 
   await page.clock.runFor(500)
   await ways.first().dblclick()
   await expect(several(page)).toContainText('it runs')
+  await page.clock.runFor(500)
   await several(page).getByRole('button', { name: 'Start no more of it' }).click()
   await expect(several(page)).toContainText('it has ended')
   lists(company, pressed({ is: 'stopped', at: '2026-05-04T11:30:00Z', item: 2 }, done, { is: 'unanswered', at: AT, link: RUN }, listed))
@@ -232,6 +234,7 @@ test('without an answer the items say what started, and only what did not is off
   await company.open('/#waits')
   await several(page).getByLabel('All of them').check()
   const press = several(page).getByRole('button', { name: 'Run all 3' })
+  await rest(page)
   await press.click()
   await expect(several(page)).toContainText('The press had no answer. What started stands here.')
   company.press = () => {
@@ -239,6 +242,7 @@ test('without an answer the items say what started, and only what did not is off
     for (const item of company.answers['page.waits']!.items) item.stand = listed
     return undefined
   }
+  await rest(page)
   await press.click()
   await expect(several(page)).toContainText('0 of 3 done, it runs')
   await expect(several(page).getByRole('checkbox')).toHaveCount(0)
