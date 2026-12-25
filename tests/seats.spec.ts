@@ -1,7 +1,7 @@
 // Where the planets stand round the sun.
 
 import { expect, test } from '@playwright/test'
-import { measure, past, seated } from '../page/space/seats.js'
+import { CARD, measure, past, seated } from '../page/space/seats.js'
 import { HALF } from '../page/space/view.js'
 import { PerspectiveCamera, Vector3 } from '../page/three/three.js'
 
@@ -86,3 +86,39 @@ for (const [many, w, h, least] of [[39, 1440, 790, 0], [60, 1440, 790, 2], [60, 
     expect(missing.filter(({ length }) => length > least)).toEqual([])
   })
 }
+
+// Breaks, each in turn, in seats.js: let one without a second line get it later; let one that has it lose it wherever that
+// costs a name some width.
+test('while the cards are shown no second line comes, and few go', () => {
+  const all = tasks(40)
+  const spread = seated(all, radius)
+  const planet = (id: string) => ({ radius: radius(id), mark: { hidden: true }, mail: null })
+  let [had, went] = [0, 0]
+  for (let begins = 0; begins < 2 * Math.PI; begins += 0.5) {
+    const { cards } = measure(spread, planet, { w: 1440, h: 790, top: 72, foot: 72, right: 60 })
+    const lines = (turned: number) => new Set([...cards(turned, 0.16)].flatMap(([id, { tall }]) => (tall ? [id] : [])))
+    let last = lines(begins)
+    had += last.size
+    for (let turned = 0.13; turned < 0.7; turned += 0.13) {
+      const now = lines(begins + turned)
+      expect([...now].filter((id) => !last.has(id))).toEqual([])
+      went += last.size - now.size
+      last = now
+    }
+  }
+  expect(had).toBeGreaterThan(13 * 20)
+  expect(went).toBeLessThan(had / 10)
+})
+
+// Break: leave `touch` out of the least in `measure`: a phone on its side, wider than a narrow window, cuts names to a
+// letter or two, and no pointer shows the rest.
+test('on a touch screen wider than a narrow window no card is narrower than a finger needs', () => {
+  const all = tasks(39)
+  const spread = seated(all, radius)
+  const planet = (id: string) => ({ radius: radius(id), mark: { hidden: true }, mail: null })
+  const { cards } = measure(spread, planet, { w: 915, h: 412, top: 56, foot: 56, right: 0, touch: true })
+  for (let turned = 0; turned < 2 * Math.PI; turned += 0.5) {
+    const narrow = [...cards(turned, 0.16)].filter(([, { wide }]) => wide < CARD.narrow)
+    expect(narrow, `at ${turned}`).toEqual([])
+  }
+})

@@ -1,4 +1,5 @@
-import { awake, spoken } from '../page/map/planet.js'
+import type { Task } from '../page/answers.js'
+import { awake, spoken, standing } from '../page/map/planet.js'
 import { learn } from '../page/named.js'
 import { kind, KINDS, numbered, settle } from '../page/planets.js'
 import { COLOURS } from '../page/planets/colours.js'
@@ -63,8 +64,31 @@ test('each kind has colours, and none is that of a sign', () => {
 test('a planet tells a voice its share, its orbit, its people and what waits', () => {
   const tasks = sample()['page.tasks']!.tasks
   learn({ 'dev-1': 'Ada' })
-  expect(spoken(tasks[0]!, 2)).toBe('Garden shop, 72 percent done, on Now, on it: Ada, dev-2, rev-1, 2 wait on you')
-  expect(spoken(tasks[4]!, 0)).toBe('Choir plan, no plan to count, not placed yet')
+  expect(spoken(tasks[0]!, 2)).toBe('Garden shop, 72 percent done, being built, on Now, on it: Ada, dev-2, rev-1, 2 wait on you')
+  expect(spoken(tasks[4]!, 0)).toBe('Choir plan, no plan to count, being looked into, not placed yet')
+})
+
+// Breaks, each in turn: let a pause, what waits on the owner or a blocker go unsaid.
+test('the second line of a card says whom a task waits for, or whether it moves, and its step', () => {
+  const [garden, , recipes, maps] = sample()['page.tasks']!.tasks as [Task, Task, Task, Task]
+  learn({ 'dev-1': 'Ada' })
+  const blocker = { id: null, by: null, what: null, since: '2026-05-04T10:00:00Z' }
+  const said = [
+    standing(garden, 0),
+    standing(recipes, 0),
+    standing(garden, 1),
+    standing({ ...garden, blockers: [{ ...blocker, to: 'owner' }] }, 0),
+    standing({ ...maps, blockers: [{ ...blocker, to: null }, { ...blocker, to: 'dev-1' }] }, 0),
+    standing({ ...garden, paused: '2026-05-04T10:00:00Z', step: 'planning' }, 1),
+  ]
+  expect(said).toEqual([
+    'At work \u00b7 Being built',
+    'At rest \u00b7 Being built',
+    'Waits for you \u00b7 Being built',
+    'Waits for you \u00b7 Being built',
+    'Waits for Ada \u00b7 Being built',
+    'Paused \u00b7 Being planned',
+  ])
 })
 
 // Break: leave out what waits on the owner.

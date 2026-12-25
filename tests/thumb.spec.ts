@@ -30,7 +30,7 @@ async function enter(page: Page, company: Company) {
 }
 
 // Breaks: leave the window's edge out of what `write` covers in space.js: names reach past the right edge. Let
-// `CARD.least` in seats.js be 28: some show one letter.
+// `CARD.narrow` in seats.js be 28: some show one letter.
 test('a held eye names the planets in sight, cuts none at the edge and counts the others', async ({ company, page }) => {
   const { tasks } = company.answers['page.tasks']!
   const few = tasks.length
@@ -40,7 +40,7 @@ test('a held eye names the planets in sight, cuts none at the edge and counts th
   const lift = await hold(page, 'Names, while held')
   await expect.poll(() => named(page).count()).toBeGreaterThan(few)
   const { width } = page.viewportSize()!
-  const cards = await named(page).evaluateAll((all) => all.map((one) => ({ right: one.getBoundingClientRect().right, width: (one as HTMLElement).offsetWidth, cut: one.scrollWidth > one.clientWidth })))
+  const cards = await named(page).evaluateAll((all) => all.map((one) => ({ right: one.getBoundingClientRect().right, width: (one as HTMLElement).offsetWidth, cut: [...one.children].some((words) => words.scrollWidth > words.clientWidth) })))
   expect(Math.max(...cards.map(({ right }) => right))).toBeLessThanOrEqual(width)
   // A name cut to its first letters says nothing.
   expect(cards.filter(({ cut, width }) => cut && width < 60)).toEqual([])
