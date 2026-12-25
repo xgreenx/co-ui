@@ -405,7 +405,7 @@ test('"back" before the pieces of a big task come stays in the space, and they o
   expect(new URL(page.url()).hash).toBe('#waits')
 })
 
-// Break: in `popstate`, leave out the question whether the page knew of the step.
+// Break: in `popstate`, leave out what follows `if (far)`.
 test('a page loaded anew in another view leads back into the big task he was in', async ({ company, page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(drawNothing)
@@ -458,6 +458,28 @@ test('"forward" leads into the big task again, and to a planet it adds no step',
   await expect(sun(page)).toBeVisible()
   await page.goBack()
   expect(new URL(page.url()).hash).toBe('#waits')
+})
+
+// Break: in `popstate`, ask `shape.away` in place of `far`: on the flight home he still stands elsewhere.
+test('"forward" on the flight back to the whole leads into the big task again', async ({ company, page }) => {
+  const [task] = company.answers['page.tasks']!.tasks
+  task!.filled = { done: 0, all: 30 }
+  const pieces = page.locator(`.space-title[data-task^="${task!.id}/"]`)
+  await company.open()
+  await page.evaluate(drawNothing)
+  await title(page, task!.id).press('Enter')
+  await expect(pieces.first()).toBeAttached()
+  await expect(sun(page)).toBeVisible()
+  // Closer to a piece, so that the way home is a flight.
+  await page.locator('.space-sky').focus()
+  await page.keyboard.press('Tab')
+  await page.waitForTimeout(500)
+  await page.evaluate(() => {
+    addEventListener('popstate', () => history.forward(), { once: true })
+    history.back()
+  })
+  await expect.poll(() => state(page)).toEqual({ inside: task!.id })
+  await expect(pieces.first()).toBeAttached()
 })
 
 // The card stands beside the space only in a wide window.
