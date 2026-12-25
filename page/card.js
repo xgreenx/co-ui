@@ -253,12 +253,15 @@ function ask(acts, says, title) {
   }
 }
 
-/** The tile that waits on the owner: one question at a time, answered where it stands. @param {ReturnType<typeof tile>} one @param {HTMLElement} home @param {ReturnType<typeof buttons>} acts @param {ReturnType<typeof ways>} says @param {() => void} turned */
-function urgent(one, home, acts, says, turned) {
+/** The tile that waits on the owner: one question at a time, answered where it stands. @param {ReturnType<typeof tile>} one @param {HTMLElement} home @param {ReturnType<typeof buttons>} acts @param {ReturnType<typeof ways>} says @param {() => void} turned @param {() => boolean} talks whether the chat stands over it: until it closes, the question stays the one that the chat stands at */
+function urgent(one, home, acts, says, turned, talks) {
   const what = el('p', 'say')
   const why = el('p', 'why')
   const act = el('div', 'acts')
-  one.body.replaceChildren(what, why, act)
+  const read = el('button', 'button read', 'Read it all')
+  read.type = 'button'
+  read.addEventListener('click', () => one.opener.click())
+  one.body.replaceChildren(what, why, act, read)
   /** @type {Wait[]} */
   let own = []
   const settle = still([act, one.aside])
@@ -318,12 +321,17 @@ function urgent(one, home, acts, says, turned) {
     fit()
   }
 
-  /** Until the question and its answers have room, the steps give way, then the decisions, and last its own words. */
+  /**
+   * Until the whole question and its answers have room, the steps give way, then the decisions, then why it is asked.
+   * Then a question of more than a few lines stands without its answers: they are where one reads it whole. Beside a
+   * shorter one they scroll.
+   */
   const fit = () => {
-    for (const tight of ['', 'steps', 'decisions', 'words']) {
+    for (const tight of ['', 'steps', 'decisions', 'words', 'answers']) {
       home.dataset.tight = tight
       if (one.body.scrollHeight <= one.body.clientHeight) break
     }
+    if (home.dataset.tight === 'answers' && what.scrollHeight <= what.clientHeight + 1) home.dataset.tight = 'words'
     settle()
   }
   const sizes = new ResizeObserver(fit)
@@ -341,7 +349,10 @@ function urgent(one, home, acts, says, turned) {
       own = waits
       one.place.hidden = !own.length
       const here = own.find(({ key }) => key === at)
-      if (!here) {
+      if (talks()) {
+        clearTimeout(next)
+        next = undefined
+      } else if (!here) {
         clearTimeout(next)
         turn()
         // All of them were pressed before the card opened.
@@ -350,8 +361,17 @@ function urgent(one, home, acts, says, turned) {
         // It may be open again: he changes his answer.
         clearTimeout(next)
         next = undefined
-      } else if (own.some(open)) next ??= setTimeout(ask, STAYS)
+      } else if (own.some(open)) next ??= setTimeout(() => {
+        next = undefined
+        if (!talks()) ask()
+      }, STAYS)
       draw()
+    },
+    /** The chat closed: goes on from the question that stood meanwhile. */
+    again() {
+      if (!own.length) return
+      this.show(own)
+      turned()
     },
     clear() {
       clearTimeout(next)
@@ -377,6 +397,8 @@ function questions(acts, says, title) {
         if (place.children[i] !== one) place.insertBefore(one, place.children[i] ?? null)
       })
     },
+    /** Leads to one of them. @param {string | undefined} key */
+    to: (key) => key !== undefined && each.place(key)?.scrollIntoView({ block: 'start' }),
     clear() {
       each.clear()
       place.replaceChildren()
@@ -396,9 +418,11 @@ function asks(acts, says, title) {
       return own.map((wait) => {
         const one = /** @type {ReturnType<typeof ask>} */ (all.get(wait.key))
         one.fill(wait, parts)
-        return { place: one.place, since: wait.since, open: open(wait) }
+        return { key: wait.key, place: one.place, since: wait.since, open: open(wait) }
       })
     },
+    /** Where one of them stands. @param {string} key */
+    place: (key) => all.get(key)?.place,
     clear() {
       all = new Map()
     },
@@ -483,7 +507,7 @@ export function card(place, acts, says, close, turned) {
   const chat = button('bubble glass', 'Chat', () => open('chat'), icon('chat'), mark)
   const unread = el('p', 'tile glass unread', 'What waits on you has no answer now.')
   const home = el('div', 'home', top, ...[status, needs, decisions, pieces, team].map((one) => one.place), unread)
-  const first = urgent(needs, home, acts, says, turned)
+  const first = urgent(needs, home, acts, says, turned, () => at === 'chat')
 
   const back = button('round glass', 'Back', shut, icon('back'))
   const asking = questions(acts, says, back)
@@ -551,8 +575,8 @@ export function card(place, acts, says, close, turned) {
   /** @type {string | undefined} */
   let id
 
-  /** @param {Name} which */
-  function open(which) {
+  /** @param {Name} which @param {boolean} [anew] whether it stood open until the card was read anew, so the chat stays where he read */
+  function open(which, anew) {
     at = which
     const from = which === 'chat' ? chat : { status, needs, decisions, parts: pieces, team }[which].place
     const [box, whole] = [from.getBoundingClientRect(), home.getBoundingClientRect()]
@@ -565,7 +589,8 @@ export function card(place, acts, says, close, turned) {
     fold()
     chat.hidden = which === 'chat'
     body.scrollTop = 0
-    if (which === 'chat') words.opened()
+    if (which === 'chat') words.opened(first.left() && !anew ? first.asks() : undefined)
+    if (which === 'needs') asking.to(first.asks())
     if (which === 'status' && id) before.show(id)
     back.focus({ preventScroll: true })
   }
@@ -575,11 +600,13 @@ export function card(place, acts, says, close, turned) {
     page.style.animation = ''
     if (!at) return false
     const from = at === 'chat' ? chat : { status, needs, decisions, parts: pieces, team }[at].opener
+    const talked = at === 'chat'
     at = undefined
     page.hidden = true
     home.inert = drop.hidden = chat.hidden = false
     // The tile of an answered question may be gone.
     ;(from.checkVisibility() ? from : title).focus({ preventScroll: true })
+    if (talked) first.again()
     return true
   }
 
@@ -686,12 +713,13 @@ export function card(place, acts, says, close, turned) {
 
   return {
     show,
-    /** Which page of it is open and what has the keyboard there, for `stay`; none where the tiles stand. */
-    stands: () => (at ? { page: at, had: page.contains(document.activeElement) ? document.activeElement : null } : undefined),
-    /** Opens a page as it stood in the card that was cleared. @param {{ page: Name, had: Element | null }} was */
-    stay({ page: which, had }) {
+    /** Which page of it is open, at which question, and what has the keyboard there, for `stay`; none where the tiles stand. */
+    stands: () => (at ? { page: at, key: first.asks(), had: page.contains(document.activeElement) ? document.activeElement : null } : undefined),
+    /** Opens a page as it stood in the card that was cleared. @param {{ page: Name, key?: string, had: Element | null }} was */
+    stay({ page: which, key, had }) {
+      if (key !== undefined) first.ask(key)
       page.style.animation = 'none'
-      open(which)
+      open(which, true)
       if (had instanceof HTMLElement && page.contains(had)) had.focus({ preventScroll: true })
     },
     /** Reads what was said since. */
@@ -711,7 +739,12 @@ export function card(place, acts, says, close, turned) {
     },
     /** The key of the question that stands, and the way to another. */
     asks: first.asks,
-    ask: first.ask,
+    /** @param {string} key */
+    ask(key) {
+      first.ask(key)
+      if (at === 'chat') words.opened(key)
+      if (at === 'needs') asking.to(key)
+    },
     /** Whether a page of it is open. */
     reads: () => !!at,
     /** No text of a task that may no longer be shown stays in the page. */

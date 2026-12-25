@@ -75,7 +75,7 @@ test('what is answered keeps its words and its place, and waits no more', async 
   await expect(page.locator('#count')).toHaveText(/^4things? wait/)
   await page.getByRole('link', { name: 'Waits on you' }).click()
   const list = page.getByRole('region', { name: 'Waits on you' })
-  await expect(list.locator('details.ask > summary').first()).toHaveText('Offer delivery on Sundays?Garden shop · answered')
+  await expect(list.locator('details.ask > summary').first()).toHaveText('You said Yes, from June: Offer delivery on Sundays?Garden shop · answered')
   await list.getByText('Offer delivery on Sundays?').click()
   await expect(list.locator('details[open]')).toContainText('“Yes, from June.”')
   await expect(list.locator('details[open]').getByRole('button', { name: 'Change it' })).toBeVisible()

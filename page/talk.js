@@ -81,7 +81,7 @@ function line(entry, files) {
   return el('li', 'yours', el('p', '', ...linked(entry.text)), ...files, words, ...outcome(entry.settled))
 }
 
-/** One that waits on the owner, with the buttons that answer it. @typedef {{ place: HTMLElement, since: string, open: boolean }} Asked */
+/** One that waits on the owner, with the buttons that answer it. @typedef {{ key: string, place: HTMLElement, since: string, open: boolean }} Asked */
 
 /** Whether a sentence was said after `since`; one without a time stands at the start of its day. @param {Said} entry @param {string} since */
 const after = (entry, since) => (entry.at ? Date.parse(entry.at) > Date.parse(since) : entry.day > since.slice(0, 10))
@@ -238,6 +238,8 @@ export function talk(send, seen) {
   const unseen = new Set()
   /** What waits on the owner in it, the oldest first. @type {Asked[]} */
   let asks = []
+  /** The one of them to go to, by its key. @type {string | undefined} */
+  let sought
   /** Whether it was just opened, so that its first answer still says where it stands. */
   let opens = false
   /** Whether it was opened: until then nothing of it is read. */
@@ -447,19 +449,20 @@ export function talk(send, seen) {
   /** @param {Asked} one */
   const waits = ({ place }) => place.parentElement ?? el('li', 'asked', place)
 
-  /** Goes where he left this talk in this visit; the first time to the oldest question that is open, else to the newest sentence. */
+  /** Goes to the question that is sought; else where he left this talk in this visit; the first time to the oldest question that is open, else to the newest sentence. */
   function stand() {
     const was = id === undefined ? undefined : left.get(id)
     const [key, below] = was?.lines.find(([one]) => lines.has(one)) ?? []
     // He read further up than the newest entries reach.
-    if (was && held?.next && key === undefined && !failed) return void older()
+    const named = asks.find((one) => one.key === sought)?.place
+    if (!named && was && held?.next && key === undefined && !failed) return void older()
     if (was && key !== undefined && below !== undefined) {
       const order = [...lines.keys()]
       const last = was.last === undefined ? -1 : order.indexOf(was.last)
       for (const one of [...was.unseen, ...(last < 0 ? [] : order.slice(last + 1))]) if (lines.has(one)) unseen.add(one)
-      log.scrollTop = top(/** @type {{ line: HTMLElement }} */ (lines.get(key)).line) - below
+      log.scrollTop = named ? top(named) : top(/** @type {{ line: HTMLElement }} */ (lines.get(key)).line) - below
     } else {
-      const first = asks.find(({ open }) => open)?.place
+      const first = named ?? asks.find(({ open }) => open)?.place
       log.scrollTop = first ? top(first) : log.scrollHeight
     }
     // What comes with the first answer moves it once more.
@@ -525,9 +528,10 @@ export function talk(send, seen) {
       foot.replaceChildren(...draft)
       draw()
     },
-    /** Reads it, and stands at what waits longest on the owner, else at the newest sentence. */
-    opened() {
+    /** Reads it, and stands at the question of the card, else where `stand` says. @param {string} [key] */
+    opened(key) {
       opens = true
+      sought = key
       stand()
       if (begun) return
       begun = true
@@ -548,7 +552,7 @@ export function talk(send, seen) {
     clear() {
       newest.stop()
       digs?.abort()
-      digs = id = read = held = sentence = undefined
+      digs = id = read = held = sentence = sought = undefined
       failed = false
       asks = []
       opens = begun = false

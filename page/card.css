@@ -122,7 +122,8 @@
 :is(.acts, .page .ask) .buttons { gap: 0.4rem; }
 /* An answer: its words, what follows it, and an arrow. */
 :is(.acts, .page .ask) .button { --rim: #ffffff80; background: #ffffff1c; }
-:is(.acts, .page .ask) .button.advise { background: #f5fffa; color: #0c1a15; }
+:is(.acts, .page .ask) .button.advise, .needs .read { background: #f5fffa; color: #0c1a15; }
+.needs .read { width: 100%; margin-top: 0.6rem; }
 :is(.acts, .page .ask) .button:has(b) { position: relative; flex: 1 0 100%; min-height: 3.25rem; padding: 0.4rem 2.4rem 0.45rem 0.95rem; border-radius: 1rem; font-weight: 400; line-height: 1.25; text-align: left; overflow-wrap: anywhere; }
 .button:has(b)::after { content: ''; position: absolute; top: calc(50% - 0.28rem); right: 1.1rem; width: 0.5rem; height: 0.5rem; border: solid; border-width: 2px 2px 0 0; transform: rotate(45deg); opacity: 0.7; }
 .button > b { display: inline-block; font-size: 1.0625rem; }
@@ -316,14 +317,16 @@
   .home:not([data-tight='']) { --status: 6.1rem; }
   .home:not([data-tight='']) .steps { display: none; }
   .home:not([data-tight='']) .status .aim { display: -webkit-box; }
-  .home:is([data-tight='decisions'], [data-tight='words']) { --status: 4.5rem; }
-  .home:is([data-tight='decisions'], [data-tight='words']) .status .body > :not(.now) { display: none; }
-  .home:is([data-tight='decisions'], [data-tight='words']) .now { overflow: hidden; font-size: 1.25rem; text-overflow: ellipsis; white-space: nowrap; }
+  .home:not([data-tight=''], [data-tight='steps']) { --status: 4.5rem; }
+  .home:not([data-tight=''], [data-tight='steps']) .status .body > :not(.now) { display: none; }
+  .home:not([data-tight=''], [data-tight='steps']) .now { overflow: hidden; font-size: 1.25rem; text-overflow: ellipsis; white-space: nowrap; }
 }
-.home:is([data-tight='decisions'], [data-tight='words']) { --decided: 2.75rem; }
-.home:is([data-tight='decisions'], [data-tight='words']) .decisions .body { display: none; }
-.home[data-tight='words'] .say { -webkit-line-clamp: 3; }
-.home[data-tight='words'] .why { display: none; }
+.home:not([data-tight=''], [data-tight='steps']) { --decided: 2.75rem; }
+.home:not([data-tight=''], [data-tight='steps']) .decisions .body { display: none; }
+.home:is([data-tight='words'], [data-tight='answers']) .why { display: none; }
+/* Whoever cannot read a question whole answers it where he can. */
+.home[data-tight='answers'] .say { -webkit-line-clamp: 3; }
+.home[data-tight='answers'] .acts, .home:not([data-tight='answers']) .needs .read { display: none; }
 @media (prefers-reduced-motion: reduce) { .deck .runs { display: none; } .road .goes i::after { animation: none; } }
 
 /* The card beside the space: a pane of its own, under the head and over the picture */
