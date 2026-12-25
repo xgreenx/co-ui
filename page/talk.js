@@ -2,12 +2,11 @@
 
 import { day, el, fill } from './dom.js'
 import { attached } from './files.js'
-import { gentle } from './gentle.js'
 import { reading as reads } from './source.js'
-import { still } from './still.js'
 import { svg } from './svg.js'
 import { deeper, joined } from './talk/joined.js'
 import { after, known, line, patience } from './talk/line.js'
+import { stays } from './talk/place.js'
 import { writing } from './talk/write.js'
 
 /** @import { Talk, Word } from './answers.js' */
@@ -15,9 +14,6 @@ import { writing } from './talk/write.js'
 /** @import { sending } from './say/sending.js' */
 
 /** Reads a talk, below `before` where that is given. @typedef {(before: string | undefined, signal: AbortSignal) => Promise<Talk>} Read */
-
-/** How long the log stands still once a scroll is over. WebKit may tell of one only a quarter of a second after the key. */
-const RESTS_MS = 300
 
 /** One that waits on the owner, with the buttons that answer it. @typedef {{ key: string, place: HTMLElement, since: string, open: boolean }} Asked */
 
@@ -31,13 +27,11 @@ export function talk(send, goes, seen) {
   log.tabIndex = 0
   log.role = 'region'
   log.ariaLabel = 'What was said'
-  const settle = still([log])
   const foot = el('div', 'write')
   /** Leads to what came below while he read. */
   const sign = el('button', 'button advise')
   sign.type = 'button'
   sign.hidden = true
-  sign.addEventListener('click', below)
   const place = el('section', 'talk', log, el('div', 'fresh', sign), foot)
   /** How far he has seen each talk, as last told. @type {Map<string, string>} */
   const told = new Map()
@@ -48,12 +42,12 @@ export function talk(send, goes, seen) {
   function wrote(name, said) {
     // Another talk may stand here by now.
     if (name !== id) return
-    if (!held?.entries.some((one) => one.kind === 'word' && one.id === said)) sentence = said
-    log.scrollTop = log.scrollHeight
-    look()
+    where.sent(said, !!held?.entries.some((one) => one.kind === 'word' && one.id === said))
     newest.again()
   }
   const write = writing(send, goes, wrote)
+
+  const where = stays(log, sign, () => id && tell(id, held?.entries[0]?.place))
 
   /** Which talk stands here. @type {string | undefined} */
   let id
@@ -67,82 +61,21 @@ export function talk(send, goes, seen) {
   let days = new Map()
   const less = el('p', 'none quiet', 'Some of what was said is hidden on this page.')
   const none = el('p', 'none quiet', 'Nothing said here yet.')
-  /** Where each line stood when the log was measured: from its top to the line's, and to its end. @type {[string | HTMLElement, number, number][]} */
-  let tops = []
-  /** How high all of it was then. */
-  let tall = 0
-  /** What he pressed last, and where it stood. @type {[HTMLElement, number] | undefined} */
-  let hand
-  /** The innermost part that is cut at the upper edge, or else begins first below it, and where it stood. @type {[HTMLElement, number] | undefined} */
-  let edge
-  /** How far down the log stood when he last saw it. */
-  let stood = 0
-  /** His own sentence that was just sent: it alone brings the log to its end. @type {string | undefined} */
-  let sentence
-  /**
-   * Where he left each talk: lines by how far below the upper edge they stood, the newest one, and what he had not seen.
-   * No text is in it. @type {Map<string, { lines: [string | HTMLElement, number][], last: string | undefined, unseen: (string | HTMLElement)[] }>}
-   */
-  const left = new Map()
   /** Until the next word that nobody has read is late. @type {ReturnType<typeof setTimeout> | undefined} */
   let ages
-  /** What came below while he read, and he has not seen. @type {Set<string | HTMLElement>} */
-  const unseen = new Set()
   /** What waits on the owner in it, the oldest first. @type {Asked[]} */
   let asks = []
-  /** The one of them to go to, by its key. @type {string | undefined} */
-  let sought
-  /** How far down the page itself is taking the log, until it is there or he scrolls. @type {number | undefined} */
-  let jump
-  /** Until the log has rested for a moment after a scroll, or after what may begin one. @type {number | undefined} */
-  let runs
-  /** What waits for that. @type {(() => void)[]} */
-  let late = []
-  /** Whether it was just opened, so that its first answer still says where it stands. */
-  let opens = false
   /** Whether it was opened: until then nothing of it is read. */
   let begun = false
   const earlier = el('button', 'button')
   earlier.dataset.opens = ''
   earlier.addEventListener('click', () => void older())
   /** Reads the newest entries. What was read stays when a later answer does not come. */
-  const newest = reads((signal) => /** @type {Read} */ (read)(undefined, signal), (answer) => rested(() => put(held ? joined(answer, held) : answer)), () => rested(() => put(held ?? null)))
+  const newest = reads((signal) => /** @type {Read} */ (read)(undefined, signal), (answer) => where.rested(() => put(held ? joined(answer, held) : answer)), () => where.rested(() => put(held ?? null)))
   /** The read of older entries that is on its way. @type {AbortController | undefined} */
   let digs
   /** Whether the last read of older entries got no answer. */
   let failed = false
-
-  /** How far `one` stands from the top of all that the log holds. The page may still grow into its place, and is measured smaller than it is. @param {Element} one */
-  function top(one) {
-    const box = log.getBoundingClientRect()
-    // Not `offsetHeight`: it is rounded, which is many pixels for a line that stands far away.
-    const height = Number.parseFloat(getComputedStyle(log).height)
-    return log.scrollTop + ((one.getBoundingClientRect().top - box.top) * height) / (box.height || 1)
-  }
-
-  /** Notes how far he is, and what he has seen. */
-  function look() {
-    if (!log.clientHeight) return
-    const [from, to] = [log.scrollTop, log.scrollTop + log.clientHeight]
-    if (from !== stood) hand = undefined
-    stood = from
-    if (id && held && !opens && log.scrollHeight - to < 24) tell(id, held.entries[0]?.place)
-    // What a jump went past is not below any more.
-    for (const [key, begins] of tops) if (begins < to) unseen.delete(key)
-    sign.hidden = !unseen.size
-    sign.textContent = `${unseen.size} new below`
-    const first = tops.findIndex(([, , ends]) => ends > from)
-    edge = first < 0 ? undefined : cut(shows(tops[first][0]), from)
-    // While the talk is on its way to where he left it, it stands nowhere yet.
-    if (!id || opens || !held || first < 0) return
-    const near = tops.slice(first)
-    const said = near.find(([key]) => typeof key === 'string') ?? tops.findLast(([key]) => typeof key === 'string')
-    left.set(id, {
-      lines: [near[0], ...(said ? [said] : [])].map(([key, begins]) => [key, begins - from]),
-      last: held.entries.find(known)?.place,
-      unseen: [...unseen],
-    })
-  }
 
   /**
    * Tells that all of a talk down to its newest entry was seen. One that this page cannot draw counts too: else it stays new for good.
@@ -154,113 +87,12 @@ export function talk(send, goes, seen) {
     seen(name, last).catch(() => unheard.add(name))
   }
 
-  /** The innermost part of `one` that the edge at `from` cuts, or else the first one below it. @param {HTMLElement | undefined} one @param {number} from @returns {[HTMLElement, number] | undefined} */
-  function cut(one, from) {
-    if (!one) return
-    const at = top(one)
-    if (at < from) {
-      for (const part of one.children) {
-        if (part instanceof HTMLElement && part.offsetHeight && top(part) + part.offsetHeight > from) return cut(part, from)
-      }
-    }
-    return [one, at]
+  /** What stands in the log now. */
+  const now = () => ({ name: id, lines, entries: held?.entries.filter(known) ?? [], asks, read: !!held, more: !!held?.next && !failed })
+  /** It was drawn. @param {(string | HTMLElement)[]} news what came at the end */
+  function stands(news) {
+    if (!where.drew(now(), news)) void older()
   }
-
-  /** Measures where each line stands. */
-  function measure() {
-    tall = log.scrollHeight
-    // Until the first answer the questions stand alone.
-    const stands = lines.size ? [...lines].map(([key, { line }]) => /** @type {const} */ ([key, line])) : asks.map(({ place }) => /** @type {const} */ ([place, place]))
-    tops = stands.map(([key, line]) => {
-      const at = top(line)
-      return [key, at, at + line.offsetHeight]
-    })
-  }
-
-  /** What stands in the log for `key`, if anything does. @param {string | HTMLElement} key */
-  const shows = (key) => lines.get(key)?.line ?? (key instanceof HTMLElement && log.contains(key) ? key : undefined)
-
-  /** Puts back what he sees where something above it grew, shrank, came or went. */
-  function keep() {
-    if (!log.clientHeight) return
-    const { scrollTop, scrollHeight, clientHeight } = log
-    // A log that shrank under him was already cut to its new end. Where he scrolled further down since, he was near the old one.
-    const shrank = scrollHeight < tall && scrollHeight - clientHeight - scrollTop < 1
-    const from = !shrank ? scrollTop : scrollTop <= stood ? stood : tall - clientHeight
-    const seen = tops.filter(([, begins, ends]) => begins < from + clientHeight && ends > from)
-    // What he pressed, then what is cut at the upper edge: he reads on from there, whatever grows below it.
-    for (const [key, was] of [...(hand ? [hand] : []), ...(edge && from === stood ? [edge] : []), ...seen]) {
-      const one = shows(key)
-      if (!one) continue
-      const moved = top(one) - was
-      // Less is what rounding leaves, and a write would end a scroll that goes on.
-      if (Math.abs(moved) >= 2) log.scrollTop = from + moved
-      break
-    }
-    measure()
-    look()
-    settle()
-  }
-
-  /** Goes to the first line that he has not seen. */
-  function below() {
-    const first = [...lines].find(([key]) => unseen.has(key))?.[1].line
-    log.focus({ preventScroll: true })
-    if (!first) return
-    jump = Math.min(top(first) - 12, log.scrollHeight - log.clientHeight)
-    log.scrollTo({ top: jump, behavior: gentle.matches ? 'instant' : 'smooth' })
-    settle.anew()
-  }
-
-  /** Does it at once, or when no scroll goes on: some browsers end one where the page puts back what he sees. @param {() => void} does */
-  function rested(does) {
-    if (runs === undefined) does()
-    else late.push(does)
-  }
-
-  /** A scroll goes on, or his hand may begin one. */
-  function run() {
-    if (runs !== undefined) cancelAnimationFrame(runs)
-    let [at, since] = [log.scrollTop, Infinity]
-    // Looks at each picture: under load a timer ends, and an event comes, out of step with what he sees. The rest counts
-    // from the first one, since a key's scroll begins only with it.
-    const rests = () => {
-      const now = performance.now()
-      if (since === Infinity || log.scrollTop !== at) [at, since] = [log.scrollTop, now]
-      if (now - since < RESTS_MS) return void (runs = requestAnimationFrame(rests))
-      runs = undefined
-      for (const does of late.splice(0)) does()
-    }
-    runs = requestAnimationFrame(rests)
-  }
-
-  log.addEventListener('scroll', () => {
-    // Where the page itself put the log, `look` has noted it already.
-    if (log.scrollTop !== stood) run()
-    if (log.scrollHeight === tall) look()
-    else keep()
-    if (jump === undefined) return
-    settle.anew()
-    if (Math.abs(log.scrollTop - jump) < 2) jump = undefined
-  }, { passive: true })
-  // Once he scrolls himself, neither the first answer nor his own sentence moves anything.
-  for (const moves of ['wheel', 'touchmove', 'keydown', 'pointerdown']) {
-    log.addEventListener(moves, () => {
-      opens = false
-      sentence = jump = undefined
-      if (moves !== 'pointerdown') run()
-    }, { passive: true })
-  }
-  document.addEventListener('visibilitychange', look)
-  // What he presses stays under his hand, also where it unfolds.
-  log.addEventListener('click', ({ target }) => {
-    look()
-    if (target instanceof HTMLElement) hand = [target, top(target)]
-  }, { capture: true })
-  // What the page changes is made good before it is drawn; a picture that comes, or a window that turns, right after.
-  new MutationObserver(keep).observe(log, { subtree: true, childList: true, characterData: true })
-  const grows = new ResizeObserver(keep)
-  grows.observe(log)
 
   function draw() {
     const { activeElement } = document
@@ -277,10 +109,10 @@ export function talk(send, goes, seen) {
         el('p', 'none quiet', held === null ? 'The talk can’t be read right now.' : 'Reading the talk…'),
         ...(held === null ? [again] : []),
         // On the way back to where he left the talk no question comes in between.
-        ...(asks.length && (held === null || !id || !left.has(id)) ? [el('ul', '', ...asks.map(waits))] : []),
+        ...(asks.length && (held === null || !id || !where.knows(id)) ? [el('ul', '', ...asks.map(waits))] : []),
       )
       refocus()
-      return stand()
+      return stands([])
     }
     const { next, hidden } = held
     const entries = held.entries.filter(known)
@@ -301,7 +133,7 @@ export function talk(send, goes, seen) {
         const stood = lines.get(entry.place)
         const one = stood?.from === from ? stood : drew(entry, from, stood)
         // A question grows, and a picture that does not come leaves its name alone.
-        if (one !== stood) grows.observe(one.line, { box: 'border-box' })
+        if (one !== stood) where.watch(one.line)
         drawn.set(entry.place, one)
         return one.line
       })
@@ -311,7 +143,7 @@ export function talk(send, goes, seen) {
     }
     clearTimeout(ages)
     const soon = entries.map(patience).filter((ms) => ms !== undefined && ms > 0)
-    if (soon.length) ages = setTimeout(() => rested(draw), Math.min(...soon.map(Number)) + 50)
+    if (soon.length) ages = setTimeout(() => where.rested(draw), Math.min(...soon.map(Number)) + 50)
     const order = [...drawn.keys()]
     const last = Math.max(...[...lines.keys()].map((key) => order.indexOf(key)))
     /** What came at the end. */
@@ -322,14 +154,7 @@ export function talk(send, goes, seen) {
     earlier.ariaDisabled = String(!!digs)
     fill(log, [...(next ? [earlier] : []), ...(hidden ? [less] : []), ...(days.size ? [...days.values()].flat() : [none])])
     refocus()
-    for (const key of unseen) if (!lines.has(key)) unseen.delete(key)
-    for (const key of news) unseen.add(key)
-    keep()
-    if (opens) return stand()
-    if (!sentence || !entries.some((one) => one.kind === 'word' && one.id === sentence)) return
-    sentence = undefined
-    log.scrollTop = log.scrollHeight
-    look()
+    stands(news)
   }
 
   /** Draws one anew. Its files stay the ones that stand there: a picture made again is blank until it has loaded. @param {Drawn | Asked} entry @param {string} from @param {{ sums: string, files: HTMLElement[] } | undefined} stood */
@@ -344,38 +169,11 @@ export function talk(send, goes, seen) {
   /** @param {Asked} one */
   const waits = ({ place }) => place.parentElement ?? el('li', 'asked', place)
 
-  /** Goes to the question that is sought; else where he left this talk in this visit; the first time to the oldest question that is open, else to the newest sentence. */
-  function stand() {
-    const was = id === undefined ? undefined : left.get(id)
-    const [key, below] = was?.lines.find(([one]) => lines.has(one)) ?? []
-    // He read further up than the newest entries reach.
-    const named = asks.find((one) => one.key === sought)?.place
-    if (!named && was && held?.next && key === undefined && !failed) return void older()
-    if (was && key !== undefined && below !== undefined) {
-      const order = [...lines.keys()]
-      const last = was.last === undefined ? -1 : order.indexOf(was.last)
-      for (const one of [...was.unseen, ...(last < 0 ? [] : order.slice(last + 1))]) if (lines.has(one)) unseen.add(one)
-      log.scrollTop = named ? top(named) : top(/** @type {{ line: HTMLElement }} */ (lines.get(key)).line) - below
-    } else {
-      const first = named ?? asks.find(({ open }) => open)?.place
-      log.scrollTop = first ? top(first) : log.scrollHeight
-    }
-    // What comes with the first answer moves it once more.
-    if (held) opens = false
-    measure()
-    look()
-    settle.anew()
-  }
-
   /** Nothing that was drawn stands any more. */
   function forget() {
     lines = new Map()
     days = new Map()
-    tops = []
-    edge = undefined
     clearTimeout(ages)
-    unseen.clear()
-    sign.hidden = true
   }
 
   /** @param {Talk | null} now */
@@ -392,7 +190,7 @@ export function talk(send, goes, seen) {
     draw()
     const answer = await read(before, mine.signal).catch(() => null)
     if (mine.signal.aborted) return
-    rested(() => {
+    where.rested(() => {
       digs = undefined
       failed = !answer
       // Many new ones may have moved the end meanwhile: then the older ones are asked for again.
@@ -413,7 +211,7 @@ export function talk(send, goes, seen) {
       const same = sorted.length === asks.length && sorted.every(({ place }, i) => place === asks[i]?.place)
       if (name === id) {
         asks = sorted
-        return same ? undefined : rested(draw)
+        return same ? undefined : where.rested(draw)
       }
       this.clear()
       asks = sorted
@@ -424,9 +222,7 @@ export function talk(send, goes, seen) {
     },
     /** Reads it, and stands at the question of the card, else where `stand` says. @param {string} [key] */
     opened(key) {
-      opens = true
-      sought = key
-      stand()
+      if (!where.opened(now(), key)) void older()
       if (begun) return
       begun = true
       newest.again()
@@ -436,7 +232,7 @@ export function talk(send, goes, seen) {
       if (!begun || !id) return
       if (unheard.delete(id)) {
         told.delete(id)
-        look()
+        where.look()
       }
       newest.again()
     },
@@ -446,13 +242,11 @@ export function talk(send, goes, seen) {
     clear() {
       newest.stop()
       digs?.abort()
-      digs = id = read = held = sentence = sought = undefined
+      digs = id = read = held = undefined
       failed = false
       asks = []
-      opens = begun = false
-      if (runs !== undefined) cancelAnimationFrame(runs)
-      runs = undefined
-      late = []
+      begun = false
+      where.clear()
       forget()
       log.replaceChildren()
       foot.replaceChildren()

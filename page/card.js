@@ -3,25 +3,23 @@
 
 import { behind } from './behind.js'
 import { asks, questions } from './card/asks.js'
+import { decided } from './card/decisions.js'
 import { urgent } from './card/first.js'
-import { finished, state } from './card/pieces.js'
-import { TITLES, button, edge, icon, part, ring, tile } from './card/tile.js'
-import { COUNTS, deployments } from './deploys.js'
+import { listing } from './card/pieces.js'
+import { standing } from './card/status.js'
+import { working } from './card/team.js'
+import { TITLES, button, icon, ring, tile } from './card/tile.js'
 import { slider } from './glass.js'
 import { held } from './held.js'
-import { STEPS } from './map/planet.js'
-import { nameOf } from './named.js'
-import { crew, everyone, mates } from './team.js'
-import { another, called, day, el, moment, prLink, style, swap } from './dom.js'
-import { past } from './past.js'
-import { history, plan, said } from './source.js'
+import { another, called, el, style } from './dom.js'
+import { plan, said } from './source.js'
 import { talk } from './talk.js'
-import { listed, numbered } from './waiting.js'
+import { listed } from './waiting.js'
 
-/** @import { Parts, Row, Task } from './answers.js' */
-/** @typedef {import('./card/tile.js').Name} Name */
+/** @import { Parts, Task } from './answers.js' */
 /** @import { buttons } from './press.js' */
 /** @import { ways } from './say/ways.js' */
+/** @typedef {import('./card/tile.js').Name} Name */
 
 export { walk } from './walk.js'
 
@@ -33,12 +31,6 @@ export { rest } from './card/rest.js'
 
 // The style comes with the script: a card is never drawn without it.
 await Promise.all([style('ask.css'), style('card.css'), style('say/field.css')])
-
-/** Who moves next on a pull request, in words. */
-const MOVES = { author: 'its author works on it', reviewers: 'waits for its reviewers', merge: 'ready to merge' }
-
-/** So many lines a tile holds at most; a small one shows fewer. */
-const SHOWN = 6
 
 /** The one talk of every card, so that what was typed is there again when a card is. @type {ReturnType<typeof talk> | undefined} */
 let spoken
@@ -64,14 +56,6 @@ export function card(place, acts, says, close, turned, step) {
   const decisions = tile('decisions', step.open)
   const pieces = tile('parts', step.open)
   const team = tile('team', step.open)
-  const now = el('b', 'now')
-  const aim = el('p', 'aim')
-  const doing = el('ul', 'some')
-  status.body.append(now, aim, doing)
-  const steps = el('div', 'steps')
-  status.body.append(steps)
-  const work = edge()
-  status.place.append(work)
   const mark = el('span', 'mark')
   const firm = slider()
   firm.hidden = true
@@ -97,50 +81,22 @@ export function card(place, acts, says, close, turned, step) {
   const back = button('round glass', 'Back', step.shut, icon('back'))
   const asking = questions(acts, says, back)
   const asked = asks(acts, says, back)
-  const goal = el('p', 'goal')
-  const rules = el('div', 'rules')
-  const runs = part('Deployments', 'deploys')
-  const holds = part('What holds it up', 'holds')
-  const turns = el('div', '')
-  const prs = part('Pull requests', 'prs')
-  const decided = el('ul', 'decided')
-  const rows = part('Open', 'rows')
-  /** Says that more of the pieces is on its way, on a line that is there anyway. */
-  const reading = el('small', 'quiet')
-  reading.role = 'status'
-  rows.place.querySelector('h3')?.append(reading)
-  const done = finished()
-  const people = el('ul', 'mates')
+  const stands = standing(status, says, back)
+  const taken = decided(decisions)
+  const list = listing(pieces)
+  const crew = working(team)
   const words = (spoken ??= talk(says.send, says.goes, async (task, place) => (await import('./send.js')).seen(task, place)))
-  let drawTeam = () => {}
-  /** Counts the team's minutes on while the card is open. @type {ReturnType<typeof setInterval> | undefined} */
-  let minutes
-  /** Since when each row is taken. @type {Map<string | null, string | null>} */
-  let since = new Map()
-  /** All that the label of each row says. @type {Map<string | null, string | null>} */
-  let texts = new Map()
-  /** The rows that are open to be read. @type {Set<string | null>} */
-  const unfolded = new Set()
-  let drawPieces = () => {}
   const takes = held(plan, ({ rows }) => {
-    since = new Map(rows.map((row) => [row.id, row.taken]))
-    texts = new Map(rows.map((row) => [row.id, row.text]))
-    reading.textContent = ''
-    drawTeam()
-    drawPieces()
-  }, () => {
-    if (!texts.size) reading.textContent = 'What each one says can’t be read right now.'
-  })
-  let drawDeploys = () => {}
-  const deploys = deployments(() => drawDeploys())
-  const before = past(history)
+    crew.read(rows)
+    list.read(rows)
+  }, list.lost)
   /** What each page holds. @type {Record<Name, HTMLElement[]>} */
   const inside = {
-    status: [goal, rules, runs.place, holds.place, prs.place, turns, before.place],
+    status: stands.page,
     needs: [asking.place],
-    decisions: [decided],
-    parts: [rows.place, done.place],
-    team: [people],
+    decisions: taken.page,
+    parts: list.page,
+    team: crew.page,
     chat: [words.place],
   }
   const name = el('h3', '')
@@ -178,7 +134,7 @@ export function card(place, acts, says, close, turned, step) {
     body.scrollTop = 0
     if (which === 'chat') words.opened(first.left() && !anew ? first.asks() : undefined)
     if (which === 'needs') asking.to(first.asks())
-    if (which === 'status' && id) before.show(id)
+    if (which === 'status' && id) stands.opened(id)
     back.focus({ preventScroll: true })
   }
 
@@ -206,12 +162,10 @@ export function card(place, acts, says, close, turned, step) {
       asking.clear()
       asked.clear()
       first.clear()
-      unfolded.clear()
+      list.fold()
       shut()
     }
     title.textContent = called(task)
-    goal.textContent = task.goal
-    goal.hidden = !task.goal
     share.place.hidden = !task.filled
     sub.textContent = task.filled ? `${task.filled.done} of ${task.filled.all} pieces done` : ''
     if (task.filled) share.fill(task.filled.done / task.filled.all)
@@ -219,33 +173,9 @@ export function card(place, acts, says, close, turned, step) {
     const own = listed(waits).filter((wait) => wait.task === task.id)
     const on = [...new Set(task.rows.flatMap((row) => row.owners))]
     const busy = new Set(on.filter((name) => members?.members.find((member) => member.name === name)?.state === 'working'))
-    const working = !task.paused && busy.size > 0
     first.show(own)
     const left = first.left()
-    deploys.show(task.id)
-    const holding = task.blockers.find((blocker) => blocker.to && !own.some((wait) => wait.key === `${task.id}-${blocker.id}`))?.to
-    drawDeploys = () => {
-      const goes = deploys.now()
-      now.textContent = goes ? goes.name : task.paused ? 'Paused' : working ? 'In work' : left ? 'Waits for you' : 'Nobody works on it now'
-      aim.textContent = goes ? (goes.title === goes.name ? '' : goes.title) : [STEPS[task.step], ...(holding ? [`waits for ${nameOf(holding)}`] : [])].join(', ')
-      aim.hidden = !aim.textContent
-      status.more.textContent = goes?.place ?? ''
-      work.hidden = goes ? goes.waits : !working
-      doing.hidden = !!goes
-      swap(steps, el('div', '', ...(goes ? [goes.road] : [])))
-      runs.fill(deploys.all())
-    }
-    drawDeploys()
-    const underWay = task.rows.filter((row) => row.owners.some((owner) => busy.has(owner)))
-    /** @param {Row} row */
-    const pieceName = (row) => row.label ?? row.id ?? 'A piece hidden on this page'
-    swap(doing, el('ul', '', ...(working ? underWay : []).slice(0, SHOWN).map((row) => el('li', '', el('span', '', pieceName(row)), el('small', '', row.owners.map(nameOf).join(', '))))))
-
-    swap(rules, el('div', '',
-      ...(task.paused ? [el('p', '', `Paused since ${moment(task.paused)}: nothing new starts in it.`)] : []),
-      ...(task.merges_without_owner ? [] : [el('p', '', 'Each of its pull requests waits for your yes.')]),
-    ))
-    swap(turns, el('div', '', says.task(task, parts)), back)
+    stands.show(task, parts, own, left, busy)
     mark.textContent = left ? `${left}` : ''
     mark.hidden = !left
     chat.ariaLabel = left ? `Chat, ${left} ${left === 1 ? 'question waits' : 'questions wait'} for you` : 'Chat'
@@ -254,45 +184,14 @@ export function card(place, acts, says, close, turned, step) {
     asking.show(own, parts)
     waiting = own.length
 
-    team.more.textContent = on.length ? `${on.length}` : ''
     // Another plan may have pieces of the same names.
     if (takes.show(task.id)) {
-      since = texts = new Map()
-      reading.textContent = 'Reading what each one says…'
+      crew.another()
+      list.another()
     }
-    minutes ??= setInterval(() => drawTeam(), COUNTS)
-    drawTeam = () => {
-      const all = mates(task, parts, since)
-      team.fill(crew(all, parts))
-      swap(people, everyone(all, parts))
-    }
-    drawTeam()
-
-    pieces.fill(el('p', '', el('b', '', `${task.rows.length}`), ' open'), el('p', 'quiet', `${task.filled?.done ?? 0} done`))
-    drawPieces = () => rows.fill(task.rows.length ? [el('ul', 'pieces', ...task.rows.map((row) => el('li', '', piece(row), el('span', 'quiet', state(row)))))] : [])
-    /** The name of a piece with the sentence on it; behind a press all that the plan says. @param {Row} row */
-    const piece = (row) => {
-      const name = [el('span', '', pieceName(row)), ...(row.says ? [el('small', '', row.says)] : [])]
-      const text = texts.get(row.id)
-      if (!text || text.length <= pieceName(row).length + (row.says?.length ?? 0) + 2) return el('div', '', ...name)
-      const all = el('details', '', el('summary', '', el('div', '', ...name)), el('p', '', text))
-      all.open = unfolded.has(row.id)
-      all.addEventListener('toggle', () => (all.open ? unfolded.add(row.id) : unfolded.delete(row.id)))
-      return all
-    }
-    drawPieces()
-    done.show(task.id, task.filled?.done ?? 0)
-    // Those on the owner stand on their own page, in full.
-    const others = task.blockers
-      .filter((blocker) => !own.some((wait) => wait.key === `${task.id}-${blocker.id}`))
-      .map(({ id, what, to }) => el('li', '', el('span', '', what ?? id ?? 'Hidden on this page'), el('span', 'quiet', to ? `waits for ${nameOf(to)}` : '')))
-    holds.fill(others.length ? [el('ul', 'pieces', ...others)] : [])
-    prs.fill(task.prs.map((pr) => el('p', '', prLink(pr), el('span', 'quiet', ` ${MOVES[pr.move]}`))))
-
-    const taken = () => task.decisions.map((d) => el('li', '', el('span', '', ...(d.text === null ? numbered('Hidden on this page', d.id) : [d.text])), el('time', '', day(d.day))))
-    decisions.more.textContent = task.decisions.length ? `${task.decisions.length}` : ''
-    decisions.fill(task.decisions.length ? el('ul', 'some', ...taken().slice(0, SHOWN)) : el('p', 'quiet', 'None yet'))
-    swap(decided, el('ul', '', ...(task.decisions.length ? taken() : [el('li', 'quiet', 'None yet')])))
+    crew.show(task, parts, on.length)
+    list.show(task)
+    taken.show(task)
     words.show(task.id, (before, signal) => said(task.id, before, signal), (text) => ({ says: 'about', task: task.id, text }), asked.show(own, parts))
   }
 
@@ -315,7 +214,7 @@ export function card(place, acts, says, close, turned, step) {
     /** A member began or ended a turn, maybe the one in which it does what the talk asks. */
     turned: words.turned,
     /** Reads its deployments anew. */
-    deployed: deploys.again,
+    deployed: stands.deployed,
     /** Closes the slider; whether it was open. */
     fold,
     /** Whether something waits on the owner. */
@@ -340,13 +239,11 @@ export function card(place, acts, says, close, turned, step) {
     /** No text of a task that may no longer be shown stays in the page. */
     clear() {
       first.clear()
-      done.clear()
+      list.clear()
       words.clear()
-      deploys.clear()
+      stands.clear()
       takes.clear()
-      before.clear()
-      clearInterval(minutes)
-      minutes = undefined
+      crew.clear()
       place.replaceChildren()
     },
   }
