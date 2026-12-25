@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { Ready } from '../page/answers.js'
-import { type Company, drawNothing, expect, test } from './open.js'
+import { type Company, drawNothing, expect, rest, test } from './open.js'
 
 /** Longer than a hand rests before the page counts as left alone. */
 const LEFT_ALONE = 21_000
@@ -118,10 +118,12 @@ test('what he gave up holds nothing back: a line whose question is answered, and
   await expect(old(page)).toHaveCount(1)
   company.press = (sent) => (sent.send === 'ask' ? { ask: { sentence: 'Item 1: yes', mark: 'c4' } } : undefined)
   const answers = item.getByRole('button', { name: 'Answer: yes' })
+  await rest(page)
   await answers.click()
   await expect(page.locator('dialog.say')).toContainText('No answer came.')
   await press('Close')
   company.press = (sent) => (sent.send === 'ask' ? { ask: { sentence: 'Item 1: yes', mark: 'c4' } } : { said: { id: 'W-0001', sentence: 'Item 1: yes', undoable: false } })
+  await rest(page)
   await answers.click()
   await expect(page.locator('dialog.say')).toContainText('Written down')
   await press('Close')
@@ -129,6 +131,7 @@ test('what he gave up holds nothing back: a line whose question is answered, and
   // The word alone, with nothing typed.
   await mark(page)
   company.press = (sent) => (sent.send === 'ask' ? { ask: { sentence: 'Item 1: yes', mark: 'c4' } } : undefined)
+  await rest(page)
   await answers.click()
   await expect(page.locator('dialog.say')).toContainText('No answer came.')
   await press('Close')
