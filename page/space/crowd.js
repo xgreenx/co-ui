@@ -5,7 +5,7 @@ import { acts, standings } from '../life.js'
 import { SIGILS } from '../sigils.js'
 import { Group, Vector3 } from '../three/three.js'
 import { POD } from './look.js'
-import { members } from './members.js'
+import { members, RING } from './members.js'
 import { trails } from './trails.js'
 
 /** @import { PerspectiveCamera } from 'three' */
@@ -15,8 +15,6 @@ import { trails } from './trails.js'
 
 /** @typedef {{ at: Spot, radius: number }} Ball */
 
-/** The radius of a ring: in the radii of what it goes round, and at least so many px for a planet far away. */
-export const RING = { planet: 2.1, sun: 2.2, px: 32 }
 /** The colour of a trail whose role has no emblem. */
 const PLAIN = '#9fb3ad'
 

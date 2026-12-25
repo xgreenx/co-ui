@@ -102,6 +102,7 @@ export function systems({ show, read, open, went, comes }) {
       return open(id)
     }
     rows = came
+    went?.()
     draw()
   }
   return {
@@ -125,7 +126,6 @@ export function systems({ show, read, open, went, comes }) {
       if (!task || !big(task) || page) return open(id, page)
       // They are on their way already.
       if (inside === id) return
-      went?.()
       await enter(id)
     },
     inside: () => inside !== undefined,

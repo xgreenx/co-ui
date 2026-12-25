@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test'
+import { underWay } from '../page/orbits.js'
+import { sample } from './answers.js'
 import { type Company, expect, test } from './open.js'
 
 const orbit = (page: Page, name: string) => page.locator('#priorities section').filter({ hasText: new RegExp(`^${name} \\d`) })
@@ -99,6 +101,47 @@ test('a move that failed is told, and leaves its task in place, also after anoth
   await expect(follows).toContainText('All work stands still.')
   await expect(orbit(page, 'Now').locator('.name')).toHaveText(['Garden shop', 'Bus times', 'Old maps'])
   await expect(orbit(page, 'Later').locator('.name')).toHaveText(['Recipe book'])
+})
+
+// Break: let the button send the word alone.
+test('a move by the button of a task’s card shows in the list at once, until its form closes with nothing written down', async ({ company, page }) => {
+  company.press = () => ({ refused: 'Not now.' })
+  await company.open()
+  const next = page.locator('#priorities section').filter({ hasText: /^Next \d/ }).locator('.name')
+  await expect(next).toHaveText(['Recipe book'])
+  await page.locator('#priorities').getByRole('button', { name: /Garden shop/ }).first().click()
+  await page.getByRole('button', { name: 'Open Status' }).click({ position: { x: 20, y: 12 } })
+  await page.getByRole('button', { name: 'Move to Next' }).click()
+  const dialog = page.locator('dialog.say')
+  await expect(dialog).toContainText('Not now.')
+  await expect(next).toHaveText(['Recipe book', 'Garden shop'])
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(next).toHaveText(['Recipe book'])
+})
+
+// Breaks: wait for the next reading also where the last one has the task there; or let a move that is over end a later one.
+test('a move is over once its word is written down and the tasks were read with it, whichever comes first', () => {
+  const on = (orbit: 'now' | 'next') => {
+    const all = sample()['page.tasks']!
+    all.tasks[0]!.orbit = orbit
+    return all
+  }
+  const moves = underWay()
+  moves.read(on('now'))
+  const early = moves.start('T-0001', 'next')
+  moves.read(on('next'))
+  expect(moves.of('T-0001')).toBe(early)
+  moves.written(early)
+  expect(moves.of('T-0001')).toBeUndefined()
+  const first = moves.start('T-0001', 'now')
+  moves.written(first)
+  const second = moves.start('T-0001', 'next')
+  moves.drop(first)
+  moves.read(on('now'))
+  expect(moves.of('T-0001')).toBe(second)
+  moves.written(second)
+  moves.read(on('next'))
+  expect(moves.of('T-0001')).toBeUndefined()
 })
 
 test('a task is unplaced only as long as nobody has placed it', async ({ company, page }) => {

@@ -5,6 +5,7 @@ import { REST, stops } from './needs.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
 import { back, fresh, keeps } from './fresh.js'
+import { underWay } from './orbits.js'
 import { reader } from './reading.js'
 import { onOtherFiles } from './source.js'
 import { readTo } from './visit.js'
@@ -28,6 +29,8 @@ let shape = NOTHING
 /** Whether the lists stand in place of the space, and which. */
 let enlisted = false
 const LISTS = /** @type {const} */ (['waits', 'priorities'])
+/** The tasks on their way to another orbit, for the space and the list. */
+const moves = underWay()
 const NO_DEPTH = 'This browser draws no 3D'
 /** The items with a press on its way, alone or in a list: none takes another. @type {Set<number>} */
 const sending = new Set()
@@ -54,7 +57,7 @@ async function tools() {
     sending,
   )
   acts.update(reading.parts().waits?.items ?? [])
-  return (hand = { acts, says: ways(says, draw) })
+  return (hand = { acts, says: ways(says, draw, moves) })
 }
 
 /** Asks for the machine that Docker runs in, or lets it go. @param {DockerWish['wish']} wish */
@@ -128,7 +131,7 @@ const LATER = {
       show: list.show,
     }
   },
-  priorities: async (place) => (await styled(import('./priorities.js'), 'priorities.css')).priorities(place, open, says.send),
+  priorities: async (place) => (await styled(import('./priorities.js'), 'priorities.css')).priorities(place, open, says.send, moves),
   ring: async (place) => (await import('./ring/ring.js')).ring(place, open),
   versions: async (place) => (await import('./versions.js')).versions(place),
   missed: async (place) =>
@@ -235,6 +238,7 @@ function draw() {
   const room = parts.disk && `${Math.round(parts.disk.free / 1e9)} GB`
   byId('room').textContent = room ?? ''
   byId('free').textContent = room ? `, ${room} free` : ''
+  moves.read(parts.tasks)
   shape.update(parts)
   whole.update(parts)
   for (const one of opened.values()) one?.update(parts, role)
@@ -269,12 +273,14 @@ async function enter() {
   if (!script) return enlist('The space did not load', again())
   byId('shape').replaceChildren()
   try {
-    shape = script.space(byId('shape'), open, { sight, over: head, beside: [needs], put, move, went }, stand)
+    shape = script.space(byId('shape'), open, { sight, over: head, beside: [needs], put, move, moves, went, returned }, stand)
   } catch {
     return enlist(NO_DEPTH)
   }
   enlisted = false
   drawView()
+  // It opens with the whole in sight, or at the planet of the card that stands.
+  if (!history.state?.card) returned()
   shape.update(now())
   // The space has not heard of the card that stands.
   stood = ''
@@ -427,7 +433,7 @@ let turns = 0
 needs.addEventListener('click', () => {
   const [first] = waits()
   if (first === undefined) return nothing()
-  history.pushState({ card: true, round: true }, '', `#task/${first.at}`)
+  history.pushState({ ...over(), round: true }, '', `#task/${first.at}`)
   stage.inert = true
   void drawCard().then(() => {
     // The window gives it to its first open button, the arrow back.
@@ -588,7 +594,10 @@ async function drawCard() {
   showCard()
   if (stood === location.hash) return
   stood = location.hash
-  if (task) shape.card?.(task.id)
+  if (task) {
+    // A link that opened the page has nothing under its card to go back to.
+    if (shape.card?.(task.id) && history.state?.card) went()
+  }
   if (stood.endsWith('/needs')) shown?.needs()
 }
 
@@ -596,20 +605,47 @@ async function drawCard() {
 function open(task, page) {
   const address = `#task/${task}${page ? `/${page}` : ''}`
   // One card takes the place of another, so that one step back leaves both.
-  if (history.state?.card) history.replaceState({ card: true }, '', address)
-  else history.pushState({ card: true }, '', address)
+  if (history.state?.card) history.replaceState(over(), '', address)
+  else history.pushState(over(), '', address)
   stood = ''
   void drawCard()
 }
 
-/** Whether he went closer to something in the space, by a step that "back" undoes. */
-let inside = false
+/** A card's step; it says whether that of a way closer lies under it. */
+const over = () => (history.state?.inside ? { card: true, inside: true } : { card: true })
+
+/** Whether he is closer to something in the space, by a step that "back" undoes. */
+let inside = !!history.state?.inside
+/** Whether that step is being taken away. */
+let leaves = false
+/** Whether it lies undone under a card, to be passed over once the card is closed. */
+let undone = false
 /** Going closer in the space is a step, so that "back" shows the whole again and doesn't leave the page. */
 function went() {
-  // A card that stands beside the space keeps its own step.
-  if (history.state?.card) return
+  if (view !== 'shape') return
   inside = true
-  if (!history.state?.inside) history.pushState({ inside: true }, '')
+  undone = false
+  const { state } = history
+  // One that is being taken away comes back once it is gone.
+  if (state?.inside) return
+  const { hash, pathname } = location
+  if (!/^#task\//.test(hash)) return history.pushState({ inside: true }, '')
+  // A card closes first, so the step goes under it.
+  history.replaceState(state?.card ? { inside: true } : null, '', pathname)
+  if (!state?.card) history.pushState({ inside: true }, '')
+  history.pushState({ ...state, ...over() }, '', hash)
+}
+
+/** The whole is in sight again by another way, so "back" has nothing to undo. */
+function returned() {
+  if (!inside) return
+  inside = false
+  if (!history.state?.inside || leaves) return
+  if (history.state.card) undone = true
+  else {
+    leaves = true
+    history.back()
+  }
 }
 
 /** Closes the card as "back" does, or in place when the page was opened at it. */
@@ -658,6 +694,15 @@ addEventListener('popstate', ({ state }) => {
   showNamed()
   // A card lies over the step below it.
   if (state?.card) return
+  if (leaves) {
+    leaves = false
+    if (inside) history.pushState({ inside: true }, '')
+    return
+  }
+  if (undone && state?.inside) {
+    undone = false
+    return history.back()
+  }
   if (inside && !state?.inside && view === 'shape') shape.whole?.()
   inside = !!state?.inside
 })
