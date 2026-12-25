@@ -475,6 +475,16 @@ inCompany('the field of a form holds the microphone beside its files', async ({ 
   expect(await tools.evaluateAll((buttons) => buttons.map((button) => button.ariaLabel))).toEqual(['Add files', 'Speak'])
 })
 
+// Break: leave `writesSpeech` out of field.js, and the microphone asks for a sound that nobody writes down.
+inCompany('where the server has no speech program no microphone stands in the field', async ({ company, page }) => {
+  company.speech = 'none'
+  await company.open('/#waits/1')
+  await page.locator('#waits details[open]').getByRole('button', { name: 'Another answer' }).click()
+  const tools = page.locator('dialog.say .tools button')
+  await expect(tools).toHaveCount(1)
+  await expect(tools).toHaveAccessibleName('Add files')
+})
+
 // Breaks: put each text of a try that lost a piece, and the shorter takes the longer one's place; or take each as the part.
 for (const second of ['the first', '']) test(`a second try that hears ${second ? 'less' : 'nothing'} leaves what stood, and the third brings all`, async ({ page }) => {
   const heard = await speaking(page, { text: 'the first half' })
