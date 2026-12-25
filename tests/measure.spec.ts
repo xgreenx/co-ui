@@ -14,15 +14,20 @@ const STEP_S = 5
 const WORDS = ['Garden', 'Bridge', 'School', 'Market', 'Library', 'Harbour', 'Bakery', 'Orchard', 'Station', 'Museum']
 const ENDS = ['plots', 'repair', 'kitchen', 'stalls', 'cards', 'lights', 'oven', 'fence', 'clock', 'roof', 'paths', 'signs']
 
-/** `many` tasks: a fifth now, a quarter next, the rest later, each with a name of two words. */
+/**
+ * `many` tasks: a fifth now, a quarter next, the rest later, each with a name of two words. As in the company, 11 of 40
+ * are planets without subtasks and the others small systems of three to eight.
+ */
 function tasks(company: Company, many: number) {
   const answer = company.answers['page.tasks']!
   const [one] = answer.tasks
+  const [row] = one!.rows
   answer.tasks = Array.from({ length: many }, (_, i) => ({
     ...one!,
     id: `T-${String(100 + i).padStart(4, '0')}`,
     title: `${WORDS[i % WORDS.length]} ${ENDS[Math.floor(i / WORDS.length) % ENDS.length]}`,
     orbit: i < many / 5 ? ('now' as const) : i < many / 5 + many / 4 ? ('next' as const) : ('later' as const),
+    rows: (i * 40) % many < (11 * many) / 40 ? [] : Array.from({ length: 3 + (i % 6) }, (_, k) => ({ ...row!, id: `R${k + 1}`, label: `Part ${k + 1}` })),
   }))
 }
 
