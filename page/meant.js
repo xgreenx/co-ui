@@ -63,14 +63,14 @@ export function meant() {
     if (!rest || what === rest.what || Math.hypot(x - rest.x, y - rest.y) >= AWAY || under(rest.x, rest.y) === rest.what) rest = { x, y, what }
   }
 
-  /** He did something that may bring another button there: that one is his. The next question in the place of one is not. */
+  /** He did something that may bring another button there: that one is his, but for a question that did not stand there. */
   function did() {
     clearTimeout(own)
     own = setTimeout(() => {
       if (!rest) return
       const what = under(rest.x, rest.y)
-      const [stood, stands] = [asks(rest.what), asks(what)]
-      if (!stood || !stands || stood === stands) rest = { ...rest, what }
+      const stands = asks(what)
+      if (!stands || stands === asks(rest.what)) rest = { ...rest, what }
     }, OWN_MS)
   }
 
