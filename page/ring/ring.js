@@ -104,7 +104,7 @@ export function ring(place, open) {
     return [
       el('h3', '', nameOf(name), ...(role ? [el('small', 'quiet', ` ${nameOf(role)}`)] : [])),
       doing(name, parts),
-      all.length ? el('ul', '', ...all) : el('p', 'quiet', 'Waits for nobody, nobody waits for it'),
+      all.length ? el('ul', '', ...all) : el('p', 'quiet', 'No open question or message right now'),
     ]
   }
 

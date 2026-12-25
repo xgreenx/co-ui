@@ -41,7 +41,7 @@ export function doing(name, parts) {
   const held = pieces(name, parts)
   const [now] = held
   if (!now) {
-    if (!parts.tasks || member?.state === 'idle') return el('p', 'doing', el('b', '', stands(member)))
+    if (!parts.tasks || member?.state !== 'working') return el('p', 'doing', el('b', '', stands(member)))
     return el('p', 'doing', el('b', '', 'Works on something hidden here'), stand)
   }
   const { task, row } = now
