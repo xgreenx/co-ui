@@ -38,10 +38,10 @@ const DAY_MS = 86_400_000
 /** Seconds a newly used crystal flares before settling back. */
 const FLASH = 3.5
 /** From this many px a pointer means a crystal, the drag threshold of a press, and how long a press waits for a second one. */
-const MOUSE = 18
-const FINGER = 20
+const MOUSE = 10
+const FINGER = 14
 const PRESS = 6
-const DOUBLE_MS = 300
+const DOUBLE_MS = 500
 
 /** Cool crystalline hues, strictly free of red. @type {readonly (readonly [number, number, number])[]} */
 const TONES = [
@@ -251,9 +251,12 @@ void main() {
 
   const asked = reading((signal) => read('page.notes', signal), ({ notes }) => lay(notes))
 
+  /** Whether an open dialog or popover owns the next press. */
+  const covered = () => !!document.querySelector('dialog[open], :popover-open')
+
   /** The crystal index that a pointer on the canvas means, or -1. @param {PointerEvent} event */
   function under({ clientX, clientY, pointerType, target }) {
-    if (!shown || !list.length || !(target instanceof HTMLCanvasElement)) return -1
+    if (!shown || !list.length || !(target instanceof HTMLCanvasElement) || covered()) return -1
     const finger = pointerType === 'touch'
     const { x: left, y: top } = sky.getBoundingClientRect()
     const q = { x: clientX - left, y: clientY - top }
@@ -293,7 +296,7 @@ void main() {
     cancel()
     const { pointerId: id, target, clientX: x, clientY: y, button } = event
     if (target instanceof HTMLCanvasElement && !button) pointers.add(id)
-    down = !second && pointers.size === 1 && target instanceof HTMLCanvasElement && !button ? { id, x, y, hit: under(event) >= 0 } : undefined
+    down = !second && !covered() && pointers.size === 1 && target instanceof HTMLCanvasElement && !button ? { id, x, y, hit: under(event) >= 0 } : undefined
   }, { signal, capture: true })
   sky.addEventListener('pointermove', (event) => {
     const next = event.pointerType !== 'touch' && !event.buttons ? under(event) : -1
@@ -312,11 +315,17 @@ void main() {
       cancel()
       waiting = window.setTimeout(() => {
         waiting = 0
-        if (shown) open()
+        if (shown && !covered()) open()
       }, DOUBLE_MS)
     }, { signal })
   }
   sky.addEventListener('dblclick', cancel, { signal })
+  for (const name of ['beforetoggle', 'toggle']) {
+    document.addEventListener(name, () => {
+      down = undefined
+      cancel()
+    }, { signal, capture: true })
+  }
 
   return {
     object,
