@@ -108,6 +108,22 @@ test('a press records, the next writes the text into the field, to be changed', 
 })
 
 // Break: leave `keeps` out of speak.js, and the page loads anew in the middle of a recording.
+// Break: focus the field whatever has the focus.
+test('the words leave the keyboard where he writes by the time they come', async ({ page }) => {
+  const heard = await speaking(page, { text: 'Merge it.' })
+  const field = page.getByRole('textbox')
+  await page.evaluate(() => document.body.append(Object.assign(document.createElement('input'), { type: 'search' })))
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(0)
+  // Within the page, so that the words can't come between the press and the other field.
+  await page.getByRole('button', { name: 'Stop and write' }).evaluate((stop) => {
+    if (stop instanceof HTMLElement) stop.click()
+    document.querySelector('input')?.focus()
+  })
+  await expect(field).toHaveValue('Merge it.')
+  await expect(page.getByRole('searchbox')).toBeFocused()
+})
+
 test('a recording holds the new page back until its text came', async ({ page }) => {
   await page.clock.install()
   await speaking(page, { text: 'Merge it.' })

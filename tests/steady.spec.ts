@@ -73,7 +73,7 @@ const HAPPENS: Record<string, (company: Company, page: Page) => unknown> = {
 }
 
 // Breaks: make the change in `steady` alone, or let `lines` take the first two of `seen`; scroll in `update` of waits.js or in
-// `stay` of card.js; leave `minHeight` or, with the browser's own way, `overflowAnchor` out of views.js; hold a view alone there.
+// `stay` of card.js; leave `minHeight` or, with the browser's own way, `overflowAnchor` out of `steadies`; draw the page's head outside of it.
 for (const own of [false, true])
   for (const [where, { path, item }] of Object.entries(PLACES))
     for (const [what, happens] of Object.entries(HAPPENS))
@@ -101,6 +101,33 @@ for (const own of [false, true])
     await expect.poll(() => company.reads()).toContain('page.tasks')
     await stands()
   })
+
+// Break: leave `rested` out of source.js.
+test('news that comes while he scrolls waits until he rests', async ({ company, page }) => {
+  bare(company)
+  await company.open('/#waits')
+  const item = page.locator('#waits .waits-line').filter({ hasText: 'Question 22:' })
+  await reads(page, item)
+  // What moved the line but his own scroll, at most, over a scroll that goes on for two seconds.
+  const most = item.evaluate((it) => new Promise<number>((done) => {
+    const at = () => it.getBoundingClientRect().top + scrollY
+    let [was, far] = [at(), 0]
+    const ends = performance.now() + 2000
+    const go = () => {
+      far = Math.max(far, Math.abs(at() - was))
+      if (performance.now() > ends) return done(far)
+      scrollBy({ top: 1, behavior: 'instant' })
+      requestAnimationFrame(go)
+    }
+    go()
+  }))
+  company.answers['page.waits']!.items.splice(5, 5)
+  company.reads()
+  company.move('waits')
+  await expect.poll(() => company.reads()).toContain('page.waits')
+  expect(await most).toBeLessThan(2)
+  await expect(page.locator('#waits .waits-line').filter({ hasText: 'Question 6:' })).toHaveCount(0)
+})
 
 // Break: let the browser open it by itself.
 test('a question that he opens stays under his hand as the one above it folds', async ({ company, page }) => {
