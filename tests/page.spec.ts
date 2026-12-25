@@ -472,6 +472,7 @@ for (const [width, height] of [[390, 664], [360, 560], [1280, 800]]) {
     Object.assign(task, { title: long, goal: long })
     task.rows.forEach((row) => Object.assign(row, { label: long, owners: ['dev-1'] }))
     task.decisions = Array.from({ length: 9 }, (_, i) => ({ id: `P-000${i}`, day: '2026-05-04', text: long }))
+    task.spec = { done: 100, building: 100, missing: 100 }
     const { items } = company.answers['page.waits']!
     const [, merge] = items
     company.answers['page.waits']!.items = [merge, ...items.filter((item) => item !== merge)]
