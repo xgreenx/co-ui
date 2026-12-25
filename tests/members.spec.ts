@@ -6,7 +6,7 @@ import { crowd as flown, hides } from '../page/space/crowd.js'
 import { far as lights } from '../page/space/look/far.js'
 import { members, SEEN } from '../page/space/members.js'
 import { LASTS, trails } from '../page/space/trails.js'
-import { Group, PerspectiveCamera, type Points, Vector3 } from '../page/three/three.js'
+import { Group, type Mesh, PerspectiveCamera, type Points, Vector3 } from '../page/three/three.js'
 
 const NOW = Date.parse('2026-05-04T10:00:00Z')
 const planets = new Map([['T-0001', { x: 300, y: 0, z: 0 }], ['T-0002', { x: -300, y: 0, z: 0 }]])
@@ -84,6 +84,25 @@ test('who stops working stays for a short rest, and then flies to the sun', () =
   expect(far(after(all, 110).Ada!, 'T-0001')).toBeLessThan(30)
   const { at } = after(all, 10 + LANDED).Ada!
   expect(wide(at)).toBeCloseTo(SUNS, 3)
+})
+
+// Breaks: send who waits to the sun; let its question to the owner draw it there; seat who can't work on the sun's ring; or
+// let that row go round.
+test('who waits stays at its planet, who is free is by the sun, and who can’t work stands still over it', () => {
+  const waits = stands('Ada', 'T-0001', { state: 'wait', to: undefined, stays: true })
+  const all = crowd(waits, stands('Bo', null, { state: 'rest' }), stands('Cy', 'T-0002'), stands('Di', null, { state: 'unable' }))
+  all.stand([waits, stands('Bo', null, { state: 'rest' }), stands('Cy', null, { state: 'unable' }), stands('Di', null, { state: 'unable' })])
+  const { Ada, Bo, Cy, Di } = after(all, 200)
+  expect([Ada!.place, Ada!.close]).toEqual(['T-0001', 0])
+  expect(far(Ada!, 'T-0001')).toBeLessThan(30)
+  expect(wide(Bo!.at)).toBeCloseTo(SUNS, 3)
+  for (const one of [Cy!, Di!]) expect(one.at.y).toBeGreaterThan(200)
+  expect(Math.hypot(Cy!.at.x - Di!.at.x, Cy!.at.z - Di!.at.z)).toBeGreaterThan(30)
+  const later = after(all, 5)
+  expect(later.Cy!.at).toEqual(Cy!.at)
+  expect(later.Bo!.at).not.toEqual(Bo!.at)
+  all.stand([stands('Cy', 'T-0002')])
+  expect(far(after(all, LANDED).Cy!, 'T-0002')).toBeLessThan(30)
 })
 
 test('six fly at once, and the others follow', () => {
@@ -286,6 +305,27 @@ test('a trail fades where it was laid once its member rests, and the way at rest
   expect(longest(again)).toBeLessThan(0.5)
   expect(Math.max(...again.flat())).toBeCloseTo(9.1, 3)
   expect(seen(LASTS + 1, true)).toEqual([])
+})
+
+// Break: take 'wait' out of `IDLE` in page/space/crowd.js.
+test('who waits at its planet lays no trail', () => {
+  const close = () => {}
+  const eye = new PerspectiveCamera()
+  eye.position.set(0, 1000, 1000)
+  /** How much of the ribbons is drawn after a while. */
+  const laid = (stands: object | null, state: string) => {
+    const all = flown({ object: new Group(), frame: (fliers) => fliers.map(() => 0), close }, { object: new Group(), lasts: 1, frame: close, close }, spot)
+    all.object.visible = true
+    const tasks = { tasks: [{ id: 'T-0001', rows: [{ id: 'Beds', owners: ['Ada', 'Bo'] }] }] }
+    all.update({ members: { members: [{ name: 'Ada', role: null, state: 'working' }, { name: 'Bo', role: null, state, stands }] }, tasks } as unknown as Parts)
+    for (let i = 0; i < 100; i++) all.frame(1 / 20, false, [], eye, 900, i / 20)
+    expect([...all.visited()]).toEqual(['T-0001'])
+    const [lines] = all.object.children as Mesh[]
+    all.close()
+    return lines!.geometry.drawRange.count
+  }
+  const two = laid(null, 'working')
+  expect(laid({ is: 'waits', for: 'run', task: 'T-0001', row: null, whom: [], since: null }, 'idle')).toBe(two / 2)
 })
 
 // Breaks, each in turn: leave the host's place out of `goal`; give a guest any free seat; send it off without `worked`.

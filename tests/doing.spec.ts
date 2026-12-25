@@ -43,6 +43,44 @@ test('a member in the list says which piece they hold, of several the latest, an
   await expect(does).toContainText('Has 3 pieces')
 })
 
+// Break: read the members for `staff` alone in page/reading.js.
+for (const mark of ['store', 'runs'] as const)
+  test(`what a member waits for is read anew when ${mark} moves`, async ({ company, page }) => {
+    const member = company.answers['page.members']!.members.find(({ name }) => name === 'dev-2')!
+    const waits = { is: 'waits' as const, task: null, row: null, whom: [], since: member.since }
+    Object.assign(member, { state: 'idle', stands: { ...waits, for: 'run' } })
+    await company.open('/#ring')
+    const ring = page.getByRole('region', { name: 'Interactions' })
+    await ring.getByRole('button', { name: 'dev-2' }).click()
+    await expect(ring.locator('.told .doing')).toContainText('Waits for a test run')
+    member.stands = { ...waits, for: 'merge' }
+    company.move(mark)
+    await expect(ring.locator('.told .doing')).toContainText('Waits for a merge')
+  })
+
+// Breaks: leave out whom one waits for; name the owner where nobody is named; call one free that waits for nothing it can name.
+test('the list says what a member waits for, that they are free, or why they can’t work', async ({ company, page }) => {
+  const member = company.answers['page.members']!.members.find(({ name }) => name === 'dev-2')!
+  const waits = { is: 'waits' as const, for: 'run' as const, task: null, row: null, whom: [] as string[], since: member.since }
+  const told: [NonNullable<typeof member.stands> | null, RegExp][] = [
+    [waits, /Waits for a test run since/],
+    [{ ...waits, for: 'review', whom: ['rev-1', 'dev-1'] }, /Waits for a review by rev-1 and dev-1 since/],
+    [{ ...waits, for: 'answer' }, /Waits for an answer since/],
+    [{ ...waits, for: null, since: null }, /Waits$/],
+    [null, /Free since/],
+    [{ is: 'unable', why: 'limit' }, /Out of usage since/],
+  ]
+  member.state = 'idle'
+  for (const [stands, words] of told) {
+    member.stands = stands
+    await company.open('/#ring')
+    await page.reload()
+    const ring = page.getByRole('region', { name: 'Interactions' })
+    await ring.getByRole('button', { name: 'dev-2' }).click()
+    await expect(ring.locator('.told .doing')).toHaveText(words)
+  }
+})
+
 // Break: leave the state out of the words.
 test('a member whom a question in their window holds up says so in the list', async ({ company, page }, info) => {
   const member = company.answers['page.members']!.members.find(({ name }) => name === 'dev-2')!
