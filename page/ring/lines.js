@@ -1,5 +1,6 @@
 // A line between two seats: bent towards the ring's middle, ending short of both balls.
 
+import { gentle } from '../gentle.js'
 import { svg } from '../svg.js'
 
 /** @typedef {{ x: number, y: number, r: number }} Ball */
@@ -60,7 +61,7 @@ export function line(from, to, middle, { kind, width, arrow = false, back = fals
  */
 export function send(group, back) {
   const core = group.querySelector('.core')
-  if (!core || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (!core || gentle.matches) return
   const light = svg('path', { d: core.getAttribute('d') ?? '', pathLength: 1, class: 'sent', 'stroke-width': 3 })
   group.append(light)
   const way = [{ strokeDashoffset: 0.12 }, { strokeDashoffset: -1 }]

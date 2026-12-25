@@ -1,7 +1,7 @@
 // Whether finished pull requests merge by themselves, with the button that turns it on or off, the requests on hold and what
 // merged by itself lately.
 
-import { commitLink, el, linked, moment, once, prLink, swap } from './dom.js'
+import { button, commitLink, el, linked, moment, prLink, swap } from './dom.js'
 import { nameOf } from './named.js'
 
 /** @import { HeldRequest, MergedRequest, Merges, MergeTitles, Parts, Refused, Switching, Switched } from './answers.js' */
@@ -110,16 +110,13 @@ export function merges(place, press, expect) {
   }
 
   /** @param {Merges} merges */
-  function button(merges) {
+  function turning(merges) {
     const on = isOn(merges)
     if (!on && !merges.repos?.length) return []
     if (!on) expect()
-    const made = el('button', on ? 'button' : 'button advise', on ? 'Stop merging by itself' : 'Let finished pull requests merge by themselves')
-    made.type = 'button'
+    const made = button(on ? 'Stop merging by itself' : 'Let finished pull requests merge by themselves', () => void send(on ? 'off' : 'on'), !on)
     made.id = 'self-merge'
     made.disabled = busy
-    made.addEventListener('keydown', once)
-    made.addEventListener('click', ({ detail }) => detail < 2 && void send(on ? 'off' : 'on'))
     return [el('p', 'buttons', made)]
   }
 
@@ -130,7 +127,7 @@ export function merges(place, press, expect) {
     const all = holds.length + hidden
     return [
       ...head(now),
-      ...button(now),
+      ...turning(now),
       ...(note ? [el('p', 'late', note)] : []),
       el('h2', '', all ? `On hold: ${all}` : 'Nothing is on hold'),
       ...(holds.length ? [el('ul', '', ...holds.map((held) => line(held, titleOf(held.pr))))] : []),

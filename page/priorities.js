@@ -101,7 +101,7 @@ export function priorities(place, open, send, moves) {
 
   /** @param {string} id */
   function make(id) {
-    const name = el('button', 'name')
+    const name = el('button', 'name plain')
     name.type = 'button'
     name.addEventListener('click', () => open(id))
     const signs = el('small', 'quiet')

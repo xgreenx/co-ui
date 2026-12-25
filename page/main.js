@@ -155,7 +155,7 @@ async function enter() {
 /** Puts a member on a task, as the form of the task's card does. @type {import('./space/carry.js').Put} */
 const put = (member, task) => says.reach((form) => form.put(task, member))
 
-/** Puts a task on another orbit, as the buttons of its card do. @type {import('./space/space.js').Move} */
+/** Puts a task on another orbit, as the buttons of its card do. @type {import('./space/steer.js').Move} */
 const move = (task, to, then) => says.reach((form) => form.move(task, to, then))
 
 /** The lists stand in for the space, under one sentence. @param {string} why @param {...HTMLElement} way */
@@ -206,6 +206,8 @@ const closer = () => ({ inside: within ?? true })
 let leaves = false
 /** Whether it lies undone under a card, to be passed over once the card is closed. */
 let undone = false
+/** Whether he came closer while a page of the card was open: the step goes under the card once that page is closed. */
+let owed = false
 /** Going closer in the space is a step, so that "back" shows the whole again and doesn't leave the page. @param {string} [task] the one he goes into */
 function went(task) {
   if (views.view() !== 'shape') return
@@ -217,6 +219,10 @@ function went(task) {
   const { state } = history
   // One that is being taken away comes back once it is gone.
   if (state?.inside) return history.replaceState({ ...state, ...closer() }, '')
+  if (state?.page) {
+    owed = true
+    return
+  }
   const { hash, pathname } = location
   if (!/^#task\//.test(hash)) return history.pushState(closer(), '')
   // A card closes first, so the step goes under it.
@@ -250,6 +256,11 @@ addEventListener('popstate', ({ state }) => {
   reading.opened(views.view() !== before)
   void card.draw()
   views.entry()
+  if (state?.page) return
+  if (owed) {
+    owed = false
+    if (inside) return went(within)
+  }
   // A card lies over the step below it.
   if (state?.card) return
   if (leaves) {
