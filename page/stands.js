@@ -36,15 +36,15 @@ export const parts = (shown, changed) => [facts(shown, changed), ...notes(shown)
 
 /**
  * What became of a press, as its head and what follows it; nothing where none was made.
- * @param {Stand} stand @param {string} [link] the page of what it ends: a pull request merges
+ * @param {Stand} stand
  * @returns {[head: string, then?: string] | undefined}
  */
-export function became(stand, link) {
+export function became(stand) {
   switch (stand.is) {
     case 'listed':
       return ['Pressed with others', 'It waits for its turn.']
     case 'pressed':
-      return [`Pressed, ${moment(stand.at)}`, stand.waits ? `It merges by itself after this: ${stand.waits.replace(/\.?$/, '.')}` : /\/pull\/\d+$/.test(link ?? '') ? 'It merges now.' : 'It runs.']
+      return [`Pressed, ${moment(stand.at)}`, stand.waits ? `It merges by itself after this: ${stand.waits.replace(/\.?$/, '.')}` : 'It is on its way.']
     case 'done':
       return [`Done, ${moment(stand.at)}`]
     case 'failed':
@@ -54,9 +54,9 @@ export function became(stand, link) {
   }
 }
 
-/** What became of a press, or why there is none. @param {Exclude<Stand, { is: 'ready' }>} stand @param {string} [page] of what it ends */
-export function said(stand, page) {
-  const [head = '', then] = became(stand, page) ?? []
+/** What became of a press, or why there is none. @param {Exclude<Stand, { is: 'ready' }>} stand */
+export function said(stand) {
+  const [head = '', then] = became(stand) ?? []
   const both = [el('h4', '', head), ...(then ? [el('p', '', then)] : [])]
   switch (stand.is) {
     case 'stopped':

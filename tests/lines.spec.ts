@@ -255,7 +255,7 @@ for (const [where, size] of [['a Mac', { width: 1440, height: 790 }], ['an iPhon
     await page.screenshot({ path: info.outputPath('none.png') })
     await goes()
     ends({ is: 'pressed', at: AT, link: null })
-    await expect(told).toContainText('It merges now.')
+    await expect(told).toContainText('It is on its way.')
     await expect(its.getByRole('button')).toHaveCount(0)
     await page.screenshot({ path: info.outputPath('merges.png') })
     const second = company.answers['page.waits']!.items[1]!

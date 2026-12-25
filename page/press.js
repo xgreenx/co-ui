@@ -139,7 +139,7 @@ export function buttons(sends, look, draw, sending) {
       const stand = standOf(n)
       if (!item || !stand) return undefined
       if (sending.has(n)) return { press: null, goes: true, told: [sent()] }
-      const words = became(stand, item.link)
+      const words = became(stand)
       const told = [...(words ? [el('p', stand.is === 'failed' ? 'changed' : 'quiet', words.join('. '))] : []), ...missed(n)]
       const goes = stand.is === 'pressed' || stand.is === 'listed'
       const now = next(stand)
@@ -179,7 +179,7 @@ export function buttons(sends, look, draw, sending) {
       if (open || card) opened(n)
       const way = item.link ? onGitHub(item.link, card ? short(item.link) : undefined) : []
       const beside = card && now && !sending.has(n) ? way : []
-      const drawn = [...(stand.is === 'ready' ? [] : said(stand, item.link)), ...back(n, stand), ...(now ? ready(item, now, where, beside, label) : [])]
+      const drawn = [...(stand.is === 'ready' ? [] : said(stand)), ...back(n, stand), ...(now ? ready(item, now, where, beside, label) : [])]
       return [el('section', 'act', ...drawn), ...(beside.length ? [] : way)]
     },
   }
