@@ -111,23 +111,14 @@ for (const [gap, ms] of [
 
 // Break: drop `made = undefined` in say.js's `fetched`, and the form stays "did not load" for the whole visit.
 test('the forms that failed to load as the card was drawn load at the next press', async ({ company, page }) => {
-  // The clock holds the loads that follow the card's drawing until the two files fail; a route set after the page's own
-  // is asked first.
-  await page.clock.install()
+  company.missing = { file: 'say/fields.js', told: true }
+  const failed = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/say/fields.js'))
   await writing(company, page)
-  let down = true
-  const failed = new Set<string>()
-  await page.route((url) => /\/say\/(fields|sending)\.js$/.test(url.pathname), (route) => {
-    if (!down) return route.fallback()
-    failed.add(new URL(route.request().url()).pathname)
-    return route.abort('internetdisconnected')
-  })
-  await page.clock.runFor(1)
-  await expect.poll(() => failed.size).toBe(2)
+  await failed
+  company.missing = null
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await expect(page.locator('dialog.card')).toBeHidden()
-  down = false
   await company.unfold()
   await page.getByRole('button', { name: 'New task' }).click()
   await expect(dialog(page).getByRole('textbox')).toBeVisible()
