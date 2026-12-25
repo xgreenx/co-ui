@@ -3,6 +3,7 @@
 
 import type { Page } from '@playwright/test'
 import { bend } from '../page/space/look/creatures/herd.js'
+import { SUNS } from '../page/space/look/suns.js'
 import { Vector3 } from '../page/three/three.js'
 import { drawNothing, expect as soon, look, names, plain, tab, test } from './open.js'
 
@@ -980,27 +981,35 @@ test('in a narrow window the window of the view leaves three fifths of the space
   await page.screenshot({ path: info.outputPath('phone.png') })
 })
 
-test('the words are read over the brightest cloud', async ({ company, page }) => {
+// Break: leave the ground of the number out, or let its sun shine through it.
+test('the words are read over the brightest cloud, and the number that waits on each sun', async ({ company, page }) => {
   await company.open()
   await enter(page)
   await page.keyboard.press('d')
-  const faint = await page.evaluate(() => {
+  const suns = Object.values(SUNS).map(({ tone }) => [1, 3, 5].map((at) => Number.parseInt(tone.slice(at, at + 2), 16)))
+  const faint = await page.evaluate((suns) => {
     const cloud = [134, 217, 202]
+    // The brightest of the company's own sun.
+    suns.push([232, 244, 255])
     const parts = (colour: string) => (colour.match(/[\d.]+/g) ?? []).map(Number)
     const light = (colour: number[]) => {
       const [r, g, b] = colour.map((one) => (one / 255 <= 0.04045 ? one / 255 / 12.92 : ((one / 255 + 0.055) / 1.055) ** 2.4))
       return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05
     }
-    const words = document.querySelectorAll('.space-title[data-task]')
-    return [...words].flatMap((one) => {
+    const all = [
+      ...[...document.querySelectorAll('.space-title[data-task]')].map((one) => ({ one, behind: cloud })),
+      ...suns.map((behind) => ({ one: document.querySelector('.space-sun b')!, behind })),
+    ]
+    return all.flatMap(({ one, behind }) => {
       const [r = 0, g = 0, b = 0, much = 1] = parts(getComputedStyle(one).backgroundColor)
-      const ground = [r, g, b].map((one, i) => one * much + cloud[i]! * (1 - much))
+      const ground = [r, g, b].map((one, i) => one * much + behind[i]! * (1 - much))
       const { color, fontSize } = getComputedStyle(one)
-      const apart = light(parts(color)) / light(ground)
+      const [dark, bright] = [light(parts(color)), light(ground)].sort((a, b) => a - b)
+      const apart = bright! / dark!
       // Large signs are read at less.
       return apart < (parseFloat(fontSize) >= 24 ? 3 : 4.5) ? [`${one.textContent} ${apart.toFixed(2)}`] : []
     })
-  })
+  }, suns)
   expect(faint).toEqual([])
 })
 
