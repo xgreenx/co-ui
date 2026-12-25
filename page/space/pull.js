@@ -44,8 +44,13 @@ export function meant(lines, own, from, to) {
   const hand = Math.min(Math.max(to, lines[0]), Math.max(...lines))
   const off = (/** @type {number} */ line) => Math.abs(line - hand)
   const at = lines.reduce((best, line, i) => (off(line) < off(lines[best]) ? i : best), own)
-  const gone = Math.abs(from - lines[at]) - off(lines[at])
-  return at === own || gone < Math.abs(lines[at] - lines[own]) * FAR_ENOUGH ? undefined : at
+  if (at === own) return undefined
+  // A planet may stand far off its orbit's line, on another one's even, so what counts is how far the hand went from it:
+  // a part of the way between the two orbits, and of the room in which the hand is nearest to the one it means.
+  const inside = (Math.max(0, ...lines.filter((line) => line < lines[at])) + lines[at]) / 2
+  const outside = (Math.min(...lines.filter((line) => line > lines[at])) + lines[at]) / 2
+  const needs = Math.min(Math.abs(lines[at] - lines[own]), outside - inside) * FAR_ENOUGH
+  return Math.abs(to - from) < needs ? undefined : at
 }
 
 /**
@@ -80,6 +85,13 @@ export function pull(V, floor, { lines, say, hush, move }) {
     return true
   }
 
+  /** Says at the hand where the planet would go. */
+  function tell() {
+    if (!held) return
+    const { one, to, q, touch } = held
+    say(to === undefined ? `${called(one.task)}: pull it to another orbit` : `Move ${called(one.task)} to ${ORBITS[to][1]}`, q, touch)
+  }
+
   function stop() {
     held = undefined
     floor.aim()
@@ -99,13 +111,14 @@ export function pull(V, floor, { lines, say, hush, move }) {
       if (!held) return false
       held.q = q
       const goes = place()
-      const name = called(held.one.task)
-      say(goes && held.to !== undefined ? `Move ${name} to ${ORBITS[held.to][1]}` : `${name}: pull it to another orbit`, q, held.touch)
+      tell()
       return goes
     },
-    /** The planet goes on along its orbit, and the hand rests where it is. */
+    /** The planet goes on along its orbit, or the view moves, and the hand rests where it is. */
     frame() {
-      if (held?.to !== undefined) place()
+      const was = held?.to
+      place()
+      if (held?.to !== was) tell()
     },
     /** @param {boolean} lets whether he let go, and did not break it off */
     end(lets) {

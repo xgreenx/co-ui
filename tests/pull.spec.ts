@@ -1,7 +1,8 @@
 // A planet pulled onto another orbit, with the mouse and with a finger.
 
 import type { Page } from '@playwright/test'
-import { meant, reached } from '../page/space/pull.js'
+import { meant, pull, reached } from '../page/space/pull.js'
+import { sample } from './answers.js'
 import { drawNothing, expect as soon, names, test, type Company } from './open.js'
 
 /** A card begins so far right of its planet's middle, px. */
@@ -26,6 +27,45 @@ test('every orbit can be reached, and a nudge means none', () => {
   // One that stands nearer to the next orbit than to its own.
   expect(meant(lines, 0, 1600, 1650)).toBeUndefined()
   expect(meant(lines, 0, 1600, 1950)).toBe(1)
+})
+
+// Breaks: count how much nearer the hand came to the orbit's line, not how far it went; or leave its room out of `needs`.
+test('from wherever a planet stands, each other orbit is in reach, and a nudge to either side means none', () => {
+  for (const lines of [[1072, 1461, 2900], [1000, 2000, 3000], [900, 3400, 3900]]) {
+    for (const own of [0, 1, 2]) {
+      for (let from = 760; from <= 3900; from += 20) {
+        const near = Array.from({ length: 13 }, (_, i) => meant(lines, own, from, from + (i - 6) * 10))
+        expect(new Set(near), `${lines}, ${own} at ${from}`).toEqual(new Set([undefined]))
+        const all = new Set(Array.from({ length: 700 }, (_, i) => meant(lines, own, from, i * 10)))
+        expect(all, `${lines}, ${own} at ${from}`).toEqual(new Set([undefined, ...[0, 1, 2].filter((one) => one !== own)]))
+      }
+    }
+  }
+})
+
+// Break: leave the words as they were while the view moves.
+test('the line at the hand names the orbit the task goes to, also where the view moved under a hand that rests', () => {
+  const [task] = sample()['page.tasks']!.tasks
+  const did: string[] = []
+  let far = 1000
+  const V = { aim: () => ({ intersectPlane: (_: unknown, spot: { set(x: number, y: number, z: number): unknown }) => spot.set(far, 0, 0) }) }
+  const at = { x: 1000, y: 0, z: 0 }
+  const one = { at, x: 0, y: 0, px: 20, task: { ...task!, orbit: 'now' }, touch: { hold() {} } }
+  const hand = pull(V as never, { aim() {} } as never, {
+    lines: () => [1000, 2000, 3000],
+    say: (words) => did.push(words),
+    hush() {},
+    move: (_, to) => did.push(to),
+  })
+  hand.take(one as never, false)
+  far = 2000
+  hand.move({ x: 0, y: 0 })
+  hand.frame()
+  far = 3000
+  hand.frame()
+  hand.frame()
+  hand.end(true)
+  expect(did).toEqual(['Move Garden shop to Next', 'Move Garden shop to Later', 'later'])
 })
 
 test.describe('in the space', () => {
