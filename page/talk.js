@@ -4,7 +4,7 @@ import { clock, day, el, linked, moment, term } from './dom.js'
 import { attached } from './files.js'
 import { nameOf } from './named.js'
 import { field } from './say/field.js'
-import { tooLong } from './say/words.js'
+import { LOST, SENDING, tooLong } from './say/words.js'
 import { reading as reads } from './source.js'
 import { svg } from './svg.js'
 
@@ -13,7 +13,6 @@ import { svg } from './svg.js'
 
 /** Reads a talk, below `before` where that is given. @typedef {(before: string | undefined, signal: AbortSignal) => Promise<Talk>} Read */
 
-const SENDING = 'Sent. Waiting for the answer\u2026'
 /** A member reads a word within seconds, or at the end of the step it is in. */
 const LATE_MS = 2 * 60_000
 
@@ -181,7 +180,7 @@ export function talk(send, seen) {
         told.replaceChildren(SENDING)
         void answer.again().then(went)
       })
-      told.replaceChildren('No answer came. Sent again, it still counts once.', again, button('Leave it', () => edit('')))
+      told.replaceChildren(LOST, again, button('Leave it', () => edit('')))
     }
 
     async function press() {
