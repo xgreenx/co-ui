@@ -270,6 +270,41 @@ test.describe('in the space', () => {
     await expect.poll(off).toBeLessThan(12)
   })
 
+  // Break: call `takes` at once in `rests` of hands.js, however late the timer is.
+  test('a swipe that began while the page stood still moves no task', async ({ company, page }) => {
+    writes(company)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await company.open()
+    await enter(page)
+    const { from, sun } = await ends(page)
+    const far = 200 / Math.hypot(from.x - sun.x, from.y - sun.y)
+    const to = { x: from.x + (from.x - sun.x) * far, y: from.y + (from.y - sun.y) * far }
+    const said = await page.evaluate(async ([from, to]) => {
+      const sky = document.querySelector<HTMLElement>('.space-sky')!
+      sky.setPointerCapture = () => {}
+      const send = (type: string, { x, y }: { x: number; y: number }) =>
+        sky.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: y }))
+      send('pointerdown', from!)
+      // The finger's moves wait behind the timer of its rest.
+      const moves = new Promise<void>((done) =>
+        setTimeout(() => {
+          send('pointermove', { x: (from!.x + to!.x) / 2, y: (from!.y + to!.y) / 2 })
+          send('pointermove', to!)
+          done()
+        }, 210),
+      )
+      const until = performance.now() + 300
+      while (performance.now() < until);
+      await moves
+      const said = document.querySelector('.space-carry:not([hidden])')?.textContent ?? ''
+      send('pointerup', to!)
+      return said
+    }, [from, to] as const)
+    expect(said).toBe('')
+    await expect(page.locator('dialog.say')).toHaveCount(0)
+    expect(sent(company)).toEqual([])
+  })
+
   // Breaks: take the planet as the finger comes down; let a second finger send the word.
   test('a finger that rested on a planet pulls it, and one that moves at once turns the view', async ({ company, page }) => {
     writes(company)
