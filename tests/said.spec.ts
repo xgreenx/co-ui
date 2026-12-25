@@ -6,7 +6,7 @@ import { drawNothing, expect as soon, names, test } from './open.js'
 
 test.use({ deep: true, viewport: { width: 900, height: 600 } })
 test.beforeEach(({}, info) => {
-  test.skip(info.project.name === 'android', 'a phone has no space')
+  test.skip(info.project.name === 'android', 'a finger points at nothing')
   test.slow()
 })
 const expect = soon.configure({ timeout: 30_000 })

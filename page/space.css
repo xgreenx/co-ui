@@ -52,6 +52,7 @@ main:has(> .space:not([hidden])) { display: grid; grid-template-rows: minmax(0, 
 .space-held { cursor: grabbing; }
 /* A member in the hand: what letting go does, and the task it is held over. */
 .space-carry { position: absolute; z-index: 2; top: 0; left: 0; width: max-content; max-width: min(20rem, 90%); padding: 0.35rem 0.8rem; border-radius: 1rem; background: rgb(5 7 12); box-shadow: 0 0 0 1px #6f93b3; color: var(--ink); font-size: 0.9375rem; text-align: center; pointer-events: none; }
+.space-carry > small { display: block; overflow: hidden; color: #b4c0cd; font-size: 0.8125rem; text-overflow: ellipsis; white-space: nowrap; }
 .space-covered { opacity: 0; }
 .space-aim { position: absolute; top: 0; left: 0; border: 2px solid #8fe3c8; border-radius: 50%; box-shadow: 0 0 1rem #8fe3c8, inset 0 0 1rem rgb(143 227 200 / 0.4); pointer-events: none; }
 
@@ -60,7 +61,7 @@ main:has(> .space:not([hidden])) { display: grid; grid-template-rows: minmax(0, 
 .space-titles { position: absolute; inset: 0; pointer-events: none; isolation: isolate; }
 .space-title { position: absolute; top: 0; left: 0; width: max-content; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; pointer-events: auto; cursor: pointer; }
 button.space-title { box-sizing: border-box; max-width: var(--card); height: 20px; padding: 0 5px; overflow: hidden; border-radius: 5px; background: rgb(10 18 28 / 0.86); box-shadow: inset 0 0 0 1px rgb(150 190 220 / 0.32); font-size: 11.5px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
-button.space-title.space-all { z-index: 2; max-width: 20rem; box-shadow: inset 0 0 0 1px #b9d6ee; }
+button.space-title.space-all { z-index: 2; max-width: min(20rem, 100vw - 1rem); box-shadow: inset 0 0 0 1px #b9d6ee; }
 /* On a full small screen a mark finds no other place: it goes under the number. */
 .space-sun { --ground: rgb(5 7 12 / 0.94); z-index: 1; }
 .space-sun { text-decoration: none; }
