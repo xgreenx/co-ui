@@ -1,10 +1,10 @@
 // The longest frame of the space at a phone's size, timed: before a tap, on the way into a big task, inside it and back.
 import { expect, test } from './open.js'
 
-test.skip(({ browserName }) => browserName !== 'webkit', 'WebKit alone stood still')
 test.use({ deep: true, viewport: { width: 734, height: 343 }, hasTouch: true, isMobile: false })
 
-test('a walk into a big task and back, its longest frames', async ({ company, page }) => {
+test('a walk into a big task and back, its longest frames', async ({ company, page, browserName }) => {
+  const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : undefined
   test.setTimeout(180_000)
   const { tasks } = company.answers['page.tasks']!
   const few = tasks.length
@@ -38,9 +38,18 @@ test('a walk into a big task and back, its longest frames', async ({ company, pa
     const r = all.map((e) => e.getBoundingClientRect()).find(free)!
     return [r.x + r.width / 2, r.y + r.height / 2] as const
   })
+  if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start') }
   await page.touchscreen.tap(...at)
   await page.waitForFunction((s) => document.querySelector<HTMLElement>('.space-sun')?.innerText !== s, sun)
   await span('entering', 4000)
+  if (cdp) {
+    const { profile } = await cdp.send('Profiler.stop')
+    const self = new Map<string, number>(), by = new Map(profile.nodes.map((n) => [n.id, n]))
+    const dt = profile.timeDeltas ?? []
+    profile.samples?.forEach((id, i) => { const f = by.get(id)!.callFrame; const k = `${f.functionName || '(anon)'} ${f.url.split('/').slice(-2).join('/')}:${f.lineNumber + 1}`; self.set(k, (self.get(k) ?? 0) + (dt[i] ?? 0) / 1000) })
+    console.log('SELF', JSON.stringify([...self].filter(([k]) => !/^\((idle|program|garbage collector)\)/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => [k, Math.round(v)])))
+    console.log('SELF idle', JSON.stringify([...self].filter(([k]) => /^\((idle|program|garbage collector)\)/.test(k)).map(([k, v]) => [k, Math.round(v)])))
+  }
   await span('inside', 6000)
   await page.evaluate(() => history.back())
   await span('back', 3000)
