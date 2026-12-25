@@ -896,3 +896,48 @@ test('earlier sentences of one chat that are still on their way hold up no other
   await expect(place.getByText('Sentence 21', { exact: true })).toBeAttached()
   answer.resolve()
 })
+
+/** How far up and down a finger still meets `one`, in px. */
+const reach = (one: Locator) =>
+  one.evaluate((button) => {
+    button.scrollIntoView({ block: 'center' })
+    const { left, top, width, height } = button.getBoundingClientRect()
+    const meets = (y: number) => button.contains(document.elementFromPoint(left + width / 2, y))
+    let [from, to] = [top + height / 2, top + height / 2]
+    while (meets(from - 1)) from--
+    while (meets(to + 1)) to++
+    return Math.round(to - from + 1)
+  })
+
+// Breaks, each in turn: leave `(pointer: coarse)` or `.gone::after` out of field.css, or `.aside .button::before` out of card.css.
+test('a thumb meets what stands small in the chat', async ({ company, page, isMobile }) => {
+  test.skip(!isMobile, 'a mouse needs less')
+  company.file = () => 500
+  await company.open('/#task/T-0001')
+  expect.soft(await reach(page.locator('#card .aside').getByRole('button', { name: 'Later' }).first()), 'Later').toBeGreaterThanOrEqual(44)
+  await page.getByRole('button', { name: /^Chat/ }).click()
+  const talk = page.locator('#card .talk')
+  const picker = page.waitForEvent('filechooser')
+  await talk.getByRole('button', { name: 'Add files' }).click()
+  await (await picker).setFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('a line') })
+  await expect(talk.locator('.field li')).toContainText('It did not arrive.')
+  for (const name of ['Try again', 'Take out notes.txt']) expect.soft(await reach(talk.getByRole('button', { name, exact: true }).first()), name).toBeGreaterThanOrEqual(44)
+  await page.screenshot({ path: test.info().outputPath('small.png') })
+})
+
+// Break: take `white-space` from `.log .files .name` in card.css.
+test('a long file name is cut short beside its Save', async ({ company, page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  const said = company.answers['page.talk']!.entries[0]!
+  if (said.kind !== 'word') throw new Error('no word')
+  said.files = [{ sum: 's2', name: `${'a-plan-of-the-new-garden-'.repeat(5)}.pdf`, kind: 'pdf', size: 1_234_567 }]
+  const talk = await opened(company, page)
+  const line = talk.locator('.files li')
+  await line.scrollIntoViewIfNeeded()
+  const save = line.getByRole('link', { name: /^Save/ })
+  expect(await save.evaluate((one) => one.getClientRects().length)).toBe(1)
+  expect(await save.evaluate((one) => { const words = document.createRange(); words.selectNodeContents(one); return words.getClientRects().length })).toBe(1)
+  expect(await line.locator('.name').evaluate((one) => one.getClientRects().length && one.clientHeight / Number.parseFloat(getComputedStyle(one).lineHeight))).toBeLessThan(1.5)
+  await expect(line).toBeInViewport({ ratio: 1 })
+  await page.screenshot({ path: test.info().outputPath('long.png') })
+})

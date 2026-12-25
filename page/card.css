@@ -240,7 +240,9 @@
 @keyframes dots { 30% { transform: translateY(-0.25rem); } 60% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }
 .log .name { min-width: 0; overflow-wrap: anywhere; unicode-bidi: isolate; }
-.log .files small { flex: none; }
+.log .files a { min-width: 0; }
+.log .files .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log .files :is(small, .save) { flex: none; }
 .write { flex: none; padding: 0.6rem 1rem 0 0; }
 .write fieldset { display: grid; grid-template: "files files files" "told told told" "tools text send" / auto minmax(0, 1fr) auto; align-items: end; gap: 0.5rem; margin: 0; padding: 0; border: 0; min-width: 0; }
 .write .field { display: contents; }
