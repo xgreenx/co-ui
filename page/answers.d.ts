@@ -10,6 +10,8 @@ export interface Tasks {
 
 export interface Task {
   id: string
+  /** Its own among the open tasks while it is open, the same on every device: its planet and star. None from an older co. */
+  number?: number
   title: string | null
   /** What it is for: its first sentence. */
   goal: string | null

@@ -20,6 +20,24 @@ try {
   // What can't be read is given out anew.
 }
 
+/** The number the company gives each open task: it picks the same planet on every device. @type {Map<string, number>} */
+const numbers = new Map()
+
+/** Takes the numbers of `tasks`; one without a number keeps what this browser gives it. @param {{ id: string, number?: number }[]} tasks */
+export function numbered(tasks) {
+  numbers.clear()
+  for (const { id, number } of tasks) if (Number.isInteger(number)) numbers.set(id, /** @type {number} */ (number))
+}
+
+/** The company's number of a task; none where it gave none. @param {string} id */
+export const numberOf = (id) => numbers.get(id)
+
+/** The planet of a task's number; none for a task without one. @param {string} id */
+function ofNumber(id) {
+  const number = numbers.get(id)
+  return number === undefined ? undefined : KINDS[number % KINDS.length]
+}
+
 /** Where the search for a task's planet begins: always at the same one, and near ids give no pattern. @param {string} id */
 function first(id) {
   let mixed = 0x811c9dc5
@@ -44,6 +62,11 @@ export function settle(ids) {
   const homeless = []
   // What is shown already comes first, so that a new one gives way to it.
   for (const id of [...ids].sort((a, b) => Number(shown.has(b)) - Number(shown.has(a)) || (a < b ? -1 : 1))) {
+    const own = ofNumber(id)
+    if (own) {
+      take(own)
+      continue
+    }
     const one = given.get(id)
     if (one && (shown.has(id) || held(one) < most)) take(one)
     else homeless.push(id)
@@ -65,4 +88,4 @@ export function settle(ids) {
 }
 
 /** The kind of a task's planet. @param {string} id */
-export const kind = (id) => given.get(id) ?? KINDS[first(id)]
+export const kind = (id) => ofNumber(id) ?? given.get(id) ?? KINDS[first(id)]
