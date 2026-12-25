@@ -246,7 +246,7 @@ export function talk(send, seen) {
   let sought
   /** How far down the page itself is taking the log, until it is there or he scrolls. @type {number | undefined} */
   let jump
-  /** Until the log has rested for a moment after a scroll, or after what may begin one. @type {ReturnType<typeof setTimeout> | undefined} */
+  /** Until the log has rested for a moment after a scroll, or after what may begin one. @type {number | undefined} */
   let runs
   /** What waits for that. @type {(() => void)[]} */
   let late = []
@@ -372,11 +372,15 @@ export function talk(send, seen) {
 
   /** A scroll goes on, or his hand may begin one. */
   function run() {
-    clearTimeout(runs)
-    runs = setTimeout(() => {
+    if (runs !== undefined) cancelAnimationFrame(runs)
+    const since = performance.now()
+    // At each picture, not by a timer: the browser tells of a scroll before it asks for one, also when it is slow.
+    const rests = () => {
+      if (performance.now() - since < RESTS_MS) return void (runs = requestAnimationFrame(rests))
       runs = undefined
       for (const does of late.splice(0)) does()
-    }, RESTS_MS)
+    }
+    runs = requestAnimationFrame(rests)
   }
 
   log.addEventListener('scroll', () => {
@@ -599,7 +603,7 @@ export function talk(send, seen) {
       failed = false
       asks = []
       opens = begun = false
-      clearTimeout(runs)
+      if (runs !== undefined) cancelAnimationFrame(runs)
       runs = undefined
       late = []
       forget()
