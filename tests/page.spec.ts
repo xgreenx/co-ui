@@ -395,6 +395,19 @@ test('back closes the open page of the card first, each time, and forward opens 
   await expect(page).toHaveURL(/\/$/)
 })
 
+// Break: push a step for each page in stage.js.
+test('the chat opened from a page takes its place, and one step back shows the card', async ({ company, page }) => {
+  await company.open('/#task/T-0001')
+  const card = page.locator('#card')
+  await card.getByRole('button', { name: 'Open Status' }).click()
+  await expect(card.locator('.page')).toContainText('Status')
+  await card.getByRole('button', { name: /^Chat/ }).click()
+  await expect(card.locator('.talk')).toBeVisible()
+  await page.goBack()
+  await expect(card.locator('.page')).toBeHidden()
+  await expect(card).toBeVisible()
+})
+
 // Break: leave `leaving` out of what hears `cancel` in stage.js.
 test('two quick steps back close the page and the card', async ({ company, page }) => {
   await company.open('/')

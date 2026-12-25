@@ -249,9 +249,11 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
     if (stood.endsWith('/needs') && shown?.asked() && !history.state?.page) toPage('needs')
   }
 
-  /** Opens a page of the card by a step, so that "back" closes it first. @param {import('./card.js').Name} page */
+  /** Opens a page of the card by a step, so that "back" closes it first; from another page it takes that one's step. @param {import('./card.js').Name} page */
   function toPage(page) {
-    history.pushState({ ...history.state, page }, '')
+    const state = { ...history.state, page }
+    if (history.state?.page) history.replaceState(state, '')
+    else history.pushState(state, '')
     void drawCard()
   }
 
