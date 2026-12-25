@@ -202,7 +202,7 @@ test('the view that an address names is opened with the head of the page', async
 })
 
 /** Break: take a press in the list at once after its button moved. */
-test('a tap on an answer sends nothing when an item above grows and the merge moves under it', async ({ company, page }) => {
+test('a tap on an answer sends nothing when the words above it grow and the merge moves under it', async ({ company, page }) => {
   await page.clock.install({ time: '2026-05-04T08:15:00Z' })
   await page.setViewportSize({ width: 390, height: 1600 })
   await company.open('/#waits/2')
@@ -213,14 +213,15 @@ test('a tap on an answer sends nothing when an item above grows and the merge mo
   const point = { x: answer.x + 20, y: answer.y + answer.height / 2 }
   // The page's clock stands from here on, so a slow machine taps as soon as a fast one.
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
-  const above = company.answers['page.waits']!.items.find(({ n }) => n === 1)!
+  // A line above is cut at two rows, so it is the open one itself that grows.
+  const above = company.answers['page.waits']!.items.find(({ n }) => n === 2)!.details!
   await expect(async () => {
-    above.what += ' In each town.'
-    const grown = above.what
+    above.why += ' In each town that has a driver.'
+    const grown = above.why
     company.move('waits')
     await expect.poll(async () => {
       await page.clock.runFor(20)
-      return page.locator('#waits details strong').allTextContents()
+      return open.textContent()
     }, { intervals: [20] }).toContain(grown)
     expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.textContent, point)).toBe('Merge')
   }).toPass({ intervals: [1] })

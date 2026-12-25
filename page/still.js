@@ -24,7 +24,7 @@ export function still(places) {
     const seen = new Map()
     for (const place of places)
       for (const button of /** @type {NodeListOf<HTMLElement>} */ (place.querySelectorAll('.button'))) {
-        const words = `${button.closest('.waits-line, details')?.id ?? ''} ${(button.querySelector('b') ?? button).textContent}`
+        const words = `${button.closest('[id]')?.id ?? ''} ${(button.querySelector('b') ?? button).textContent}`
         const nth = (seen.get(words) ?? 0) + 1
         seen.set(words, nth)
         names.set(button, `${words} ${nth}`)

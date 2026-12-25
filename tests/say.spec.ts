@@ -185,6 +185,7 @@ test('a question back goes to who asked, and the item still waits', async ({ com
   await press(page, 'Close')
   await expect(item).toContainText('You wrote: When is it due?')
   await expect(item.getByRole('button', { name: 'Answer: yes' })).toBeVisible()
+  await rest(page)
   await item.getByRole('button', { name: 'Another answer' }).click()
   await expect(dialog(page).getByRole('textbox')).toHaveValue('')
 })

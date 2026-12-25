@@ -162,6 +162,9 @@ export const test = base.extend<{ company: Company }>({
   },
 })
 
+/** Lets the buttons stand where they are for long enough to take a press. */
+export const rest = (page: Page) => page.waitForTimeout(600)
+
 /** Presses a button in the window of what changes the view, and leaves the window open. */
 export async function look(page: Page, name: string) {
   const sight = page.locator('#sight')
@@ -174,9 +177,6 @@ export async function turn(page: Page, to: '3D' | 'Flat map') {
   await look(page, to)
   await page.keyboard.press('Escape')
 }
-
-/** Lets the buttons stand where they are for long enough to take a press. */
-export const rest = (page: Page) => page.waitForTimeout(600)
 
 /** Goes on to the next link or button. Safari on a Mac passes them over unless Option is down. */
 export const tab = (page: Page) => {
