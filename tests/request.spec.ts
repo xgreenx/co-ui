@@ -1,0 +1,93 @@
+import type { Page } from '@playwright/test'
+import type { SizedRequest } from '../page/answers.js'
+import { type Company, expect, test } from './open.js'
+
+const SITE: SizedRequest = { owner: 'acme', repo: 'site', number: 12, size: { files: 4, added: 1523, removed: 160 } }
+const ADDRESS = 'https://github.com/acme/site/pull/12'
+const SAYS = '4 files, +1,523 −160'
+
+/** The item that asks for the merge names `requests`. */
+const names = (company: Company, ...requests: SizedRequest[]) => {
+  const item = company.answers['page.waits']!.items.find(({ link }) => link)!
+  item.requests = requests
+  return item
+}
+const lines = (page: Page, where: string) => page.locator(where).locator('.request')
+
+/** Where he reads it, and what opens it. */
+const PLACES: Record<string, { path: string, where: string, opens?: string }> = {
+  'the list': { path: '/#waits/2', where: '#waits' },
+  "the card's page": { path: '/#task/T-0001', where: '#card .page', opens: 'Open Waits for you' },
+  'the chat': { path: '/#task/T-0001', where: '#card .log', opens: 'Chat' },
+}
+
+// Breaks: leave the lines out of `of` in press.js; or let the link stand in the button.
+for (const [name, { path, where, opens }] of Object.entries(PLACES)) {
+  test(`${name} names the pull request and its size beside the button that merges it`, async ({ company, page }, info) => {
+    names(company, SITE)
+    await company.open(path)
+    if (opens) await page.locator('#card').getByRole('button', { name: new RegExp(`^${opens}`) }).first().click({ position: { x: 20, y: 12 } })
+    const line = lines(page, where)
+    await expect(line).toHaveCount(1)
+    await expect(line).toHaveText(`${ADDRESS}${SAYS}`)
+    const link = line.getByRole('link')
+    await expect(link).toHaveAttribute('href', ADDRESS)
+    await expect(link).toHaveAttribute('target', '_blank')
+    const button = page.locator(where).locator('button.press:not(.quick *)')
+    await expect(button).toBeVisible()
+    await expect(button.locator('.request')).toHaveCount(0)
+    await line.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: info.outputPath('request.png') })
+  })
+
+  // Break: let the line wrap.
+  test(`${name} moves nothing as the size comes`, async ({ company, page }) => {
+    const { size, ...bare } = SITE
+    const item = names(company, bare)
+    await company.open(path)
+    if (opens) await page.locator('#card').getByRole('button', { name: new RegExp(`^${opens}`) }).first().click({ position: { x: 20, y: 12 } })
+    const line = lines(page, where)
+    await expect(line).toHaveText(ADDRESS)
+    const button = page.locator(where).locator('button.press:not(.quick *)')
+    await page.waitForTimeout(600)
+    const stood = await button.boundingBox()
+    item.requests = [{ ...bare, size: size! }]
+    company.move('waits')
+    await expect(line).toHaveText(`${ADDRESS}${SAYS}`)
+    expect(await button.boundingBox()).toEqual(stood)
+  })
+}
+
+// Break: name the first alone.
+test('a button that merges several names each', async ({ company, page }) => {
+  names(company, SITE, { owner: 'acme', repo: 'shop', number: 7, size: { files: 1, added: 2, removed: 0 } }, { owner: 'acme', repo: 'print', number: 9, size: null })
+  await company.open('/#waits/2')
+  await expect(lines(page, '#waits')).toHaveText([`${ADDRESS}${SAYS}`, 'https://github.com/acme/shop/pull/71 file, +2 −0', 'https://github.com/acme/print/pull/9'])
+})
+
+// Break: leave `ends` out of asks.js.
+test('a question about a merge names it too, where no button merges here', async ({ company, page }) => {
+  names(company, SITE).stand = null
+  await company.open('/#waits/2')
+  await expect(lines(page, '#waits')).toHaveText(`${ADDRESS}${SAYS}`)
+  await expect(page.locator('#waits').getByRole('link', { name: 'Merge acme/site/pull/12' })).toBeVisible()
+  await page.evaluate(() => { location.hash = '#task/T-0001' })
+  await page.locator('#card').getByRole('button', { name: /^Chat/ }).click()
+  await expect(lines(page, '#card .log')).toHaveText(`${ADDRESS}${SAYS}`)
+})
+
+// Break: cut the end of the address, or let the size give way.
+test('at the width of a phone the repository, the number and the size stand whole', async ({ company, page }, info) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  names(company, { ...SITE, owner: 'the-calendar-makers-of-acme' })
+  await company.open('/#waits/2')
+  const line = lines(page, '#waits')
+  await expect(line).toBeVisible()
+  for (const part of ['a > :last-child', '.size']) {
+    const cut = await line.locator(part).evaluate((one) => one.scrollWidth - one.clientWidth)
+    expect(cut, part).toBeLessThanOrEqual(0)
+    await expect(line.locator(part)).toBeInViewport({ ratio: 1 })
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
+  await page.screenshot({ path: info.outputPath('narrow.png') })
+})

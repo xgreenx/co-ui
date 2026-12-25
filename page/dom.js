@@ -102,13 +102,13 @@ export function moment(at) {
 }
 
 /** The start of every address outside the page that it links. */
-const GITHUB = 'https://github.com/'
+export const GITHUB = 'https://github.com/'
 
 /**
  * @param {string} href
  * @param {string} words
  */
-function away(href, words) {
+export function away(href, words) {
   const link = el('a', '', words)
   link.href = href
   link.target = '_blank'

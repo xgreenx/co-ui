@@ -112,3 +112,10 @@ button.plain { cursor: pointer; }
 /* What a member does right now */
 .doing { display: grid; gap: 0.1rem; margin: 0; }
 .doing b { font-size: 1.05rem; line-height: 1.25; }
+
+/* A pull request keeps to its one line as its size comes: the start of its address is cut first, then the rest of it. */
+.request { display: flex; align-items: baseline; column-gap: 0.7rem; max-width: 100%; white-space: nowrap; }
+.request > a { display: flex; flex: 0 1 auto; min-width: 0; color: inherit; }
+.request > a > * { overflow: hidden; text-overflow: ellipsis; }
+.request > a > .start { flex: 0 1000 auto; min-width: 0; }
+.request > .size { flex: none; font-variant-numeric: tabular-nums; opacity: 0.75; }

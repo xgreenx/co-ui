@@ -98,11 +98,23 @@ export interface PlanRow {
   words: string[]
 }
 
-/** An open pull request of a task. */
-export interface TaskPr {
+/** How much a pull request changes at the head that would merge, as GitHub counts it. */
+export interface RequestSize {
+  files: number
+  added: number
+  removed: number
+}
+
+/** A pull request, with its size once GitHub has told it. */
+export interface SizedRequest {
   owner: string
   repo: string
   number: number
+  size?: RequestSize | null
+}
+
+/** An open pull request of a task. */
+export interface TaskPr extends SizedRequest {
   /** The member who linked it. */
   registered_by: string | null
   /** Who moves next. */
@@ -189,6 +201,8 @@ export interface Item {
   since: string
   /** The page of what ends it: a pull request or a workflow run. */
   link?: string
+  /** The pull requests that it merges or asks about; an older server names none. */
+  requests?: SizedRequest[]
   details?: Details
   /** The digest of the item as it is now: an answer in words to one that was written anew carries another. */
   mark: string
@@ -548,7 +562,7 @@ export interface MergeTitles {
 
 /** A request whose merge `co` started by itself. */
 export interface MergedRequest {
-  pr: { owner: string; repo: string; number: number }
+  pr: SizedRequest
   /** When the merge ended, or started where its end is not known. */
   at: string
   /**
@@ -564,7 +578,7 @@ export interface MergedRequest {
 
 /** A member keeps a request from merging. */
 export interface HeldRequest {
-  pr: { owner: string; repo: string; number: number }
+  pr: SizedRequest
   /** None for a member without a name. */
   by: string | null
   since: string
