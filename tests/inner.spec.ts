@@ -2,8 +2,9 @@
 
 import { expect, test } from '@playwright/test'
 import type { Parts, PlanRow, Task } from '../page/answers.js'
+import { underWay } from '../page/orbits.js'
 import { kind, numbered, settle } from '../page/planets.js'
-import { chain, inner, systems } from '../page/space/inner.js'
+import { chain, inner, movable, systems } from '../page/space/inner.js'
 import { sample } from './answers.js'
 
 const row = (id: string, state: PlanRow['state'], ...after: string[]): PlanRow =>
@@ -18,18 +19,52 @@ const ROWS = [
 const company = () => sample()['page.tasks']!
 const large = (task: Task) => ({ ...task, rows: Array.from({ length: 20 }, (_, i) => ({ ...task.rows[0]!, id: `Piece ${i}` })) })
 
-// Break: leave out a piece without an id, or one that waits.
+// Breaks: leave out a piece without an id, or one that waits; or give a finished one an orbit.
 test('a task has as many planets as open pieces, and a faint one for each finished', () => {
   const [task] = company().tasks
   const nameless = { ...row('', 'waiting'), id: null, label: null }
   const planets = inner(large(task!), [...ROWS, nameless, nameless])
-  const on = (orbit: string) => planets.filter((one) => one.orbit === orbit)
+  const on = (orbit: string | null) => planets.filter((one) => one.orbit === orbit)
   expect(planets.filter(({ step }) => step !== 'done')).toHaveLength(22)
   expect(on('now').map(({ title }) => title)).toEqual(['The Piece 0', 'The Piece 1', 'The Piece 2', 'The Piece 3', 'The Piece 4', 'A piece hidden on this page', 'A piece hidden on this page'])
   expect(on('next')).toHaveLength(15)
-  expect(on('later').every(({ step }) => step === 'done')).toBe(true)
-  expect(on('later')).toHaveLength(7)
+  expect(on('later')).toEqual([])
+  expect(on(null).map(({ step }) => step)).toEqual(Array.from({ length: 7 }, () => 'done'))
   expect(new Set(planets.map(({ id }) => id)).size).toBe(planets.length)
+})
+
+// Breaks: have what it waits for win over where it was put; keep a finished one where it was put; or let one be moved whose
+// name is hidden.
+test('a piece stands where it was put, and only an open one with a name can be put elsewhere', () => {
+  const [task] = company().tasks
+  const rows = [row('Ground', 'held'), { ...row('Walls', 'waiting', 'Ground'), orbit: 'now' as const }, { ...row('Roof', 'waiting'), orbit: 'later' as const },
+    { ...row('Survey', 'done'), orbit: 'now' as const }, { ...row('', 'waiting'), id: null, label: null }]
+  const pieces = inner(large(task!), rows)
+  expect(pieces.map(({ orbit }) => orbit)).toEqual(['now', 'now', 'later', null, 'now'])
+  expect([task!, ...pieces].map(movable)).toEqual([true, true, true, true, false, false])
+})
+
+// Breaks: let go of the move once any answer came; or keep it when the plan has it.
+test('a moved piece stays where he put it until the plan is read again', async () => {
+  const tasks = company()
+  const task = large(tasks.tasks[0]!)
+  tasks.tasks = [task]
+  let come: (rows: PlanRow[]) => void = () => {}
+  const moves = underWay()
+  const all = systems({ show: () => {}, read: () => new Promise((done) => { come = done }), open: () => {}, moves })
+  const id = `${task.id}/Walls`
+  await all.update({ tasks } as Parts)
+  const inside = all.press(task.id)
+  come([row('Walls', 'waiting')])
+  await inside
+  moves.written(moves.start(id, 'later'))
+  expect(moves.of(id)?.to).toBe('later')
+  const anew = all.update({ tasks: { ...tasks } } as Parts)
+  await all.update({ tasks, waits: null } as Parts)
+  expect(moves.of(id)?.to).toBe('later')
+  come([{ ...row('Walls', 'waiting'), orbit: 'later' }])
+  await anew
+  expect(moves.of(id)).toBeUndefined()
 })
 
 // Break: give each piece the number of its task, and all of them have one planet.

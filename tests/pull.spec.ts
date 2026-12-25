@@ -1,6 +1,7 @@
 // A planet pulled onto another orbit, with the mouse and with a finger.
 
 import type { Page } from '@playwright/test'
+import type { PlanRow } from '../page/answers.js'
 import { meant, pull, reached } from '../page/space/pull.js'
 import { sample } from './answers.js'
 import { drawNothing, expect as soon, names, rest, test, type Company } from './open.js'
@@ -188,6 +189,50 @@ test.describe('in the space', () => {
     await rest(page)
     await dialog.getByRole('button', { name: 'Undo' }).click()
     await expect.poll(() => sent(company).at(-1)).toEqual({ says: 'undo', word: 'W-0001' })
+  })
+
+  // Breaks: leave the orbits out while he is in a task; send the piece as a task; or let a finished one be pulled.
+  test('inside a task a piece is pulled to another orbit, and a finished one stays', async ({ company, page }) => {
+    writes(company)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const piece = (id: string, state: PlanRow['state']): PlanRow =>
+      ({ id, label: `The ${id}`, text: id, owners: [], taken: null, state, after: [], elsewhere: [], words: [] })
+    const rows = [piece('Walls', 'waiting'), piece('Roof', 'waiting'), piece('Survey', 'done')]
+    company.answers['page.tasks']!.tasks[0]!.filled = { done: 1, all: rows.length }
+    company.answers['page.rows'] = { rows }
+    await company.open()
+    await enter(page)
+    await page.keyboard.up('v')
+    await page.locator('.space-title[data-task="T-0001"]').focus()
+    await page.keyboard.press('Enter')
+    const title = (id: string) => page.locator(`.space-title[data-task="T-0001/${id}"]:not(.space-unseen)`)
+    await expect(page.locator('.space-title[data-task="T-0001/Walls"]')).toBeAttached()
+    await names(page)
+    await expect(title('Walls')).toBeVisible()
+    await expect(title('Survey')).toBeVisible()
+    await rest(page)
+    /** Takes its planet and goes a long way out from the middle of the window. */
+    const pull = async (id: string) => {
+      const { x, y, height } = (await title(id).boundingBox())!
+      const from = { x: x - BESIDE, y: y + height / 2 }
+      const sun = (await page.locator('.space-sun').boundingBox())!
+      const [dx, dy] = [from.x - sun.x - sun.width / 2, from.y - sun.y - sun.height / 2]
+      const long = Math.hypot(dx, dy)
+      await page.mouse.move(from.x, from.y)
+      await page.mouse.down()
+      for (let way = 4; way < 200; way += 6) await page.mouse.move(from.x + (dx / long) * way, from.y + (dy / long) * way)
+    }
+    await pull('Survey')
+    await expect(line(page)).toBeHidden()
+    await page.mouse.up()
+    expect(sent(company)).toEqual([])
+
+    await pull('Walls')
+    await expect(line(page)).toHaveText(/^To (Next|Later) The Walls$/)
+    const to = (await line(page).textContent())!.includes('Next') ? 'next' : 'later'
+    await page.mouse.up()
+    await expect(page.locator('dialog.say .goes')).toBeVisible()
+    expect(sent(company)).toEqual([{ says: 'row_orbit', task: 'T-0001', row: 'Walls', to }])
   })
 
   // Break: measure the hand's way from the planet's own place, over the plane or under it, and let 0 px on the screen do.

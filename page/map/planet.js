@@ -61,7 +61,7 @@ export function spoken(task, asks) {
     called(task),
     share === undefined ? 'no plan to count' : `${Math.floor(share * 100)} percent done`,
     STEPS[task.step].toLowerCase(),
-    task.orbit ? `on ${orbitOf(task.orbit)}` : orbitOf(null).toLowerCase(),
+    ...(task.step === 'done' ? [] : [task.orbit ? `on ${orbitOf(task.orbit)}` : orbitOf(null).toLowerCase()]),
     ...(names.length ? [`on it: ${names.map(nameOf).join(', ')}`] : []),
     ...(asks ? [`${asks} ${asks === 1 ? 'waits' : 'wait'} for you`] : []),
   ].join(', ')

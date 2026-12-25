@@ -5,7 +5,7 @@ import { ORBITS } from '../orbits.js'
 import { numbers, seed } from './numbers.js'
 import { HALF } from './view.js'
 
-/** @import { Orbit } from '../answers.js' */
+/** @import { Orbit, Task } from '../answers.js' */
 
 /** @typedef {{ angle: number, distance: number, height: number }} Seat height: over the plane */
 /** @typedef {{ at: Map<string, Seat>, lines: number[], belt: number }} Seats lines: how far each orbit's line is from the sun, 0 without one; belt: between the last two */
@@ -29,16 +29,18 @@ const HEIGHTS = [1, 0.6, 0.3]
 const TOGETHER = 0.6
 const LOOSE = 1.18
 const TRIES = 800
+/** The orbits, and outside them that of the finished pieces, which has no line. */
+const RINGS = [...ORBITS, 'done']
 
 /**
  * A task keeps its place for as long as its orbit is the same; one that comes takes a free one, always the same for the
  * same tasks.
- * @param {{ id: string, orbit: Orbit | null }[]} tasks @param {(id: string) => number} radius of its planet
+ * @param {{ id: string, orbit: Orbit | null, step?: Task['step'] }[]} tasks @param {(id: string) => number} radius of its planet
  * @param {Seats & { of?: Map<string, string> }} [before] @returns {Seats & { of: Map<string, string> }}
  */
 export function seated(tasks, radius, before) {
   /** @typedef {{ id: string, r: number, x: number, y: number, up: number }} Spot */
-  const of = new Map(tasks.map(({ id, orbit }) => [id, orbit ?? 'later']))
+  const of = new Map(tasks.map(({ id, orbit, step }) => [id, step === 'done' ? 'done' : (orbit ?? 'later')]))
   const all = tasks.map(({ id }) => ({ id, r: radius(id) / UNIT })).sort((a, b) => b.r - a.r || (a.id < b.id ? -1 : 1))
   /** The least distance of two in the plane, so that at no moment one's card, `wide` px, meets the other. @param {Omit<Spot, 'x' | 'y'>} a @param {Omit<Spot, 'x' | 'y'>} b @param {number} wide */
   const least = (a, b, wide) => Math.hypot(Math.max(past(a.r) + signs(b.r), past(b.r) + signs(a.r)) + wide + 4, (Math.max(HIGH + 5, a.r + b.r + 4, HIGH / 2 + Math.max(a.r, b.r) + 3) + Math.abs(a.up - b.up)) / SIN)
@@ -61,7 +63,7 @@ export function seated(tasks, radius, before) {
 
   /** From where to where each orbit reaches: as much of the plane as its planets need. @param {number} far */
   function bands(far) {
-    const need = ORBITS.map((group) => all.filter(({ id }) => of.get(id) === group).reduce((sum, { r }) => sum + 60 + 2 * r, 0))
+    const need = RINGS.map((group) => all.filter(({ id }) => of.get(id) === group).reduce((sum, { r }) => sum + 60 + 2 * r, 0))
     const whole = need.reduce((a, b) => a + b, 0) || 1
     let from = NEAREST ** 2
     const room = far ** 2 - from
@@ -79,7 +81,7 @@ export function seated(tasks, radius, before) {
     for (const { id, r } of come) {
       const next = numbers(seed(id, 9, 99991))
       const group = of.get(id)
-      const [from, to] = reach[ORBITS.findIndex((one) => one === group)]
+      const [from, to] = reach[RINGS.findIndex((one) => one === group)]
       const own = spots.filter((one) => of.get(one.id) === group)
       let one
       for (let i = 0; i < TRIES && !one; i++) {

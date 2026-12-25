@@ -48,9 +48,9 @@ const COARSE = 0.5
  * It throws where the browser has no 3D.
  * @param {HTMLElement} place
  * @param {(task: string, page?: 'needs') => void} open
- * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, move?: Move, moves?: ReturnType<typeof underWay>,
+ * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, move?: Move, moves?: ReturnType<typeof underWay>, pieces?: ReturnType<typeof underWay>,
  *   out?: () => boolean, press?: (id: string) => boolean, letGo?: () => boolean, went?: (task?: string) => void, returned?: (still?: boolean) => void, into?: string }} head the window of what changes the view, what lies
- *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; put puts a member on a task, move a task on another orbit; moves are those under way;
+ *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; put puts a member on a task, move a task on another orbit; moves are those under way, pieces the same inside a task;
  *   out leads from the inside of a task back to the company, and says whether there was a way; press hears of a press on
  *   the planet itself, and says whether that did all there is to do; letGo lets a lit chain go, and says whether one was
  *   lit; went hears that he goes closer to something, or into a task, returned that the whole is in sight again, or still
@@ -59,7 +59,7 @@ const COARSE = 0.5
  * @param {Look} [look]
  * @returns {Shape}
  */
-export function space(place, open, { sight, over, beside = [], put, move, moves = underWay(), out, press, letGo, went, returned }, lost, look = plain) {
+export function space(place, open, { sight, over, beside = [], put, move, moves = underWay(), pieces = underWay(), out, press, letGo, went, returned }, lost, look = plain) {
   const renderer = new WebGLRenderer({ powerPreference: 'low-power' })
   const off = new AbortController()
   const { signal } = off
@@ -118,8 +118,10 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
   const { travels, moved, ask } = pictures
   const paint = painting(renderer, scene, V, { heaven, crew, signal, ask })
 
+  /** What is on its way to another orbit in the system that is shown. */
+  const under = () => (system === undefined ? moves : pieces)
   const planets = bodies(scene, layer, look, still, pictures, {
-    moves,
+    moves: under,
     open,
     light,
     gone(one) {
@@ -136,7 +138,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
   const by = steer(place, sky, layer, V, still, {
     sun, planets, crew, floor, deck, trip, pictures, beside, large: NEAR, inside: () => system !== undefined, middle: () => middle,
     shining: () => ({ stars: decided, belt: learned }),
-  }, { open, put, move, moves, out, press, letGo, went }, signal)
+  }, { open, put, move, moves: under, out, press, letGo, went }, signal)
 
   const decided = said(sky, layer, V, (task) => planets.all.get(task), (task) => called(/** @type {Body} */ (planets.all.get(task)).task), by.meant, moved)
   decided.show(chooser?.decisions() ?? true)
@@ -147,11 +149,13 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
   let askedWith
   /** What is shown. @type {Parts | undefined} */
   let laid
-  moves.follow(() => {
-    if (!laid || system) return
-    lay(laid)
-    moved()
-  }, signal)
+  for (const all of [moves, pieces]) {
+    all.follow(() => {
+      if (!laid || all !== under()) return
+      lay(laid)
+      moved()
+    }, signal)
+  }
 
   /** @param {Thing} thing */
   function look2d(thing) {

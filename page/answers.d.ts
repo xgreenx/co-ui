@@ -92,6 +92,8 @@ export interface PlanRow {
   elsewhere: { task: string; row: string; state: PlanRow['state'] }[]
   /** What it comes after in the plan's own words. */
   words: string[]
+  /** Where it was put; none while its place follows from what it waits for. An older server does not say it. */
+  orbit?: Orbit | null
 }
 
 /** An open pull request of a task. */
@@ -272,6 +274,8 @@ export type Word =
   | { says: 'staff'; role: string; more: boolean }
   | { says: 'assign'; member: string; task: string }
   | { says: 'orbit'; task: string; to: Orbit }
+  /** Puts one piece of a task on another orbit inside it. */
+  | { says: 'row_orbit'; task: string; row: string; to: Orbit }
   | { says: 'stop' }
   /** Ends a stop of all work. */
   | { says: 'go_on' }
@@ -595,6 +599,8 @@ export type Happened = { at: string; task: string; by: string | null } & (
   | { kind: 'taken'; row: string | null }
   | { kind: 'stepped'; step: string | null }
   | { kind: 'moved'; to: Orbit }
+  /** A piece went to an orbit, or back to where its plan has it. */
+  | { kind: 'row_moved'; row: string; to: Orbit | null }
   | { kind: 'blocked'; to: string | null }
 )
 
