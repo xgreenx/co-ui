@@ -24,7 +24,7 @@ const KINDS = ['word', 'said', 'answer', 'note', 'merged']
  * @param {Said} entry
  * @returns {entry is Drawn}
  */
-const known = ({ kind }) => KINDS.includes(kind)
+const known = (entry) => KINDS.includes(entry.kind)
 
 /** How long until a word that nobody has read is late, in ms; none for any other. @param {Said} entry */
 const patience = (entry) => (entry.kind === 'word' && (entry.stands?.is === 'sent' || entry.stands?.is === 'unsent') ? Date.parse(entry.stands.since) + LATE_MS - Date.now() : undefined)
@@ -281,7 +281,7 @@ export function talk(send, seen) {
    * @param {string} name @param {string | undefined} last
    */
   function tell(name, last) {
-    if (!last || document.hidden || last <= (told.get(name) ?? '')) return
+    if (!last || document.hidden || last === told.get(name)) return
     told.set(name, last)
     seen(name, last).catch(() => unheard.add(name))
   }

@@ -106,7 +106,7 @@ export class Company {
         const sent: Sent = route.request().postDataJSON()
         if (sent.send === 'seen') {
           this.seen.push(sent)
-          return (this.hears ? route.fulfill({ json: { seen: sent.task } }) : route.fulfill({ status: 503 })).catch(() => {})
+          return (this.hears ? route.fulfill({ json: { seen: sent.task } }) : route.fulfill({ status: 403 })).catch(() => {})
         }
         this.sent.push(sent)
         const signed = route.request().headers()['press-signed']

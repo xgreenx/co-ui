@@ -100,12 +100,14 @@ test('the talk is read once its end was seen, down to its newest entry, and once
   await expect.poll(() => company.seen.map(({ place }) => place)).toEqual([expect.any(String), 'p52'])
 })
 
-// Break: take one that nobody heard of for told.
-test('how far he read is told again where nobody heard of it', async ({ company, page }) => {
+// Breaks: take one that nobody heard of for told; send him to the door for it, as a press does.
+test('how far he read is told again where nobody heard of it, and the talk stays open meanwhile', async ({ company, page }) => {
   company.hears = false
   company.answers['page.waits']!.items = []
   await opened(company, page)
   await expect.poll(() => company.seen).toHaveLength(1)
+  await page.waitForTimeout(300)
+  await expect(page).toHaveURL(/#task/)
   company.hears = true
   company.move('store')
   await expect.poll(() => company.seen).toHaveLength(2)
