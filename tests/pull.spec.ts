@@ -3,7 +3,7 @@
 import type { Page } from '@playwright/test'
 import { meant, pull, reached } from '../page/space/pull.js'
 import { sample } from './answers.js'
-import { drawNothing, expect as soon, names, test, type Company } from './open.js'
+import { drawNothing, expect as soon, names, rest, test, type Company } from './open.js'
 
 /** A card begins so far right of its planet's middle, px. */
 const BESIDE = 22
@@ -183,10 +183,10 @@ test.describe('in the space', () => {
     await pulled(page)
     await page.mouse.up()
     const dialog = page.locator('dialog.say')
-    await expect(dialog).toContainText('Written down as W-0001.')
+    await expect(dialog.locator('.goes')).toBeVisible()
     expect(sent(company)).toEqual([{ says: 'orbit', task: 'T-0001', to: 'next' }])
     await page.waitForTimeout(600)
-    await dialog.getByRole('button', { name: 'Take it back' }).click()
+    await dialog.getByRole('button', { name: 'Undo' }).click()
     await expect.poll(() => sent(company).at(-1)).toEqual({ says: 'undo', word: 'W-0001' })
   })
 
@@ -246,7 +246,7 @@ test.describe('in the space', () => {
     expect((await line(page).boundingBox())!.height).toBeLessThan(60)
     await page.screenshot({ path: info.outputPath('hand.png') })
     await page.mouse.up()
-    await expect(page.locator('dialog.say')).toContainText('Written down as W-0001.')
+    await expect(page.locator('dialog.say .goes')).toBeVisible()
     expect(sent(company)).toEqual([{ says: 'orbit', task: 'T-0001', to: 'later' }])
   })
 
@@ -288,11 +288,14 @@ test.describe('in the space', () => {
     await expect(page.locator('#priorities aside')).toContainText('Moved.')
     await page.evaluate(() => (location.hash = ''))
     await expect.poll(() => off(from)).toBeGreaterThan(20)
+    // A card that was hidden has its height, and so its place, only with the next picture.
+    await rest(page)
     const { from: there } = await ends(page)
     company.answers['page.tasks']!.tasks[0]!.orbit = 'next'
     company.answers['page.tasks']!.tasks[0]!.title = 'Garden shop, read anew'
     company.move('store')
     await expect(page.locator('.space-title[data-task="T-0001"]')).toContainText('read anew')
+    await rest(page)
     expect(await off(there)).toBeLessThan(12)
   })
 
@@ -316,7 +319,7 @@ test.describe('in the space', () => {
     writes(company)
     await pulled(page)
     await page.mouse.up()
-    await expect(dialog).toContainText('Written down as W-0001.')
+    await expect(dialog.locator('.goes')).toBeVisible()
     await expect(next).toHaveText(['Recipe book', 'Garden shop'])
   })
 
@@ -395,7 +398,7 @@ test.describe('in the space', () => {
       await send('pointerup', from.x, from.y)
       if (second) await expect.poll(async () => Math.hypot((await ends(page)).from.x - from.x, (await ends(page)).from.y - from.y)).toBeLessThan(5)
     }
-    await expect(page.locator('dialog.say')).toContainText('Written down as W-0001.')
+    await expect(page.locator('dialog.say .goes')).toBeVisible()
     expect(sent(company)).toEqual([{ says: 'orbit', task: 'T-0001', to: 'next' }])
   })
 })

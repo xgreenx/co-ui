@@ -145,7 +145,7 @@ test('a note written while the notes are read stands there once they come', asyn
   company.answers['page.notes']!.waiting = 7
   company.answers['page.waits']!.hidden = 2
   company.move('store', 'waits')
-  await expect(page.locator('#count')).toContainText('6things wait on you')
+  await expect(page.locator('#count')).toContainText('6things wait for you')
   slow.resolve()
   await expect(page.getByRole('region', { name: 'What we know' })).toContainText('7 more notes')
 })

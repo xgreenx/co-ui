@@ -4,7 +4,7 @@
 import { called } from '../dom.js'
 import { asksOf } from '../waiting.js'
 
-/** @import { Orbit, Parts, PlanRow, Task } from '../answers.js' */
+/** @import { Chain, Orbit, Parts, PlanRow, Task, Tasks } from '../answers.js' */
 
 /** From so many pieces, done or open, a task is a system of its own: a press flies into it. */
 const BIG = 2
@@ -29,6 +29,27 @@ const blocked = ({ after, elsewhere }, ahead) =>
   after.some((id) => ahead.has(id)) || elsewhere.some(({ state }) => state === 'waiting' || state === 'held')
 
 /**
+ * The open pieces that `of` waits for and those that wait for it, the whole way; none where nothing open comes before
+ * or after it.
+ * @param {string} of @param {PlanRow[]} rows all of the plan @returns {Chain | undefined}
+ */
+export function chain(of, rows) {
+  const all = open(rows)
+  const ids = new Set(all.map(({ id }) => id))
+  if (!ids.has(of)) return undefined
+  const steps = all.flatMap(({ id, after }) => (id === null ? [] : after.filter((from) => ids.has(from)).map((from) => /** @type {[string, string]} */ ([from, id]))))
+  /** All steps that lead on from `of`, one way. @param {0 | 1} here @param {0 | 1} there */
+  const walk = (here, there) => {
+    // What it finds joins the round it goes, each piece once.
+    const reached = new Set([of])
+    for (const one of reached) for (const step of steps) if (step[here] === one) reached.add(step[there])
+    return steps.filter((step) => reached.has(step[here]))
+  }
+  const its = [...new Set([...walk(1, 0), ...walk(0, 1)])]
+  return its.length ? { of, pieces: new Set(its.flat()), steps: its } : undefined
+}
+
+/**
  * The pieces of `task` as tasks of their own. A dropped one is left out.
  * @param {Task} task @param {PlanRow[]} rows all of its plan @returns {Task[]}
  */
@@ -44,7 +65,7 @@ export function inner(task, rows) {
     return [{
       ...task,
       id: `${task.id}${OF}${id ?? `row ${i + 1}`}`,
-      title: label ?? id ?? 'A piece not shown here',
+      title: label ?? id ?? 'A piece hidden on this page',
       number: undefined,
       goal: null,
       step: done ? 'done' : 'execution',
@@ -66,37 +87,63 @@ export function inner(task, rows) {
  * @param {(parts: Parts) => void} does.show the planets to show, and what is their sun
  * @param {(task: string) => Promise<PlanRow[] | null>} does.read all rows of a task's plan
  * @param {(task: string, page?: 'needs') => void} does.open the card of a task
- * @param {() => void} [does.went] he goes into a task
+ * @param {(task: string) => void} [does.went] he goes into a task
+ * @param {() => void} [does.returned] the task he was in can't be shown again
+ * @param {(task?: string) => void} [does.comes] whose pieces are on their way, or none's
+ * @param {string} [does.into] the task he was in before the page loaded anew
  */
-export function systems({ show, read, open, went }) {
+export function systems({ show, read, open, went, returned, comes, into }) {
   /** @type {Parts | undefined} */
   let company
   /** The task whose inside is shown, or was asked for last. @type {string | undefined} */
   let inside
   /** @type {PlanRow[] | undefined} */
   let rows
+  /** The planet of the piece whose chain is lit. @type {string | undefined} */
+  let lit
+  /** The planets of the pieces, made once for each answer. @type {{ of: Task, rows: PlanRow[], tasks: Tasks } | undefined} */
+  let pieces
 
+  const tell = () => comes?.(rows ? undefined : inside)
+
+  /** The chain of a planet inside, by planets. @param {string} planet @returns {Chain | undefined} */
+  function chained(planet) {
+    const at = pieceOf(planet)
+    const its = at && at.task === inside && rows ? chain(at.piece, rows) : undefined
+    if (!at || !its) return undefined
+    /** @param {string} piece */
+    const to = (piece) => `${at.task}${OF}${piece}`
+    return { of: planet, pieces: new Set([...its.pieces].map(to)), steps: its.steps.map(([a, b]) => [to(a), to(b)]) }
+  }
   function draw() {
+    tell()
     if (!company) return
     const task = company.tasks?.tasks.find(({ id }) => id === inside)
     if (!task || !rows) return show(company)
+    if (pieces?.of !== task || pieces.rows !== rows) pieces = { of: task, rows, tasks: { tasks: inner(task, rows), unread: 0 } }
     const asks = asksOf(company.waits, task.id)
     const sun = { asks, says: called(task), pieces: task.filled?.all ?? 0, press: () => open(task.id, asks ? 'needs' : undefined) }
-    show({ ...company, mail: null, system: task.id, sun, tasks: { tasks: inner(task, rows), unread: 0 } })
+    const its = lit === undefined ? undefined : chained(lit)
+    // A piece that ended lets its chain go.
+    lit = its?.of
+    show({ ...company, mail: null, system: task.id, sun, tasks: pieces.tasks, chain: its })
   }
-  /** @param {string} id */
-  async function enter(id) {
+  /** @param {string} id @param {boolean} [again] he was in it already */
+  async function enter(id, again) {
+    lit = undefined
     inside = id
     rows = undefined
+    tell()
     const came = await read(id)
     // He may have gone elsewhere while they came.
     if (inside !== id) return
     if (!came) {
       inside = undefined
-      return open(id)
+      tell()
+      return again ? returned?.() : open(id)
     }
     rows = came
-    went?.()
+    went?.(id)
     draw()
   }
   return {
@@ -105,12 +152,19 @@ export function systems({ show, read, open, went }) {
       const same = company?.tasks === parts.tasks
       company = parts
       const task = inside
-      if (task && !parts.tasks?.tasks.some(({ id }) => id === task)) inside = rows = undefined
+      if (task && !parts.tasks?.tasks.some(({ id }) => id === task)) {
+        inside = rows = lit = undefined
+      }
       else if (task && rows && !same) {
         const came = await read(task)
         if (inside === task && came) rows = came
       }
       draw()
+      if (!into || !parts.tasks) return
+      const was = parts.tasks.tasks.find(({ id }) => id === into)
+      into = undefined
+      if (was && big(was)) await enter(was.id, true)
+      else returned?.()
     },
     /** A press or Enter on a planet; with a page, on the sign at it. @param {string} id @param {'needs'} [page] */
     async press(id, page) {
@@ -118,13 +172,29 @@ export function systems({ show, read, open, went }) {
       if (piece) return open(piece.task)
       const task = company?.tasks?.tasks.find((one) => one.id === id)
       if (!task || !big(task) || page) return open(id, page)
+      // They are on their way already.
+      if (inside === id) return
       await enter(id)
     },
     inside: () => inside !== undefined,
+    /** Lights the chain of a piece; whether there was one to light, and it was not lit yet. @param {string} planet */
+    light(planet) {
+      if (lit === planet || !chained(planet)) return false
+      lit = planet
+      draw()
+      return true
+    },
+    /** Lets the chain go; whether one was lit. */
+    letGo() {
+      const was = lit !== undefined
+      lit = undefined
+      if (was) draw()
+      return was
+    },
     /** Back to the company; whether there was a way out. */
     out() {
       const was = inside !== undefined
-      inside = rows = undefined
+      inside = rows = into = lit = undefined
       if (was) draw()
       return was
     },

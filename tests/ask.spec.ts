@@ -106,7 +106,7 @@ test('a merge says which decision it ends', async ({ company, page }) => {
   merge(company)
   company.answers['page.waits']!.items[0]!.details!.choices[0]!.ends = { decision: { id: 'P-0007', settles: 'No calendar on the site.' } }
   await company.open('/#task/T-0001')
-  await expect(page.locator(tile)).toContainText('\u201cyes\u201d ends P-0007: No calendar on the site.')
+  await expect(page.locator(tile)).toContainText('\u201cyes\u201d ends a decision of yours: No calendar on the site. P-0007')
 })
 
 // Break: offer "yes" beside a button that is held.

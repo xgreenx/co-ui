@@ -57,6 +57,48 @@ test('a page left open loads the new one by itself, once, and stands where it st
   await expect(old(page)).toHaveCount(1)
 })
 
+// Breaks: leave `name` out of the toggle in waits.js, or out of its `hashchange`; use `pushState` in it; let
+// `back()` in fresh.js return where the page stood at its top.
+test('the question he reads unfolded stands open again after the load, and "back" leaves the page as before', async ({ company, page }) => {
+  await page.setViewportSize({ width: 393, height: 340 })
+  await page.clock.install()
+  await company.open('/#waits')
+  const line = page.locator('#waits-1')
+  await expect(line).toBeVisible()
+  await mark(page)
+  const steps = await page.evaluate(() => history.length)
+  await line.locator('summary').first().click()
+  await expect(page).toHaveURL(/#waits\/1$/)
+  await page.locator('#waits-2 > summary').click()
+  await expect(page).toHaveURL(/#waits\/2$/)
+  await page.locator('#waits-2 > summary').click()
+  await expect(page).toHaveURL(/#waits$/)
+  await line.locator('summary').first().click()
+  await expect(page).toHaveURL(/#waits\/1$/)
+  expect(await page.evaluate(() => history.length)).toBe(steps)
+  // A card over the middle of it closes, and the page hasn't moved.
+  const middle = await line.evaluate((it) => {
+    scrollTo(0, it.getBoundingClientRect().top + scrollY + 30)
+    return scrollY
+  })
+  await page.evaluate(() => (location.hash = '#task/T-0001'))
+  await expect(page.locator('dialog.card')).toBeVisible()
+  await page.goBack()
+  await expect(page.locator('dialog.card')).toBeHidden()
+  expect(await page.evaluate(() => scrollY)).toBe(middle)
+  // He looks at another view meanwhile.
+  await page.evaluate(() => (location.hash = '#priorities'))
+  await expect(line).toBeHidden()
+  await page.evaluate(() => (location.hash = '#waits'))
+  await expect(page).toHaveURL(/#waits\/1$/)
+  await page.evaluate(() => scrollTo(0, 0))
+  installs(company)
+  await loads(page)
+  await expect(page).toHaveURL(/#waits\/1$/)
+  await expect(line).toHaveAttribute('open')
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+})
+
 // Breaks: leave the open dialog out of `quiet`, `keeps` out of field.js, or it out of send.js or priorities.js.
 test('a card, a line that was not sent and a press on its way hold the new page back', async ({ company, page }) => {
   await open(company, page, '/#task/T-0001')
@@ -125,7 +167,7 @@ test('what he gave up holds nothing back: a line whose question is answered, and
   company.press = (sent) => (sent.send === 'ask' ? { ask: { sentence: 'Item 1: yes', mark: 'c4' } } : { said: { id: 'W-0001', sentence: 'Item 1: yes', undoable: false } })
   await rest(page)
   await answers.click()
-  await expect(page.locator('dialog.say')).toContainText('Written down')
+  await expect(page.locator('dialog.say .goes')).toBeVisible()
   await press('Close')
   await loads(page)
   // The word alone, with nothing typed.
@@ -221,5 +263,72 @@ test.describe('in the space', () => {
     company.move('store')
     await expect(page.locator('.space-title[data-task]')).toHaveCount(30)
     await loads(page)
+  })
+})
+
+test.describe('in the space', () => {
+  test.use({ deep: true })
+
+  // Breaks: leave `into` out of what main.js gives the space; or `task ?? ` out of `went`; or forget `within` in every `popstate`.
+  test('the new page stands in the big task he was in, and one step back leads out', async ({ company, page }) => {
+    test.slow()
+    const step = () => page.evaluate(() => history.state as unknown)
+    const task = page.locator('.space-title[data-task="T-0001"]')
+    const pieces = page.locator('.space-title[data-task^="T-0001/"]')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.addInitScript(drawNothing)
+    await page.clock.install()
+    await company.open()
+    await task.press('Enter')
+    await expect(pieces.first()).toBeAttached()
+    // Another view and back: he is still in it.
+    await page.evaluate(() => { location.hash = '#roles' })
+    await expect.poll(step).toBeNull()
+    await page.goBack()
+    await expect.poll(step).toEqual({ inside: 'T-0001' })
+    await mark(page)
+    // In front of him it stays as it is.
+    installs(company)
+    await leaves(page, 3)
+    await expect(old(page)).toHaveCount(1)
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await loads(page)
+    await expect(pieces.first()).toBeAttached()
+    await expect(task).toHaveCount(0)
+    expect(await step()).toEqual({ inside: 'T-0001' })
+    await page.goBack()
+    await expect(task).toBeAttached()
+    await expect(pieces).toHaveCount(0)
+    expect(await step()).toBeNull()
+  })
+
+  // Breaks: in systems.js, hand `returned` on as it is; or tell nothing where he is closer to something.
+  test('a way closer that he took while the pieces did not come keeps its step', async ({ company, page }) => {
+    test.slow()
+    const step = () => page.evaluate(() => history.state as unknown)
+    const sun = page.locator('.space-sun:not(.space-unseen)')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.addInitScript(drawNothing)
+    await company.open()
+    await page.locator('.space-title[data-task="T-0001"]').press('Enter')
+    await expect.poll(step).toEqual({ inside: 'T-0001' })
+    let come = () => {}
+    company.held['page.rows'] = new Promise((done) => { come = done })
+    delete company.answers['page.rows']
+    await page.reload()
+    await expect(sun).toBeVisible()
+    await page.locator('.space-sky').focus()
+    await page.keyboard.press('Tab')
+    await expect(sun).toHaveCount(0)
+    come()
+    await expect(page.locator('.space-comes')).toBeHidden()
+    await expect(page.locator('dialog.card')).toBeHidden()
+    await expect.poll(step).toEqual({ inside: true })
+    await page.goBack()
+    await expect(sun).toBeVisible()
+    expect(await step()).toBeNull()
   })
 })

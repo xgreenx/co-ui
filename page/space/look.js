@@ -66,6 +66,7 @@
  * @property {(seconds: number, still: boolean) => boolean} step seconds: since the last picture; whether the next one is
  *   wanted at once
  * @property {() => boolean} decisions whether the decisions are shown as stars
+ * @property {() => boolean} [crystals] whether the notes are shown as crystals
  * @property {() => void} close
  */
 

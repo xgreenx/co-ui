@@ -166,7 +166,7 @@ export function field(words, counts = () => true) {
     if (text.matches(':disabled')) return
     told.textContent = ''
     for (const file of files) {
-      if (held.length >= MOST) return told.append(`${MOST} files at most go with one text.`)
+      if (held.length >= MOST) return told.append(`You can send up to ${MOST} files at once.`)
       if (!file.size) told.append(...inSight(file.name), ' is empty. ')
       else if (file.size > LARGEST) told.append(...inSight(file.name), ` has ${size(file.size)}: 50 MB at most. `)
       else void take(file)

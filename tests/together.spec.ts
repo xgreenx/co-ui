@@ -55,8 +55,8 @@ test('all are chosen at once, stand there in full, and one press sends them', as
   ])
   await page.screenshot({ path: info.outputPath('choice.png'), fullPage: true })
   await rest(page)
-  await several(page).getByRole('button', { name: 'Run all 3' }).dblclick()
-  await expect(several(page)).toContainText('0 of 3 done, it runs')
+  await several(page).getByRole('button', { name: 'Do all 3' }).dblclick()
+  await expect(several(page)).toContainText('0 of 3 done, it is running')
   expect(company.sent).toEqual([
     {
       send: 'press_list',
@@ -68,7 +68,7 @@ test('all are chosen at once, stand there in full, and one press sends them', as
     },
   ])
   lists(company, pressed({ is: 'runs' }, done, { is: 'pressed', at: AT, link: RUN }, listed))
-  await expect(several(page)).toContainText('1 of 3 done, it runs')
+  await expect(several(page)).toContainText('1 of 3 done, it is running')
   await page.screenshot({ path: info.outputPath('runs.png') })
 })
 
@@ -86,7 +86,7 @@ test('a button that a tick names anew takes the press at once, however late the 
     const until = performance.now() + 300
     while (performance.now() < until);
   })
-  await several(page).getByRole('button', { name: 'Run all 3' }).click()
+  await several(page).getByRole('button', { name: 'Do all 3' }).click()
   await expect.poll(() => company.sent.length).toBe(1)
 })
 
@@ -122,10 +122,10 @@ test('a read that changes nothing here leaves the boxes and buttons in place', a
   three(company)
   await company.open('/#waits')
   await several(page).getByLabel('Order new paper').check()
-  const press = await several(page).getByRole('button', { name: 'Run it' }).elementHandle()
+  const press = await several(page).getByRole('button', { name: 'Do it' }).elementHandle()
   company.answers['page.waits']!.hidden = 7
   company.move('waits')
-  await expect(page.locator('#waits')).toContainText('7 more wait whose words are not shown here.')
+  await expect(page.locator('#waits')).toContainText('7 more wait, hidden on this page.')
   expect(await press!.evaluate((button) => button.isConnected)).toBe(true)
 })
 
@@ -139,11 +139,11 @@ test('a read between a press and its answer leaves no word of a change', async (
   }
   await company.open('/#waits/1')
   await several(page).getByLabel('All of them').check()
-  await several(page).getByRole('button', { name: 'Run all 3' }).click()
+  await several(page).getByRole('button', { name: 'Do all 3' }).click()
   await expect(page.locator('#waits details[open]')).toContainText('It waits for its turn.')
   await expect(several(page)).not.toContainText('no longer chosen')
   answer.resolve(pressed({ is: 'runs' }, listed, listed, listed))
-  await expect(several(page)).toContainText('0 of 3 done, it runs')
+  await expect(several(page)).toContainText('0 of 3 done, it is running')
   await expect(several(page)).not.toContainText('no longer chosen')
 })
 
@@ -155,16 +155,16 @@ test('an item on its way in a list takes no press of its own, though it changes 
   const item = page.locator('#waits details[open]')
   await expect(item.locator('.press')).toHaveText('Start the workflow')
   await several(page).getByLabel('All of them').check()
-  await several(page).getByRole('button', { name: 'Run all 3' }).click()
+  await several(page).getByRole('button', { name: 'Do all 3' }).click()
   await expect(item).toContainText('Sent. Waiting for the answer…')
   company.answers['page.waits']!.items[0].stand = { is: 'ready', ...start('devnet', 'dd') }
   company.move('waits')
   await expect(item).toContainText('Networkdevnet')
   await expect(item).toContainText('Sent. Waiting for the answer…')
   await expect(item.locator('.press')).toHaveCount(0)
-  await expect(several(page).getByRole('button', { name: 'Run all 3' })).toBeDisabled()
+  await expect(several(page).getByRole('button', { name: 'Do all 3' })).toBeDisabled()
   answer.resolve(pressed({ is: 'runs' }, listed, listed, listed))
-  await expect(several(page)).toContainText('0 of 3 done, it runs')
+  await expect(several(page)).toContainText('0 of 3 done, it is running')
   expect(company.sent).toHaveLength(1)
 })
 
@@ -174,14 +174,14 @@ test('what is pressed alone goes into no list until its answer is there', async 
   company.press = () => answer.promise
   await company.open('/#waits/1')
   await several(page).getByLabel('All of them').check()
-  const read = several(page).getByRole('button', { name: 'Run all 3' })
+  const read = several(page).getByRole('button', { name: 'Do all 3' })
   await expect(read).toBeEnabled()
   await rest(page)
   await page.locator('#waits details[open] .press').click()
   await expect(read).toBeDisabled()
   answer.resolve(done)
   await expect(page.locator('#waits details[open]').getByRole('heading', { name: /^Done, / })).toBeVisible()
-  await expect(several(page).getByRole('button', { name: 'Run all 2' })).toBeEnabled()
+  await expect(several(page).getByRole('button', { name: 'Do all 2' })).toBeEnabled()
   await expect(several(page).getByRole('checkbox')).toHaveCount(3)
   expect(company.sent).toHaveLength(1)
 })
@@ -191,9 +191,9 @@ test('a key held down on the button for several sends them once', async ({ compa
   company.press = () => pressed({ is: 'runs' }, listed, listed, listed)
   await company.open('/#waits')
   await several(page).getByLabel('All of them').check()
-  await several(page).getByRole('button', { name: 'Run all 3' }).focus()
+  await several(page).getByRole('button', { name: 'Do all 3' }).focus()
   for (let press = 0; press < 4; press++) await page.keyboard.down('Enter')
-  await expect(several(page)).toContainText('0 of 3 done, it runs')
+  await expect(several(page)).toContainText('0 of 3 done, it is running')
   for (let press = 0; press < 4; press++) await page.keyboard.down('Enter')
   expect(company.sent).toHaveLength(1)
 })
@@ -211,8 +211,8 @@ test('some are chosen, in the order of the list; one that changes is chosen no l
   expect(company.sent).toEqual([])
   company.press = () => pressed({ is: 'runs' }, listed, listed)
   await several(page).getByLabel('Offer delivery on Sundays?').check()
-  await several(page).getByRole('button', { name: 'Run all 2' }).click()
-  await expect(several(page)).toContainText('0 of 2 done, it runs')
+  await several(page).getByRole('button', { name: 'Do all 2' }).click()
+  await expect(several(page)).toContainText('0 of 2 done, it is running')
   const items = [
     { item: 1, mark: 'dd' },
     { item: 3, mark: 'cc' },
@@ -228,9 +228,9 @@ test('a list that stopped offers what its item allows, each way names the item, 
   const ways = several(page).locator('.here').getByRole('button')
   await page.clock.pauseAt(new Date('2026-05-04T11:01:00Z'))
   lists(company, pressed(stopped, done, { is: 'unanswered', at: AT, link: RUN }, listed))
-  await expect(ways).toHaveText(['Leave it, run the rest', 'End the list'])
+  await expect(ways).toHaveText(['Skip this one, do the rest', 'Stop here, do none of the rest'])
   lists(company, pressed(stopped, done, { is: 'failed', at: AT, why: 'A check is red.', link: RUN, next: READY[2] }, listed))
-  await expect(ways).toHaveText(['Go on with it', 'Leave it, run the rest', 'End the list'])
+  await expect(ways).toHaveText(['Try this one again', 'Skip this one, do the rest', 'Stop here, do none of the rest'])
   await expect(several(page).locator('.here')).toContainText('A check is red.')
   await expect(several(page).locator('.here')).toContainText('Networkmainnet')
   await page.screenshot({ path: info.outputPath('stopped.png') })
@@ -239,16 +239,16 @@ test('a list that stopped offers what its item allows, each way names the item, 
   expect(company.sent).toEqual([])
   await page.clock.runFor(500)
   await ways.first().dblclick()
-  await expect(several(page)).toContainText('it runs')
+  await expect(several(page)).toContainText('it is running')
   await page.clock.runFor(500)
-  await several(page).getByRole('button', { name: 'Start no more of it' }).click()
+  await several(page).getByRole('button', { name: 'Stop after this one' }).click()
   await expect(several(page)).toContainText('it has ended')
   lists(company, pressed({ is: 'stopped', at: '2026-05-04T11:30:00Z', item: 2 }, done, { is: 'unanswered', at: AT, link: RUN }, listed))
   await ways.first().click()
   await expect(several(page)).toContainText('it stopped')
   await page.clock.runFor(500)
   await ways.first().click()
-  await expect(several(page)).toContainText('it runs')
+  await expect(several(page)).toContainText('it is running')
   expect(company.sent).toEqual([
     { send: 'go_on', list: 4, press: { item: 2, mark: 'bb' } },
     { send: 'end', list: 4 },
@@ -263,7 +263,7 @@ test('the focus on a way to go on never passes to one for something else', async
   await company.open('/#waits')
   const failed = (next: Ready): Stand => ({ is: 'failed', at: AT, why: 'A check is red.', link: RUN, next })
   lists(company, pressed({ is: 'stopped', at: AT, item: 1 }, failed(READY[1]), listed, listed))
-  const on = several(page).getByRole('button', { name: 'Go on with it' })
+  const on = several(page).getByRole('button', { name: 'Try this one again' })
   await on.focus()
   lists(company, pressed({ is: 'stopped', at: AT, item: 3 }, done, done, failed(READY[3])))
   await expect(several(page).locator('.here')).toContainText('Networkbackup')
@@ -272,7 +272,7 @@ test('the focus on a way to go on never passes to one for something else', async
   expect(company.sent).toEqual([])
   await page.clock.fastForward(500)
   await on.click()
-  await expect(several(page)).toContainText('it runs')
+  await expect(several(page)).toContainText('it is running')
   expect(company.sent).toEqual([{ send: 'go_on', list: 4, press: { item: 3, mark: 'cc' } }])
 })
 
@@ -280,10 +280,10 @@ test('without an answer the items say what started, and only what did not is off
   three(company)
   await company.open('/#waits')
   await several(page).getByLabel('All of them').check()
-  const press = several(page).getByRole('button', { name: 'Run all 3' })
+  const press = several(page).getByRole('button', { name: 'Do all 3' })
   await rest(page)
   await press.click()
-  await expect(several(page)).toContainText('The press had no answer. What started stands here.')
+  await expect(several(page)).toContainText('No answer came. What started stands here.')
   company.press = () => {
     company.answers['page.waits']!.lists = [pressed({ is: 'runs' }, listed, listed, listed)]
     for (const item of company.answers['page.waits']!.items) item.stand = listed
@@ -291,7 +291,7 @@ test('without an answer the items say what started, and only what did not is off
   }
   await rest(page)
   await press.click()
-  await expect(several(page)).toContainText('0 of 3 done, it runs')
+  await expect(several(page)).toContainText('0 of 3 done, it is running')
   await expect(several(page).getByRole('checkbox')).toHaveCount(0)
   expect(company.sent).toHaveLength(2)
 })
@@ -303,8 +303,8 @@ test('what failed before says so where several are chosen', async ({ company, pa
   company.answers['page.waits']!.items[0].stand = { is: 'ready', ...again }
   await company.open('/#waits')
   await several(page).getByLabel('All of them').check()
-  await expect(several(page).locator('.chosen').filter({ hasText: 'Its last press failed, ' })).toHaveCount(1)
-  await expect(several(page).locator('.chosen').first()).toContainText('Its last press failed, ')
+  await expect(several(page).locator('.chosen').filter({ hasText: 'The last try failed, ' })).toHaveCount(1)
+  await expect(several(page).locator('.chosen').first()).toContainText('The last try failed, ')
 })
 
 test('a refused list says why, and what changed is chosen no longer', async ({ company, page }) => {
@@ -315,10 +315,10 @@ test('a refused list says why, and what changed is chosen no longer', async ({ c
   }
   await company.open('/#waits')
   await several(page).getByLabel('All of them').check()
-  await several(page).getByRole('button', { name: 'Run all 3' }).click()
+  await several(page).getByRole('button', { name: 'Do all 3' }).click()
   await expect(several(page)).toContainText('Nothing was pressed: “Merge the calendar” has changed since it was read.')
   await expect(several(page).getByLabel('Merge the calendar')).not.toBeChecked()
-  await expect(several(page).getByRole('button', { name: 'Run all 2' })).toBeEnabled()
+  await expect(several(page).getByRole('button', { name: 'Do all 2' })).toBeEnabled()
   expect(company.sent).toHaveLength(1)
 })
 

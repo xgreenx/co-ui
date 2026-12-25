@@ -39,10 +39,10 @@ test('a task says what became of it, and one that waits on the owner comes first
     { ...event, at: at(9), task: 'T-0004', kind: 'taken', row: null },
   ]
   expect(changes(events, new Set(['T-0001', 'T-0009'])).map(({ task, words }) => [task, ...words])).toEqual([
-    ['T-0001', 'waits on you'],
+    ['T-0001', 'waits for you'],
     ['T-0002', '1 pull request merged', '1 opened'],
     ['T-0004', 'worked on'],
-    ['T-0003', 'new', 'now on Now'],
+    ['T-0003', 'new', 'priority now: Now'],
     ['T-0005', 'done'],
   ])
 })
@@ -60,9 +60,9 @@ test('the owner reads what changed since the last visit', async ({ company, page
   expect(new URL((await asked).url()).searchParams.get('since')).toBe(left.replace(/\.\d+Z$/, '+00:00'))
   await expect(page.getByRole('link', { name: 'Missed' })).toBeInViewport({ ratio: 0.9 })
   await expect(view.getByRole('heading')).toHaveText('4 tasks changed, 1 pull request merged, 1 new task')
-  await expect(view.locator('li').first()).toContainText('waits on you')
+  await expect(view.locator('li').first()).toContainText('waits for you')
   await expect(view.locator('li', { hasText: 'Town map' })).toContainText('worked on')
-  await expect(view).toContainText('2 tasks not read whole')
+  await expect(view).toContainText('2 tasks can’t be read')
   await expect(view.locator('li').last()).toContainText('Recipe book')
   const wider = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
   expect(wider).toBe(false)
@@ -118,7 +118,7 @@ test('the list is read again up to now, and an answer that changes none of it le
   const first = await view.locator('li').first().elementHandle()
   company.answers['page.waits']!.hidden = 2
   company.move('waits')
-  await expect(page.locator('#count')).toContainText('6things wait on you')
+  await expect(page.locator('#count')).toContainText('6things wait for you')
   expect(await first!.evaluate((row) => row.isConnected)).toBe(true)
   const later: Happened = { at: '2026-05-04T08:00:00+00:00', task: 'T-0007', by: null, kind: 'created' }
   company.answers['page.day']!.events.push(later)

@@ -1,7 +1,7 @@
 // The page: it shows what the address names, from what `reading.js` has read.
 
 import { called, clock, el, SETTLES, style } from './dom.js'
-import { REST, stops } from './needs.js'
+import { nextCard, REST, stops } from './needs.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
 import { back, fresh, keeps } from './fresh.js'
@@ -223,9 +223,9 @@ function draw() {
   byId('unread').textContent = unread ? `${unread} ${unread === 1 ? 'task' : 'tasks'} not read whole` : ''
   byId('count').replaceChildren(
     ...(many
-      ? [el('b', '', `${many}`), el('span', '', many === 1 ? 'thing waits on you' : 'things wait on you')]
+      ? [el('b', '', `${many}`), el('span', '', many === 1 ? 'thing waits for you' : 'things wait for you')]
       : waits === null
-        ? ['What waits on you has no answer now']
+        ? ['What waits for you can’t be read right now']
         : []),
   )
   byId('count').hidden = !!waits && !many
@@ -273,14 +273,14 @@ async function enter() {
   if (!script) return enlist('The space did not load', again())
   byId('shape').replaceChildren()
   try {
-    shape = script.space(byId('shape'), open, { sight, over: head, beside: [needs], put, move, moves, went, returned }, stand)
+    shape = script.space(byId('shape'), open, { sight, over: head, beside: [needs], put, move, moves, went, returned, into: within }, stand)
   } catch {
     return enlist(NO_DEPTH)
   }
   enlisted = false
   drawView()
-  // It opens with the whole in sight, or at the planet of the card that stands.
-  if (!history.state?.card) returned()
+  // It opens in the task he was in, at the planet of the card that stands, or with the whole in sight.
+  if (!within && !history.state?.card) returned()
   shape.update(now())
   // The space has not heard of the card that stands.
   stood = ''
@@ -300,7 +300,7 @@ function enlist(why, ...way) {
   shape.close()
   shape = NOTHING
   enlisted = true
-  byId('shape').replaceChildren(el('p', 'none', `${why}, so what waits on you and the tasks stand here as lists; a task’s card has its chat.`), ...way)
+  byId('shape').replaceChildren(el('p', 'none', `${why}, so what waits for you and the tasks stand here as lists; a task’s card has its chat.`), ...way)
   drawView()
 }
 
@@ -466,13 +466,19 @@ function nothing() {
   addEventListener('pointerdown', end, { signal: over.signal })
 }
 
-/** The card folds away and that of `stop` comes up; without one, the walk is over. @param {ReturnType<typeof waits>[number]} [stop] */
-async function turn(stop) {
+/**
+ * The card folds away and that of `stop` comes up; without one, the walk is over. By his own hand it leaves to one side
+ * and the other comes from the other side.
+ * @param {ReturnType<typeof waits>[number]} [stop] @param {1 | -1} [way] @param {number} [from] how far beside its place it stands, px
+ */
+async function turn(stop, way, from = 0) {
   stay()
   const mine = ++turns
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   stage.inert = true
-  const folds = calm ? undefined : stage.animate([{}, { opacity: 0, transform: 'translateY(-12%) scale(0.86)' }], { duration: 220, easing: 'ease-in', fill: 'forwards' })
+  const leaves = way ? [{ translate: `${from}px` }, { translate: `${-100 * way}%` }] : [{}, { opacity: 0, transform: 'translateY(-12%) scale(0.86)' }]
+  const comes = way ? { translate: `${100 * way}%` } : { opacity: 0, transform: 'translateY(14%) scale(0.94)' }
+  const folds = calm ? undefined : stage.animate(leaves, { duration: 220, easing: 'ease-in', fill: 'forwards' })
   // A window that closes meanwhile cancels it.
   await folds?.finished.catch(() => {})
   if (mine !== turns) return folds?.cancel()
@@ -484,7 +490,7 @@ async function turn(stop) {
       history.replaceState(history.state, '', `#task/${stop.at}`)
       await drawCard()
       if (stop.key) shown?.ask(stop.key)
-      if (!calm) stage.animate([{ opacity: 0, transform: 'translateY(14%) scale(0.94)' }, {}], { duration: 260, easing: 'ease-out' })
+      if (!calm) stage.animate([comes, {}], { duration: 260, easing: 'ease-out' })
     }
   }
   folds?.cancel()
@@ -560,7 +566,22 @@ async function drawCard() {
     dialog.append(round.place)
     if (dialog.open) dialog.close()
     const under = /** @type {HTMLElement} */ (byId('to-tasks').parentElement)
-    side = made.beside(dialog, under, (covers, held) => shape.cover?.(covers, held), close)
+    side = made.beside(dialog, under, (covers, held) => shape.cover?.(covers, held), close, {
+      stage,
+      step(way) {
+        if (inRound()) return round?.step(way)
+        const all = waits()
+        const at = all.findIndex((one) => one.at === here())
+        return at < 0 ? undefined : nextCard(all, at, way)
+      },
+      go(to, way, from) {
+        // From a card that waits, however it was opened, he is on the walk from here on.
+        history.replaceState({ ...history.state, round: true }, '')
+        void turn(to, way, from)
+      },
+      held: stay,
+      free: pass,
+    })
     side.turns(() => void drawCard())
   }
   const task = named()
@@ -612,33 +633,44 @@ function open(task, page) {
 }
 
 /** A card's step; it says whether that of a way closer lies under it. */
-const over = () => (history.state?.inside ? { card: true, inside: true } : { card: true })
+const over = () => (history.state?.inside ? { card: true, inside: history.state.inside } : { card: true })
 
 /** Whether he is closer to something in the space, by a step that "back" undoes. */
 let inside = !!history.state?.inside
+/** The big task he is in. Its step names it, so that a page loaded anew finds the way in again. @type {string | undefined} */
+let within = typeof history.state?.inside === 'string' ? history.state.inside : undefined
+/** What a step closer holds. */
+const closer = () => ({ inside: within ?? true })
 /** Whether that step is being taken away. */
 let leaves = false
 /** Whether it lies undone under a card, to be passed over once the card is closed. */
 let undone = false
-/** Going closer in the space is a step, so that "back" shows the whole again and doesn't leave the page. */
-function went() {
+/** Going closer in the space is a step, so that "back" shows the whole again and doesn't leave the page. @param {string} [task] the one he goes into */
+function went(task) {
   if (view !== 'shape') return
   inside = true
+  // Closer to a piece he is still in its task.
+  within = task ?? within
   undone = false
   const { state } = history
   // One that is being taken away comes back once it is gone.
-  if (state?.inside) return
+  if (state?.inside) return history.replaceState({ ...state, ...closer() }, '')
   const { hash, pathname } = location
-  if (!/^#task\//.test(hash)) return history.pushState({ inside: true }, '')
+  if (!/^#task\//.test(hash)) return history.pushState(closer(), '')
   // A card closes first, so the step goes under it.
-  history.replaceState(state?.card ? { inside: true } : null, '', pathname)
-  if (!state?.card) history.pushState({ inside: true }, '')
+  history.replaceState(state?.card ? closer() : null, '', pathname)
+  if (!state?.card) history.pushState(closer(), '')
   history.pushState({ ...state, ...over() }, '', hash)
 }
 
-/** The whole is in sight again by another way, so "back" has nothing to undo. */
-function returned() {
+/** The whole is in sight again by another way, so "back" has nothing to undo; or he is in no task any more, but still closer to something. @param {boolean} [still] */
+function returned(still) {
+  within = undefined
   if (!inside) return
+  if (still) {
+    if (history.state?.inside) history.replaceState({ ...history.state, ...closer() }, '')
+    return
+  }
   inside = false
   if (!history.state?.inside || leaves) return
   if (history.state.card) undone = true
@@ -696,15 +728,20 @@ addEventListener('popstate', ({ state }) => {
   if (state?.card) return
   if (leaves) {
     leaves = false
-    if (inside) history.pushState({ inside: true }, '')
+    if (inside) history.pushState(closer(), '')
     return
   }
   if (undone && state?.inside) {
     undone = false
     return history.back()
   }
-  if (inside && !state?.inside && view === 'shape') shape.whole?.()
+  if (inside && !state?.inside && view === 'shape') {
+    within = undefined
+    shape.whole?.()
+  }
+  // Under a card he may have gone into another task; "forward" leads into none.
   inside = !!state?.inside
+  if (inside) history.replaceState({ ...state, ...closer() }, '')
 })
 
 /** Plays back in the space what the owner missed. */

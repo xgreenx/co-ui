@@ -32,6 +32,18 @@ export function waits(view, acts, above, says) {
   const sizes = new ResizeObserver(settle)
   for (const part of [above, place]) sizes.observe(part)
 
+  /** Names the question that stands open in the address, so that a page that loads anew opens it again. */
+  function name() {
+    if (!/^#waits(\/|$)/.test(location.hash)) return
+    const key = [...drawn].find(([, { item }]) => item.open)?.[0]
+    const to = key === undefined ? '#waits' : `#waits/${key}`
+    if (to !== location.hash) history.replaceState(history.state, '', to)
+  }
+  // Its tab leads back to the list with the question still open. A question that is named before it is read keeps its name.
+  addEventListener('hashchange', () => {
+    if (location.hash === '#waits') name()
+  })
+
   /** @param {string} key */
   function make(key) {
     const what = el('strong', '')
@@ -49,6 +61,7 @@ export function waits(view, acts, above, says) {
     line.id = `line-${key}`
     const made = { item, line, quick, what, task, body, n: /** @type {number | undefined} */ (undefined) }
     item.addEventListener('toggle', () => {
+      name()
       if (item.open && made.n !== undefined) acts.opened(made.n)
     })
     drawn.set(key, made)
@@ -74,10 +87,10 @@ export function waits(view, acts, above, says) {
       const all = listed(parts.waits)
       const first = drawn.size === 0
       note.textContent = parts.waits
-        ? missing(parts.waits).join(' ') || (waiting(parts.waits).length ? '' : 'Nothing waits on you.')
+        ? missing(parts.waits).join(' ') || (waiting(parts.waits).length ? '' : 'Nothing waits for you.')
         : parts.waits === null
-          ? 'What waits on you has no answer now.'
-          : 'Reading what waits on you\u2026'
+          ? 'What waits for you can’t be read right now.'
+          : 'Reading what waits for you\u2026'
       const keys = new Set(all.map((wait) => wait.key))
       for (const [key, { line }] of drawn) {
         if (!keys.has(key)) {
@@ -105,7 +118,7 @@ export function waits(view, acts, above, says) {
       off.textContent = [`${put.length + more} put off`, ...(put[0] ? [`the next comes back at ${moment(put[0].until)}`] : [])].join(', ')
       back.replaceChildren(
         ...put.map(({ what, until }) => el('li', '', el('strong', '', what), el('span', 'quiet', `Comes back at ${moment(until)}`))),
-        ...(more ? [el('li', 'quiet', `${more} more ${more === 1 ? 'is' : 'are'} put off whose words are not shown here.`)] : []),
+        ...(more ? [el('li', 'quiet', `${more} more ${more === 1 ? 'is' : 'are'} put off, hidden on this page.`)] : []),
       )
       if (!later.isConnected) view.append(later)
     },

@@ -49,7 +49,7 @@ const SIGN = 21
 
 // Breaks, each in turn, in seats.js: free 20 px in place of `WIDE`; take 60 for `MEET`; leave the point the view looks at
 // out of `seen`; leave the marks out of `over`, or the letters out of `under`.
-for (const [many, w, h, least] of [[39, 1440, 790, 0], [60, 1440, 790, 2], [60, 1280, 720, 2]] as const) {
+for (const [many, w, h, least] of [[39, 1440, 790, 0], [60, 1440, 790, 1], [60, 1280, 720, 1]] as const) {
   test(`of ${many} cards in ${w} by ${h} at most ${least} find no place at any moment of a round`, () => {
     const all = tasks(many)
     const spread = seated(all, radius)

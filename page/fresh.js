@@ -58,7 +58,7 @@ export function back() {
   sessionStorage.removeItem(PLACE)
   /** @type {{ hash: string, y: number }} */
   const { hash, y } = JSON.parse(kept)
-  if (!y || hash !== location.hash) return
+  if (hash !== location.hash) return
   const over = new AbortController()
   const { signal } = over
   const go = () => {

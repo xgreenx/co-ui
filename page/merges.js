@@ -1,4 +1,4 @@
-// Whether complete requests merge by themselves, with the button that turns it on or off, the requests on hold and what
+// Whether finished pull requests merge by themselves, with the button that turns it on or off, the requests on hold and what
 // merged by itself lately.
 
 import { commitLink, el, linked, moment, once, prLink, swap } from './dom.js'
@@ -16,8 +16,8 @@ function last({ to, by, at }) {
   const when = moment(at)
   if (by === 'owner') return [`You turned it ${to}, ${when}.`]
   if ('member' in by) return [`${by.member ? nameOf(by.member) : 'A member'} turned it ${to}, ${when}.`]
-  const which = by.co ? prLink(by.co) : 'one that is kept off this page'
-  return [`co turned it ${to} itself, ${when}: a merge didn’t end as it was started, `, which, '.']
+  const which = by.co ? prLink(by.co) : 'one that is hidden on this page'
+  return [`It turned itself ${to}, ${when}, because a merge ended differently than planned: `, which, '.']
 }
 
 /** @param {Merges['repos']} repos */
@@ -30,10 +30,10 @@ function reach(repos) {
 function head(merges) {
   const { switched, repos } = merges
   return [
-    el('h2', '', isOn(merges) ? 'Complete requests merge by themselves' : 'Requests don’t merge by themselves'),
+    el('h2', '', isOn(merges) ? 'Finished pull requests merge by themselves' : 'Nothing merges by itself'),
     ...(isOn(merges) ? [el('p', 'quiet', 'Checks passed, every review in, nothing on hold.')] : []),
     el('p', 'quiet', reach(repos)),
-    el('p', 'quiet', ...(switched ? last(switched) : ['Somebody merges each one.'])),
+    el('p', 'quiet', ...(switched ? last(switched) : ['A person or a member merges each one.'])),
   ]
 }
 
@@ -46,8 +46,8 @@ const line = ({ pr, by, since, reason }, title) =>
     'li',
     '',
     el('strong', '', prLink(pr, title)),
-    el('p', '', ...linked(reason ?? 'The reason is kept off this page; ask in the chat.')),
-    el('p', 'quiet', `${title ? `${which(pr)}, held` : 'Held'} by ${by ? nameOf(by) : 'a member'} since ${moment(since)}`),
+    el('p', '', ...linked(reason ?? 'The reason is hidden on this page; ask the manager.')),
+    el('p', 'quiet', `${title ? `${which(pr)}, put` : 'Put'} on hold by ${by ? nameOf(by) : 'a member'}, ${moment(since)}`),
   )
 
 /** How it ended. @param {MergedRequest} merged */
@@ -59,7 +59,7 @@ function ended({ pr, at, end, commit }) {
     return [`Merged ${when}${by}`, ...(commit ? [' as ', commitLink(pr, commit)] : []), '.']
   }
   const [said, why] = 'not_merged' in end ? ['Didn’t merge', end.not_merged] : ['Nobody can tell whether it merged', end.untold]
-  return [`${said}, ${when}: `, ...linked(`${why?.replace(/\.$/, '') ?? 'the reason is kept off this page'}.`)]
+  return [`${said}, ${when}: `, ...linked(`${why?.replace(/\.$/, '') ?? 'the reason is hidden on this page'}.`)]
 }
 
 /** @param {MergedRequest} merged @param {string} [title] */
@@ -114,7 +114,7 @@ export function merges(place, press, expect) {
     const on = isOn(merges)
     if (!on && !merges.repos?.length) return []
     if (!on) expect()
-    const made = el('button', on ? 'button' : 'button advise', on ? 'Turn it off' : 'Turn it on')
+    const made = el('button', on ? 'button' : 'button advise', on ? 'Stop merging by itself' : 'Let finished pull requests merge by themselves')
     made.type = 'button'
     made.id = 'self-merge'
     made.disabled = busy
@@ -125,7 +125,7 @@ export function merges(place, press, expect) {
 
   function drawn() {
     if (now === undefined) return [el('p', 'none quiet', 'Reading the merges…')]
-    if (now === null) return [el('p', 'none quiet', 'The merges have no answer now.')]
+    if (now === null) return [el('p', 'none quiet', 'The merges can’t be read right now.')]
     const { holds, hidden, merged, merged_days, merged_more: more, merged_hidden: unseen } = now
     const all = holds.length + hidden
     return [
@@ -134,11 +134,11 @@ export function merges(place, press, expect) {
       ...(note ? [el('p', 'late', note)] : []),
       el('h2', '', all ? `On hold: ${all}` : 'Nothing is on hold'),
       ...(holds.length ? [el('ul', '', ...holds.map((held) => line(held, titleOf(held.pr))))] : []),
-      ...(hidden ? [el('p', 'quiet', `${hidden} of them kept off this page; ask in the chat.`)] : []),
+      ...(hidden ? [el('p', 'quiet', `${hidden} of them hidden on this page; ask the manager.`)] : []),
       ...(merged.length || unseen ? [el('h2', '', `Merges by itself, last ${merged_days} days`)] : []),
       ...(merged.length ? [el('ul', '', ...merged.map((one) => outcome(one, titleOf(one.pr))))] : []),
-      ...(more ? [el('p', 'quiet', `${more} more merged; ask in the chat.`)] : []),
-      ...(unseen ? [el('p', 'quiet', `${unseen} more kept off this page; ask in the chat.`)] : []),
+      ...(more ? [el('p', 'quiet', `${more} more merged; ask the manager.`)] : []),
+      ...(unseen ? [el('p', 'quiet', `${unseen} more hidden on this page; ask the manager.`)] : []),
     ]
   }
 

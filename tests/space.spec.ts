@@ -50,7 +50,7 @@ test('a red mark stands beside what waits on the owner and what is blocked', asy
   fourth!.blockers = [{ id: 'B1', by: 'dev-1', what: 'The key', to: 'dev-2', since: '2026-05-04T10:35:00Z' }]
   await company.open()
   await enter(page)
-  await expect(page.getByRole('img', { name: 'Waits on you' })).toHaveCount(2)
+  await expect(page.getByRole('img', { name: 'Waits for you' })).toHaveCount(2)
   const mark = page.getByRole('img', { name: 'Blocked' })
   await expect(mark).toBeVisible()
   await expect(mark).not.toHaveClass(/space-unseen/)
@@ -70,7 +70,7 @@ test('a press takes the sign off its planet and one off the sun before the list 
   company.press = () => ({ is: 'pressed', at: '2026-05-04T11:00:00Z', link: null })
   await company.open()
   await enter(page)
-  const signs = page.getByRole('img', { name: 'Waits on you' })
+  const signs = page.getByRole('img', { name: 'Waits for you' })
   await expect(signs).toHaveCount(2)
   await expect(page.locator('.space-sun')).toHaveText('4')
   await page.evaluate(() => (location.hash = '#waits/2'))
@@ -81,6 +81,32 @@ test('a press takes the sign off its planet and one off the sun before the list 
   await expect(page.locator('.space-sun')).toHaveText('3')
   await expect(page.locator('#needs')).toHaveText('3')
   await expect(signs).toHaveCount(1)
+})
+
+// Breaks, each in turn: leave `coming` out of `letters` in marks.js; let a second press read the pieces again in inner.js.
+test('Enter on a big task shows at its planet that the pieces are on their way, until they stand', async ({ company, page }, info) => {
+  let come = () => {}
+  company.held['page.rows'] = new Promise((done) => { come = done })
+  company.answers['page.mail'] = { ...company.answers['page.mail']!, tasks: [{ task: 'T-0004', unread: 2 }] }
+  await company.open()
+  await enter(page, true)
+  const sign = page.getByRole('img', { name: 'Its pieces are on their way' })
+  await expect(sign).toBeHidden()
+  company.reads()
+  await title(page, 'T-0004').focus()
+  await page.keyboard.press('Enter')
+  await expect(sign).toHaveCSS('opacity', '1')
+  await page.keyboard.press('Enter')
+  // At its planet, in the place of the letter there.
+  await expect(page.locator('.space-mail')).toHaveCSS('opacity', '0')
+  const [dots, card] = [(await sign.boundingBox())!, (await title(page, 'T-0004').boundingBox())!]
+  expect(card.x - dots.x).toBeGreaterThan(0)
+  expect(card.x - dots.x).toBeLessThan(120)
+  await page.screenshot({ path: info.outputPath('coming.png') })
+  expect(company.reads().filter((route) => route === 'page.rows')).toHaveLength(1)
+  come()
+  await expect(page.locator('.space-title[data-task^="T-0004/"]').first()).toBeAttached()
+  await expect(sign).toBeHidden()
 })
 
 test('the head lies over the space, the buttons about the company in one bar at the bottom left', async ({ company, page }) => {
@@ -347,7 +373,7 @@ test('the way into a big task is one step, which "back" and Escape each undo', a
   for (const out of [() => page.goBack(), () => page.keyboard.press('Escape')]) {
     await title(page, task!.id).press('Enter')
     await expect(title(page, task!.id)).toBeHidden()
-    expect(await state(page)).toEqual({ inside: true })
+    expect(await state(page)).toEqual({ inside: task!.id })
     await out()
     await expect(title(page, task!.id)).toBeAttached()
     await expect.poll(() => state(page)).toBeNull()
@@ -807,13 +833,13 @@ test('what happened to the tasks and what was decided is read in 3D alone, and o
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
   const before = company.reads()
-  for (const read of ['page.day', 'page.decisions', 'page.mail']) expect(before).not.toContain(read)
+  for (const read of ['page.day', 'page.decisions', 'page.mail', 'page.notes']) expect(before).not.toContain(read)
   company.missing = null
   await page.reload()
   await enter(page)
   const all: string[] = []
   const past = () => (all.push(...company.reads()), [...new Set(all)].filter((read) => !before.includes(read)).toSorted())
-  await expect.poll(past).toEqual(['page.day', 'page.decisions', 'page.mail'])
+  await expect.poll(past).toEqual(['page.day', 'page.decisions', 'page.mail', 'page.notes'])
   // The only form of a moment that the server reads.
   expect(company.queries['page.day']).toMatch(/^\?since=\d{4}-\d\d-\d\dT\d\d%3A\d\d%3A\d\d%2B00%3A00$/)
   company.move('mail')
@@ -1496,12 +1522,12 @@ async function finger(page: Page, way: 'at once' | 'rests' | 'goes over' | 'lift
   }, [way, from, to] as const)
 }
 
-/** Until a member lies in the finger: they move, so where one was a moment ago nobody may be. */
+/** Until a member lies in the finger: they move, so where one was a moment ago nobody may be, or a planet. */
 const rests = (page: Page) =>
   expect(async () => {
     await finger(page, 'is lost')
     await finger(page, 'rests')
-    await expect(page.locator('.space-carry')).toBeVisible({ timeout: 1000 })
+    await expect(page.locator('.space-carry')).toContainText('let go on a task', { timeout: 1000 })
   }).toPass()
 
 // Breaks: take a member as the finger comes down; let a finger that rests take none; mean a planet before it is pulled; put the member there
@@ -1530,7 +1556,7 @@ test('a finger takes a member once it rested there, and turns the view when it m
     await finger(page, end)
     await expect(carry).toBeHidden()
   }
-  await expect(page.locator('dialog.say')).toContainText('Written down as W-0001.')
+  await expect(page.locator('dialog.say .goes')).toBeVisible()
   const words = company.sent.flatMap((sent) => (sent.send === 'word' ? [sent.word] : []))
   expect(words).toEqual([{ says: 'assign', member: expect.any(String), task: 'T-0004' }])
 })
@@ -1586,7 +1612,7 @@ test('a member pulled onto a task is put on it, and let go elsewhere it is not',
   await expect(carry).toHaveText(/^Put .* on /)
   await page.screenshot({ path: info.outputPath('carried.png') })
   await page.mouse.up()
-  await expect(page.locator('dialog.say')).toContainText('Written down as W-0001.')
+  await expect(page.locator('dialog.say .goes')).toBeVisible()
   const words = company.sent.flatMap((sent) => (sent.send === 'word' ? [sent.word] : []))
   expect(words).toEqual([{ says: 'assign', member: expect.any(String), task: 'T-0004' }])
 })
