@@ -727,12 +727,12 @@ export interface Routes {
   'page.deploys': Deploys
 }
 
-/** A part of the page: its answer, or none when its route gave none. */
 /** The open tasks with something in their talk that the owner has not read, and how much. */
 export interface Mail {
   tasks: { task: string; unread: number }[]
 }
 
+/** A part of the page: its answer, or none when its route gave none. */
 export interface Parts {
   tasks?: Tasks | null
   switches?: Switches | null
