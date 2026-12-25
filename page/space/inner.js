@@ -66,8 +66,9 @@ export function inner(task, rows) {
  * @param {(parts: Parts) => void} does.show the planets to show, and what is their sun
  * @param {(task: string) => Promise<PlanRow[] | null>} does.read all rows of a task's plan
  * @param {(task: string, page?: 'needs') => void} does.open the card of a task
+ * @param {() => void} [does.went] he goes into a task
  */
-export function systems({ show, read, open }) {
+export function systems({ show, read, open, went }) {
   /** @type {Parts | undefined} */
   let company
   /** The task whose inside is shown, or was asked for last. @type {string | undefined} */
@@ -115,8 +116,9 @@ export function systems({ show, read, open }) {
       const piece = pieceOf(id)
       if (piece) return open(piece.task)
       const task = company?.tasks?.tasks.find((one) => one.id === id)
-      if (task && big(task) && !page) await enter(id)
-      else open(id, page)
+      if (!task || !big(task) || page) return open(id, page)
+      went?.()
+      await enter(id)
     },
     inside: () => inside !== undefined,
     /** Back to the company; whether there was a way out. */

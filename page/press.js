@@ -1,6 +1,7 @@
 // The buttons of what waits on the owner: all that one does, and what became of a press.
 
 import { el, onGitHub, once, short, stands, takes } from './dom.js'
+import { SENDING } from './say/words.js'
 import { facts, next, notes, parts, refusal, said, same } from './stands.js'
 
 /** @import { Item, Press, Ready, Refused, Shown, Stand } from './answers.js' */
@@ -88,7 +89,7 @@ export function buttons(sends, look, draw, sending) {
   /** What another item asks, by its number. @param {number} n */
   const what = (n) => items.get(n)?.what ?? 'this'
 
-  const sent = () => el('p', 'quiet sent', 'Sent. Waiting for the answer…')
+  const sent = () => el('p', 'quiet sent', SENDING)
 
   /** The button that ends a press that waits, and why the last one ended nothing. @param {number} n @param {Stand} stand */
   function back(n, stand) {

@@ -39,6 +39,11 @@ const LARGE = 14
 const FINGER = 20
 /** A finger that rests this long on a member or a planet takes it; one that moves sooner turns the view. */
 const TAKE_RESTS_MS = 200
+/** The last part of a rest. While the page stands still a finger's moves wait, and they come before this part ends. */
+const CATCHES_UP_MS = 50
+/** A part that ends this late stood still too, and is waited for again, so often at most: a slow page lets a planet be taken. */
+const STOOD_MS = 5
+const WAITS_MOST = 3
 const NEAR_WHEEL = 60
 /** A wheel that rests this long, or a pointer that goes this far, px, aims anew. */
 const WHEEL_RESTS_MS = 500
@@ -204,6 +209,16 @@ export function hands(sky, V, does, close, signal) {
     thing.touch?.hold(a)
   }
 
+  /** Calls once a finger has rested; a move that comes sooner clears it. @param {() => void} takes */
+  function rests(takes) {
+    let waits = WAITS_MOST
+    const last = () => {
+      const due = performance.now() + CATCHES_UP_MS
+      resting = window.setTimeout(() => (waits-- > 0 && performance.now() - due > STOOD_MS ? last() : takes()), CATCHES_UP_MS)
+    }
+    resting = window.setTimeout(last, TAKE_RESTS_MS - CATCHES_UP_MS)
+  }
+
   function letGo() {
     if (!keys.size) return
     keys.clear()
@@ -232,7 +247,7 @@ export function hands(sky, V, does, close, signal) {
       const turn = other !== finger
       const member = other ? undefined : does.carry.under(q, finger)
       down = { q, last: q, thing, member: finger ? undefined : member, turn, moved: false, pulled: false }
-      if (finger && (member || does.pull.can(thing))) resting = window.setTimeout(() => {
+      if (finger && (member || does.pull.can(thing))) rests(() => {
         if (!down) return
         const now = fingers.get(event.pointerId) ?? q
         if (member) {
@@ -246,7 +261,7 @@ export function hands(sky, V, does, close, signal) {
         down.moved = true
         sky.classList.add('space-held')
         does.moved()
-      }, TAKE_RESTS_MS)
+      })
       if (thing && beside(q, thing, grip)) grip.sub(thing.seenAt)
     },
     { signal },
