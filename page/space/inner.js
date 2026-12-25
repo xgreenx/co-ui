@@ -50,7 +50,6 @@ export function inner(task, rows) {
       paused: own?.on_hold ? task.last : null,
       orbit,
       placed: null,
-      unread: 0,
       rows: done ? [] : [own ?? { id, label, says: null, owners, taken, written: null, free_for: null, on_hold: null }],
       filled: { done: done ? 1 : 0, all: 1 },
       prs: [],
@@ -80,8 +79,8 @@ export function systems({ show, read, open }) {
     const task = company.tasks?.tasks.find(({ id }) => id === inside)
     if (!task || !rows) return show(company)
     const asks = waiting(company.waits).filter((wait) => wait.task === task.id).length
-    const sun = { asks, says: called(task), press: () => open(task.id, asks ? 'needs' : undefined) }
-    show({ ...company, system: task.id, sun, tasks: { tasks: inner(task, rows), unread: 0 } })
+    const sun = { asks, says: called(task), pieces: task.filled?.all ?? 0, press: () => open(task.id, asks ? 'needs' : undefined) }
+    show({ ...company, mail: null, system: task.id, sun, tasks: { tasks: inner(task, rows), unread: 0 } })
   }
   /** @param {string} id */
   async function enter(id) {

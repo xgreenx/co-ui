@@ -35,3 +35,12 @@ test('a task the company numbered has the star of its number at every size', () 
   for (const pieces of [5, 30, 100]) expect(sunOf({ id: 'numbered', seed: 0, pieces })).toBe(stars[7 % stars.length])
   numbered([])
 })
+
+// Break: give a star the red of what waits.
+test('no star has the colour of a sign', () => {
+  for (const [name, { tone }] of Object.entries(SUNS)) {
+    const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(tone.slice(at, at + 2), 16)) as [number, number, number]
+    expect(r > 2.4 * Math.max(g, b), `${name} is like the red sign`).toBe(false)
+    expect(g > 1.25 * Math.max(r, b), `${name} is like the mail sign`).toBe(false)
+  }
+})
