@@ -4,6 +4,8 @@ import type { Page } from '@playwright/test'
 import { kind } from '../page/planets.js'
 import { expect, test } from './open.js'
 
+test.use({ deep: true })
+
 const KINDS = ['cracked', 'ocean', 'violet', 'gas', 'ice', 'swirl'] as const
 
 /** An id whose planet is of this kind. */

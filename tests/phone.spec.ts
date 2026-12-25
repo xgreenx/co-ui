@@ -107,8 +107,8 @@ test('over a list on a phone the number of what waits stands in the head, and op
   await expect(page.getByText('5', { exact: true }).filter({ visible: true })).toHaveCount(2)
   await page.screenshot({ path: info.outputPath('number.png') })
   await page.setViewportSize(TYPING)
-  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
-  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100)
+  // The page is laid out anew for the lower window first.
+  await expect.poll(() => page.evaluate(() => (scrollTo(0, document.body.scrollHeight), scrollY))).toBeGreaterThan(100)
   await whole(number)
   await page.screenshot({ path: info.outputPath('scrolled.png') })
   await number.click()

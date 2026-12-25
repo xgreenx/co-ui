@@ -252,7 +252,7 @@ test('a refusal keeps what was typed, and shows a character that shows nothing i
 test('a move can be taken back at once, by its number', async ({ company, page }) => {
   writes(company, 'Garden shop goes to Next.')
   await company.open()
-  await page.locator('#shape').getByRole('button', { name: /Garden shop/ }).first().click()
+  await page.locator('#priorities').getByRole('button', { name: /Garden shop/ }).first().click()
   await page.getByRole('button', { name: 'Open Status' }).click({ position: { x: 20, y: 12 } })
   await page.getByRole('button', { name: 'Move to Next' }).click()
   await press(page, 'Take it back')

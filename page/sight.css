@@ -4,14 +4,11 @@
 .under .out { display: flex; align-items: center; gap: 0.6rem; justify-self: start; order: 1; margin-top: 1rem; text-decoration: none; }
 #under i { font-style: normal; }
 
-/* The window of the view, under its button: --top and --right, from main.js. Which shape the tasks have, and all that changes the space. */
+/* The window of the view, under its button: --top and --right, from main.js. All that changes the space. */
 .sight { --solid: 94%; width: min(24rem, calc(100% - 1.5rem)); margin: 0; padding: 1rem; border: 0; border-radius: var(--r-card); background: var(--panel); color: var(--ink); box-shadow: 0 1rem 3rem #0006; }
 .sight:popover-open { position: fixed; inset: calc(var(--top) + 0.6rem) min(var(--right), calc(100vw - 25rem)) auto auto; display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; max-height: calc(100dvh - 6rem); overflow-y: auto; }
 /* Nothing of the space shines through their words. */
 body:has(.space:not([hidden])) header > :is(.under, .sight) { background: #0d141d; }
-.pair { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: var(--r-ask); background: var(--soft); box-shadow: inset 0 0 0 1px var(--rim); }
-.pair button { min-height: calc(var(--touch) - 6px); border: 0; border-radius: calc(var(--r-ask) - 3px); background: none; color: inherit; font: inherit; font-weight: 600; }
-.pair [aria-pressed=true] { background: var(--press); color: var(--on-press); }
 .sight > .button { padding: 0 0.3rem; font-size: 0.9rem; white-space: nowrap; }
 .colours { grid-column: 1 / -1; display: grid; grid-template-columns: 2.6rem repeat(6, minmax(0, 1fr)); align-items: center; }
 .colours h2 { margin: 0; font-size: 1rem; }

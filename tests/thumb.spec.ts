@@ -1,9 +1,9 @@
 // The space under a thumb, on a phone: an eye held in place of V, "The whole" in place of Z, the red number in place of Tab.
 
 import type { Page } from '@playwright/test'
-import { type Company, drawNothing, expect as soon, test, turn } from './open.js'
+import { type Company, drawNothing, expect as soon, test } from './open.js'
 
-test.use({ deviceScaleFactor: 1 })
+test.use({ deep: true, deviceScaleFactor: 1 })
 test.beforeEach(({ isMobile }) => {
   test.skip(!isMobile, 'a mouse has the keys')
   test.slow()
@@ -23,9 +23,13 @@ async function hold(page: Page, name: string) {
 /** Opens the space with nothing drawn; the planets stand still, so a name keeps its place. */
 async function enter(page: Page, company: Company) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  // The page keeps to its lists where a finger points.
+  await page.addInitScript(() => {
+    const real = window.matchMedia.bind(window)
+    window.matchMedia = (query) => real(query === '(pointer: coarse)' ? 'not all' : query)
+  })
   await company.open()
   await page.evaluate(drawNothing)
-  await turn(page, '3D')
   await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
   await expect(page.locator('.space-thumb')).toBeVisible()
 }
