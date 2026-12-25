@@ -185,7 +185,7 @@ test.describe('in the space', () => {
     const dialog = page.locator('dialog.say')
     await expect(dialog.locator('.goes')).toBeVisible()
     expect(sent(company)).toEqual([{ says: 'orbit', task: 'T-0001', to: 'next' }])
-    await page.waitForTimeout(600)
+    await rest(page)
     await dialog.getByRole('button', { name: 'Undo' }).click()
     await expect.poll(() => sent(company).at(-1)).toEqual({ says: 'undo', word: 'W-0001' })
   })
