@@ -3,6 +3,7 @@
 
 import { button, commitLink, el, linked, moment, prLink, swap } from './dom.js'
 import { nameOf } from './named.js'
+import { single } from './press.js'
 import { SENDING } from './say/words.js'
 
 /** @import { HeldRequest, MergedRequest, Merges, MergeTitles, Parts, Refused, Switching, Switched } from './answers.js' */
@@ -84,8 +85,7 @@ function outcome(merged, title) {
 export function merges(place, press, expect) {
   const body = el('div', '')
   place.append(body)
-  let busy = false
-  let note = ''
+  const sends = single(() => draw())
   /** @type {Merges | null | undefined} */
   let now
   /** The last titles that came: a read that fails takes none away, and the page forgets them with all it read. @type {MergeTitles['titles']} */
@@ -95,29 +95,14 @@ export function merges(place, press, expect) {
   const titleOf = ({ owner, repo, number }) =>
     titles.find(({ pr }) => pr.number === number && pr.repo === repo && pr.owner === owner)?.title
 
-  /** @param {Switching['switch']} to */
-  async function send(to) {
-    busy = true
-    note = ''
-    draw()
-    try {
-      const answer = await press(to)
-      if ('refused' in answer) note = `Nothing changed: ${answer.refused}`
-    } catch {
-      note = 'No answer came. Whether it was heard shows here soon.'
-    }
-    busy = false
-    draw()
-  }
-
   /** @param {Merges} merges */
   function turning(merges) {
     const on = isOn(merges)
     if (!on && !merges.repos?.length) return []
     if (!on) expect()
-    const made = button(on ? 'Stop merging by itself' : 'Let finished pull requests merge by themselves', () => void send(on ? 'off' : 'on'), !on)
+    const made = button(on ? 'Stop merging by itself' : 'Let finished pull requests merge by themselves', () => void sends.send(() => press(on ? 'off' : 'on')), !on)
     made.id = 'self-merge'
-    made.disabled = busy
+    made.disabled = sends.busy
     return [el('p', 'buttons', made)]
   }
 
@@ -129,7 +114,7 @@ export function merges(place, press, expect) {
     return [
       ...head(now),
       ...turning(now),
-      ...(busy ? [el('p', 'quiet', SENDING)] : note ? [el('p', 'late', note)] : []),
+      ...(sends.busy ? [el('p', 'quiet', SENDING)] : sends.note ? [el('p', 'late', sends.note)] : []),
       el('h2', '', all ? `On hold: ${all}` : 'Nothing is on hold'),
       ...(holds.length ? [el('ul', '', ...holds.map((held) => line(held, titleOf(held.pr))))] : []),
       ...(hidden ? [el('p', 'quiet', `${hidden} of them hidden on this page; ask the ${nameOf('manager')}.`)] : []),
@@ -146,7 +131,7 @@ export function merges(place, press, expect) {
     /** @param {Parts} parts */
     update({ merges, titles: read }) {
       // The switch itself answers a press whose answer was lost.
-      if (merges?.switched?.at !== now?.switched?.at) note = ''
+      if (merges?.switched?.at !== now?.switched?.at) sends.note = ''
       now = merges
       if (read !== null) titles = read?.titles ?? []
       draw()

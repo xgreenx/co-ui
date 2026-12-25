@@ -6,6 +6,26 @@ import { became, facts, next, notes, parts, refusal, said, same } from './stands
 
 /** @import { Item, Press, Ready, Refused, Shown, Stand } from './answers.js' */
 
+/** One press at a time where its answer says only why nothing came of it, with that sentence until the next. @param {() => void} draw */
+export function single(draw) {
+  const it = {
+    busy: false,
+    note: '',
+    /** @param {() => Promise<object | Refused>} press @param {string} [nothing] what a refusal left as it was @param {string} [lost] what no answer means */
+    async send(press, nothing = 'Nothing changed', lost = 'No answer came. Whether it was heard shows here soon.') {
+      it.busy = true
+      it.note = ''
+      draw()
+      const answer = await press().catch(() => null)
+      if (!answer) it.note = lost
+      else if ('refused' in answer) it.note = `${nothing}: ${answer.refused}`
+      it.busy = false
+      draw()
+    },
+  }
+  return it
+}
+
 /**
  * @param {{ press: (sent: Press, passkey: boolean) => Promise<Stand | Refused>, takeBack: (n: number) => Promise<Stand | Refused>, expect: (sent: Press) => void }} sends
  * presses, takes one back, and gets ready for a press that takes the passkey over the internet

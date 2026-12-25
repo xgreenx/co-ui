@@ -2,6 +2,7 @@
 
 import { el, moment } from './dom.js'
 import { nameOf } from './named.js'
+import { single } from './press.js'
 
 /** @import { DockerAsked, DockerHold, DockerMachine, DockerWish, Refused } from './answers.js' */
 
@@ -24,35 +25,27 @@ const own = ({ holds, refused }) => JSON.stringify([holds.find(({ by }) => !by)?
  * @param {() => void} draw
  */
 export function docker(press, button, draw) {
-  let busy = false
-  let note = ''
+  const sends = single(draw)
   /** What stood at a press that got no answer; once it changes, the press was heard. @type {string | undefined} */
   let unheard
   /** @type {DockerMachine | undefined} */
   let seen
 
   /** @param {DockerWish['wish']} wish */
-  async function send(wish) {
-    busy = true
-    note = ''
+  function send(wish) {
     unheard = undefined
     const stood = seen && own(seen)
-    draw()
-    try {
-      const answer = await press(wish)
-      if ('refused' in answer) note = `Nothing changed: ${answer.refused}`
-    } catch {
-      note = 'No answer came. Whether it was heard shows here soon.'
-      unheard = stood
-    }
-    busy = false
-    draw()
+    void sends.send(() =>
+      press(wish).catch(() => {
+        unheard = stood
+        return Promise.reject()
+      }))
   }
 
   /** @param {DockerMachine} machine */
   return (machine) => {
     if (unheard !== undefined && unheard !== own(machine)) {
-      note = ''
+      sends.note = ''
       unheard = undefined
     }
     seen = machine
@@ -68,10 +61,10 @@ export function docker(press, button, draw) {
       el(
         'p',
         'buttons',
-        button('docker-hold', words, () => void send('hold'), busy || power === 'starting'),
-        ...(mine ? [button('docker-done', 'I’m done with it', () => void send('done'), busy)] : []),
+        button('docker-hold', words, () => send('hold'), sends.busy || power === 'starting'),
+        ...(mine ? [button('docker-done', 'I’m done with it', () => send('done'), sends.busy)] : []),
       ),
-      ...(note ? [el('p', 'late', note)] : []),
+      ...(sends.note ? [el('p', 'late', sends.note)] : []),
     ]
   }
 }
