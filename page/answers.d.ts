@@ -599,6 +599,8 @@ export type Happened = { at: string; task: string; by: string | null } & (
 /** `msg.traffic`: who waits for whom, and who wrote to whom. */
 export interface Moves {
   asks: OpenAsk[]
+  /** How many old asks an answer to `after` leaves out of `asks`; an older server lists them all. */
+  older?: number
   messages: Moved[]
   more: boolean
 }
