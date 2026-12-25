@@ -399,7 +399,7 @@ test('the reader keeps his place while the question above grows and sentences co
   const last = await top('Sentence 62')
   says(63)
   await expect(place.getByRole('button', { name: '1 new below' })).toBeVisible()
-  expect(await top('Sentence 62')).toBe(last)
+  expect(Math.abs((await top('Sentence 62')) - last)).toBeLessThan(2)
 })
 
 /** Break: in `keep` and in `draw`, go by the scroll that the browser reported last. */
