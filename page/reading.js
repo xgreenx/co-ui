@@ -197,9 +197,10 @@ export function reader(page) {
    * @param {keyof Parts} part
    * @param {keyof Routes} route
    * @param {Record<string, string>} [fields] of its ask
+   * @returns {Promise<void>} settled once its answer is drawn, or none comes
    */
   function readBeside(part, route, fields) {
-    if (!running || (asked?.part === part && !asked.signal.aborted)) return
+    if (!running || (asked?.part === part && !asked.signal.aborted)) return Promise.resolve()
     asked?.stop.abort()
     const stop = new AbortController()
     const mine = { part, stop, signal: AbortSignal.any([stop.signal, running.signal]) }
@@ -207,7 +208,7 @@ export function reader(page) {
     asked = mine
     if (part === 'roles') staffAsked = told?.staff
     if (part === 'disk') diskAsked = told?.disk
-    take(part, route, mine.signal, fields)
+    return take(part, route, mine.signal, fields)
       .catch(() => true)
       .then((came) => {
         if (asked !== mine) return
@@ -399,10 +400,10 @@ export function reader(page) {
     void live(running.signal)
   }
 
-  /** Has the disk measured anew; its mark tells when that is done. */
+  /** Has the disk measured anew, until the daemon has said so; its mark tells when that is done. */
   function measure() {
     if (asked?.part === 'disk') asked.stop.abort()
-    readBeside('disk', 'disk.look', { again: 'true' })
+    return readBeside('disk', 'disk.look', { again: 'true' })
   }
 
   /** Looks at the disk again where its view is open, though its mark stands. */

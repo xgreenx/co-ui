@@ -65,7 +65,7 @@ test.describe('on a laptop', () => {
     expect(new URL(page.url()).hash).toBe('')
   })
 
-  /** Breaks: keep nothing in the browser; take the side for the width's sign. */
+  /** Breaks: keep nothing in the browser; take the side for the width's sign; leave the space's middle under the card. */
   test('its width and its side stay after a reload', async ({ company, page }) => {
     plain(company)
     await company.open('/#task/T-0001')
@@ -82,8 +82,14 @@ test.describe('on a laptop', () => {
     const left = await box(page, '#card')
     expect(left.x).toBeLessThan(20)
     expect(left.x + left.width).toBeLessThan(480)
-    // The number of what waits stands in what the card leaves.
-    await expect.poll(async () => (await box(page, '.space-sun')).x).toBeGreaterThanOrEqual(480)
+    // The number of what waits stands in the middle of what the card leaves, not of the window. It comes with the first
+    // picture, and close to the planet the sun lies outside: with the whole in sight it stands.
+    await expect.poll(() => page.evaluate(() => performance.getEntriesByName('space: sky').length)).toBe(1)
+    await page.locator('.space-sky').press('z')
+    const number = () => page.evaluate(() => document.querySelector('.space-sun:not(.space-unseen)')?.getBoundingClientRect().x ?? 0)
+    await expect.poll(number).toBeGreaterThan(600)
+    await page.waitForTimeout(1_500)
+    expect(await number()).toBeGreaterThan(600)
     // At the left, the arrow that points away from the card widens it.
     await edge(page).focus()
     await page.keyboard.press('ArrowRight')

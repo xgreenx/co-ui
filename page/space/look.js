@@ -23,7 +23,7 @@
  * @property {(lights: Light[], eye: PerspectiveCamera, height: number, seconds: number) => void} frame height: of the screen in px
  * @property {() => void} close
  *
- * @typedef {{ at: { x: number, y: number, z: number }, px: number, tone: string, light: number }} Light px: its radius on the screen
+ * @typedef {{ at: { x: number, y: number, z: number }, px: number, tone: string, light: number, least?: number }} Light px: its radius on the screen; least: the smallest it is drawn with
  */
 
 /** @typedef {{ object: Object3D, time: (seconds: number) => void, close: () => void }} Star its middle is at 0, 0, 0 */

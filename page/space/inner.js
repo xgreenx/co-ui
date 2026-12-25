@@ -2,9 +2,10 @@
 // Inmost what is under way or can begin, further out what waits for another piece, outmost what is finished.
 
 import { called } from '../dom.js'
+import { firstTasks } from '../orbits.js'
 import { asksOf } from '../waiting.js'
 
-/** @import { Chain, Orbit, Parts, PlanRow, Task, Tasks } from '../answers.js' */
+/** @import { Chain, Members, Orbit, Parts, PlanRow, Task, Tasks } from '../answers.js' */
 
 /** From so many pieces, done or open, a task is a system of its own: a press flies into it. */
 const BIG = 2
@@ -82,6 +83,16 @@ export function inner(task, rows) {
 }
 
 /**
+ * Who is seen inside `task`: of those at work only who works on one of its pieces.
+ * @param {Members} members @param {Task} task @param {Task[]} pieces @param {Task[]} tasks the company's @returns {Members}
+ */
+export function here({ members }, task, pieces, tasks) {
+  const first = firstTasks(tasks)
+  const at = firstTasks(pieces)
+  return { members: members.filter(({ name, state }) => state !== 'working' || (first.get(name)?.id === task.id && at.has(name))) }
+}
+
+/**
  * Shows the company's tasks or the pieces of one of them in `space`, which knows neither from the other.
  * @param {object} does
  * @param {(parts: Parts) => void} does.show the planets to show, and what is their sun
@@ -126,7 +137,8 @@ export function systems({ show, read, open, went, returned, comes, into }) {
     const its = lit === undefined ? undefined : chained(lit)
     // A piece that ended lets its chain go.
     lit = its?.of
-    show({ ...company, mail: null, system: task.id, sun, tasks: pieces.tasks, chain: its })
+    const members = company.members && here(company.members, task, pieces.tasks.tasks, company.tasks?.tasks ?? [])
+    show({ ...company, members, mail: null, system: task.id, sun, tasks: pieces.tasks, chain: its })
   }
   /** @param {string} id @param {boolean} [again] he was in it already */
   async function enter(id, again) {
