@@ -5,11 +5,15 @@ import type { Page } from '@playwright/test'
 import { bend } from '../page/space/look/creatures/herd.js'
 import { SUNS } from '../page/space/look/suns.js'
 import { Vector3 } from '../page/three/three.js'
+import { waiting } from '../page/waiting.js'
 import { drawNothing, expect as soon, look, names, plain, tab, test } from './open.js'
 
 test.use({ deep: true, viewport: { width: 900, height: 600 } })
 test.beforeEach(() => test.slow())
 const expect = soon.configure({ timeout: 30_000 })
+
+/** Some for the whole sky, so that a few fade in and a few are there. */
+const decided = Array.from({ length: 40 }, (_, i) => ({ id: `P-${i}`, day: '2026-05-02', task: null, words: `Words ${i}.`, settles: null, replaced_by: null }))
 
 const title = (page: Page, id: string) => page.locator(`.space-title[data-task="${id}"]`)
 const seen = (page: Page, id: string) => page.locator(`.space-title[data-task="${id}"]:not(.space-unseen)`)
@@ -256,7 +260,7 @@ test('the words that the window of the view covered are back once it closes', as
 })
 
 // Breaks, each in turn, in keys.js: let Tab go to any task; leave `closest('button, a')` out of Enter; answer Tab with
-// nothing that waits.
+// nothing that waits; let Enter open the last one that Tab came to, marked or not.
 test('Tab goes to the next one that waits, Enter opens it, and Z shows the whole again', async ({ company, page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   plain(company)
@@ -288,6 +292,11 @@ test('Tab goes to the next one that waits, Enter opens it, and Z shows the whole
   await page.locator('.space-sky').focus()
   await page.keyboard.press('z')
   await expect(cards).toHaveCount(0)
+  // Enter opens only what is marked.
+  const away = page.url()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('dialog.card')).toBeHidden()
+  expect(page.url()).toBe(away)
   await names(page)
   await expect(cards).toHaveCount(5)
   await page.keyboard.up('v')
@@ -415,9 +424,11 @@ test('with nothing that waits Tab reaches every task, and Enter opens it', async
   company.answers['page.waits']!.blockers = []
   await company.open()
   await enter(page)
-  await title(page, 'T-0004').focus()
-  await tab(page)
-  await expect(title(page, 'T-0005')).toBeFocused()
+  await title(page, 'T-0001').focus()
+  for (const id of ['T-0002', 'T-0003', 'T-0004', 'T-0005']) {
+    await tab(page)
+    await expect(title(page, id)).toBeFocused()
+  }
   await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog', { name: 'Choir plan' })).toBeVisible()
 })
@@ -457,6 +468,30 @@ test('a window that is dragged wider is measured once, when it holds still, or a
   expect(await measures()).toBe(before + 2)
   await page.clock.runFor(1000)
   expect(await measures()).toBe(before + 2)
+})
+
+// Breaks, each in turn: leave `waits`, `store` or `mail` out of `letters` in main.js; leave `one.asks` out of `unread` in space.js.
+test('a letter stands at a planet with something unread, until he has read it or something waits on him there', async ({ company, page }) => {
+  const mail = (...tasks: string[]) => { company.answers['page.mail'] = { tasks: tasks.map((task) => ({ task, unread: 2 })) } }
+  const asks = new Set(waiting(company.answers['page.waits']).map(({ task }) => task))
+  const all = company.answers['page.tasks']!.tasks.map(({ id }) => id)
+  const red = all.find((id) => asks.has(id))!
+  const [one, other] = all.filter((id) => !asks.has(id))
+  mail(red, one!, other!)
+  await company.open()
+  await enter(page)
+  const letters = page.getByRole('img', { name: '2 new to read' })
+  await expect(letters).toHaveCount(2)
+  // A talk read to its end moves the mark of what waits.
+  mail(red, one!)
+  company.move('waits')
+  await expect(letters).toHaveCount(1)
+  mail(red, one!, other!)
+  company.move('mail')
+  await expect(letters).toHaveCount(2)
+  mail(red, other!)
+  company.move('store')
+  await expect(letters).toHaveCount(1)
 })
 
 test('a new answer changes a planet and leaves the view', async ({ company, page }) => {
@@ -512,14 +547,14 @@ test('what happened to the tasks and what was decided is read in 3D alone, and o
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
   const before = company.reads()
-  for (const read of ['page.day', 'page.decisions']) expect(before).not.toContain(read)
+  for (const read of ['page.day', 'page.decisions', 'page.mail']) expect(before).not.toContain(read)
   await enter(page)
   const all: string[] = []
-  await expect.poll(() => (all.push(...company.reads()), all.toSorted())).toEqual(['page.day', 'page.decisions'])
+  await expect.poll(() => (all.push(...company.reads()), [...new Set(all)].toSorted())).toEqual(['page.day', 'page.decisions', 'page.mail'])
   // The only form of a moment that the server reads.
   expect(company.queries['page.day']).toMatch(/^\?since=\d{4}-\d\d-\d\dT\d\d%3A\d\d%3A\d\d%2B00%3A00$/)
   company.move('mail')
-  await expect.poll(() => company.reads()).toEqual(['msg.traffic'])
+  await expect.poll(() => company.reads().toSorted()).toEqual(['msg.traffic', 'page.mail'])
 })
 
 // Break: put the name at a share of `MEMBER`.
@@ -703,6 +738,56 @@ test('at rest the whole space moves in at most 12 pictures a second, and a touch
   expect(again).toBeGreaterThanOrEqual(30)
 })
 
+// Breaks: let `frame` of said.js want the next picture while its seconds stand; or have space.js wait for a planet that
+// changes its orbit while nothing travels.
+test('behind another window the space draws nothing once it stands', async ({ company, page }) => {
+  company.answers['page.decisions'] = { decisions: decided, next: null, unread: 0 }
+  await company.open()
+  const { 'page.tasks': tasks, 'page.waits': waits, 'page.look': look } = company.answers
+  const still = await page.evaluate(async (parts) => {
+    const files = ['/space/space.js', '/space/look/plain.js']
+    const [{ space }, { plain }] = await Promise.all(files.map((file) => import(file)))
+    let now = performance.now()
+    let asked = 0
+    const later = window.setTimeout.bind(window)
+    window.requestAnimationFrame = (draw) => (asked++, later(() => draw((now += 100))))
+    performance.now = () => now
+    window.setTimeout = ((then: () => void) => later(then)) as typeof window.setTimeout
+    /** Whether no picture is asked for any more. */
+    const stands = async () => {
+      for (let i = 0; i < 40; i++) {
+        const from = asked
+        await new Promise((done) => later(done, 250))
+        if (asked === from) return true
+      }
+      return false
+    }
+    let front = false
+    document.hasFocus = () => front
+    const place = document.body.appendChild(document.createElement('div'))
+    place.style.cssText = 'position:fixed;inset:0;width:1600px;height:1000px'
+    const sky = (of: { radius: number }) => ({ ...plain.sky(of), paint: () => new Promise(() => {}) })
+    const shape = space(place, () => {}, { sight: place, over: [], beside: [], put: () => {} }, () => {}, { ...plain, sky })
+    shape.update(parts)
+    const opened = await stands()
+    front = true
+    window.dispatchEvent(new Event('focus'))
+    place.querySelector('.space-sky')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+    const from = now
+    while (now < from + 10_000) await new Promise((done) => later(done, 5))
+    front = false
+    window.dispatchEvent(new Event('blur'))
+    const left = await stands()
+    // The planet he is close to goes to another orbit.
+    const moved = parts.tasks!.tasks.map((task) => ({ ...task, orbit: task.orbit === 'later' ? 'now' as const : 'later' as const }))
+    shape.update({ ...parts, tasks: { ...parts.tasks!, tasks: moved } })
+    const carried = await stands()
+    shape.close()
+    return { opened, left, carried }
+  }, { tasks, waits, look })
+  expect(still).toEqual({ opened: true, left: true, carried: true })
+})
+
 test('the members start at their tasks also when their answer comes first', async ({ company, page }) => {
   test.slow()
   await company.open()
@@ -851,17 +936,17 @@ test('a thin limb far away is as wide as a dot, and as much fainter', async ({ c
   expect(thick.near).toBe(1)
 })
 
-/** How red and how blue the middle of the sun is, each against the third colour. */
+/** How red and how blue the sun is, each against the third colour. */
 async function hue(page: Page) {
+  // Its number stands on its edge at the upper left; the words are left out, by a script, for the page takes no foreign style.
   const { x, y, width, height } = (await page.locator('.space-sun').boundingBox())!
-  const side = 8
-  // The number stands in the sun, so the words are left out; the page takes no style that a picture brings along.
   const words = (visibility: 'hidden' | '') => page.locator('.space-titles').evaluate((it: HTMLElement, to) => { it.style.visibility = to }, visibility)
   await words('hidden')
+  const [side, wide] = [8, 48]
   // One pixel for each point, also where the window has more.
-  const picture = await page.screenshot({ clip: { x, y, width, height }, scale: 'css' })
+  const picture = await page.screenshot({ clip: { x: x + width / 2, y: y + height / 2, width: wide, height: wide }, scale: 'css' })
   await words('')
-  const places = [[width / 2, side], [width / 2, height - side], [side, height / 2], [width - side, height / 2]].map(([x, y]) => [x! - side / 2, y! - side / 2])
+  const places = [8, 16, 24, 32].map((at) => [at, at])
   return page.evaluate(async ({ from, places, side }) => {
     const image = await createImageBitmap(new Blob([Uint8Array.from(atob(from), (one) => one.charCodeAt(0))]))
     const canvas = new OffscreenCanvas(image.width, image.height)

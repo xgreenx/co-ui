@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test'
 import { expect, test } from './open.js'
 
 test('all that waits stands on one page, and the first is open in full', async ({ company, page }, info) => {
@@ -233,6 +234,39 @@ test('a tap on an answer sends nothing when an item above grows and the merge mo
   await page.mouse.click(point.x, point.y)
   await expect.poll(() => company.sent.some(({ send }) => send === 'press')).toBe(true)
 })
+
+/** Breaks: let what only opens a form wait for its moment too; let an answer go out at once, or say nothing of the tap. */
+for (const name of ['Another answer', 'Later'])
+  test(`in the moment an item opens an answer takes no tap, and "${name}" takes it`, async ({ company, page }) => {
+    await page.clock.install({ time: '2026-05-04T08:15:00Z' })
+    await company.open('/#waits')
+    // The first stands open from the start.
+    const item = page.locator('#waits details').filter({ hasText: 'Merge the calendar' })
+    await expect(item.locator('summary')).toBeVisible()
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+    await item.locator('summary').click()
+    await page.clock.runFor(50)
+    const tap = async (button: Locator) => {
+      await button.scrollIntoViewIfNeeded()
+      const { x, y, width, height } = (await button.boundingBox())!
+      await page.mouse.click(x + width / 2, y + height / 2)
+    }
+    const no = item.getByRole('button', { name: 'Answer: no' })
+    // What moves has a clock of its own, which may have ended it before a look.
+    await no.evaluate((button) => {
+      const animate = button.animate.bind(button)
+      button.animate = (...how) => {
+        button.dataset.woke = ''
+        return animate(...how)
+      }
+    })
+    await tap(no)
+    await expect(no).toHaveAttribute('data-woke')
+    expect(company.sent.filter(({ send }) => send === 'ask')).toEqual([])
+    await tap(item.getByRole('button', { name }))
+    await page.clock.runFor(50)
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Not now' })).toBeVisible()
+  })
 
 /** Breaks: let a button that was not there before take a tap at once; remember one that has gone. */
 test('a merge that comes into an open item, or back into it, takes no tap in its first moment', async ({ company, page }) => {
