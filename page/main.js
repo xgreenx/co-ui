@@ -298,7 +298,7 @@ const deep = !!document.createElement('canvas').getContext('webgl2')
 /** @param {'map' | 'space'} name */
 async function choose(name) {
   taken = undefined
-  const next = name === 'space' ? await import('./space/space.js').catch(() => null) : null
+  const next = name === 'space' ? await import('./space/systems.js').catch(() => null) : null
   shape.close()
   try {
     if (name === 'space' && !next) throw new Error('the space did not load')

@@ -70,13 +70,14 @@ const SLOW_PICTURE_MS = 20
  * It throws where the browser has no 3D.
  * @param {HTMLElement} place
  * @param {(task: string, page?: 'needs') => void} open
- * @param {{ bar: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put }} head the bar its button stands in, what lies over
- *   it at its top and its foot, and what stands in it anywhere: words and arrows keep clear of both; put puts a member on a task
+ * @param {{ bar: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, out?: () => boolean }} head the bar its button stands in, what lies over
+ *   it at its top and its foot, and what stands in it anywhere: words and arrows keep clear of both; put puts a member on a task;
+ *   out leads from the inside of a task back to the company, and says whether there was a way
  * @param {(canvas: HTMLCanvasElement) => void} lost the browser took its 3D away; the canvas hears when it is back
  * @param {Look} [look]
  * @returns {Shape}
  */
-export function space(place, open, { bar, over, beside = [], put }, lost, look = plain) {
+export function space(place, open, { bar, over, beside = [], put, out }, lost, look = plain) {
   const renderer = new WebGLRenderer({ powerPreference: 'low-power' })
   const off = new AbortController()
   const { signal } = off
@@ -212,7 +213,7 @@ export function space(place, open, { bar, over, beside = [], put }, lost, look =
       back() {
         const one = near()
         if (one) fly(one, V.from(one.radius, STEP_OUT))
-        else whole()
+        else if (!out?.()) whole()
       },
       moved,
       carry: carried,
