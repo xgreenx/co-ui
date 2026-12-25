@@ -227,7 +227,7 @@ test.describe('in the space', () => {
 test.describe('in the space', () => {
   test.use({ deep: true })
 
-  // Breaks: leave `into` out of what main.js gives the space; or let `went` write `true` in place of the task.
+  // Breaks: leave `into` out of what main.js gives the space; or `task ?? ` out of `went`; or forget `within` in every `popstate`.
   test('the new page stands in the big task he was in, and one step back leads out', async ({ company, page }) => {
     test.slow()
     const step = () => page.evaluate(() => history.state as unknown)
@@ -239,6 +239,11 @@ test.describe('in the space', () => {
     await company.open()
     await task.press('Enter')
     await expect(pieces.first()).toBeAttached()
+    // Another view and back: he is still in it.
+    await page.evaluate(() => { location.hash = '#roles' })
+    await expect.poll(step).toBeNull()
+    await page.goBack()
+    await expect.poll(step).toEqual({ inside: 'T-0001' })
     await mark(page)
     // In front of him it stays as it is.
     installs(company)
@@ -255,6 +260,33 @@ test.describe('in the space', () => {
     await page.goBack()
     await expect(task).toBeAttached()
     await expect(pieces).toHaveCount(0)
+    expect(await step()).toBeNull()
+  })
+
+  // Break: in systems.js, hand `returned` on as it is.
+  test('a way closer that he took while the pieces did not come keeps its step', async ({ company, page }) => {
+    test.slow()
+    const step = () => page.evaluate(() => history.state as unknown)
+    const sun = page.locator('.space-sun:not(.space-unseen)')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.addInitScript(drawNothing)
+    await company.open()
+    await page.locator('.space-title[data-task="T-0001"]').press('Enter')
+    await expect.poll(step).toEqual({ inside: 'T-0001' })
+    let come = () => {}
+    company.held['page.rows'] = new Promise((done) => { come = done })
+    delete company.answers['page.rows']
+    await page.reload()
+    await expect(sun).toBeVisible()
+    await page.locator('.space-sky').focus()
+    await page.keyboard.press('Tab')
+    await expect(sun).toHaveCount(0)
+    come()
+    await expect(page.locator('.space-comes')).toBeHidden()
+    await expect(page.locator('dialog.card')).toBeHidden()
+    expect(await step()).not.toBeNull()
+    await page.goBack()
+    await expect(sun).toBeVisible()
     expect(await step()).toBeNull()
   })
 })
