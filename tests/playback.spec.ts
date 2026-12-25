@@ -32,7 +32,6 @@ test('a long absence fits, and what merged stays in it', () => {
 
 /** Opens the page as if last left before the sample's day; its clock stands until the test moves it. */
 async function away(page: Page, open: () => Promise<void>) {
-  test.skip(test.info().project.name === 'android', 'a phone has no space to play it in')
   await page.clock.install({ time: new Date('2026-05-04T10:00:00Z') })
   await page.addInitScript(() => localStorage.setItem('visit', JSON.stringify({ left: '2026-05-04T06:00:00.000Z' })))
   await open()

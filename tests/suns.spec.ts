@@ -1,6 +1,7 @@
 // The stars that small systems have as their suns.
 
 import { expect, test } from '@playwright/test'
+import { numbered } from '../page/planets.js'
 import { SUNS, sunOf } from '../page/space/look/suns.js'
 
 const seeds = Array.from({ length: 60 }, (_, i) => i * 7919)
@@ -23,6 +24,16 @@ test('a task keeps its star when it grows', () => {
   const grown = (pieces: number) => sunOf({ id: 'grows', seed: 4, pieces })
   const first = grown(3)
   expect(grown(150)).toBe(first)
+})
+
+// Breaks: keep the star this browser gave out before the company's number, and two devices draw different stars; pick
+// it among those of its size, and it turns into another as the system grows.
+test('a task the company numbered has the star of its number at every size', () => {
+  sunOf({ id: 'numbered', seed: 0, pieces: 5 })
+  numbered([{ id: 'numbered', number: 7 }])
+  const stars = Object.keys(SUNS)
+  for (const pieces of [5, 30, 100]) expect(sunOf({ id: 'numbered', seed: 0, pieces })).toBe(stars[7 % stars.length])
+  numbered([])
 })
 
 // Break: give a star the red of what waits.

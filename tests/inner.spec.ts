@@ -2,6 +2,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { Parts, PlanRow, Task } from '../page/answers.js'
+import { kind, numbered, settle } from '../page/planets.js'
 import { inner, systems } from '../page/space/inner.js'
 import { sample } from './answers.js'
 
@@ -29,6 +30,16 @@ test('a task has as many planets as open pieces, and a faint one for each finish
   expect(on('later').every(({ step }) => step === 'done')).toBe(true)
   expect(on('later')).toHaveLength(7)
   expect(new Set(planets.map(({ id }) => id)).size).toBe(planets.length)
+})
+
+// Break: give each piece the number of its task, and all of them have one planet.
+test('the pieces of a task the company numbered have planets of their own', () => {
+  const [task] = company().tasks
+  const pieces = inner({ ...large(task!), number: 7 }, ROWS).filter(({ step }) => step !== 'done')
+  numbered(pieces)
+  settle(pieces.map(({ id }) => id))
+  expect(new Set(pieces.map(({ id }) => kind(id))).size).toBe(pieces.length)
+  numbered([])
 })
 
 // Breaks: show the pieces that come after he has left; or open the card of a big task; or give the star no pieces.
