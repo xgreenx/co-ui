@@ -1,4 +1,5 @@
-// The first second of the space: its signs and names come with their planets or after them, never on an empty black.
+// The first second of the space: its signs and names come with the first picture, where each planet stands at least as
+// its light from far, never on an empty black.
 
 import type { Page } from '@playwright/test'
 import { expect, test } from './open.js'
@@ -39,7 +40,8 @@ async function moments(page: Page): Promise<Moments> {
   })
 }
 
-test(`no sign or name stands before the first planet, in ${OPENINGS} openings`, async ({ company, page }, info) => {
+// Break: drop `drawn &&` from `inside` in page/space/cards.js, and each sign stands seconds before the sky.
+test(`no sign or name stands before the space's first picture, in ${OPENINGS} openings`, async ({ company, page }, info) => {
   await page.addInitScript(watch)
   await company.open()
   const all = [await moments(page)]
@@ -49,5 +51,5 @@ test(`no sign or name stands before the first planet, in ${OPENINGS} openings`, 
   }
   const ms = (n: number | undefined) => (n === undefined ? '-' : Math.round(n).toString())
   console.log(`${info.project.name}: bar, sky, planet, sign (ms)\n${all.map((one) => [one.bar, one.sky, one.planet, one.sign].map(ms).join('\t')).join('\n')}`)
-  for (const one of all) expect(one.sign).toBeGreaterThanOrEqual(one.planet ?? Infinity)
+  for (const one of all) expect(one.sign).toBeGreaterThanOrEqual(one.sky ?? Infinity)
 })
