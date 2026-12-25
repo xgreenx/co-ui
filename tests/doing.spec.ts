@@ -38,3 +38,14 @@ test('a member in the list says which piece they hold, of several the latest, an
   await ring.getByRole('button', { name: 'dev-1' }).click()
   await expect(does).toContainText('Holds 3 pieces')
 })
+
+// Break: leave the state out of the words.
+test('a member whom a question in their window holds up says so in the list', async ({ company, page }, info) => {
+  const member = company.answers['page.members']!.members.find(({ name }) => name === 'dev-2')!
+  member.state = 'stuck'
+  await company.open('/#ring')
+  const ring = page.getByRole('region', { name: 'Interactions' })
+  await ring.getByRole('button', { name: 'dev-2' }).click()
+  await expect(ring.locator('.told .doing')).toContainText('Needs an answer in their window since')
+  await page.screenshot({ path: info.outputPath('stuck.png') })
+})
