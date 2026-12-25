@@ -44,11 +44,14 @@ function posted(path, sent, signed) {
   }).finally(() => answered(sent.send, performance.now() - since))
 }
 
+/** What stands in place of an answer where the server could not read what came: it took nothing. */
+const UNFIT = { refused: 'Our tool could not read what this page sent, so nothing went out.' }
+
 /** Sends what the owner presses, and gives the answer; it throws when there is none. A browser whose pass is gone signs in anew. @type {(...sent: Parameters<typeof posted>) => Promise<any>} */
 async function post(...sent) {
   const answer = await posted(...sent)
   if (answer.status === 403) location.replace('/door.html')
-  if (!answer.ok) throw new Error(`press: ${answer.status}`)
+  if (!answer.ok) throw new Error(`press: ${answer.status}`, { cause: answer.status })
   return answer.json()
 }
 
@@ -70,7 +73,11 @@ export const expectPress = (sent) => void signs().then((touch) => touch.expect(s
 const send = (sent, passkey = false) =>
   counted(async () => {
     const signed = passkey ? await (await signs()).of(sent) : ''
-    return signed === null ? { refused: 'your passkey was not shown' } : post('/press', sent, signed)
+    if (signed === null) return { refused: 'your passkey was not shown' }
+    return post('/press', sent, signed).catch((failed) => {
+      if (failed.cause === 400) return UNFIT
+      throw failed
+    })
   })
 
 /**
