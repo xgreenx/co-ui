@@ -12,7 +12,7 @@ import { crowd } from './crowd.js'
 import { crystals } from './crystals.js'
 import { flight } from './flight.js'
 import { ground } from './ground.js'
-import { FULL, GONE } from './look.js'
+import { FULL, GONE, NEAR as WHOLE, NEARS } from './look.js'
 import { chipless } from './look/chip.js'
 import { plain } from './look/plain.js'
 import { beat } from './marks.js'
@@ -69,10 +69,12 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
   const scene = new Scene()
   const heaven = look.sky({ radius: SUN })
   const small = look.far()
+  const plainly = look.balls?.()
   const floor = ground()
   const crew = crowd(look.flock(), look.pods(), (task) => (task === null ? sun : planets.all.get(task)))
   const lines = chained()
   scene.add(heaven.behind, heaven.sun, floor.group, lines.object, small.object)
+  if (plainly) scene.add(plainly.object)
   renderer.setClearColor('#05070c')
 
   const { sunTitle, coming, layer, none, says } = above((event) => {
@@ -186,17 +188,22 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
     const recolours = chooser?.step(dt, still.matches)
     let lively = flies || by.hand.busy() || !!recolours
     look2d(sun)
+    const dots = renderer.getPixelRatio()
+    /** The radius of its ball in dots; a system has none. @param {Body} one */
+    const ball = ({ planet, px }) => (plainly && planet.size ? px * dots * planet.size / planet.radius : Infinity)
+    /** Whether it is more than a plain ball. @param {Body} one */
+    const rich = (one) => !one.planet.over && ball(one) >= NEARS
     for (const one of planets.order) {
       one.seenAt.copy(one.at).add(one.touch.at)
       one.deep = look2d(one)
       const drawn = one.ready && one.seen && one.px >= FULL
-      one.planet.group.visible = drawn
+      one.planet.group.visible = drawn && rich(one)
       // A light too follows the hand.
       if (!drawn && !one.touch.lively()) continue
-      if (travels() || lively || one.touch.lively()) one.touch.step(dt * calm, one.awake)
+      if (one.touch.lively() || (!one.planet.over && (travels() || lively))) one.touch.step(dt * calm, one.awake)
       one.seenAt.copy(one.at).add(one.touch.at)
       if (one.touch.lively()) lively = true
-      if (!drawn) continue
+      if (!drawn || !rich(one)) continue
       one.planet.group.position.copy(one.seenAt)
       one.planet.group.updateMatrixWorld()
       one.planet.move(one.touch.state)
@@ -207,6 +214,8 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
     floor.frame(V.at, renderer.getPixelRatio(), company && { x: company.at.x, z: company.at.z, wide: company.radius * company.reach })
     const lights = planets.order.filter((one) => one.seen).map((one) => ({ at: one.seenAt, px: one.ready ? one.px : Math.min(one.px, FULL), tone: one.planet.tone, light: light(one), least: crew.visited().has(one.id) ? SEEN : undefined }))
     small.frame(lights, V.eye, V.size.h, clock)
+    plainly?.frame(planets.order.filter((one) => one.ready && one.seen && one.px >= FULL && (one.planet.over || ball(one) < WHOLE))
+      .map((one) => ({ at: one.seenAt, size: one.planet.size ?? one.radius, tone: one.planet.tone, light: light(one), over: one.planet.over ? seedOf(one.id) : undefined })), renderer, ask)
     const balls = [sun, ...planets.order.filter((one) => one.seen && one.px >= FULL)]
     const members = crew.frame(travels() ? dt : 0, still.matches, balls, V.eye, V.size.h, clock)
     deck.write(members.drawn)
@@ -216,7 +225,7 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
     if (decided.frame(clock, renderer.getPixelRatio(), sun, deck.written())) lively = true
     if (learned.frame(clock)) lively = true
     if (paint.ready()) renderer.render(scene, V.eye)
-    pictures.ends(picture, { lively, flies: members.flies, close: () => planets.order.some((one) => one.seen && one.px > NEAR) })
+    pictures.ends(picture, { lively, flies: members.flies, close: () => planets.order.some((one) => one.seen && !one.planet.over && one.px > NEAR) })
   }
 
   /** @param {Parts} parts */
@@ -371,6 +380,7 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
       heaven.close()
       star?.close()
       small.close()
+      plainly?.close()
       decided.close()
       learned.close()
       by.carried.close()
