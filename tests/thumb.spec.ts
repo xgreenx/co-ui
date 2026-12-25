@@ -93,10 +93,15 @@ test('no title is seen before the space has given it a place', async ({ company,
   await expect(page.locator('.space-title:not(.space-unseen)')).toHaveCount(0)
 })
 
-// Break: give `.space` in space.css a height of its own, `min-height: 26rem`.
+// Break: give `.space` in space.css a height of its own, `min-height: 26rem`; or take `--thumb` out of
+// it: the bar lies over the eye.
 test('on its side the phone shows the whole space, with both buttons', async ({ company, page }) => {
   await page.setViewportSize({ width: 734, height: 343 })
   await enter(page, company)
   for (const name of ['Names, while held', 'The whole']) await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
   expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0)
+  const lift = await hold(page, 'Names, while held')
+  await expect(named(page)).not.toHaveCount(0)
+  await lift()
+  await expect(named(page)).toHaveCount(0)
 })
