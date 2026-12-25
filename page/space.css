@@ -96,7 +96,7 @@ body:has(.space:not([hidden])) #count:has(b) { display: none; }
 @media (hover: none) {
   .space-thumb { display: flex; }
   /* What its two buttons take from the bar beside them. */
-  :root { --thumb: 8.4rem; }
+  :root { --thumb: calc(max(0.75rem, env(safe-area-inset-left)) + 7.65rem); }
 }
 .space-thumb b { position: absolute; bottom: 100%; margin-bottom: 0.4rem; font-size: 1rem; }
 .space-thumb svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
