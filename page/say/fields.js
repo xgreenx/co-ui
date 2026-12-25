@@ -36,15 +36,20 @@ function pick(words, all) {
 /** The value of a date and time field. @param {Date} at */
 const minute = (at) => stamp(at).slice(0, 16)
 
-/** @param {Parameters<typeof form>[0]} send */
-export function fields(send) {
+/**
+ * @param {Parameters<typeof form>[0]} send
+ * @param {(key: string) => Wait | null | undefined} find what waits by this key; null while no list came
+ */
+export function fields(send, find) {
   const open = form(send)
   /** What was typed or picked and not sent, until the page is loaded again. @type {Map<string, ReturnType<typeof field>>} */
   const drafts = new Map()
+  /** When each question had been answered as he typed to it. @type {Map<string, string | undefined>} */
+  const typed = new Map()
 
-  /** @param {string} key @param {string} words */
-  function text(key, words) {
-    const draft = drafts.get(key) ?? field(words)
+  /** @param {string} key @param {string} words @param {() => boolean} [counts] */
+  function text(key, words, counts) {
+    const draft = drafts.get(key) ?? field(words, counts)
     drafts.set(key, draft)
     return draft
   }
@@ -54,7 +59,7 @@ export function fields(send) {
    * @param {(text: string) => Word} says @param {Wait} wait
    * @param {(text: string, back?: boolean) => void} given @param {boolean} brief @param {string} [ready]
    */
-  function answer(says, { key, what, n, mark }, given, brief, ready) {
+  function answer(says, { key, what, n, mark, answered }, given, brief, ready) {
     if (ready) {
       const left = drafts.get(`answer ${key}`)
       const [text, files] = [left?.text(), left?.files().length]
@@ -64,7 +69,12 @@ export function fields(send) {
         given(ready)
       } })
     }
-    const own = text(`answer ${key}`, 'Your answer')
+    typed.set(key, answered?.at)
+    // Once he answered it elsewhere, or it left the list, what he typed here is old: it holds no new page back.
+    const own = text(`answer ${key}`, 'Your answer', () => {
+      const now = find(key)
+      return now === null || (!!now && now.answered?.at === typed.get(key))
+    })
     /** @param {boolean} back */
     const said = (back) => () => {
       const { length } = own.files()
