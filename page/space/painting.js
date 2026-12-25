@@ -3,11 +3,16 @@
 
 import { rested } from './look/chip.js'
 
-/** @import { Object3D, Scene, WebGLRenderer } from 'three' */
+/** @import { Material, Object3D, Scene, WebGLRenderer } from 'three' */
 /** @import { Look } from './look.js' */
 /** @import { crowd } from './crowd.js' */
 /** @import { Body } from './bodies.js' */
 /** @import { view } from './view.js' */
+
+/** @typedef {Object3D & { material: Material }} Drawn */
+
+/** So many things that share a program are drawn the first time in one turn. */
+const ALIKE = 8
 
 /**
  * @param {WebGLRenderer} renderer @param {Scene} scene @param {ReturnType<typeof view>} V
@@ -21,9 +26,10 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
   let coming = 0
   /** The space without its planets, painted and compiled once. @type {Promise<void> | undefined} */
   let opening
+  /** The same of the members. @type {Promise<void> | undefined} */
+  let joined
   async function unfold() {
     await heaven.paint?.(renderer)
-    await crew.paint?.()
     if (signal.aborted) return
     await renderer.compileAsync(scene, V.eye)
     if (signal.aborted) return
@@ -33,11 +39,43 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
     ask()
   }
 
-  /** Paints and compiles each new planet before it is drawn, the largest on the screen first: the space stands and moves meanwhile. */
+  /** The members, painted, compiled and drawn ahead behind the first picture. */
+  async function people() {
+    await crew.paint?.()
+    if (signal.aborted) return
+    await renderer.compileAsync(crew.object, V.eye, scene)
+    if (signal.aborted) return
+    scene.add(crew.object)
+    await warm(crew.object)
+    if (!signal.aborted) performance.mark('space: members')
+  }
+
+  /** Lets the members in; those that can't be painted have their emblems and names all the same. */
+  async function join() {
+    if (ready) await people().catch((error) => {
+      if (signal.aborted) return
+      crew.object.removeFromParent()
+      reportError(error)
+    })
+    crew.object.visible = true
+    ask()
+  }
+
+  /**
+   * Paints and compiles each new planet before it is drawn, the largest on the screen first: the space stands and moves
+   * meanwhile, with no planet too.
+   */
   /** @param {Body[]} order @param {Map<string, Body>} bodies */
   async function prepare(order, bodies) {
     const fresh = order.filter((one) => !one.painted)
     for (const one of fresh) one.painted = true
+    opening ??= unfold().catch((error) => {
+      if (signal.aborted) return
+      failed = true
+      reportError(error)
+      ask()
+    })
+    joined ??= opening.then(join)
     if (!fresh.length) {
       if (ready) ask()
       return
@@ -46,12 +84,7 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
     const gone = (one) => signal.aborted || bodies.get(one.id) !== one
     coming += fresh.length
     renderer.domElement.ariaBusy = 'true'
-    await (opening ??= unfold().catch((error) => {
-      if (signal.aborted) return
-      failed = true
-      reportError(error)
-      ask()
-    }))
+    await joined
     while (fresh.length) {
       const one = fresh.reduce((most, one) => (one.px > most.px ? one : most))
       fresh.splice(fresh.indexOf(one), 1)
@@ -68,30 +101,44 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
     }
   }
 
-  /** Draws each thing of `root` once in one dot, the hidden too, one a turn: the first draw with a program keeps the chip busy. @param {Object3D} root */
+  /**
+   * Draws each thing of `root` once in one dot, the hidden too, one new program a turn: the first draw with one keeps the
+   * chip busy.
+   * @param {Object3D} root
+   */
   async function warm(root) {
-    /** @type {Object3D[]} */
+    /** @type {Drawn[]} */
     const parts = []
     root.traverse((one) => {
-      if ('material' in one) parts.push(one)
+      if ('material' in one) parts.push(/** @type {Drawn} */ (one))
     })
-    for (const part of parts) {
+    while (parts.length) {
       if (signal.aborted) return
-      /** @type {[Object3D, boolean][]} */
-      const before = []
-      scene.traverse((one) => {
-        before.push([one, one.visible])
-        one.visible = one === part || !('material' in one)
-      })
-      renderer.setScissor(0, 0, 1, 1)
-      renderer.setScissorTest(true)
-      renderer.render(scene, V.eye)
-      renderer.setScissorTest(false)
-      for (const [one, seen] of before) one.visible = seen
-      // The dot took the picture's place.
+      const its = program(parts[0])
+      const other = parts.findIndex((part, i) => i > 0 && (i === ALIKE || !its || program(part) !== its))
+      for (const part of parts.splice(0, other < 0 ? parts.length : other)) dot(part)
+      // The dots took the picture's place.
       if (ready) renderer.render(scene, V.eye)
       await rested(renderer)
     }
+  }
+
+  /** @param {Drawn} part */
+  const program = (part) => /** @type {{ currentProgram?: object }} */ (renderer.properties.get(part.material)).currentProgram
+
+  /** @param {Drawn} part */
+  function dot(part) {
+    /** @type {[Object3D, boolean][]} */
+    const before = []
+    scene.traverse((one) => {
+      before.push([one, one.visible])
+      one.visible = one === part || !('material' in one)
+    })
+    renderer.setScissor(0, 0, 1, 1)
+    renderer.setScissorTest(true)
+    renderer.render(scene, V.eye)
+    renderer.setScissorTest(false)
+    for (const [one, seen] of before) one.visible = seen
   }
 
   return {

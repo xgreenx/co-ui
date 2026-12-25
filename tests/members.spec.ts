@@ -170,6 +170,7 @@ test('for a whole round from far away, each member, at work or at rest, flies cl
     { object: new Group(), lasts: 1, frame: close, close },
     spot,
   )
+  all.object.visible = true
   const row = (id: string, owner: string) => ({ id, rows: [{ id: 'Beds', owners: [owner] }] })
   const tasks = { tasks: [row('T-0001', 'Ada'), row('T-0002', 'Bo')] }
   const staff = (bo: string) => ({ members: { members: [{ name: 'Ada', role: null, state: 'working' }, { name: 'Bo', role: null, state: bo }] }, tasks }) as unknown as Parts
