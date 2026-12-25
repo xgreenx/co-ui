@@ -13,12 +13,17 @@ const MOST = 10 * 60 * 16_000 * 2
 const SOUND = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 }
 const MIC = 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21'
 
-/** The server gives the text 60 s after a recording's last piece; a longer wait hangs on a network that is gone. */
-const SPEECH_MS = 75_000
+/**
+ * The server waits five minutes for a recording's text (`WRITING` in co's `crates/co-web/src/speech.rs`); this waits
+ * fifteen seconds more, so the server's answer comes first, and a network that is gone ends the wait.
+ */
+const SPEECH_MS = 315_000
 /** Where the pass stays that goes with each press, as `source.js` keeps it. */
 const PRESS = 'press'
-/** What a recording whose text never came tells: what was said is gone, and the button listens again. */
+/** What a recording whose text never came tells where its sound is gone: the button listens again. */
 const LOST = 'The text did not come, so what you said is lost: press Speak to say it again.'
+/** What it tells where the page keeps its sound: the next press sends it again. */
+const AGAIN = 'The text did not come: press Send again, and what you said goes once more.'
 
 /** A recording the server listens to, or why it does not. @typedef {{ recording: string } | Refused} Listening */
 /** The text the server heard, empty where it heard no speech. @typedef {{ text: string } | Refused} Heard */
@@ -71,7 +76,10 @@ export function speak(text, told) {
   // A new page would end the recording, and the text with it.
   keeps(() => !!on)
 
-  /** @param {'Speak' | 'Stop and write' | 'Writing\u2026'} now */
+  /** The sound of the last recording whose text did not come: the next press sends it again. @type {ArrayBuffer[]} */
+  let kept = []
+
+  /** @param {'Speak' | 'Stop and write' | 'Writing\u2026' | 'Send again'} now */
   function shows(now) {
     button.ariaLabel = button.title = now
     button.ariaPressed = `${now === 'Stop and write'}`
@@ -88,61 +96,98 @@ export function speak(text, told) {
     text.focus()
   }
 
+  /**
+   * The text of `recording` once a call about it failed: asked once more, since a server that closed the sound itself
+   * still holds it; the recording is dropped only where none comes.
+   * @param {string} recording
+   */
+  async function rescued(recording) {
+    const answer = await spoken(recording, new AbortController().signal).catch(() => undefined)
+    if (answer && 'text' in answer) return answer.text
+    unheard(recording)
+    return undefined
+  }
+
   async function record() {
     told.textContent = ''
+    const sound = kept
+    kept = []
+    const again = sound.length > 0
     /** @type {() => void} */
     let end = () => {}
-    const pressed = new Promise((/** @type {(_: void) => void} */ came) => (end = came))
+    const pressed = again ? Promise.resolve() : new Promise((/** @type {(_: void) => void} */ came) => (end = came))
     on = { end: () => end() }
-    shows('Stop and write')
+    shows(again ? 'Writing\u2026' : 'Stop and write')
     const stop = new AbortController()
     const { signal } = stop
     const started = listen(signal)
     /** @type {MediaStream | undefined} */
     let stream
     // Made within the press, which lets the sound run; after an await Safari keeps it suspended.
-    const context = new AudioContext({ sampleRate: 16_000 })
+    const context = again ? undefined : new AudioContext({ sampleRate: 16_000 })
+    let recording = ''
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: SOUND })
-      await context.audioWorklet.addModule(new URL('pieces.js', import.meta.url))
-      const pieces = new AudioWorkletNode(context, 'pieces')
-      context.createMediaStreamSource(stream).connect(pieces)
-      // The sound thread runs a node only while an output draws on it; this one gives silence.
-      pieces.connect(context.destination)
-      await context.resume()
+      /** @type {AudioWorkletNode | undefined} */
+      let pieces
+      if (context) {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: SOUND })
+        await context.audioWorklet.addModule(new URL('pieces.js', import.meta.url))
+        pieces = new AudioWorkletNode(context, 'pieces')
+        context.createMediaStreamSource(stream).connect(pieces)
+        // The sound thread runs a node only while an output draws on it; this one gives silence.
+        pieces.connect(context.destination)
+        await context.resume()
+      }
       const listening = await started
       if ('refused' in listening) throw new Error(listening.refused)
-      const { recording } = listening
+      recording = listening.recording
       let sent = Promise.resolve()
-      let bytes = 0
-      /** @type {() => void} */
-      let last = () => {}
-      const done = new Promise((/** @type {(_: void) => void} */ came) => (last = came))
-      pieces.port.onmessage = ({ data }) => {
-        if (data === 'done') return last()
-        bytes += data.byteLength
-        // Past the most the server takes, the recording ends as if pressed.
-        if (bytes > MOST) return end()
-        sent = sent.then(() => heard(recording, data, signal))
+      /** @param {ArrayBuffer} piece */
+      const send = (piece) => {
+        sent = sent.then(() => heard(recording, piece, signal))
+        // A piece the server refuses ends the recording as if pressed.
+        sent.catch(() => end())
       }
-      await pressed
-      shows('Writing\u2026')
-      pieces.port.postMessage('end')
-      await done
+      sound.forEach(send)
+      if (pieces) {
+        let bytes = 0
+        /** @type {() => void} */
+        let last = () => {}
+        const done = new Promise((/** @type {(_: void) => void} */ came) => (last = came))
+        pieces.port.onmessage = ({ data }) => {
+          if (data === 'done') return last()
+          bytes += data.byteLength
+          // Past the most the server takes, the recording ends as if pressed.
+          if (bytes > MOST) return end()
+          sound.push(data)
+          send(data)
+        }
+        await pressed
+        shows('Writing\u2026')
+        pieces.port.postMessage('end')
+        await done
+      }
       await sent
       const answer = await spoken(recording, signal)
       if ('refused' in answer) throw new Error(answer.refused)
       put(answer.text)
     } catch (error) {
       stop.abort()
-      void started.then((listening) => 'recording' in listening && unheard(listening.recording), () => {})
       const denied = error instanceof DOMException && error.name === 'NotAllowedError'
-      told.textContent = denied ? 'The microphone is not allowed on this page.' : LOST
+      // A start that the server took after the failure is dropped there.
+      if (!recording) void started.then((listening) => 'recording' in listening && unheard(listening.recording), () => {})
+      const text = recording ? await rescued(recording) : undefined
+      if (text !== undefined) put(text)
+      else if (denied) told.textContent = 'The microphone is not allowed on this page.'
+      else {
+        kept = sound
+        told.textContent = kept.length > 0 ? AGAIN : LOST
+      }
     } finally {
       for (const track of stream?.getTracks() ?? []) track.stop()
-      void context.close()
+      void context?.close()
       on = undefined
-      shows('Speak')
+      shows(kept.length > 0 ? 'Send again' : 'Speak')
     }
   }
 

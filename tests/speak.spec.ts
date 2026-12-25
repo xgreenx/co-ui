@@ -7,6 +7,7 @@ import { test as inCompany } from './open.js'
 
 const PASS = 'b'.repeat(64)
 const LOST = 'The text did not come, so what you said is lost: press Speak to say it again.'
+const AGAIN = 'The text did not come: press Send again, and what you said goes once more.'
 const TYPES: Record<string, string> = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css' }
 
 /**
@@ -126,24 +127,42 @@ test('no speech heard says so and leaves the field as it was', async ({ page }) 
   await expect(page.getByRole('textbox')).toHaveValue('')
 })
 
-test('a refused recording tells that the text did not come, and drops it at the server', async ({ page }) => {
+test('a refused recording asks for its text once more, then drops it at the server and keeps the sound', async ({ page }) => {
   const heard = await speaking(page, { refused: 'The program did not answer.' })
   await page.getByRole('button', { name: 'Speak' }).click()
+  await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(0)
   await page.getByRole('button', { name: 'Stop and write' }).click()
-  await expect(page.locator('.told')).toHaveText(LOST)
+  await expect(page.locator('.told')).toHaveText(AGAIN)
   await expect.poll(() => heard.stopped).toBe(1)
-  await expect(page.getByRole('button', { name: 'Speak' })).toBeEnabled()
+  expect(heard.ended).toBe(2)
+  await expect(page.getByRole('button', { name: 'Send again' })).toBeEnabled()
 })
 
-// Break: leave the catch out of `record`, and a line that breaks leaves the button writing and the words unsaid.
-test('a line that breaks as the recording ends says the words are lost, and the microphone listens again', async ({ page }) => {
-  await speaking(page, { text: 'unused' })
+// Breaks: leave the catch out of `record`, or forget the sound of a recording whose text did not come.
+test('a line that breaks as the recording ends keeps the sound, and the next press sends it again', async ({ page }) => {
+  const heard = await speaking(page, { text: 'Merge it.' })
   await page.route(`${SITE}/speech/r1/end`, (route) => route.abort('internetdisconnected'))
   await page.getByRole('button', { name: 'Speak' }).click()
+  await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(1)
   await page.getByRole('button', { name: 'Stop and write' }).click()
-  await expect(page.locator('.told')).toHaveText(LOST)
-  await expect(page.getByRole('textbox')).toHaveValue('')
+  await expect(page.locator('.told')).toHaveText(AGAIN)
+  await expect.poll(() => heard.stopped).toBe(1)
+  const first = heard.pieces.length
+  await page.unroute(`${SITE}/speech/r1/end`)
+  await page.getByRole('button', { name: 'Send again' }).click()
+  await expect(page.getByRole('textbox')).toHaveValue('Merge it.')
   await expect(page.getByRole('button', { name: 'Speak' })).toBeEnabled()
+  expect(heard.started).toBe(2)
+  expect(Buffer.concat(heard.pieces.slice(first))).toEqual(Buffer.concat(heard.pieces.slice(0, first)))
+})
+
+// Break: send `stop` at once where a piece fails, and what the server holds is lost.
+test('a piece the server refuses ends the recording and asks for its text before anything is dropped', async ({ page }) => {
+  const heard = await speaking(page, { text: 'Merge it.' })
+  await page.route(`${SITE}/speech/r1`, (route) => route.fulfill({ status: 502 }))
+  await page.getByRole('button', { name: 'Speak' }).click()
+  await expect(page.getByRole('textbox')).toHaveValue('Merge it.', { timeout: 15_000 })
+  expect(heard).toMatchObject({ ended: 1, stopped: 0 })
 })
 
 test('a server that will not listen ends the recording at once', async ({ page }) => {
