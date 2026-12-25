@@ -90,15 +90,15 @@ const SLOW_PICTURE_MS = 20
  * It throws where the browser has no 3D.
  * @param {HTMLElement} place
  * @param {(task: string, page?: 'needs') => void} open
- * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, move?: Move, moves?: ReturnType<typeof underWay>, out?: () => boolean, went?: () => void }} head the window of what changes the view, what lies
+ * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, move?: Move, moves?: ReturnType<typeof underWay>, out?: () => boolean, went?: () => void, returned?: () => void }} head the window of what changes the view, what lies
  *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; put puts a member on a task, move a task on another orbit; moves are those under way;
  *   out leads from the inside of a task back to the company, and says whether there was a way; went hears that he goes
- *   closer to something
+ *   closer to something, returned that the whole is in sight again
  * @param {(canvas: HTMLCanvasElement) => void} lost the browser took its 3D away; the canvas hears when it is back
  * @param {Look} [look]
  * @returns {Shape}
  */
-export function space(place, open, { sight, over, beside = [], put, move, moves = underWay(), out, went }, lost, look = plain) {
+export function space(place, open, { sight, over, beside = [], put, move, moves = underWay(), out, went, returned }, lost, look = plain) {
   const renderer = new WebGLRenderer({ powerPreference: 'low-power' })
   const off = new AbortController()
   const { signal } = off
@@ -216,6 +216,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     const { far, slant, x, z } = flown
     V.fly(null, { far, slant, x, z, still: quick || still.matches })
     moved()
+    if (!quick) returned?.()
   }
   /** Whether a thing stands in the last picture with room for its words. @param {Thing} thing */
   function stands({ x, y, seen }) {
@@ -719,6 +720,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
       carded = id
       const one = begun && order.find((one) => one.id === id)
       if (one) fly(one)
+      return !!one
     },
     tell(beat) {
       const first = told === undefined
