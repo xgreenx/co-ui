@@ -136,6 +136,7 @@ test('while V is held the name of a finished piece is grey, and an open one keep
   const ink = await page.evaluate(() => getComputedStyle(document.querySelector('.space-titles')!).color)
   await expect(title('T-0001/Walls')).toHaveCSS('color', ink)
   await expect(title('T-0001/Survey')).toHaveCSS('color', 'rgb(147, 160, 173)')
+  await expect(title('T-0001/Survey').locator('small')).toHaveCSS('color', 'rgb(147, 160, 173)')
 })
 
 // Breaks: let every piece shine; or let a finished piece shine as the others step back.
