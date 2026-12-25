@@ -62,8 +62,10 @@ test('loaded anew, the card without a task stands however late the tasks come', 
   await page.clock.install()
   await page.reload()
   await expect(card(page).getByRole('heading', { name: 'Without a task' })).toBeVisible()
+  await expect(edge(page)).toHaveText(/\d/)
   // Longer than a card stays on which nothing waits.
   await page.clock.runFor(3_000)
+  await expect(bar(page)).toBeHidden()
   await expect(card(page).getByRole('heading', { name: 'Without a task' })).toBeVisible()
   come()
   await expect(card(page).locator('.ask').first()).toBeVisible()
