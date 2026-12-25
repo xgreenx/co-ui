@@ -8,10 +8,10 @@ import { missing, waiting } from './waiting.js'
 /** The last stop, for what belongs to no task that the page shows. */
 export const REST = ''
 
-/** Whether it belongs to no task that the page shows. @param {Parts} parts */
+/** Whether it belongs to no task that the page shows; while the tasks are read, one that names a task belongs to it. @param {Parts} parts */
 export function loose({ tasks }) {
   const known = new Set(tasks?.tasks.map(({ id }) => id))
-  return (/** @type {Wait} */ { task }) => !task || !known.has(task)
+  return (/** @type {Wait} */ { task }) => !task || (tasks !== undefined && !known.has(task))
 }
 
 /** @typedef {{ at: string, key?: string, many: number }} Stop a question on the card of its task; or all without a task, on one card */
