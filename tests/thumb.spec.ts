@@ -65,8 +65,9 @@ test('a short tap on the eye says to hold it, and a hold does not', async ({ com
   await expect(told).toBeEmpty()
   await page.waitForTimeout(700)
   await lift()
+  // Read once: the words go by themselves after two seconds, and a wait would outlast them.
+  expect(await told.textContent()).toBe('')
   await expect(named(page)).toHaveCount(0)
-  await expect(told).toBeEmpty()
 })
 
 // Breaks: leave `pressed.next()` out of space.js: the sun's number leads to the list. Leave out the listener on the
