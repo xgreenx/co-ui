@@ -165,7 +165,7 @@ export const FORMS = /** @satisfies {Partial<Record<Kind, Form>>} */ ({
     rings: [{ way: 'vec3(0., 1., 0.)', wide: 3.05, dust: 'float s = look(normalize(vec3(cos(a + r * .6), r * .5 - .8, sin(a + r * .6)))).x; float g = smoothstep(1.35, 1.7, r) * (1. - smoothstep(1.9, 3.0, r)); return vec4(mix(vec3(1., .66, .62), vec3(.50, .24, .62), smoothstep(1.5, 2.8, r)), g * (.35 + .9 * s));' }],
   }),
   rubble: form({
-    reach: 2.1, lean: [-0.25, 0.45], air: 'vec3(.8, 1., .9)', haze: [0.4, 0.3, 30],
+    reach: 2.1, lean: [-0.62, 0.45], air: 'vec3(.8, 1., .9)', haze: [0.4, 0.3, 30],
     lit: 'vec4 c = look(n); ground = mix(vec3(.16, .20, .30), vec3(.42, .50, .64), c.x); bump = .04;',
     rings: [{ way: 'vec3(0., 1., 0.)', wide: 2.05, dust: 'float b = a + time * .05, f = look(normalize(vec3(cos(b), .2, sin(b)))).x + (look(normalize(vec3(cos(b), r - 1.2, sin(b)))).z - .5) * .8; float g = smoothstep(1.35, 1.5, r) * (1. - smoothstep(1.8, 2.0, r)) * smoothstep(.46, .58, f); return vec4(vec3(1., .84, .42) * (.6 + f), g);' }],
   }),
