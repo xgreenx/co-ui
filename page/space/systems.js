@@ -1,0 +1,43 @@
+// The space with the inside of each big task: a press on one flies into its pieces, and Z or Escape leads back out.
+
+import { plan } from '../source.js'
+import { systems } from './inner.js'
+import { space as drawn } from './space.js'
+
+/** @import { Shape } from '../answers.js' */
+
+/** @type {typeof drawn} */
+export function space(place, open, head, lost, look) {
+  const off = new AbortController()
+  const all = systems({
+    show: (parts) => shape.update(parts),
+    read: async (task) => (await plan(task, off.signal).catch(() => null))?.rows ?? null,
+    open,
+    went: head.went,
+  })
+  /** @type {Shape} */
+  const shape = drawn(place, (task, page) => void all.press(task, page), {
+    ...head,
+    out: all.out,
+    // The whole of a task is not that of the company.
+    returned: () => void (all.inside() || head.returned?.()),
+  }, lost, look)
+  return {
+    ...shape,
+    update: (parts) => void all.update(parts),
+    away: () => all.inside() || !!shape.away?.(),
+    whole() {
+      all.out()
+      shape.whole?.()
+    },
+    tell(beat) {
+      // A playback tells of the company's tasks.
+      if (beat) all.out()
+      shape.tell?.(beat)
+    },
+    close() {
+      off.abort()
+      shape.close()
+    },
+  }
+}

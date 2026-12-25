@@ -10,6 +10,8 @@ export interface Tasks {
 
 export interface Task {
   id: string
+  /** Its own among the open tasks while it is open, the same on every device: its planet and star. None from an older co. */
+  number?: number
   title: string | null
   /** What it is for: its first sentence. */
   goal: string | null
@@ -155,6 +157,12 @@ export interface Waits {
   unread: number
 }
 
+/** What waits on the owner, as the page knows it. */
+export interface Asked extends Waits {
+  /** The keys of what he answered or pressed here, which the list may not know yet. */
+  settled?: ReadonlySet<string>
+}
+
 /** An item of the owner's list. */
 export interface Item {
   n: number
@@ -172,8 +180,10 @@ export interface Item {
   stand: Stand | null
   /** Set while GitHub has yet to tell of the button: it stands as the item has it, without what GitHub adds. */
   unread?: boolean
-  /** What the owner answered to it, null for words the page may not show; none while it is open, as it is again once it is written anew. */
+  /** Which of its answers the owner gave, null for words the page may not show; none while it is open, as it is again once it is written anew. */
   answered?: { at: string; words: string | null }
+  /** The last thing the owner wrote to it that is none of its answers, such as a question back: it leaves the item open. */
+  wrote?: { at: string; words: string | null }
   /** Set where it asks a question of a task, which the first answer ends: nothing is left to change then. */
   question?: boolean
 }
@@ -195,7 +205,8 @@ export type Stand =
     }
   /** What it merges conflicts with its base, `by` mends that, and `why` is what else is known to stop it. */
   | { is: 'conflict'; by: string; why: string[]; failed?: { at: string; why: string; link: string | null } }
-  | { is: 'pressed'; at: string; link: string | null }
+  /** `waits` is what a merge waits for before it goes on; none for a press that runs. */
+  | { is: 'pressed'; at: string; link: string | null; waits?: string }
   | { is: 'done'; at: string; link: string }
   | { is: 'failed'; at: string; why: string; link: string | null; next: Ready | null }
   /** Pressed, and nothing says what became of it. */
@@ -225,6 +236,8 @@ export interface Shown {
 /** What the page sends; each names the item it is about. */
 export type Sent =
   | ({ send: 'press' } & Press)
+  /** Ends the press on an item that waits; one whose act began stays. */
+  | { send: 'take_back'; item: number }
   | ListSent
   | ({ send: 'free_disk' } & FreeDisk)
   | ({ send: 'docker' } & DockerWish)
@@ -242,6 +255,8 @@ export type ListSent =
   | { send: 'skip'; list: number; item: number }
   /** Start no more of a list. */
   | { send: 'end'; list: number }
+  /** The owner was shown the talk of a task down to the entry at `place`. */
+  | { send: 'seen'; task: string; place: string }
 
 /** What the owner says with a form. */
 export type Word =
@@ -267,7 +282,7 @@ export type Word =
   /** Sets back what stood there before the named word. */
   | { says: 'undo'; word: string }
 
-/** A file that went with a word. */
+/** A file that went with a word or with the answer to one. */
 export interface Attached extends Stored {
   name: string
 }
@@ -285,7 +300,7 @@ export interface Picked {
  */
 export interface Stored {
   sum: string
-  /** By its bytes: a browser saves `pdf` and `other` and shows the rest. */
+  /** By its bytes: a browser saves `other` and shows the rest. */
   kind: 'png' | 'jpeg' | 'webp' | 'gif' | 'pdf' | 'text' | 'other'
   size: number
 }
@@ -397,9 +412,9 @@ export interface Members {
 export interface Member {
   name: string
   role: string | null
-  /** At work; waiting for input; run by wakes alone; without a session; held by its limits. */
-  state: 'working' | 'idle' | 'headless' | 'down' | 'off'
-  /** Since when it works or idles. */
+  /** At work; waiting for input; held up by a question in their window until a person answers it; run by wakes alone; without a session; held by its limits. */
+  state: 'working' | 'idle' | 'stuck' | 'headless' | 'down' | 'off'
+  /** Since when it works, idles or is held up. */
   since: string | null
 }
 
@@ -619,15 +634,13 @@ export interface Standing {
 }
 
 /**
- * What happened once: a member flies to a task, one speaks to others or to the owner (null), a task or one of its pull
- * requests changes. The same event has the same `id` in every answer.
+ * What happened once: a member flies to a task, one speaks to others or to the owner (null), a pull request of a task
+ * merges. The same event has the same `id` in every answer.
  */
 export type Act = { id: string; at: string } & (
   | { act: 'fly'; who: string; task: string }
   | { act: 'say'; from: string; to: (string | null)[]; what: Moved['kind']; task: string | null }
-  | { act: 'planet'; task: string; what: 'born' | 'stepped' | 'blocked' | 'freed' }
-  | { act: 'planet'; task: string; what: 'moved'; orbit: Orbit }
-  | { act: 'moon'; task: string; pr: string; what: 'linked' | 'approved' | 'returned' | 'open' | 'merged' | 'closed' }
+  | { act: 'moon'; task: string; pr: string; what: 'merged' }
 )
 
 /** `page.deploys`: a task's deployments that go on, the one that started last first, then the last one that ended. */
@@ -701,6 +714,7 @@ export interface Routes {
   'page.tasks': Tasks
   'page.waits': Waits
   'page.members': Members
+  'page.mail': Mail
   'page.notes': Notes
   'page.roles': Roles
   'page.rows': Rows
@@ -721,12 +735,22 @@ export interface Routes {
   'page.deploys': Deploys
 }
 
+/** The open tasks with something in their talk that the owner has not read, and how much. */
+export interface Mail {
+  tasks: { task: string; unread: number }[]
+}
+
 /** A part of the page: its answer, or none when its route gave none. */
 export interface Parts {
+  /** The system that these are the planets of; none for the company's own. */
+  system?: string
+  /** What stands in its middle; none for what waits on the owner. */
+  sun?: { asks: number; says: string; pieces: number; press: () => void }
   tasks?: Tasks | null
   switches?: Switches | null
-  waits?: Waits | null
+  waits?: Asked | null
   members?: Members | null
+  mail?: Mail | null
   /** The messages, and since when they are counted. */
   traffic?: (Moves & { since: string }) | null
   versions?: Versions | null
@@ -913,7 +937,13 @@ export type Said = { place: string; day: string; at: string | null } & (
   /** What the owner said elsewhere. */
   | { kind: 'said'; text: string; settled: Settled[] }
   /** An answer to a word. */
-  | { kind: 'answer'; to: string; by: string | null; text: string | null }
+  | { kind: 'answer'; to: string; by: string | null; text: string | null; files?: Attached[] }
+  /** What a member tells him unasked. */
+  | { kind: 'note'; by: string | null; text: string | null; files?: Attached[] }
+  /** One that waits on him: `n` is its number on his list, which it leaves once it ends. */
+  | { kind: 'question'; n: number; by: string | null; text: string | null }
+  /** What was merged that day. */
+  | { kind: 'merged'; prs: string[] }
 )
 
 /**
@@ -1011,8 +1041,12 @@ export interface Shape {
    * else it goes with the middle of the rest.
    */
   cover?(covers: { left: number; right: number }, held: boolean): void
-  /** The card of a task came, or without one, went. */
-  card?(task?: string): void
+  /** The card of a task came, or without one, went; whether he is flown to its planet. */
+  card?(task?: string): boolean
+  /** Whether he stands anywhere but where all of the company is in sight. */
+  away?(): boolean
+  /** Shows all of the company again. */
+  whole?(): void
   /** Shows what one task did in a playback; without a beat, that none is told. */
   tell?(beat?: { task: string; acts: Act[] }): void
   close(): void

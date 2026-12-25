@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { Ready, Stand } from '../page/answers.js'
 import { sample } from './answers.js'
-import { type Company, expect, test } from './open.js'
+import { type Company, expect, rest, test } from './open.js'
 
 const AT = '2026-05-04T11:00:00Z'
 const RUN = 'https://github.com/acme/site/actions/runs/7'
@@ -24,12 +24,95 @@ test('a press sends the mark of what stands there in full, and says what became 
   await company.open('/#waits/2')
   for (const { name, text } of ready(company).shown.facts) await expect(open(page).locator('dl')).toContainText(name + text)
   await page.screenshot({ path: info.outputPath('press.png'), fullPage: true })
+  // The picture of the whole page lays it out anew.
+  await rest(page)
   await button(page).dblclick()
   await expect(open(page)).toContainText('It runs.')
   await expect(button(page)).toHaveCount(0)
   expect(company.sent).toEqual([{ send: 'press', item: 2, mark: MARK }])
   stand(company, { is: 'done', at: AT, link: 'https://github.com/acme/site/pull/12' })
   await expect(open(page).getByRole('heading', { name: /^Done, / })).toBeVisible()
+})
+
+/** Break: leave `waits` out, and a merge that waits says that it runs. */
+test('a pressed merge says what it waits for, and that it goes on by itself', async ({ company, page }) => {
+  company.press = () => ({ ...pressed, waits: 'it conflicts with main' })
+  await company.open('/#waits/2')
+  await button(page).click()
+  await expect(open(page)).toContainText('It waits: it conflicts with main. It merges by itself then.')
+  await expect(open(page)).not.toContainText('It runs.')
+  await expect(button(page)).toHaveCount(0)
+  stand(company, pressed)
+  await expect(open(page)).toContainText('It runs.')
+})
+
+const waiting: Stand = { ...pressed, waits: 'it conflicts with main' }
+const back = (page: Page) => open(page).getByRole('button', { name: 'Take it back' })
+
+/** Breaks: leave the button off, ask once more before it sends, send it twice, or keep its answer in place of the list's. */
+test('a press that waits is taken back with one click, and can be pressed again', async ({ company, page }, info) => {
+  stand(company, waiting)
+  const can = { ...ready({ answers: sample() } as Company) }
+  company.press = () => {
+    stand(company, { is: 'failed', at: AT, why: 'It was taken back.', link: null, next: can })
+    return { is: 'failed', at: AT, why: 'It was taken back.', link: null, next: null }
+  }
+  await company.open('/#waits/2')
+  await expect(back(page)).toHaveCount(1)
+  // The picture of the whole page lays it out anew.
+  await page.screenshot({ path: info.outputPath('waits.png'), fullPage: true })
+  await rest(page)
+  await back(page).dblclick()
+  await expect(open(page)).toContainText('It was taken back.')
+  await expect(back(page)).toHaveCount(0)
+  await expect(button(page)).toHaveText('Merge')
+  expect(company.sent).toEqual([{ send: 'take_back', item: 2 }])
+  await rest(page)
+  company.press = () => waiting
+  await button(page).click()
+  await expect(back(page)).toHaveCount(1)
+  expect(company.sent).toEqual([{ send: 'take_back', item: 2 }, { send: 'press', item: 2, mark: MARK }])
+})
+
+/** Breaks: offer it for a press that runs, or drop why nothing was taken back once the list has moved. */
+test('a merge that began meanwhile is not taken back, and the card says so', async ({ company, page }) => {
+  stand(company, waiting)
+  company.press = () => {
+    stand(company, pressed)
+    return { refused: 'no press of item 2 waits any more: its act began, or the press ended' }
+  }
+  await company.open('/#waits/2')
+  await back(page).click()
+  await expect(open(page)).toContainText('Nothing was taken back: no press of “Merge the calendar” waits any more: its act began, or the press ended.')
+  await expect(open(page)).toContainText('It runs.')
+  await expect(back(page)).toHaveCount(0)
+  stand(company, { is: 'done', at: AT, link: 'https://github.com/acme/site/pull/12' })
+  await expect(open(page).getByRole('heading', { name: /^Done, / })).toBeVisible()
+  await expect(open(page)).not.toContainText('Nothing was taken back')
+})
+
+/** Break: say nothing where nobody answers. */
+test('taking back without an answer says that the press may still wait', async ({ company, page }) => {
+  stand(company, waiting)
+  await company.open('/#waits/2')
+  await back(page).click()
+  await expect(open(page)).toContainText('That had no answer. The press may still wait.')
+  await expect(back(page)).toHaveCount(1)
+})
+
+/** Break: take a tap at once on the button that took the place of the one meant. */
+test('a second tap on Merge does not take the press back', async ({ company, page }) => {
+  await page.clock.install({ time: new Date(AT) })
+  company.press = () => waiting
+  await company.open('/#waits/2')
+  await expect(button(page)).toHaveText('Merge')
+  await page.clock.pauseAt(new Date('2026-05-04T11:01:00Z'))
+  await button(page).click()
+  await back(page).click()
+  await page.clock.runFor(500)
+  expect(company.sent).toHaveLength(1)
+  await back(page).click()
+  await expect.poll(() => company.sent.length).toBe(2)
 })
 
 /** Another commit under the same merge. */
@@ -167,7 +250,7 @@ test('a refused press says why, and what stands there now can be pressed', async
   expect(company.sent).toHaveLength(1)
 })
 
-test('a note that comes while it is open is marked, and a press goes at once', async ({ company, page }) => {
+test('a note that comes while it is open is marked, and a press goes once the button stands still', async ({ company, page }) => {
   await page.clock.install({ time: new Date(AT) })
   company.press = () => pressed
   await company.open('/#waits/2')
@@ -177,6 +260,7 @@ test('a note that comes while it is open is marked, and a press goes at once', a
   now.shown.notes.push('A check is red: tests.')
   stand(company, { is: 'ready', ...now })
   await expect(open(page)).toContainText('This changed while it was open: a note.')
+  await page.clock.runFor(500)
   await button(page).click()
   await expect(open(page)).toContainText('It runs.')
   expect(company.sent).toEqual([{ send: 'press', item: 2, mark: MARK }])
@@ -193,6 +277,7 @@ test('a press without an answer asks the list, and only what did not start is of
     merge(company).stand = pressed
     return undefined
   }
+  await rest(page)
   await button(page).click()
   await expect(open(page)).toContainText('It runs.')
   await expect(button(page)).toHaveCount(0)
@@ -269,6 +354,7 @@ test('each stand says itself, and a failed one can be pressed again', async ({ c
   stand(company, { is: 'failed', at: AT, why: 'The branch moved.', link: RUN, next: again })
   await expect(button(page)).toHaveText('Merge')
   company.press = () => pressed
+  await rest(page)
   await button(page).click()
   await expect(open(page)).toContainText('It runs.')
 })

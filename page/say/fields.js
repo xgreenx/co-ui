@@ -6,11 +6,11 @@ import { field } from './field.js'
 import { form } from './form.js'
 import { stamp } from './words.js'
 
-/** @import { Task, Word } from '../answers.js' */
+/** @import { Orbit, Task, Word } from '../answers.js' */
 /** @import { Wait } from '../waiting.js' */
 
-// The style comes with the script.
-await style('say/field.css')
+// The styles come with the script.
+await Promise.all([style('ask.css'), style('say/field.css')])
 
 /** How far an item may be put off. */
 const FURTHEST_DAYS = 30
@@ -36,15 +36,20 @@ function pick(words, all) {
 /** The value of a date and time field. @param {Date} at */
 const minute = (at) => stamp(at).slice(0, 16)
 
-/** @param {Parameters<typeof form>[0]} send */
-export function fields(send) {
+/**
+ * @param {Parameters<typeof form>[0]} send
+ * @param {(key: string) => Pick<Wait, 'answered'> | null | undefined} find the question of this key; none once it is gone, null while nothing says so
+ */
+export function fields(send, find) {
   const open = form(send)
   /** What was typed or picked and not sent, until the page is loaded again. @type {Map<string, ReturnType<typeof field>>} */
   const drafts = new Map()
+  /** When each question had been answered as he typed to it. @type {Map<string, string | undefined>} */
+  const typed = new Map()
 
-  /** @param {string} key @param {string} words */
-  function text(key, words) {
-    const draft = drafts.get(key) ?? field(words)
+  /** @param {string} key @param {string} words @param {() => boolean} [counts] */
+  function text(key, words, counts) {
+    const draft = drafts.get(key) ?? field(words, counts)
     drafts.set(key, draft)
     return draft
   }
@@ -52,22 +57,36 @@ export function fields(send) {
   /**
    * An answer: `ready` as it is, or one to type.
    * @param {(text: string) => Word} says @param {Wait} wait
-   * @param {(text: string) => void} given @param {boolean} brief @param {string} [ready]
+   * @param {(text: string, back?: boolean) => void} given @param {boolean} brief @param {string} [ready]
    */
-  function answer(says, { key, what, n, mark }, given, brief, ready) {
-    if (ready) return open({ title: what, make: () => says(ready), waits: true, brief, said: () => given(ready) })
-    const own = text(`answer ${key}`, 'Your answer')
-    const said = () => {
+  function answer(says, { key, what, n, mark, answered }, given, brief, ready) {
+    if (ready) {
+      const left = drafts.get(`answer ${key}`)
+      const [text, files] = [left?.text(), left?.files().length]
+      return open({ title: what, make: () => says(ready), waits: true, brief, said: () => {
+        // Nothing leads back to what he had typed: the item is answered. What he typed since the press stays.
+        if (left && !left.place.isConnected && left.text() === text && left.files().length === files) left.clear()
+        given(ready)
+      } })
+    }
+    typed.set(key, answered?.at)
+    // Once he answered it elsewhere, or it is gone, what he typed here is old: it holds no new page back.
+    const own = text(`answer ${key}`, 'Your answer', () => {
+      const now = find(key)
+      return now === null || (!!now && now.answered?.at === typed.get(key))
+    })
+    /** @param {boolean} back */
+    const said = (back) => () => {
       const { length } = own.files()
       const text = own.text() || (length === 1 ? 'a file' : `${length} files`)
       own.clear()
-      given(text)
+      given(text, back)
     }
     const make = () => (own.ready() ? says(own.text()) : null)
     /** A question back, which leaves the item where it is. @returns {Word | null} */
     const back = () => (own.ready() && n !== undefined && mark ? { says: 'ask_back', item: n, mark, text: own.text() } : null)
-    const other = n === undefined || !mark ? undefined : { words: 'Ask back', make: back, said: own.clear }
-    open({ title: what, fields: [own.place], files: own.files, tools: own.tools, make, waits: true, brief, said, other })
+    const other = n === undefined || !mark ? undefined : { words: 'Ask back', make: back, said: said(true) }
+    open({ title: what, fields: [own.place], files: own.files, tools: own.tools, make, waits: true, brief, said: said(false), other })
   }
 
   /** @param {number} item @param {Wait} wait @param {boolean} brief */
@@ -108,10 +127,15 @@ export function fields(send) {
     open({ title: `${nameOf(member)} for ${called(task)}`, make: () => ({ says: 'assign', member, task: task.id }) })
   }
 
+  /** Puts a task on another orbit at once. @param {Task} task @param {Orbit} to @param {{ said: () => void, left: () => void }} [then] */
+  function move(task, to, then) {
+    open({ title: called(task), make: () => ({ says: 'orbit', task: task.id, to }), ...then })
+  }
+
   function task() {
     const own = text('task', 'What it is about')
     open({ title: 'A new task', fields: [own.place], files: own.files, tools: own.tools, make: () => (own.ready() ? { says: 'task', text: own.text() } : null), said: own.clear })
   }
 
-  return { open, answer, later, line, assign, put, task }
+  return { open, answer, later, line, assign, put, move, task }
 }

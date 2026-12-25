@@ -1,0 +1,37 @@
+/* A question to the reader */
+.ask { margin-top: 1rem; padding: 0.95rem 1.05rem 1rem; border: 1.5px solid var(--you); border-radius: var(--r-ask); background: var(--panel-you); box-shadow: 0 0 1.6rem -0.5rem var(--you); }
+.ask small { color: var(--you); font-size: var(--t-small); font-weight: 600; }
+.ask h4 { margin: 0.2rem 0 0; font-size: var(--t-ask); letter-spacing: -0.01em; line-height: 1.25; }
+.ask .buttons { margin-top: 0.8rem; }
+.ask .merge { justify-content: space-between; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.later { margin-top: 1.2rem; color: var(--quiet); }
+.later summary { text-decoration: underline; }
+.later ul { margin: 0; padding: 0; list-style: none; }
+.later li { display: grid; padding: 0.5rem 0; overflow-wrap: anywhere; }
+details.ask:is(:not([open]), .answered) { border-color: var(--line); background: none; box-shadow: none; }
+.ask section h4 { margin-top: 0.9rem; color: var(--quiet); font-size: var(--t-small); font-weight: 600; }
+.ask section p, .ask ol { margin: 0.2rem 0 0; }
+.ask ol { padding-left: 1.3rem; }
+.ask .what { margin: 0.2rem 0 0; color: var(--ink); font-size: var(--t-ask); }
+.ask a { color: inherit; overflow-wrap: anywhere; }
+@media (max-width: 37.5rem) {
+  .ask .advise { flex: 1 0 100%; min-height: 3.5rem; font-size: 1.0625rem; }
+  .ask .advise ~ .button { flex: 1 0 40%; min-height: 3.125rem; }
+}
+/* One line of the page of all that waits: its whole words, then yes and no, until it unfolds */
+.waits-line { position: relative; margin-top: 0.6rem; }
+.waits-line > .ask { margin: 0; padding: 0.35rem 0.9rem; border-width: 1px; box-shadow: none; }
+.waits-line > .ask:not([open]) { border-color: var(--line); background: none; }
+.waits-line > .ask[open] { padding: 0.7rem 1.05rem 1rem; }
+.waits-line > * > summary { grid-template-columns: minmax(0, 1fr); }
+.waits-line > * > summary > * { overflow-wrap: anywhere; }
+/* The buttons are no part of the summary: a press on them opens nothing. */
+.waits-line:has(> :not([open]) + .quick:not(:empty)) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; }
+.quick { display: flex; gap: 0.5rem; }
+.waits-line > [open] + .quick { display: none; }
+.quick .button { min-width: 3.5rem; padding: 0 0.9rem; }
+@media (max-width: 37.5rem) {
+  .waits-line > .ask { padding-inline: 0.7rem; }
+  .quick { gap: 0.35rem; }
+  .quick .button { min-width: var(--touch); flex: none; min-height: var(--touch); padding: 0 0.7rem; font-size: 1rem; }
+}

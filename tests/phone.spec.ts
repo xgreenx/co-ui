@@ -20,6 +20,20 @@ async function whole(buttons: Locator, high = Infinity) {
   }
 }
 
+/** An iPhone's keyboard, which lies over the window and leaves its size as it is. */
+const cover = (page: Page) => page.evaluate((height) => {
+  Object.defineProperty(visualViewport, 'height', { get: () => height })
+  visualViewport!.dispatchEvent(new Event('resize'))
+}, TYPING.height)
+
+/** Its first and its last line lie in the dialog, above its buttons. */
+async function above(words: Locator) {
+  await expect.poll(() => words.evaluate((one) => {
+    const { left, top, bottom } = one.getBoundingClientRect()
+    return [top + 12, bottom - 12].map((y) => one.contains(document.elementFromPoint(left + 24, y)))
+  })).toEqual([true, true])
+}
+
 async function writing(company: Company, page: Page) {
   await page.setViewportSize(PHONE)
   await company.open('/#waits/1')
@@ -54,11 +68,37 @@ test('every button of an answer can be pressed on a phone, with its keyboard too
 // Break: take the window's height for what one sees.
 test('a keyboard that lies over the window leaves the buttons in sight', async ({ company, page }) => {
   await writing(company, page)
-  await page.evaluate((height) => {
-    Object.defineProperty(visualViewport, 'height', { get: () => height })
-    visualViewport!.dispatchEvent(new Event('resize'))
-  }, TYPING.height)
+  await cover(page)
   await whole(dialog(page).getByRole('button'), TYPING.height)
+})
+
+// Breaks: scroll nothing as the keyboard comes, as he types, or as the sentence comes; or scroll at each drag too.
+test('what he types stays in sight above the buttons and the keyboard, and so does what was written down', async ({ company, page }, info) => {
+  const sentence = `The answer to a long question: ${'yes, from July; '.repeat(8)}`
+  company.press = (sent) => {
+    if (sent.send === 'ask') return { ask: { sentence, mark: 'c4' } }
+    if (sent.send === 'word') return { said: { id: 'W-0001', sentence, undoable: true } }
+  }
+  const [first] = company.answers['page.waits']!.items
+  first!.what = `${'Decide whether the ten shops get the new calendar on the same Sunday in June, '.repeat(3).slice(0, 192)} or not?`
+  await writing(company, page)
+  const text = dialog(page).getByRole('textbox')
+  await cover(page)
+  await above(text)
+  await page.screenshot({ path: info.outputPath('typed.png') })
+  await dialog(page).evaluate((one) => one.scrollTo(0, 0))
+  await text.pressSequentially(' or later')
+  await above(text)
+  // He reads the question again before he sends, and a drag past its beginning leaves him there.
+  await dialog(page).evaluate((one) => {
+    one.scrollTo(0, 0)
+    visualViewport!.dispatchEvent(new Event('scroll'))
+  })
+  expect(await dialog(page).evaluate((one) => one.scrollTop)).toBe(0)
+  await dialog(page).getByRole('button', { name: 'Send' }).click()
+  await expect(dialog(page)).toContainText('Written down as')
+  await above(dialog(page).locator('.goes'))
+  await page.screenshot({ path: info.outputPath('written.png') })
 })
 
 // Breaks: let the note scroll as a whole, open who switches, or leave the note below the list before a move.
@@ -107,8 +147,8 @@ test('over a list on a phone the number of what waits stands in the head, and op
   await expect(page.getByText('5', { exact: true }).filter({ visible: true })).toHaveCount(2)
   await page.screenshot({ path: info.outputPath('number.png') })
   await page.setViewportSize(TYPING)
-  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
-  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100)
+  // The page is laid out anew for the lower window first.
+  await expect.poll(() => page.evaluate(() => (scrollTo(0, document.body.scrollHeight), scrollY))).toBeGreaterThan(100)
   await whole(number)
   await page.screenshot({ path: info.outputPath('scrolled.png') })
   await number.click()

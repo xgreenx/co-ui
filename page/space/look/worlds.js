@@ -15,8 +15,10 @@ import {
   Vector3,
   WebGLCubeRenderTarget,
 } from '../../three/three.js'
-import { COLOURS, kind as kindOf } from '../../planets.js'
+import { kind as kindOf } from '../../planets.js'
+import { COLOURS } from '../../planets/colours.js'
 import { chipless, rested } from './chip.js'
+import { FORMS, TONES } from './forms.js'
 import { GROUNDS, MIST, NOISE } from './grounds.js'
 import { MIXED, square, unstretch } from './square.js'
 import { tint } from './tint.js'
@@ -24,6 +26,7 @@ import { tint } from './tint.js'
 /** @import { WebGLRenderer } from 'three' */
 /** @import { Kind } from '../../planets.js' */
 /** @import { Planet } from '../look.js' */
+/** @import { Form } from './forms.js' */
 
 /** Dots along a side of a painted cube, with a graphics chip and without. */
 const SIDE = 192
@@ -78,23 +81,6 @@ vec4 belt(vec3 o, vec3 d, vec3 l, float t) {
   return vec4(c * a * 1.05 * shade * (.7 + 1.1 * pow(max(dot(d, l), 0.), 5.)), a * .52);
 }`
 
-/** One of the four sheets of gas that wind into the swirl. */
-const SHEET = `
-vec4 sheet(vec3 o, vec3 d, float high) {
-  float t = (high - o.y) / d.y;
-  vec3 p = o + d * t;
-  float r = length(p.xz);
-  if (t < 0. || r > 3.1) return vec4(0.);
-  float a = atan(p.z, p.x) + 2.5 * log(r + .05) - time * .16;
-  vec3 q = vec3(cos(a), 0., sin(a));
-  vec4 c = look(normalize(q + vec3(0., r * .62 - .7 + high, 0.))), e = look(normalize(vec3(q.x, r * 1.9 - 2.6 + high * 3., q.z)));
-  float arm = .5 + .5 * sin(a * 2. + c.x * 5.), body = smoothstep(.50, .98, r) * (1. - smoothstep(.95, 3.0, r));
-  body *= body * .35 + .65;
-  float thin = clamp(body * (smoothstep(.30, .72, c.x * .62 + e.x * .42) * (.35 + .85 * arm) + .16 * e.y), 0., 1.);
-  vec3 tone = mix(mix(vec3(.93, 1., .90), vec3(.05, .62, .44), smoothstep(.5, 1.5, r)), vec3(.05, .20, .36), smoothstep(1.4, 2.7, r));
-  return vec4(tone * thin * (.34 + 1.25 * e.y * exp(-r * .8) + .35 * exp(-r * 1.7)), thin * .46);
-}`
-
 /** The ground in the light, with its relief and its rim of air. */
 const SOLID = (/** @type {string} */ belted) => `
     vec3 t1 = normalize(cross(n, abs(n.y) < .9 ? vec3(0., 1., 0.) : vec3(1., 0., 0.))), t2 = cross(n, t1);
@@ -108,6 +94,67 @@ const SOLID = (/** @type {string} */ belted) => `
     glow += white * shine * (pow(gleam, 260.) * 1.3 + pow(gleam, 30.) * .13) * day;
     glow += AIR * pow(1. - front, 3.2) * HAZE.x * (day * 1.25 + .02);
     glow *= mix(.55, 1., firm);`
+
+/** What stands beside a planet: a ball of `tone`, and a flat ring through its middle. */
+const BESIDE = `
+vec3 O, D, L;
+float PX;
+vec4 over(vec4 a, vec4 b) { return a + b * (1. - a.a); }
+vec4 moon(vec4 c, vec3 at, float r, vec3 tone, float hit) {
+  vec3 q = O - at;
+  float near = -dot(q, D), off = sqrt(max(0., dot(q, q) - near * near)), cover = 1. - smoothstep(r - PX * .6, r + PX * .6, off);
+  if (cover <= 0.) return c;
+  float t = near - sqrt(max(0., r * r - off * off));
+  vec3 n = normalize(q + D * t);
+  vec4 one = vec4(tone * (max(dot(n, L), 0.) * 1.5 + .03), 1.) * cover;
+  return t < hit ? over(one, c) : over(c, one);
+}`
+/** @param {{ way: string, dust: string, wide: number }} ring @param {number} nth */
+const RING = ({ way, dust, wide }, nth) => `
+vec4 dust${nth}(float r, float a) { ${dust} }
+vec4 ring${nth}(vec4 c, float hit, bool ball) {
+  vec3 z = ${way}, x = normalize(cross(z, vec3(.13, .21, 1.))), y = cross(z, x);
+  float t = -dot(O, z) / dot(D, z);
+  vec3 p = O + D * t;
+  float r = length(p), a = atan(dot(p, y), dot(p, x)), wide = PX / max(.25, abs(dot(D, z)));
+  if (r > ${wide.toFixed(2)} + wide) return c;
+  vec4 sum = vec4(0.);
+  for (int i = -2; i <= 2; i++) { vec4 one = dust${nth}(r + float(i) * wide * .3, a); sum += vec4(one.rgb * one.a, one.a) * .2; }
+  float down = dot(p, L), shade = down < 0. ? mix(.06, 1., smoothstep(.93, 1.06, length(p - L * down))) : 1.;
+  sum.rgb *= 1.15 * shade;
+  return ball && t > hit ? over(c, sum) : over(sum, c);
+}`
+
+/** A body that is no ball: the ray goes on by the distance that is free. @param {string} lit */
+const BODY = (lit) => `
+  float t = max(0., near - sqrt(max(0., 1.3 - off * off))), end = near + 1.2, least = 9., best = t;
+  for (int i = 0; i < 56 && t < end; i++) {
+    float free_ = shape(o + d * t);
+    if (free_ < least) { least = free_; best = t; }
+    if (free_ < .004) break;
+    t += free_ * .9;
+  }
+  float cover = (off < 1.15 ? 1. - smoothstep(.004, max(.008, px), least) : 0.) * smoothstep(.1, .7, firm), hit = best;
+  if (cover > 0.) {
+    vec3 at = o + d * best, n = normalize(at), ball = n, to = l, ground = vec3(0.), glow = vec3(0.);
+    vec2 e = vec2(max(.006, px * .5), 0.);
+    vec3 m = normalize(vec3(shape(at + e.xyy) - shape(at - e.xyy), shape(at + e.yxy) - shape(at - e.yxy), shape(at + e.yyx) - shape(at - e.yyx)));
+    float bump = 0., shine = 0., day = 1., open_ = 1.;
+    for (int i = 1; i < 9; i++) { float far = float(i) * .11; open_ = min(open_, max(0., shape(at + m * .03 + l * far) + .02) / far * 6.); }
+    {${lit}
+    }
+    float sunny = max(dot(m, l), 0.) * open_ + .02 + .11 * max(0., dot(m, -d));
+    glow += ground * sunny * 1.6 * white + white * shine * pow(max(dot(m, normalize(l - d)), 0.), 60.) * .6 * open_;
+    c = vec4(glow, 1.) * cover;
+  }`
+
+/** The light a comet leaves behind, away from the sun. @param {string} tone */
+const TAIL = (tone) => `
+  { vec3 g = cross(d, -l); float line = abs(dot(o, g)) / max(length(g), .05);
+    float b = dot(d, -l), s = (dot(o, -l) - dot(o, d) * b) / max(.03, 1. - b * b), wide_ = .60 + .16 * max(0., s);
+    float strand = .55 + .9 * look(normalize(vec3(line * 2.4, s * .16, .6))).x;
+    float gas = exp(-line * line / (wide_ * wide_) * 2.2) * smoothstep(-.7, .4, s) * exp(-max(0., s) * .55) * strand * mix(1., .55, smoothstep(0., 2., s));
+    c = over(c, vec4(${tone} * gas * 1.25, gas * .55) * firm); }`
 
 /** The air outside the edge, and the cloud that the ball still is. */
 const AROUND = `
@@ -139,27 +186,13 @@ const AROUND = `
     c = over(vec4(light, sum), c);
   }`
 
-const SHEETS = `
-  vec4 far = vec4(0.), close = vec4(0.);
-  for (int i = 0; i < 4; i++) {
-    float h = (float(i) - 1.5) * .085 * sign(o.y);
-    vec4 s = sheet(o, d, h);
-    if ((h - o.y) / d.y > near) far = over(s, far); else close = over(s, close);
-  }
-  // Two rays along its axis.
-  vec3 g = cross(d, vec3(0., 1., 0.));
-  float line = abs(dot(o, g)) / length(g), up = abs((o.y + d.y * near) / max(.05, 1. - d.y * d.y));
-  float ray_ = (exp(-line * line * 1100.) * 2.4 + exp(-line * 15.) * .26) * (1. - smoothstep(.3, 3., up)) * step(.2, up) * (.82 + .18 * sin(time * 1.7 - up * 5.));
-  float halo = exp(-max(0., off - ball_) * 5.2) * (1. - cover);
-  c = over(c, far);
-  c.rgb += vec3(1., .90, .66) * ray_ + vec3(.62, 1., .84) * halo * 1.15;
-  c = over(close, c);
-  c.rgb += vec3(.7, 1., .88) * halo * .55 + vec3(1., .98, .92) * cover * .5;`
+/** @type {Record<Kind, Form>} */
+const ALL = { ...GROUNDS, ...FORMS }
 
 /** @param {Kind} kind */
 function drawn(kind) {
-  const { high, lit, air, haze } = GROUNDS[kind]
-  const [swirl, belted] = [kind === 'swirl', kind === 'violet']
+  const { high, lit, air, haze, shape, rings = [], moons = '', tail } = ALL[kind]
+  const belted = kind === 'violet'
   return `
 #define AIR ${air}
 #define HAZE vec3(${haze.map((one) => one.toFixed(3)).join()})
@@ -170,29 +203,39 @@ uniform vec3 torn, white, mid;
 uniform mat3 turned;
 varying vec3 w;
 ${NOISE}
+${TONES}
 vec4 look(vec3 p) { return textureCube(skin, p); }
-vec4 over(vec4 a, vec4 b) { return a + b * (1. - a.a); }
+${BESIDE}
 float high(vec3 p) { ${high} }
-${belted ? BELT : ''}${swirl ? SHEET : ''}
+${shape ? `float shape(vec3 p) { ${shape} }` : ''}
+${rings.map(RING).join('')}
+${belted ? BELT : ''}
 void main() {
   // All in the planet's own axes, its radius being 1.
   vec3 o = turned * (cameraPosition - mid) / size, d = normalize(turned * (w - cameraPosition)), l = normalize(turned * -mid);
-  float near = -dot(o, d), off = sqrt(max(0., dot(o, o) - near * near)), ball_ = ${swirl ? '.36' : 'mix(.52, 1., firm)'};
-  float px = max(fwidth(off), 1e-5), cover = 1. - smoothstep(ball_ - px, ball_ + px * .2, off), hit = near - sqrt(max(0., ball_ * ball_ - off * off));
+  ${shape ? 'o = spun(o, spin); d = spun(d, spin); l = spun(l, spin);' : ''}
+  float near = -dot(o, d), off = sqrt(max(0., dot(o, o) - near * near)), ball_ = mix(.52, 1., firm);
+  float px = max(fwidth(off), 1e-5);
+  O = o; D = d; L = l; PX = px;
   vec4 c = vec4(0.);
+  ${shape ? BODY(lit) : `
+  float cover = 1. - smoothstep(ball_ - px, ball_ + px * .2, off), hit = near - sqrt(max(0., ball_ * ball_ - off * off));
   if (cover > 0.) {
     vec3 ball = normalize(o + d * hit), n = spun(ball, spin), to = spun(l, spin), ground = vec3(0.), glow = vec3(0.);
     float bump = 0., shine = 0., day = smoothstep(-.18, .32, dot(ball, l));
     {${lit}
     }
-    ${swirl ? '' : SOLID(belted ? 'float cut = -ball.y / l.y; if (cut > 0.) sunny *= 1. - .8 * dust((ball + l * cut).xz);' : '')}
+    ${SOLID(belted ? 'float cut = -ball.y / l.y; if (cut > 0.) sunny *= 1. - .8 * dust((ball + l * cut).xz);' : '')}
     c = vec4(glow, 1.) * cover;
-  }
-  ${swirl ? SHEETS : AROUND}
+  }`}
+  ${AROUND}
   ${belted ? 'float t = -o.y / d.y; vec4 r = belt(o, d, l, t) * smoothstep(.35, .8, firm); c = cover > 0. && t > hit ? over(c, r) : over(r, c);' : ''}
+  ${rings.map((_, nth) => `c = ring${nth}(c, hit, cover > 0.);`).join(' ')}
+  ${moons}
+  ${tail ? TAIL(tail) : ''}
   if (max(c.a, max(c.r, max(c.g, c.b))) < .002) discard;
   c.rgb *= 1. - smoothstep(reach * .94, reach, off);
-  gl_FragColor = vec4((1. - exp(-c.rgb * 1.25)) * mix(.4, 1., awake), min(c.a, 1.));
+  gl_FragColor = vec4((1. - exp(-c.rgb * 1.25)) * mix(.15, 1., awake), min(c.a, 1.));
   #include <colorspace_fragment>
 }`
 }
@@ -230,7 +273,7 @@ async function paint(renderer, kind, cube) {
 varying vec2 v;
 uniform int side;
 ${NOISE}
-vec4 painted(vec3 p) { ${kind === 'mist' ? MIST : GROUNDS[kind].paint} }
+vec4 painted(vec3 p) { ${kind === 'mist' ? MIST : ALL[kind].paint} }
 void main() {
   vec3 p = side == 0 ? vec3(1., -v.y, -v.x) : side == 1 ? vec3(-1., -v.y, v.x) : side == 2 ? vec3(v.x, 1., v.y)
     : side == 3 ? vec3(v.x, -1., -v.y) : side == 4 ? vec3(v.x, -v.y, 1.) : vec3(-v.x, -v.y, -1.);
@@ -256,10 +299,9 @@ void main() {
   brush.dispose()
 }
 
-/** @param {{ id: string, seed: number }} of @returns {Planet} */
-export function worlds({ id, seed }) {
-  const kind = kindOf(id)
-  const { radius, reach, lean, spin } = GROUNDS[kind]
+/** @param {{ id: string, seed: number, kind?: Kind, radius?: number }} of @returns {Planet} */
+export function worlds({ id, seed, kind = kindOf(id), radius = 40 }) {
+  const { reach, lean, spin, share = 1 } = ALL[kind]
   /** Its own numbers, 0 to 1, say how its cloud is torn. @param {number} nth */
   const own = (nth) => (Math.sin(seed * 12.71 + nth * 4.13) * 9341.7) % 1 * 0.5 + 0.5
   const uniforms = {
@@ -267,7 +309,7 @@ export function worlds({ id, seed }) {
     mist: { value: /** @type {WebGLCubeRenderTarget['texture'] | null} */ (null) },
     time: { value: 0 },
     mid: { value: new Vector3() },
-    size: { value: radius },
+    size: { value: radius * share },
     reach: { value: reach },
     firm: { value: 0 },
     spin: { value: 0 },
@@ -295,14 +337,14 @@ export function worlds({ id, seed }) {
   return {
     group,
     radius,
-    reach,
+    reach: reach * share,
     tone: COLOURS[kind].bright,
-    part(share) {
-      const soft = Math.min(1, Math.max(0, (share - 0.1) / 0.8))
+    part(done) {
+      const soft = Math.min(1, Math.max(0, (done - 0.1) / 0.8))
       uniforms.firm.value = soft * soft * (3 - 2 * soft)
     },
     wake(now) {
-      awake = now ? 1 : 0
+      awake = now
     },
     async paint(renderer) {
       if (closed) return

@@ -2,10 +2,13 @@
 
 import type { Page } from '@playwright/test'
 import type { OwnerSaid } from '../page/answers.js'
-import { type Company, drawNothing, expect as soon, test } from './open.js'
+import { drawNothing, expect as soon, names, test } from './open.js'
 
-test.use({ viewport: { width: 900, height: 600 } })
-test.beforeEach(() => test.slow())
+test.use({ deep: true, viewport: { width: 900, height: 600 } })
+test.beforeEach(({}, info) => {
+  test.skip(info.project.name === 'android', 'a finger points at nothing')
+  test.slow()
+})
 const expect = soon.configure({ timeout: 30_000 })
 
 const one = (id: number, task: string | null, more: Partial<OwnerSaid> = {}): OwnerSaid =>
@@ -15,11 +18,11 @@ const one = (id: number, task: string | null, more: Partial<OwnerSaid> = {}): Ow
 const ten = Array.from({ length: 10 }, (_, i) => one(20 - i, null))
 
 /** Opens the space and waits until its words stand in their places. */
-async function enter(company: Company, page: Page) {
+async function enter(page: Page) {
   await page.evaluate(drawNothing)
-  await company.unfold()
-  await page.getByRole('button', { name: 'In 3D' }).click()
+  await names(page)
   await expect(page.locator('.space-title[data-task="T-0001"]:not(.space-unseen)')).toBeVisible()
+  await page.keyboard.up('v')
 }
 
 /** Goes over the whole sky with the pointer until it means a star. */
@@ -38,7 +41,7 @@ const star = (page: Page) => page.locator('.space-sky').evaluate((sky) => {
 test('a press on a star shows the words and their day, and Escape puts them away', async ({ company, page }) => {
   company.answers['page.decisions'] = { decisions: ten, next: null, unread: 0 }
   await company.open()
-  await enter(company, page)
+  await enter(page)
   await expect.poll(() => star(page)).not.toBeNull()
   const at = (await star(page))!
   await page.mouse.click(at.x, at.y)
@@ -53,26 +56,24 @@ test('a press on a star shows the words and their day, and Escape puts them away
 test('the look has a switch for them, and it is kept', async ({ company, page }) => {
   company.answers['page.decisions'] = { decisions: ten, next: null, unread: 0 }
   await company.open()
-  await enter(company, page)
+  await enter(page)
   await expect.poll(() => star(page)).not.toBeNull()
-  await company.unfold()
-  await page.getByRole('button', { name: 'Look' }).click()
-  const pressed = page.getByRole('button', { name: 'Your decisions as stars' })
+  await page.locator('#eye').click()
+  const pressed = page.getByRole('button', { name: 'Decisions as stars' })
   await expect(pressed).toHaveAttribute('aria-pressed', 'true')
   await pressed.click()
   await page.keyboard.press('Escape')
   expect(await star(page)).toBeNull()
   // The page opens the space again by itself.
   await page.reload()
-  await company.unfold()
-  await page.getByRole('button', { name: 'Look' }).click()
+  await page.locator('#eye').click()
   await expect(pressed).toHaveAttribute('aria-pressed', 'false')
 })
 
 // Break: ask only when a task's count of decisions changes.
 test('a decision without a task is read too when the store moves', async ({ company, page }) => {
   await company.open()
-  await enter(company, page)
+  await enter(page)
   const reads: string[] = []
   const times = () => (reads.push(...company.reads()), reads.filter((read) => read === 'page.decisions').length)
   await expect.poll(times).toBe(1)
@@ -84,7 +85,7 @@ test('a decision without a task is read too when the store moves', async ({ comp
 test('they go at once when what may be shown changes', async ({ company, page }) => {
   company.answers['page.decisions'] = { decisions: ten, next: null, unread: 0 }
   await company.open()
-  await enter(company, page)
+  await enter(page)
   await expect.poll(() => star(page)).not.toBeNull()
   const at = (await star(page))!
   await page.mouse.click(at.x, at.y)

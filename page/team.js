@@ -1,14 +1,14 @@
 // Who works on a task: each with their role, what they have in hand and since when.
 
 import { lasted } from './deploys.js'
-import { STANDS } from './doing.js'
+import { STANDS, short } from './doing.js'
 import { el, moment } from './dom.js'
 import { nameOf } from './named.js'
 import { sigil } from './sigils.js'
 
 /** @import { Member, Parts, Row, Task } from './answers.js' */
 
-/** @typedef {{ name: string, member?: Member, row?: Row, works: boolean, sure: boolean, waits?: string, since: string | null }} Mate `sure`: the row is what they work on now */
+/** @typedef {{ name: string, member?: Member, row?: Row, works: boolean, sure: boolean, stuck: boolean, waits?: string, since: string | null }} Mate `sure`: the row is what they work on now; `stuck`: a question in their window holds them up */
 
 /** Sorts behind every moment. */
 const LAST = '9999'
@@ -23,15 +23,16 @@ export function mates(task, { members, tasks, traffic }, taken) {
   const all = [...new Set(task.rows.flatMap(({ owners }) => owners))].map((name) => {
     const member = members?.members.find((one) => one.name === name)
     const works = !task.paused && member?.state === 'working'
+    const stuck = member?.state === 'stuck'
     // Who took two has the later one in hand.
     const [row] = task.rows.filter(({ owners }) => owners.includes(name)).sort((a, b) => at(b).localeCompare(at(a)))
     // One with pieces of several tasks may work on any of them.
     const sure = works && !tasks?.tasks.some((other) => other.id !== task.id && other.rows.some(({ owners }) => owners.includes(name)))
     const asks = traffic?.asks.filter((ask) => ask.from === name && ask.task === task.id && ask.state === 'waiting') ?? []
-    const [ask] = works ? [] : asks.sort((a, b) => a.since.localeCompare(b.since))
-    return { name, member, row, works, sure, waits: ask?.to, since: ask?.since ?? (sure && row ? at(row) || null : null) }
+    const [ask] = works || stuck ? [] : asks.sort((a, b) => a.since.localeCompare(b.since))
+    return { name, member, row, works, sure, stuck, waits: ask?.to, since: stuck ? member.since : ask?.since ?? (sure && row ? at(row) || null : null) }
   })
-  const place = (/** @type {Mate} */ { works, waits }) => (works ? 0 : waits ? 1 : 2)
+  const place = (/** @type {Mate} */ { works, stuck, waits }) => (works ? 0 : stuck || waits ? 1 : 2)
   return all.sort((a, b) => place(a) - place(b) || (a.since ?? LAST).localeCompare(b.since ?? LAST))
 }
 
@@ -39,7 +40,7 @@ export function mates(task, { members, tasks, traffic }, taken) {
 const role = ({ member }) => (member?.role ? nameOf(member.role).replaceAll('-', ' ') : '')
 
 /** @param {Mate} mate */
-const state = ({ works, waits }) => (works ? 'works' : waits ? 'waits' : 'rests')
+const state = ({ works, stuck, waits }) => (works ? 'works' : stuck || waits ? 'waits' : 'rests')
 
 /** How long already; nothing where nobody can tell. @param {Mate} mate */
 const long = ({ since }) => (since ? lasted(Math.max(60_000, Date.now() - Date.parse(since))) : '')
@@ -70,9 +71,10 @@ export function everyone(all, parts) {
     const now = works ? ((sure && (row?.label ?? row?.id)) || 'At work') : waits ? `Waits for ${nameOf(waits)}` : member ? STANDS[member.state] : 'Not known here'
     const has = !sure && row ? `has ${row.label ?? row.id ?? 'a piece not shown here'}` : ''
     const from = since ? `since ${moment(since)}` : ''
+    const piece = row && (sure || !works) ? short(row) : ''
     return el('li', `${state(mate)}${under(mate) ? ' under' : ''}`,
       emblem(mate, parts, 40),
-      el('div', '', el('small', '', [role(mate), nameOf(name)].filter(Boolean).join(', ')), el('b', '', now), el('small', '', [from, has].filter(Boolean).join(', '))),
+      el('div', '', el('small', '', [role(mate), nameOf(name)].filter(Boolean).join(', ')), el('b', '', now), el('small', '', [from, has, piece].filter(Boolean).join(', '))),
       el('span', 'long', long(mate)))
   }))
 }

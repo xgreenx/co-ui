@@ -19,7 +19,7 @@ test('a read that hangs ends, says so, and is made again by itself', async ({ co
   await hurry(page)
   company.held['page.tasks'] = never
   await company.open()
-  await expect(page.locator('#shape')).toContainText('The tasks have no answer now.')
+  await expect(page.locator('#priorities')).toContainText('The tasks have no answer now.')
   await expect(page.locator('#needs')).not.toBeEmpty()
   delete company.held['page.tasks']
   await expect(page.getByRole('button', { name: garden })).toBeVisible({ timeout: 10_000 })
@@ -128,4 +128,38 @@ test('the page says when it has no connection', async ({ company, page }) => {
   await expect(page.getByRole('button', { name: garden })).toBeVisible()
   await page.unroute('**/answers/page.follow*')
   await expect(lost(page)).toBeEmpty({ timeout: 10_000 })
+})
+
+// The reading by itself, on a page without its script. Break: leave `old = began` out of `answered` in reading.js, and
+// what stood before the press is drawn once more.
+test('a read that began before a press was answered is made again, not drawn', async ({ company, page }) => {
+  company.missing = { file: 'main.js', told: true }
+  await company.open()
+  const waits = company.answers['page.waits']
+  if (!waits) throw new Error('nothing waits')
+  waits.hidden = 1
+  const late = Promise.withResolvers<void>()
+  company.held['page.waits'] = late.promise
+  const reading = await page.evaluateHandle(async () => {
+    const { reader } = await import('/reading.js' as string) as typeof import('../page/reading.js')
+    const drawn: (number | undefined)[] = []
+    const it = reader({
+      draw: () => drawn.push(it.parts().waits?.hidden),
+      tell() {},
+      done() {},
+      view: () => 'shape',
+      shape: () => ({ update() {}, close() {} }),
+      card: () => undefined,
+    })
+    it.visible()
+    return { it, drawn }
+  })
+  await expect.poll(() => company.reads()).toContain('page.waits')
+  waits.hidden = 2
+  await reading.evaluate(({ it }) => it.answered(Promise.resolve()))
+  delete company.held['page.waits']
+  late.resolve()
+  const drawn = () => reading.evaluate(({ drawn }) => [...new Set(drawn)].filter((hidden) => hidden !== undefined))
+  await expect.poll(drawn).toContain(2)
+  expect(await drawn()).toEqual([2])
 })

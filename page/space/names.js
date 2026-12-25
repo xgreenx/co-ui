@@ -1,4 +1,4 @@
-// The name of each member seen large enough.
+// The names of members, where they are asked for.
 
 import { el } from '../dom.js'
 import { nameOf } from '../named.js'
@@ -8,8 +8,8 @@ import { MEMBER } from './look.js'
 /** @import { Title } from './titles.js' */
 /** @import { view } from './view.js' */
 
-/** From this half length on the screen a member has its name, px. */
-const NAMED = 14
+/** From its middle, a member with its emblem reaches at least so far, px. */
+const LEAST = 6
 
 /** @typedef {{ name: string, at: Spot, reach: number }} Named reach: how far below its place it reaches on the screen */
 
@@ -23,11 +23,11 @@ export function names(layer) {
     const titles = fliers.flatMap(({ name, at, reach }) => {
       const { x, y, deep, unit } = V.seen(at)
       const px = MEMBER * unit
-      if (deep < V.eye.near || px < NAMED || x < V.room.left || x > V.size.w - V.room.right || y < 0 || y > V.size.h) return []
+      if (deep < V.eye.near || x < V.room.left || x > V.size.w - V.room.right || y < 0 || y > V.size.h) return []
       const element = words.get(name) ?? el('span', 'space-name', nameOf(name))
       if (!words.has(name)) layer.append(element)
       words.set(name, element)
-      const spots = [{ x, y: y + reach * unit + 2, up: 0, side: 0 }, { x, y: y - px * 0.8 - 2, up: 1, side: 0 }]
+      const spots = [{ x, y: y + Math.max(reach * unit, LEAST) + 2, up: 0, side: 0 }, { x: x + Math.max(px, LEAST) + 2, y, up: 0.5, side: 1 }]
       return [{ element, spots }]
     })
     const shown = new Set(titles.map(({ element }) => element))

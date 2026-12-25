@@ -5,6 +5,7 @@ import { day, el } from '../dom.js'
 import { within } from '../map/camera.js'
 import { read, reading } from '../source.js'
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DynamicDrawUsage, Points, ShaderMaterial, Vector3 } from '../three/three.js'
+import { PRESS } from './hands.js'
 import { colour } from './look/square.js'
 import { numbers } from './numbers.js'
 
@@ -40,7 +41,6 @@ const MOUSE = 24
 const FINGER = 44
 /** Between a star and its words. */
 const BESIDE = 18
-const PRESS = 6
 
 /** From 0 at `a` to 1 at `b`, slow at both. @param {number} a @param {number} b @param {number} x */
 function ease(a, b, x) {
@@ -272,7 +272,7 @@ void main() {
      * @param {number} dots a px
      * @param {{ x: number, y: number, px: number }} sun
      * @param {Box[]} words what is written over the space
-     * @returns {boolean} whether the next picture is wanted at once
+     * @returns {boolean} whether the next picture is wanted at once; never while its seconds stand
      */
     frame(seconds, dots, sun, words) {
       const dt = Math.max(0, seconds - clock)
@@ -288,7 +288,7 @@ void main() {
         if (one.homed !== !!its) Object.assign(one, placed(said, its))
         const { off } = one
         at.copy(off)
-        if (its) at.add(spot.set(its.at.x, 0, its.at.z))
+        if (its) at.add(its.at)
         const { x, y, deep, unit } = V.seen(at)
         uniforms.tall.value = unit * Math.abs(deep)
         const chosen = one === over || one === open
@@ -319,7 +319,7 @@ void main() {
       }
       place.needsUpdate = light.needsUpdate = true
       geometry.setDrawRange(0, count)
-      return falls.length > 0 || comes || stars.some(({ born }) => born && seconds - born < FLASH)
+      return dt > 0 && (falls.length > 0 || comes || stars.some(({ born }) => born && seconds - born < FLASH))
     },
     close() {
       off.abort()

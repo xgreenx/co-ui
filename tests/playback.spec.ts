@@ -1,7 +1,9 @@
 import type { Page } from '@playwright/test'
 import type { Happened } from '../page/answers.js'
 import { schedule } from '../page/playback.js'
-import { drawNothing, expect as soon, test } from './open.js'
+import { drawNothing, expect as soon, names, plain, test } from './open.js'
+
+test.use({ deep: true })
 
 test.beforeEach(async ({ page }) => {
   test.slow()
@@ -43,8 +45,9 @@ async function play(page: Page) {
   await page.getByRole('button', { name: 'Play it back' }).click()
 }
 
-// Breaks: go on under an open card; wait only for a card that the words opened; or leave the map dim at the end.
+// Breaks: go on under an open card; wait only for a card that the words opened; or leave the space dim at the end.
 test('a playback tells task after task, and waits while a card is open', async ({ company, page }) => {
+  plain(company)
   await away(page, () => company.open())
   await play(page)
   const panel = page.locator('.playback')
@@ -59,6 +62,8 @@ test('a playback tells task after task, and waits while a card is open', async (
   await expect(page.locator('dialog.card')).toBeHidden()
   await expect(panel).toContainText('2 of 5')
   await expect(page.locator('[data-told]')).toHaveAttribute('data-task', 'T-0002')
+  // Its card stands there from the next picture on.
+  await page.clock.runFor(500)
   await page.locator('[data-told]').click()
   await expect(page.locator('dialog.card')).toBeVisible()
   await page.clock.fastForward(30_000)
@@ -70,7 +75,7 @@ test('a playback tells task after task, and waits while a card is open', async (
     await page.clock.fastForward(3000)
     await expect(panel).toContainText(beat)
   }
-  await expect(page.locator('.space-telling, .map-telling')).toHaveCount(0)
+  await expect(page.locator('.space-telling')).toHaveCount(0)
   await page.clock.fastForward(3000)
   await expect(panel).toHaveCount(0)
 })
@@ -96,34 +101,15 @@ test('what happened to an ended task is told at the sun', async ({ company, page
   await away(page, () => company.open())
   await play(page)
   await expect(page.locator('.playback')).toContainText('Town map')
-  await expect(page.locator('.space-sun, .map-sun').filter({ visible: true })).toHaveAttribute('data-told')
-})
-
-// Break: mark the told planet without moving the view to it.
-test('on a phone each told planet stands inside the map', async ({ company, page, isMobile }) => {
-  test.skip(!isMobile, 'A computer plays it in the space.')
-  await away(page, () => company.open())
-  await play(page)
-  for (const beat of ['1 of 5', '2 of 5', '3 of 5', '4 of 5', '5 of 5']) {
-    await expect(page.locator('.playback')).toContainText(beat)
-    await page.clock.runFor(1500)
-    const [planet, sky] = await Promise.all(
-      ['[data-told]', '.map-sky'].map((one) => page.locator(one).evaluate((it) => it.getBoundingClientRect().toJSON())),
-    )
-    expect(planet.left, beat).toBeGreaterThanOrEqual(sky.left)
-    expect(planet.right, beat).toBeLessThanOrEqual(sky.right)
-    expect(planet.top, beat).toBeGreaterThanOrEqual(sky.top)
-    expect(planet.bottom, beat).toBeLessThanOrEqual(sky.bottom)
-    await page.clock.runFor(1500)
-  }
+  await expect(page.locator('.space-sun')).toHaveAttribute('data-told')
 })
 
 // Break: tell a beat without moving the view.
 test('whoever stands near one planet sees each told one all the same', async ({ company, page }, { project }) => {
-  test.skip(project.name !== 'laptop', 'A phone plays it on the flat map, and one browser is enough for the space.')
+  test.skip(project.name !== 'laptop', 'One browser is enough.')
   await page.setViewportSize({ width: 900, height: 600 })
   await away(page, () => company.open())
-  await page.getByRole('button', { name: 'In 3D' }).click()
+  await names(page)
   const seen = page.locator('.space-title[data-task]:not(.space-unseen)')
   await page.clock.runFor(1000)
   await expect(seen).toHaveCount(5)

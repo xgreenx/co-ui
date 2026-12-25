@@ -1,11 +1,14 @@
 // The orbits in words: each task and the orbit it is on. Another choice moves the task at once and shows what follows.
 
 import { called, el } from './dom.js'
+import { keeps } from './fresh.js'
 import { nameOf } from './named.js'
-import { after, firstTasks, ORBITS } from './orbits.js'
-import { waiting } from './waiting.js'
+import { firstTasks, ORBITS } from './orbits.js'
+import { LOST } from './say/words.js'
+import { asksOf } from './waiting.js'
 
 /** @import { Orbit, Parts, Task, Word } from './answers.js' */
+/** @import { Moving, underWay } from './orbits.js' */
 /** @import { Went } from './say/sending.js' */
 
 /** The heading of the tasks that are on no orbit. */
@@ -17,7 +20,7 @@ const named = (orbit) => ORBITS.find(([one]) => one === orbit)?.[1] ?? UNPLACED
 /**
  * A move and how far it is. `said`: the word that it was written down as, none for one that can't be undone.
  * @typedef {{
- *   id: string, name: string, from: Orbit | null, to: Orbit | null, switches: [string, Task][],
+ *   moving: Moving, name: string, from: Orbit | null, switches: [string, Task][],
  *   is: 'going' | 'said' | 'refused' | 'lost', why?: string, said?: string, again?: () => Promise<Went>,
  * }} Move
  */
@@ -26,16 +29,15 @@ const named = (orbit) => ORBITS.find(([one]) => one === orbit)?.[1] ?? UNPLACED
  * @param {HTMLElement} place
  * @param {(task: string) => void} open
  * @param {(word: Word, files: []) => Promise<Went>} send
+ * @param {ReturnType<typeof underWay>} moves
  */
-export function priorities(place, open, send) {
+export function priorities(place, open, send, moves) {
   /** @type {Parts} */
   let parts = {}
-  /** The orbits of the tasks he moved, until the answers have them, the latest last. @type {Map<string, Orbit | null>} */
-  const moved = new Map()
-  /** The moves that were written down, or may have been, since the tasks were last read. @type {Set<Move>} */
-  const written = new Set()
   /** The latest move. @type {Move | undefined} */
   let last
+  // The offer to send it again, with the word as it was.
+  keeps(() => last?.is === 'lost')
   /** One word goes after the other, so the latest choice is the one that stands. @type {Promise<void>} */
   let line = Promise.resolve()
   /** @type {Map<string, ReturnType<typeof make>>} */
@@ -56,7 +58,7 @@ export function priorities(place, open, send) {
     const move = last
     if (move?.again) return go(move, move.again)
     if (!move?.said) return
-    const { id, name, from, to, said: word } = move
+    const { moving: { id, to }, name, from, said: word } = move
     start(id, name, to, from, { says: 'undo', word })
   })
 
@@ -66,13 +68,12 @@ export function priorities(place, open, send) {
    */
   function start(id, name, from, to, word) {
     // The next move takes the button that sends an unanswered one again, so that task goes back to where the answers have it.
-    if (last?.is === 'lost') moved.delete(last.id)
+    if (last?.is === 'lost') moves.drop(last.moving)
     const real = parts.tasks?.tasks ?? []
-    const before = firstTasks(after(real, moved))
-    moved.delete(id)
-    moved.set(id, to)
-    const switches = [...firstTasks(after(real, moved))].filter(([member, first]) => before.get(member)?.id !== first.id)
-    go({ id, name, from, to, switches, is: 'going' }, () => send(word, []))
+    const before = firstTasks(moves.after(real))
+    const moving = moves.start(id, to)
+    const switches = [...firstTasks(moves.after(real))].filter(([member, first]) => before.get(member)?.id !== first.id)
+    go({ moving, name, from, switches, is: 'going' }, () => send(word, []))
   }
 
   /** @param {Move} move @param {() => Promise<Went>} sends */
@@ -84,24 +85,24 @@ export function priorities(place, open, send) {
     line = line.then(sends).then((went) => {
       if ('refused' in went) {
         Object.assign(move, { is: 'refused', why: went.refused })
-        // A later choice for the same task stands.
-        if (moved.get(move.id) === move.to) moved.delete(move.id)
+        moves.drop(move.moving)
       } else if ('said' in went) {
         Object.assign(move, { is: 'said', said: went.said.undoable ? went.said.id : undefined })
-        written.add(move)
+        moves.written(move.moving)
       } else {
         Object.assign(move, { is: 'lost', again: went.again })
         // It may have been written down all the same: the next answers say it.
-        written.add(move)
+        moves.written(move.moving)
       }
       // What went wrong is told, also once he has moved another task.
-      if (move.is !== 'said' && last?.id !== move.id) last = move
+      if (move.is !== 'said' && last?.moving.id !== move.moving.id) last = move
       draw()
     })
   }
   const follows = el('aside', 'follows', said, undo)
   const note = el('p', 'none quiet')
   place.append(list, follows, note)
+  moves.follow(draw)
 
   /** @param {string} id */
   function make(id) {
@@ -116,7 +117,7 @@ export function priorities(place, open, send) {
     choice.addEventListener('change', () => {
       const orbit = ORBITS.find(([one]) => one === choice.value)?.[0]
       const task = parts.tasks?.tasks.find((one) => one.id === id)
-      const from = moved.get(id) ?? task?.orbit ?? null
+      const from = moves.of(id)?.to ?? task?.orbit ?? null
       if (task && orbit && orbit !== from) start(id, called(task), from, orbit, { says: 'orbit', task: id, to: orbit })
       // The row now stands in another list, which takes the focus from it.
       choice.focus({ preventScroll: true })
@@ -127,7 +128,7 @@ export function priorities(place, open, send) {
   function draw() {
     const { tasks, waits } = parts
     const real = tasks?.tasks ?? []
-    const shown = after(real, moved)
+    const shown = moves.after(real)
     for (const [id, { row }] of drawn) {
       if (!shown.some((task) => task.id === id)) {
         row.remove()
@@ -142,14 +143,14 @@ export function priorities(place, open, send) {
         const made = drawn.get(task.id) ?? make(task.id)
         drawn.set(task.id, made)
         const { row, name, signs, choice, unplaced } = made
-        const asks = waiting(waits).filter((wait) => wait.task === task.id).length
+        const asks = asksOf(waits, task.id)
         const was = real.find((one) => one.id === task.id)?.orbit
         name.textContent = called(task)
         signs.textContent = [
           ...(asks ? [`${asks} ${asks === 1 ? 'waits' : 'wait'} on you`] : []),
           ...(task.rows.some(({ owners }) => owners.length) ? [] : ['nobody on it']),
         ].join(' · ')
-        row.classList.toggle('moved', last?.id === task.id && last.is !== 'refused')
+        row.classList.toggle('moved', last?.moving.id === task.id && last.is !== 'refused')
         // A task that was placed once can't become one that never was.
         if (was || task.orbit) unplaced.remove()
         else choice.prepend(unplaced)
@@ -192,11 +193,11 @@ export function priorities(place, open, send) {
         el('p', 'quiet', 'It moves at once, and here you see who switches.'),
       ]
     }
-    const { name, to, is, why, switches } = last
+    const { name, moving: { to }, is, why, switches } = last
     if (is === 'refused') return [el('h3', '', `${name} was not moved`), el('p', '', why ?? '')]
     return [
       el('h3', '', `${name} to ${named(to)}`),
-      el('p', 'quiet', { going: 'On its way…', said: 'Moved.', lost: 'No answer came. Sent again, it still counts once.' }[is]),
+      el('p', 'quiet', { going: 'On its way…', said: 'Moved.', lost: LOST }[is]),
       ...(switches.length ? [who(switches)] : [el('p', '', 'Nobody switches: everyone keeps their first task.')]),
     ]
   }
@@ -204,14 +205,7 @@ export function priorities(place, open, send) {
   return {
     /** @param {Parts} next */
     update(next) {
-      if (!next.tasks) {
-        moved.clear()
-        last = undefined
-      } else if (next.tasks !== parts.tasks) {
-        // Tasks read after a move was written down say themselves where it stands.
-        for (const { id, to } of written) if (moved.get(id) === to) moved.delete(id)
-        written.clear()
-      }
+      if (!next.tasks) last = undefined
       parts = next
       draw()
     },

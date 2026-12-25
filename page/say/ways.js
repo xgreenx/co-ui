@@ -5,6 +5,7 @@ import { nameOf, titleOf } from '../named.js'
 import { over } from '../waiting.js'
 
 /** @import { Orbit, Parts, RoleSetup, Task, Word } from '../answers.js' */
+/** @import { underWay } from '../orbits.js' */
 /** @import { forms } from './say.js' */
 /** @import { Wait } from '../waiting.js' */
 
@@ -17,32 +18,63 @@ export const row = (say, then, advised) => [el('b', '', say), ...(advised ? [' '
 /** The answer that a button of its own gives: a plain "yes". One that says more is given in words. @param {Wait} wait */
 export const yes = ({ details }) => details?.choices.find(({ say }) => say.toLowerCase() === 'yes')
 
+/**
+ * Whether words are one of the answers that it offers, as `co` reads them: a phone's capital and a full stop make no other one.
+ * @param {Wait} wait @param {string} text
+ */
+const offers = ({ details, recommend }, text) => {
+  const plain = (/** @type {string} */ words) => words.trim().toLowerCase().replace(/\.+$/, '')
+  return [recommend, ...(details?.choices ?? []).map(({ say }) => say)].some((say) => say !== null && (say === text.trim() || say.toLowerCase() === plain(text)))
+}
+
 /** @type {[Orbit, string][]} */
 const ORBITS = [['now', 'Now'], ['next', 'Next'], ['later', 'Later']]
 
 /**
  * @param {ReturnType<typeof forms>} forms
  * @param {() => void} draw draws what waits again
+ * @param {ReturnType<typeof underWay>} under the tasks on their way to another orbit
  */
-export function ways({ send, button, turn }, draw) {
-  /** What was answered here, by the question as it was read, with the time of the answer that the list had before it. @type {Map<string, { text: string, before: string | undefined }>} */
+export function ways({ send, button, turn }, draw, under) {
+  /**
+   * What he said to it: the answer he gave, and what he wrote since that is none; null for words that are not shown.
+   * @typedef {{ answered?: string | null, wrote?: string | null }} Said
+   */
+  /** What he said here, by the question as it was read, with what the list had before it. @type {Map<string, Said & { before: string }>} */
   const given = new Map()
   /** @param {Wait} wait */
   const read = ({ key, what, mark }) => `${key} ${mark ?? what}`
   /** Those whose answer he is about to change, which are open again until then. @type {Set<string>} */
   const changing = new Set()
-  /** What he answered: here, until the list has it itself; null where its words are not shown. @param {Wait} wait */
+  /** When the list has him answer and write last. @param {Wait} wait */
+  const times = ({ answered, wrote }) => `${answered?.at} ${wrote?.at}`
+  /** What he said: here, until the list has it itself. @param {Wait} wait @returns {Said} */
   const told = (wait) => {
     const here = given.get(read(wait))
-    const { answered } = wait
-    if (here === undefined) return answered?.words
-    if (!answered || answered.at === here.before) return here.text
+    if (here?.before === times(wait)) return here
     // From here on the list says it, so one that is asked anew is open again.
     given.delete(read(wait))
-    return answered.words
+    return { answered: wait.answered?.words, wrote: wait.wrote?.words }
   }
 
-  /** One that opens no form. @param {string} words @param {() => void} press */
+  /**
+   * Keeps what he says to one. Only one of its answers ends it: anything else, a question back too, stands under it.
+   * @param {Wait} wait
+   */
+  const keeper = (wait) => (/** @type {string} */ text, /** @type {boolean} */ back = false) => {
+    const said = !back && offers(wait, text) ? { answered: text } : { answered: back ? told(wait).answered : undefined, wrote: text }
+    given.set(read(wait), { ...said, before: times(wait) })
+    changing.delete(read(wait))
+    draw()
+  }
+
+  /** One that sends nothing by itself, so it takes a tap in its first moment too. @param {HTMLButtonElement} it */
+  const opens = (it) => {
+    it.dataset.opens = ''
+    return it
+  }
+
+  /** One that changes only what stands here. @param {string} words @param {() => void} press */
   function plain(words, press) {
     const it = el('button', 'button', words)
     it.type = 'button'
@@ -54,7 +86,13 @@ export function ways({ send, button, turn }, draw) {
     /** Sends a word that has no form. */
     send,
     /** Whether it was answered, here or before. @param {Wait} wait */
-    answered: (wait) => told(wait) !== undefined && !changing.has(read(wait)),
+    answered: (wait) => told(wait).answered !== undefined && !changing.has(read(wait)),
+    /** What he said to it, as the beginning of its line; nothing before he did. @param {Wait} wait */
+    said(wait) {
+      const { answered: answer } = told(wait)
+      if (answer === undefined || changing.has(read(wait))) return ''
+      return answer ? `You said ${answer.replace(/[.:]+$/, '')}: ` : 'You answered: '
+    },
     /**
      * The forms at one that waits; none for one that is off the list.
      * @param {Wait} wait @param {'list' | 'card' | 'tile'} where a card and its tile say themselves that an answer was written down, so no window stays over them
@@ -72,19 +110,15 @@ export function ways({ send, button, turn }, draw) {
         buttons.dataset.key = [wait.key, ...(wait.answered ? [wait.answered.at] : [])].join(' ')
         return buttons
       }
-      /** @param {string} text */
-      const keep = (text) => {
-        given.set(read(wait), { text, before: wait.answered?.at })
-        changing.delete(read(wait))
-        draw()
-      }
-      const answer = told(wait)
+      const { answered: answer, wrote } = told(wait)
+      const keep = keeper(wait)
       const line = el('p', 'given', answer ? `You answered: ${answer}` : 'You answered.')
       // On its page the list says it itself, with its time.
       const said = brief || !wait.answered ? [line] : []
-      if (answer !== undefined && wait.question) return said
+      const asked = wrote === undefined ? [] : [el('p', 'given', wrote ? `You wrote: ${wrote}` : 'You wrote to it.')]
+      if (answer !== undefined && wait.question) return [...said, ...asked]
       if (answer !== undefined && !changing.has(read(wait))) {
-        return [...said, at(el('div', 'buttons', plain('Change it', () => { changing.add(read(wait)); draw() })))]
+        return [...said, ...asked, at(el('div', 'buttons', opens(plain('Change it', () => { changing.add(read(wait)); draw() }))))]
       }
       const open = (details?.choices ?? []).filter((one) => !acts || one !== yes(wait))
       const choices = open.map(({ say, then }) => {
@@ -100,18 +134,50 @@ export function ways({ send, button, turn }, draw) {
         one.classList.add('advise')
         choices.push(one)
       }
-      const own = button(choices.length ? 'Another answer' : 'Answer', ({ answer }) => answer(words, wait, keep, written))
+      const own = opens(button(choices.length ? 'Another answer' : 'Answer', ({ answer }) => answer(words, wait, keep, written)))
       own.classList.add('own')
       const last = answer !== undefined
-        ? [plain('Keep it', () => { changing.delete(read(wait)); draw() })]
+        ? [opens(plain('Keep it', () => { changing.delete(read(wait)); draw() }))]
         : brief ? [] : this.later(wait, where)
       const all = at(el('div', 'buttons says', ...choices, own, ...last))
       // The list says it beside what follows each answer.
       const ends = brief ? (details?.choices ?? []).flatMap(({ say, ends }) => (ends ? over(ends).map((text, at) => el('p', 'ends', at ? text : `“${say}” ends ${text}`)) : [])) : []
-      return [...(answer === undefined ? [] : said), ...ends, all]
+      return [...(answer === undefined ? [] : said), ...asked, ...ends, all]
+    },
+    /**
+     * Yes and no on the line of one that waits, or the way to change what he answered. An answer that ends a decision is
+     * given where that is told, and one that waits for its button where the button stands.
+     * @param {Wait} wait
+     * @param {HTMLElement | null | undefined} press the button that says yes; null while it takes no press here
+     * @param {() => void} unfold shows the whole of it, where its other answers stand
+     * @returns {HTMLElement[]}
+     */
+    quick(wait, press, unfold) {
+      const { answered: answer } = told(wait)
+      if (answer !== undefined && !changing.has(read(wait))) {
+        if (wait.question) return []
+        // It comes under the finger that gave the answer, so the second tap of a quick two is not for it.
+        return [plain('Change it', () => {
+          changing.add(read(wait))
+          draw()
+          if (!this.quick(wait, press, unfold).length) unfold()
+        })]
+      }
+      const { n, mark, details, recommend } = wait
+      if (n === undefined || !mark) return []
+      /** @param {string} text @returns {Word} */
+      const words = (text) => ({ says: 'answer', item: n, mark, text })
+      const either = (details?.choices ?? []).filter(({ say, ends }) => !ends && /^(yes|no)$/i.test(say))
+      return either.flatMap(({ say }) => {
+        if (say.toLowerCase() === 'yes' && press !== undefined) return press ? [press] : []
+        const one = button(say, ({ answer }) => answer(words, wait, keeper(wait), true, say))
+        one.classList.toggle('advise', say === recommend)
+        one.dataset.mark = mark
+        return [one]
+      })
     },
     /** The form that puts it off; none for one that has no number. @param {Wait} wait @param {'list' | 'card' | 'tile'} where */
-    later: (wait, where) => (wait.n === undefined ? [] : [button('Later', ({ later }) => later(/** @type {number} */ (wait.n), wait, where !== 'list'))]),
+    later: (wait, where) => (wait.n === undefined ? [] : [opens(button('Later', ({ later }) => later(/** @type {number} */ (wait.n), wait, where !== 'list')))]),
     /** The forms at a role. @param {RoleSetup} role */
     role(role) {
       const { id, members } = role
@@ -126,7 +192,10 @@ export function ways({ send, button, turn }, draw) {
       const near = [...names.filter((name) => on.has(name)), ...names.filter((name) => !on.has(name))]
       const free = names.filter((name) => !on.has(name))
       const moves = ORBITS.filter(([orbit]) => orbit !== task.orbit).map(([to, words]) =>
-        button(`Move to ${words}`, ({ open }) => open({ title: called(task), make: () => ({ says: 'orbit', task: task.id, to }) })),
+        button(`Move to ${words}`, ({ move }) => {
+          const way = under.start(task.id, to)
+          move(task, to, { said: () => under.written(way), left: () => under.drop(way) })
+        }),
       )
       const people = [
         ...(near.length ? [button('Write to a member', ({ line }) => line(near))] : []),

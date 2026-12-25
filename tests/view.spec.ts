@@ -1,6 +1,6 @@
 // The flight alone, without a page: where things stand on the screen after what the hand did.
 
-import { view } from '../page/space/view.js'
+import { HALF, view } from '../page/space/view.js'
 import { expect, test } from './open.js'
 
 const planet = { x: 300, y: 0, z: -200 }
@@ -59,16 +59,21 @@ test('a flight takes over from a key', () => {
   const V = flight()
   V.keys([1, 0, 0], true)
   V.step(0, 0.1)
-  V.fly(null, { far: 3000, usual: true, still: false })
+  V.fly(null, { far: 3000, slant: 0.5, still: false })
   let now = 1
   while (V.step((now += 16), 0.016)) if (now > 6000) break
   expect(V.at.x).toBe(0)
   expect(now).toBeLessThan(3000)
 })
 
+/** From here a second with a key stays well inside the space. */
+const FAR = 3000
+
+// Break, in view.js: take the distance in place of the height of the view for the way of a key.
 test('a key carries as far at 30 pictures a second as at 120, and stops when it is let go', () => {
   const ways = [30, 120].map((pictures) => {
     const V = flight()
+    V.at.far = FAR
     V.keys([1, 0, 0], true)
     for (let i = 0; i < pictures; i++) V.step(0, 1 / pictures)
     const way = V.at.x
@@ -78,7 +83,10 @@ test('a key carries as far at 30 pictures a second as at 120, and stops when it 
     expect(more).toBeLessThan(pictures * 1.5)
     return way
   })
-  expect(ways[0]).toBeGreaterThan(1200)
+  // Heights of the view, so that a longer lens does not make him faster.
+  const heights = ways[0]! / (FAR * HALF * 2)
+  expect(heights).toBeGreaterThan(1.2)
+  expect(heights).toBeLessThan(1.6)
   expect(Math.abs(ways[0] / ways[1] - 1)).toBeLessThan(0.04)
 })
 
@@ -96,6 +104,6 @@ test('the space is never lost', () => {
   for (let i = 0; i < 2000; i++) V.step(0, 1 / 60)
   expect(Math.hypot(V.at.x, V.at.z)).toBeCloseTo(3000)
   expect(V.at.y).toBeCloseTo(1500)
-  V.fly(null, { far: 3000, usual: true, still: true })
+  V.fly(null, { far: 3000, slant: 0.5, still: true })
   expect([V.at.x, V.at.y, V.at.z]).toEqual([0, 0, 0])
 })

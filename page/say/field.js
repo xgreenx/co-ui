@@ -1,8 +1,9 @@
 // A field to type in, with files beside the text: pasted, dropped or picked.
 
 import { el, once } from '../dom.js'
-import { size } from '../files.js'
-import { keep } from '../source.js'
+import { PICTURES, picture, size } from '../files.js'
+import { keeps } from '../fresh.js'
+import { keep } from '../send.js'
 import { svg } from '../svg.js'
 import { speak } from './speak.js'
 import { inSight } from './words.js'
@@ -14,7 +15,6 @@ const MOST = 10
 const LARGEST = 50 * 1024 * 1024
 /** The most points of a picture that is drawn anew: an iPhone draws no larger one. */
 const DRAWN = 16_000_000
-const SHOWS = /^image\/(png|jpeg|webp|gif)$/
 /** The picture format of an iPhone, which Safari alone can read. */
 const HEIC = /\.hei[cf]$/i
 const CLIP = 'm8 12.5 6.3-6.3a2.6 2.6 0 0 1 3.7 3.7l-8 8a4.4 4.4 0 0 1-6.2-6.2l7.7-7.7'
@@ -36,15 +36,15 @@ function drop(event) {
 /** The picture as every browser shows it; any other file as it is. @param {File} file */
 async function readable(file) {
   if (!/^image\/hei[cf]$/.test(file.type) && !HEIC.test(file.name)) return file
-  const picture = await createImageBitmap(file).catch(() => null)
-  if (!picture) return file
-  const { width, height } = picture
+  const read = await createImageBitmap(file).catch(() => null)
+  if (!read) return file
+  const { width, height } = read
   const scale = Math.min(1, Math.sqrt(DRAWN / (width * height)))
   const canvas = el('canvas', '')
   canvas.width = Math.floor(width * scale)
   canvas.height = Math.floor(height * scale)
-  canvas.getContext('2d')?.drawImage(picture, 0, 0, canvas.width, canvas.height)
-  picture.close()
+  canvas.getContext('2d')?.drawImage(read, 0, 0, canvas.width, canvas.height)
+  read.close()
   /** @type {Blob | null} */
   const drawn = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.9))
   return drawn ? new File([drawn], `${file.name.replace(HEIC, '')}.jpg`, { type: 'image/jpeg' }) : file
@@ -58,8 +58,9 @@ let last = Promise.resolve()
 /**
  * Its place tells of each change with an `input` event, as its text does.
  * @param {string} words what it is for
+ * @param {() => boolean} [counts] whether what stands in it can still be sent
  */
-export function field(words) {
+export function field(words, counts = () => true) {
   // The same listener is added once, however many fields there are.
   document.addEventListener('dragover', drop)
   document.addEventListener('drop', drop)
@@ -122,13 +123,8 @@ export function field(words) {
 
   /** Shows it small, where it is a picture. @param {Held} one */
   function shows({ file, place }) {
-    if (!SHOWS.test(file.type)) return
-    const small = el('img', '')
-    small.alt = ''
-    small.src = URL.createObjectURL(file)
-    const free = () => URL.revokeObjectURL(small.src)
-    small.addEventListener('load', free)
-    small.addEventListener('error', () => (free(), small.remove()))
+    if (!PICTURES.some((kind) => file.type === `image/${kind}`)) return
+    const small = picture(file, '', () => small.remove())
     place.prepend(small)
   }
 
@@ -190,6 +186,8 @@ export function field(words) {
     add([...files])
   })
   list.hidden = true
+  // What was not sent stays in it once its card is closed.
+  keeps(() => (held.length > 0 || text.value !== '') && counts())
 
   return {
     place,

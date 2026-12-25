@@ -2,11 +2,12 @@
 
 import { el } from './dom.js'
 import { inSight } from './say/words.js'
-import { bytes } from './source.js'
+import { bytes } from './send.js'
 
 /** @import { Attached } from './answers.js' */
 
-const PICTURES = ['png', 'jpeg', 'webp', 'gif']
+/** The kinds that every browser shows as a picture. */
+export const PICTURES = ['png', 'jpeg', 'webp', 'gif']
 
 /** @param {number} bytes */
 export const size = (bytes) =>
@@ -20,35 +21,64 @@ const seen = (place, then) =>
     then()
   }).observe(place)
 
+/** @param {string} sum @param {string} name */
+function save(sum, name) {
+  const link = el('a', 'save', 'Save')
+  link.href = `/files/${sum}`
+  link.download = name
+  link.ariaLabel = `Save ${name}`
+  return link
+}
+
+/** A picture from its bytes; `none` runs where they are none. @param {Blob} found @param {string} name @param {() => void} none */
+export function picture(found, name, none) {
+  const shown = el('img', '')
+  shown.alt = name
+  const free = () => URL.revokeObjectURL(shown.src)
+  shown.addEventListener('load', free)
+  shown.addEventListener('error', () => (free(), none()))
+  shown.src = URL.createObjectURL(found)
+  return shown
+}
+
 /** @param {Attached} file */
-function one({ sum, name, kind, size: length }) {
+function one(file) {
+  const { sum, name, kind, size: length } = file
   const link = el('a', '')
   link.href = `/files/${sum}`
   link.target = '_blank'
   link.rel = 'noreferrer'
   const named = [el('span', 'name', ...inSight(name)), el('small', 'quiet', size(length))]
   if (!PICTURES.includes(kind)) {
-    // The browser shows a text and saves the rest.
-    if (kind !== 'text') link.download = name
     link.append(...named)
-    return el('li', '', link)
+    if (kind === 'other') link.download = name
+    // The browser shows a text and a PDF, each in a tab of its own.
+    return kind === 'other' ? el('li', '', link) : el('li', '', link, save(sum, name))
   }
+  /** Its bytes, read once for the line and the viewer; again where they did not come. @type {Promise<Blob> | undefined} */
+  let read
+  const load = () => (read ??= bytes(sum).catch((error) => {
+    read = undefined
+    throw error
+  }))
   link.className = 'picture'
   link.ariaLabel = name
+  link.addEventListener('click', (event) => {
+    // With one of these keys the browser opens a tab, a window or saves it.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    // Safari gives a link that was pressed no focus, and the viewer gives it back where it was.
+    link.focus({ preventScroll: true })
+    void import('./viewer.js').then(({ view }) => view(file, load), () => open(link.href, '_blank', 'noreferrer'))
+  })
   seen(link, async () => {
-    const shown = el('img', '')
-    shown.alt = name
-    const free = () => URL.revokeObjectURL(shown.src)
     const none = () => {
       link.className = ''
       link.replaceChildren(...named)
     }
-    shown.addEventListener('load', free)
-    shown.addEventListener('error', () => (free(), none()))
-    const picture = await bytes(sum).catch(() => null)
-    if (!picture) return none()
-    shown.src = URL.createObjectURL(picture)
-    link.append(shown)
+    const found = await load().catch(() => null)
+    if (found) link.append(picture(found, name, none))
+    else none()
   })
   return el('li', '', link)
 }

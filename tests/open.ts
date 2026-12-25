@@ -15,8 +15,12 @@ type Answer = Stand | PressedList | Freeing | DockerAsked | Switched | Refused |
 export class Company {
   answers: Partial<Answers> = sample()
   marks = { ...marks }
+  /** The sum of the server's files. */
+  sum = 'a'.repeat(64)
   /** The bytes of the page's own files that the browser asked for. */
   bytes = 0
+  /** A file of the page that does not come, and whether the browser hears that. */
+  missing: { file: string; told: boolean } | null = null
   /** What the browser gets in place of a style. */
   styled = (css: string) => css
   /** A route here answers only once its promise has resolved. */
@@ -25,6 +29,10 @@ export class Company {
   queries: Record<string, string> = {}
   /** What the page sent. */
   sent: Sent[] = []
+  /** How far the page said that he has seen each talk, in the order it said so. */
+  seen: Extract<Sent, { send: 'seen' }>[] = []
+  /** Hears of it; nobody does where this is false. */
+  hears = true
   /** What came with each press as the word of the passkey. */
   signed: unknown[] = []
   /** What the page asked for before a press. */
@@ -46,7 +54,8 @@ export class Company {
   private asked: string[] = []
   private moved = Promise.withResolvers<void>()
 
-  constructor(readonly page: Page) {}
+  /** `deep`: whether the browser draws in 3D, so that the space opens. */
+  constructor(readonly page: Page, private readonly deep: boolean) {}
 
   /** Unfolds the buttons that a phone's head folds away. */
   async unfold() {
@@ -55,12 +64,23 @@ export class Company {
     if (!(await first.isVisible())) await this.page.locator('#more').click()
   }
 
+  /** Holds the button that stops all work for as long as it takes. */
+  async stop() {
+    await this.unfold()
+    await this.page.getByRole('button', { name: 'Stop all work' }).hover()
+    await this.page.mouse.down()
+    await this.page.locator('dialog.say').waitFor()
+    await this.page.mouse.up()
+  }
+
   /** Opens a view by its tab, or under "More" where it is not in the menu. */
   async see(name: string) {
-    const tab = this.page.locator('.switch').getByRole('link', { name, exact: true })
+    // The disk's name goes on with the room left.
+    const link = { name: new RegExp(`^${name}(,|$)`) }
+    const tab = this.page.locator('.switch').getByRole('link', link)
     if (await tab.isVisible()) return tab.click()
     await this.page.locator('#more').click()
-    await this.page.locator('#views').getByRole('link', { name, exact: true }).click()
+    await this.page.locator('#views').getByRole('link', link).click()
   }
 
   async open(path = '/') {
@@ -77,15 +97,19 @@ export class Company {
           // The server answers at once when the caller holds other marks, else when one moves.
           const held = Object.entries(this.marks).every(([mark, at]) => url.searchParams.get(mark) === `${at}`)
           if (held) await this.moved.promise
-          return route.fulfill({ json: this.marks }).catch(() => {})
+          return route.fulfill({ json: this.marks, headers: { 'page-sum': this.sum } }).catch(() => {})
         }
         const json = structuredClone(this.answers[name as keyof Answers])
         await this.held[name as keyof Answers]
-        return (json ? route.fulfill({ json }) : route.fulfill({ status: 503 })).catch(() => {})
+        return (json ? route.fulfill({ json, headers: { 'page-sum': this.sum } }) : route.fulfill({ status: 503 })).catch(() => {})
       }
       if (url.pathname === '/press') {
         if (route.request().headers()['press-pass'] !== this.pass) return route.fulfill({ status: 403 })
         const sent: Sent = route.request().postDataJSON()
+        if (sent.send === 'seen') {
+          this.seen.push(sent)
+          return (this.hears ? route.fulfill({ json: { seen: sent.task } }) : route.fulfill({ status: 403 })).catch(() => {})
+        }
         this.sent.push(sent)
         const signed = route.request().headers()['press-signed']
         this.signed.push(signed && JSON.parse(Buffer.from(signed, 'base64url').toString()))
@@ -116,6 +140,7 @@ export class Company {
         return json ? route.fulfill({ json }) : route.fulfill({ status: 502 })
       }
       const asked = url.pathname.slice(1)
+      if (asked === this.missing?.file) return this.missing.told ? route.abort() : undefined
       const seen = this.inside || list.open.includes(asked)
       const file = asked.startsWith('door/') || !seen ? list.stranger : asked || list.owner
       const read = await readFile(new URL(`../page/${file}`, import.meta.url))
@@ -123,8 +148,15 @@ export class Company {
       this.bytes += body.length
       return route.fulfill({ body, contentType: TYPES[extname(file)] })
     })
+    if (!this.deep) await this.page.addInitScript(noDepth)
     if (this.inside) await this.page.addInitScript((pass) => localStorage.setItem('press', pass), this.pass)
-    await this.page.goto(`http://page.test${path}`)
+    // Safari's page is not loaded while a script it asked for is on its way.
+    await this.page.goto(`http://page.test${path}`, { waitUntil: this.missing ? 'commit' : 'load' })
+    // An open item moves its buttons while the page still loads.
+    if (/#waits\/\d/.test(path) && this.answers['page.waits']?.items.length) {
+      await this.page.locator('#waits .button').first().waitFor({ timeout: 3_000 }).catch(() => {})
+      await rest(this.page)
+    }
   }
 
   /** Moves marks as a write in the company does. */
@@ -140,11 +172,44 @@ export class Company {
   }
 }
 
-export const test = base.extend<{ company: Company }>({
-  company: async ({ page }, use) => {
-    await use(new Company(page))
+/** Takes the 3D from the browser. Runs in the page. */
+const noDepth = () => {
+  const real = HTMLCanvasElement.prototype.getContext
+  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+    return kind.startsWith('webgl') ? null : Reflect.apply(real, this, [kind, ...rest])
+  } as typeof real
+}
+
+/** Where a processor draws, the space takes seconds: a test that needs it asks for it, the others stand over the lists. */
+export const test = base.extend<{ company: Company; deep: boolean }>({
+  deep: [false, { option: true }],
+  company: async ({ page, deep }, use) => {
+    await use(new Company(page, deep))
   },
 })
+
+/** Lets the buttons stand where they are for long enough to take a press. */
+export const rest = (page: Page) => page.waitForTimeout(600)
+
+/** Presses a button in the window of what changes the view, and leaves the window open. */
+export async function look(page: Page, name: string) {
+  const sight = page.locator('#sight')
+  if (!(await sight.isVisible())) await page.getByRole('button', { name: 'View', exact: true }).click()
+  await sight.getByRole('button', { name, exact: true }).click()
+}
+
+/** Holds V, which shows a card with the name beside each planet of the space. */
+export async function names(page: Page) {
+  await page.locator('.space-sky').focus()
+  // One held since before the page loaded anew only repeats.
+  await page.keyboard.up('v')
+  await page.keyboard.down('v')
+}
+
+/** Turns each task into a planet, which a press opens: one with pieces is a system, and a press goes in. */
+export function plain(company: Company) {
+  for (const task of company.answers['page.tasks']!.tasks) task.filled = null
+}
 
 /** Goes on to the next link or button. Safari on a Mac passes them over unless Option is down. */
 export const tab = (page: Page) => {

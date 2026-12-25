@@ -55,11 +55,15 @@ export function said(stand) {
     case 'listed':
       return [el('h4', '', 'Pressed with others'), el('p', '', 'It waits for its turn.')]
     case 'pressed':
-      return [el('h4', '', `Pressed, ${moment(stand.at)}`), el('p', '', 'It runs.'), ...link(stand.link)]
+      return [
+        el('h4', '', `Pressed, ${moment(stand.at)}`),
+        el('p', '', stand.waits ? `It waits: ${stand.waits.replace(/\.?$/, '.')} It merges by itself then.` : 'It runs.'),
+        ...link(stand.link),
+      ]
     case 'done':
       return [el('h4', '', `Done, ${moment(stand.at)}`), ...link(stand.link)]
     case 'failed':
-      return failure('Failed', stand)
+      return failure('Not done', stand)
     case 'unanswered':
       return [
         el('h4', '', `Pressed, ${moment(stand.at)}, and nothing says what became of it`),
@@ -90,9 +94,10 @@ const link = (address) => (address ? onGitHub(address) : [])
 const lines = (texts) => el('ul', '', ...texts.map((text) => el('li', '', text)))
 
 /**
- * Why a press was refused, with an item's words for the number that the daemon knows it by.
+ * Why something was refused, with an item's words for the number that the daemon knows it by.
  * @param {string} refused
  * @param {(n: number) => string} what
+ * @param {string} [nothing] what did not happen
  */
-export const refusal = (refused, what) =>
-  `Nothing was pressed: ${refused.replace(/\.$/, '').replace(/\bitem (\d+)\b/g, (_, n) => `“${what(Number(n))}”`)}.`
+export const refusal = (refused, what, nothing = 'Nothing was pressed') =>
+  `${nothing}: ${refused.replace(/\.$/, '').replace(/\bitem (\d+)\b/g, (_, n) => `“${what(Number(n))}”`)}.`

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { Sent } from '../page/answers.js'
 import { sample } from './answers.js'
-import { type Company, expect, test } from './open.js'
+import { type Company, expect, rest, test } from './open.js'
 
 const dialog = (page: Page) => page.locator('dialog.say')
 const press = (page: Page, name: string) => dialog(page).getByRole('button', { name, exact: true }).click()
@@ -29,7 +29,9 @@ test('a ready answer goes out with one click, and a typed one with one press of 
   const form = expect.stringMatching(/^[0-9a-f]{32}$/)
   expect(company.sent).toEqual([{ send: 'ask', word }, { send: 'word', form, word, mark: 'c4' }])
   await press(page, 'Close')
+  await rest(page)
   await item.getByRole('button', { name: 'Change it' }).click()
+  await rest(page)
   await item.getByRole('button', { name: 'Another answer' }).click()
   await dialog(page).getByRole('textbox').fill('yes, from July')
   await page.screenshot({ path: info.outputPath('form.png') })
@@ -118,10 +120,13 @@ test('"Change it" opens the answer that it stands at', async ({ company, page })
   await advised.click()
   await expect(change).toBeVisible()
   await page.evaluate(() => { location.hash = 'task/T-0002' })
+  // The card has turned: a tap at once was meant for the other task.
+  await rest(page)
   await advised.click()
   await expect(change).toBeVisible()
   await page.evaluate(() => { location.hash = 'task/T-0001' })
   await expect(page.locator('#card h2')).toContainText('Garden shop')
+  await rest(page)
   await change.click()
   await expect(tile.getByRole('button', { name: 'Keep it' })).toBeVisible()
 })
@@ -143,7 +148,35 @@ test('a switch of the card turns the task that is open', async ({ company, page 
   expect(words(company)[0].word).toEqual({ says: 'free', task: 'T-0002', on: false })
 })
 
-/** Breaks: send it as an answer; show the item as answered; keep what was typed for the next answer. */
+/** Breaks: count whatever is typed as an answer, here or from the list; leave out what was typed; ask for a capital and a stop as they stand. */
+test('typed words that are none of its answers stand under the item, which stays open', async ({ company, page }) => {
+  writes(company, 'Item 1: Is it due in June?')
+  await company.open('/#waits/1')
+  const item = page.locator('#waits details[open]')
+  const [yes, own] = [item.getByRole('button', { name: 'Answer: yes' }), item.getByRole('button', { name: 'Another answer' })]
+  const type = async (words: string) => {
+    await own.click()
+    await dialog(page).getByRole('textbox').fill(words)
+    await press(page, 'Send')
+    await press(page, 'Close')
+  }
+  await type('Is it due in June?')
+  await expect(item).toContainText('You wrote: Is it due in June?')
+  await expect(yes).toBeVisible()
+
+  company.answers['page.waits']!.items[0]!.wrote = { at: '2026-05-04T10:00:00Z', words: 'And in July?' }
+  await page.reload()
+  await expect(item).toContainText('You wrote: And in July?')
+  await expect(yes).toBeVisible()
+  // What loads last moves the buttons, and a tap at once was meant for what stood there.
+  await rest(page)
+  await type('Yes. ')
+  await expect(item).toContainText('You answered: Yes.')
+  await expect(item).not.toContainText('You wrote')
+  await expect(yes).toHaveCount(0)
+})
+
+/** Breaks: send it as an answer; show the item as answered; leave out what was asked; keep what was typed for the next answer. */
 test('a question back goes to who asked, and the item still waits', async ({ company, page }) => {
   writes(company, 'Item 1, asks back: When is it due?')
   await company.open('/#waits/1')
@@ -155,18 +188,21 @@ test('a question back goes to who asked, and the item still waits', async ({ com
   await expect(dialog(page)).toContainText('Written down as W-0001.')
   expect(words(company).map(({ word }) => word)).toMatchObject([{ says: 'ask_back', item: 1, text: 'When is it due?' }])
   await press(page, 'Close')
+  await expect(item).toContainText('You wrote: When is it due?')
   await expect(item.getByRole('button', { name: 'Answer: yes' })).toBeVisible()
+  await rest(page)
   await item.getByRole('button', { name: 'Another answer' }).click()
   await expect(dialog(page).getByRole('textbox')).toHaveValue('')
 })
 
-test('two quick clicks stop all work once', async ({ company, page }) => {
-  writes(company, 'Stop all work.')
+test('two quick clicks let all work go on once', async ({ company, page }) => {
+  writes(company, 'All work goes on.')
+  company.answers['page.switches'] = { stopped: '2026-05-04T09:50:00Z', quiet: null }
   await company.open()
   await company.unfold()
-  await page.getByRole('button', { name: 'Stop all work' }).dblclick()
+  await page.getByRole('button', { name: 'Let all work go on' }).dblclick()
   await expect(dialog(page)).toContainText('Written down as W-0001.')
-  expect(words(company).map(({ word }) => word)).toEqual([{ says: 'stop' }])
+  expect(words(company).map(({ word }) => word)).toEqual([{ says: 'go_on' }])
 })
 
 test('a key held down sends one word and leaves what was written in sight', async ({ company, page }) => {
@@ -186,8 +222,7 @@ test('a key held down sends one word and leaves what was written in sight', asyn
 test('a click that is refused says why, and can be tried again', async ({ company, page }) => {
   company.press = () => ({ refused: 'Nothing can be written down now.' })
   await company.open()
-  await company.unfold()
-  await page.getByRole('button', { name: 'Stop all work' }).click()
+  await company.stop()
   await expect(dialog(page)).toContainText('Nothing can be written down now.')
   expect(words(company)).toEqual([])
   writes(company, 'Stop all work.')
@@ -200,8 +235,7 @@ test('a word without an answer goes again as the same one', async ({ company, pa
   const { press: answers } = company
   company.press = (sent) => (words(company).length === 1 ? undefined : answers(sent))
   await company.open()
-  await company.unfold()
-  await page.getByRole('button', { name: 'Stop all work' }).click()
+  await company.stop()
   await expect(dialog(page)).toContainText('it still counts once')
   await press(page, 'Send it again')
   await expect(dialog(page)).toContainText('Written down as W-0001.')
@@ -225,7 +259,7 @@ test('a refusal keeps what was typed, and shows a character that shows nothing i
 test('a move can be taken back at once, by its number', async ({ company, page }) => {
   writes(company, 'Garden shop goes to Next.')
   await company.open()
-  await page.locator('#shape').getByRole('button', { name: /Garden shop/ }).first().click()
+  await page.locator('#priorities').getByRole('button', { name: /Garden shop/ }).first().click()
   await page.getByRole('button', { name: 'Open Status' }).click({ position: { x: 20, y: 12 } })
   await page.getByRole('button', { name: 'Move to Next' }).click()
   await press(page, 'Take it back')
@@ -395,11 +429,15 @@ test('the red tile takes one answer after the other, and asks none again', async
   await tile.getByRole('button', { name: 'Another answer' }).click()
   await dialog(page).getByRole('textbox').fill('only tulips')
   await press(page, 'Send')
-  await expect(tile).toContainText('You answered: only tulips')
+  await expect(tile).toContainText('You wrote: only tulips')
+  await expect(tile).toContainText('Needs you')
+  await tile.getByRole('button', { name: /^no/ }).press('Enter')
+  await expect(tile).toContainText('You answered: no')
   await expect(page.getByRole('button', { name: 'Chat', exact: true })).toBeVisible()
   expect(words(company).map(({ word }) => word)).toEqual([
     { says: 'answer', item: 1, mark: first.mark, text: 'yes' },
     { says: 'answer', item: 8, mark: '8'.repeat(64), text: 'only tulips' },
+    { says: 'answer', item: 8, mark: '8'.repeat(64), text: 'no' },
   ])
   second.mark = '9'.repeat(64)
   company.move('waits')
@@ -433,6 +471,10 @@ test('a late answer leaves the form that was opened meanwhile', async ({ company
   }
   await company.open('/#task/T-0001')
   const tile = page.locator('#card .needs')
+  await tile.getByRole('button', { name: 'Another answer' }).click()
+  await dialog(page).getByRole('textbox').fill('only')
+  await press(page, 'Not now')
+  await rest(page)
   await tile.locator('.advise').click()
   await expect.poll(() => words(company)).toHaveLength(1)
   await page.keyboard.press('Escape')
@@ -459,11 +501,14 @@ test('what was answered before stands as answered on the card, and open once it 
   await page.screenshot({ path: info.outputPath('answered.png') })
   delete first.answered
   company.move('waits')
+  await expect(tile.locator('.advise')).toBeVisible()
+  await rest(page)
   await tile.locator('.advise').click()
   await expect(tile).toContainText('You answered: yes')
   // The list keeps an answer as one line, not as it was typed.
   first.answered = { at: '2026-05-04T11:00:00Z', words: 'yes …' }
   company.move('waits')
+  await rest(page)
   await tile.getByRole('button', { name: 'Open Needs you' }).click({ position: { x: 20, y: 12 } })
   await expect(page.locator('#card .page .ask')).toContainText('You answered at')
   await expect(page.locator('#card .page .ask')).toHaveClass(/landed/)
@@ -539,15 +584,20 @@ test('an answer can be changed, and the last one counts', async ({ company, page
   waits.items = [first, { ...structuredClone(first), n: 8, mark: '8'.repeat(64), what: 'Sell bulbs too?' }]
   await company.open('/#task/T-0001')
   const tile = page.locator('#card .tile.needs')
+  // Before the clock stands: the card is drawn by it.
+  await expect(tile.locator('.advise')).toBeVisible()
   await page.clock.pauseAt('2026-05-04T12:01:00Z')
   await tile.locator('.advise').click()
   await expect(tile).toContainText('You answered: yes')
+  await page.clock.runFor(600)
   await tile.getByRole('button', { name: 'Change it' }).click()
   await page.clock.runFor(5_000)
   await expect(tile).toContainText('Offer delivery on Sundays?')
   await expect(tile).toContainText('You answered: yes')
   await tile.getByRole('button', { name: 'Keep it' }).click()
+  await page.clock.runFor(600)
   await tile.getByRole('button', { name: 'Change it' }).click()
+  await page.clock.runFor(600)
   await tile.getByRole('button', { name: /^no / }).click()
   await expect(tile).toContainText('You answered: no')
   await expect(tile.getByRole('button', { name: 'Change it' })).toBeVisible()
