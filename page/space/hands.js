@@ -24,6 +24,7 @@ import { within } from '../map/camera.js'
  * @typedef {object} Does
  * @property {() => Thing[]} things
  * @property {(thing: Thing) => void} press
+ * @property {(thing: Thing | null) => void} point what a mouse without a pressed button is over
  * @property {(thing: Thing) => void} fly
  * @property {(spot: Spot) => void} toward a flight to an empty place
  * @property {() => void} home
@@ -37,6 +38,7 @@ import { within } from '../map/camera.js'
 export const PRESS = 6
 /** From this radius on the screen a planet is large enough for the hand. */
 const LARGE = 14
+/** A pointer this close to a thing's middle means it, however small it is, px. */
 const FINGER = 20
 /** A finger that rests this long on a member or a planet takes it; one that moves sooner turns the view. */
 const TAKE_RESTS_MS = 200
@@ -114,8 +116,11 @@ export function hands(sky, V, does, close, signal) {
     return V.aim(x, y).intersectPlane(plane.setFromNormalAndCoplanarPoint(toViewer, thing.seenAt), out)
   }
 
-  /** What the pointer means: the nearest thing under it or close to it. @param {{ x: number, y: number }} q */
-  function meant({ x, y }) {
+  /**
+   * What the pointer means: the thing under it or close to it whose middle is nearest, in its own size. Hover, press,
+   * drag and the wheel all ask this, so what lights up is what opens. @param {{ x: number, y: number }} q
+   */
+  function at({ x, y }) {
     /** @type {Thing | null} */
     let best = null
     let least = 1
@@ -148,6 +153,8 @@ export function hands(sky, V, does, close, signal) {
   function around(q, on) {
     const named = on instanceof Node && does.things().find(({ title }) => title?.contains(on))
     if (named) return named
+    const under = at(q)
+    if (under) return under
     /** @type {Thing | null} */
     let to = null
     let least = NEAR_WHEEL
@@ -231,7 +238,7 @@ export function hands(sky, V, does, close, signal) {
     (event) => {
       if (event.button === 1 || (event.target instanceof Element && event.target.closest('a, button'))) return
       const q = inSky(event)
-      const thing = meant(q)
+      const thing = at(q)
       V.stop()
       sky.setPointerCapture(event.pointerId)
       fingers.set(event.pointerId, q)
@@ -302,8 +309,10 @@ export function hands(sky, V, does, close, signal) {
         down.last = q
       }
       feel(q)
-      sky.classList.toggle('space-over', !!(held ?? meant(q)))
+      const over = at(q)
+      sky.classList.toggle('space-over', !!(held ?? over))
       if (event.pointerType === 'touch') return
+      if (event.pointerType === 'mouse') does.point(event.buttons ? null : over)
       if (!down?.moved) does.carry.hover(q)
     },
     { signal },
@@ -348,7 +357,7 @@ export function hands(sky, V, does, close, signal) {
     (event) => {
       const q = inSky(event)
       const spot = V.under(q.x, q.y)
-      if (spot && !meant(q)) does.toward(spot)
+      if (spot && !at(q)) does.toward(spot)
     },
     { signal },
   )
@@ -402,6 +411,7 @@ export function hands(sky, V, does, close, signal) {
   signal.addEventListener('abort', () => clearTimeout(resting))
 
   return {
+    at,
     /** Whether a hand is on the space. */
     busy: () => !!held || !!down?.moved || does.carry.busy(),
     /** A planet that goes takes the hand's hold with it. @param {Thing} thing */

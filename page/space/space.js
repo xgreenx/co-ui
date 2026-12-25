@@ -72,8 +72,6 @@ const STEP_OUT = 34
 const NEARLY = 90
 /** The radius of a planet: a task without pieces. */
 const PLANET = 40
-/** A pointer this close to its middle means a planet, however small it is, px. */
-const LEAST = 20
 /** Dots a point, each way: at most, and where a processor draws. */
 const SHARPEST = 1.35
 const COARSE = 0.5
@@ -263,6 +261,13 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     V,
     {
       things: () => [sun, ...order],
+      // Pointed at, a planet has its card, with the whole name.
+      point(thing) {
+        const next = thing === sun ? undefined : /** @type {Body | null} */ (thing) ?? undefined
+        if (next === pointed) return
+        pointed = next
+        moved()
+      },
       press(thing) {
         if (thing === sun && middle) middle.press()
         else if (thing === sun && thing.px > NEAR) location.hash = '#waits'
@@ -334,7 +339,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
   }
 
   /** Whether a planet or a member is meant at a place of the screen. @param {{ x: number, y: number }} q @param {boolean} finger */
-  const meant = (q, finger) => !!carried.under(q, finger) || [sun, ...order].some((one) => one.seen && Math.hypot(one.x - q.x, one.y - q.y) < Math.max(LEAST, one.px))
+  const meant = (q, finger) => !!carried.under(q, finger) || !!hand.at(q)
   const decided = said(sky, layer, V, (task) => bodies.get(task), (task) => called(/** @type {Body} */ (bodies.get(task)).task), meant, moved)
   decided.show(chooser?.decisions() ?? true)
   scene.add(decided.object)
@@ -657,15 +662,6 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     },
     { signal },
   )
-  // Pointed at, a planet has its card, with the whole name.
-  sky.addEventListener('pointermove', (event) => {
-    const { x, y } = sky.getBoundingClientRect()
-    const on = event.pointerType === 'mouse' && !event.buttons ? order.filter((one) => one.seen && Math.hypot(one.x + x - event.clientX, one.y + y - event.clientY) < Math.max(LEAST, one.px)) : []
-    const next = on.sort((a, b) => a.deep - b.deep)[0]
-    if (next === pointed) return
-    pointed = next
-    moved()
-  }, { signal })
   renderer.domElement.addEventListener('webglcontextlost', () => lost(renderer.domElement), { signal })
 
   return {
