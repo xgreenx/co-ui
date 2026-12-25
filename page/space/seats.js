@@ -297,7 +297,7 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end }) {
         high[n] = TALL
         const down = [was, ...DOWNS].find((one) => {
           downs[n] = one
-          return all.every((k, i) => room(k) >= (keeps ? Math.min(before[i], CARD.crowded) : before[i]))
+          return all.every((k, i) => room(k) >= (keeps ? Math.min(before[i], CARD.least) : before[i]))
         })
         downs[n] = down ?? was
         if (down === undefined) high[n] = HIGH
