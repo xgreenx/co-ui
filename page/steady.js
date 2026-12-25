@@ -33,15 +33,21 @@ function lines(box, within) {
   return all
 }
 
-/** Makes the `change`; the first of `ones` that still stands then stands where it stood. @param {Element} box what scrolls @param {Element[]} ones @param {() => void} change */
+/** Makes the `change`; the first of `ones` that still stands, or was drawn anew with the same words, then stands where it stood. @param {Element} box what scrolls @param {Element[]} ones @param {() => void} change */
 export function hold(box, ones, change) {
-  const tops = ones.map((one) => one.getBoundingClientRect().top)
+  const were = ones.map((one) => ({ one, top: one.getBoundingClientRect().top, words: one.textContent }))
   change()
-  const at = ones.findIndex((one) => one.isConnected && drawn(one))
-  const by = at < 0 ? 0 : ones[at].getBoundingClientRect().top - tops[at]
-  if (Math.abs(by) < 1) return
-  box.scrollTop += by
-  put.set(box, box.scrollTop)
+  for (const { one, top, words } of were) {
+    const same = one.isConnected ? [one] : words ? [...box.getElementsByTagName(one.localName)].filter((other) => other.textContent === words) : []
+    const [stands, second] = same.filter(drawn)
+    // Of two with the same words nobody knows which it was.
+    if (!stands || second) continue
+    const by = stands.getBoundingClientRect().top - top
+    if (Math.abs(by) < 1) return
+    box.scrollTop += by
+    put.set(box, box.scrollTop)
+    return
+  }
 }
 
 /** Makes the `change`, and leaves what he reads in `box` where it stands. @param {Element} box what scrolls @param {Element} within what holds the lines @param {() => void} change */

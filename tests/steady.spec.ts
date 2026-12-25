@@ -1,26 +1,48 @@
 // Nothing but his own hand moves what he reads, nor takes the keyboard from it. Safari before 27 keeps no place by
 // itself, so the browser's own way to do so is off here.
 
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { type Company, expect as soon, rest, test } from './open.js'
 
 const expect = soon.configure({ timeout: 10_000 })
 const WORDS = 'The calendar of the shop shows each day that an order may be driven, and a day that is closed stands grey in it until somebody opens it for a season. '
 
+/** The browser holds no place, as in Safari 26. */
+const bare = (company: Company) => { company.styled = (css) => `${css}\n* { overflow-anchor: none !important; }` }
+const words = (n: number) => `${n}: ${WORDS.slice(0, 60 + (n * 37) % 90)}`
+
 test.beforeEach(({ company }) => {
   test.slow()
-  company.styled = (css) => `${css}\n* { overflow-anchor: none !important; }`
   const waits = company.answers['page.waits']!
   const [one] = waits.items
   waits.items = Array.from({ length: 40 }, (_, i) => ({
-    ...structuredClone(one!), n: i + 1, mark: `m${i}`, what: `Question ${i + 1}: ${WORDS.slice(0, 60 + (i * 37) % 90)}`,
+    ...structuredClone(one!), n: i + 1, mark: `m${i}`, what: `Question ${words(i + 1)}`,
     details: { ...structuredClone(one!.details!), why: WORDS.repeat(1 + (i % 4)) },
   }))
+  const [task] = company.answers['page.tasks']!.tasks
+  task!.rows = Array.from({ length: 40 }, (_, i) => ({ ...structuredClone(task!.rows[0]!), id: `P${i + 1}`, label: `Piece ${words(i + 1)}` }))
 })
+
+/** Scrolls to one, and says how far it has moved since. */
+async function reads(page: Page, item: Locator) {
+  await expect(item).toBeAttached()
+  await rest(page)
+  await item.evaluate((it) => it.scrollIntoView({ block: 'center' }))
+  await page.waitForTimeout(500)
+  const top = () => item.evaluate((it) => it.getBoundingClientRect().top)
+  const was = await top()
+  return async () => {
+    await expect.poll(async () => Math.abs((await top()) - was)).toBeLessThan(2)
+    await page.waitForTimeout(800)
+    expect(Math.abs((await top()) - was)).toBeLessThan(2)
+  }
+}
+const opens = (page: Page, name: string) => page.locator('#card .home').getByRole('button', { name }).click({ position: { x: 20, y: 12 } })
 
 /** Where he reads: the address, and each thing there. */
 const PLACES = {
   'the list': { path: '/#waits', item: '#waits .waits-line' },
+  'the lists without 3D': { path: '/', item: '#waits .waits-line' },
   'the list, one open': { path: '/#waits/1', item: '#waits .waits-line' },
   "the card's page": { path: '/#task/T-0001', item: '#card .page .asks > .ask' },
 }
@@ -50,33 +72,39 @@ const HAPPENS: Record<string, (company: Company, page: Page) => unknown> = {
   },
 }
 
-const top = (page: Page, item: string, words: string) => page.locator(item).filter({ hasText: words }).evaluate((one) => one.getBoundingClientRect().top)
-
 // Breaks: make the change in `steady` alone, or let `lines` take the first two of `seen`; scroll in `update` of waits.js or in
-// `stay` of card.js; leave `minHeight` out of views.js.
-for (const [where, { path, item }] of Object.entries(PLACES))
-  for (const [what, happens] of Object.entries(HAPPENS)) {
-    test(`${where} stands still as ${what}`, async ({ company, page }) => {
-      await company.open(path)
-      if (where === "the card's page") await page.locator('#card .needs').getByRole('button', { name: 'Open Waits for you' }).click({ position: { x: 20, y: 12 } })
-      await expect(page.locator(item).nth(38)).toBeAttached()
-      await rest(page)
-      const one = page.locator(item).filter({ hasText: 'Question 22:' })
-      await one.evaluate((it) => it.scrollIntoView({ block: 'center' }))
-      await page.waitForTimeout(500)
-      const was = await top(page, item, 'Question 22:')
-      company.reads()
-      await happens(company, page)
-      await expect.poll(() => company.reads()).toContain('page.waits')
-      const moved = async () => Math.abs((await top(page, item, 'Question 22:')) - was)
-      await expect.poll(moved).toBeLessThan(2)
-      await page.waitForTimeout(800)
-      expect(await moved()).toBeLessThan(2)
-    })
-  }
+// `stay` of card.js; leave `minHeight` or, with the browser's own way, `overflowAnchor` out of views.js; hold a view alone there.
+for (const own of [false, true])
+  for (const [where, { path, item }] of Object.entries(PLACES))
+    for (const [what, happens] of Object.entries(HAPPENS))
+      test(`${where} stands still as ${what}${own ? ', with what the browser does itself' : ''}`, async ({ company, page }) => {
+        if (!own) bare(company)
+        await company.open(path)
+        if (where === "the card's page") await opens(page, 'Open Waits for you')
+        const stands = await reads(page, page.locator(item).filter({ hasText: 'Question 22:' }))
+        company.reads()
+        await happens(company, page)
+        await expect.poll(() => company.reads()).toContain('page.waits')
+        await stands()
+      })
+
+// Break: leave the words out of `hold`.
+for (const own of [false, true])
+  test(`the pieces of a card stand still as the first one ends${own ? ', with what the browser does itself' : ''}`, async ({ company, page }) => {
+    if (!own) bare(company)
+    await company.open('/#task/T-0001')
+    await opens(page, 'Open Pieces')
+    const stands = await reads(page, page.locator('#card .page .pieces > li').filter({ hasText: 'Piece 22:' }))
+    company.answers['page.tasks']!.tasks[0]!.rows.shift()
+    company.reads()
+    company.move('store')
+    await expect.poll(() => company.reads()).toContain('page.tasks')
+    await stands()
+  })
 
 // Break: let the browser open it by itself.
 test('a question that he opens stays under his hand as the one above it folds', async ({ company, page }) => {
+  bare(company)
   await company.open('/#waits/3')
   const line = (n: number) => page.locator('#waits .waits-line').filter({ hasText: `Question ${n}:` })
   await expect(line(3).locator('details').first()).toHaveAttribute('open')
@@ -92,24 +120,24 @@ test('a question that he opens stays under his hand as the one above it folds', 
   await expect(line(5).locator('details').first()).not.toHaveAttribute('open')
 })
 
-// Break: clear the height of the open view alone in views.js.
-test('a list that he leaves while all is read anew keeps no height of its own', async ({ company, page }) => {
+// Break: leave out what takes the height away in views.js.
+test('the page keeps no height once all is read, also where he goes to another view meanwhile', async ({ company, page }) => {
   await company.open('/#waits')
   await expect(page.locator('#waits .waits-line').nth(38)).toBeAttached()
   await rest(page)
   await page.evaluate(() => {
-    const list = document.querySelector<HTMLElement>('#waits')!
+    const main = document.querySelector('main')!
     const sees = new MutationObserver(() => {
-      if (!list.style.minHeight) return
+      if (!main.style.minHeight) return
       sees.disconnect()
       location.hash = '#missed'
     })
-    sees.observe(list, { attributes: true, attributeFilter: ['style'] })
+    sees.observe(main, { attributes: true, attributeFilter: ['style'] })
   })
   company.move('unnamed')
   await expect(page).toHaveURL(/#missed$/)
   await expect(page.locator('#waits .waits-line').nth(38)).toBeAttached()
-  await expect(page.locator('#waits')).toHaveCSS('min-height', /^(0px|auto)$/)
+  await expect(page.locator('main')).toHaveCSS('min-height', /^(0px|auto)$/)
 })
 
 // Break: focus the way back in `open` of card.js each time.

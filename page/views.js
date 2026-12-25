@@ -256,15 +256,16 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
     entry: showNamed,
     /** @param {Parts} parts */
     update(parts) {
-      const place = byId(view)
       const draws = () => { for (const one of opened.values()) one?.update(parts, role) }
+      const main = /** @type {HTMLElement} */ (byId('waits').parentElement)
+      const { style } = main
       // Where what may be shown changes all of it goes: the page keeps its height, and with it his place, until what waits
-      // and the tasks, whose names stand in it, are read.
-      if (parts.tasks === undefined && parts.waits === undefined) place.style.minHeight = `${place.offsetHeight}px`
-      if (VIEWS.every(([name]) => !byId(name).style.minHeight)) steady(document.documentElement, place, draws)
+      // and the tasks, whose names stand in it, are read. The browser would hold on to a line that is not whole yet.
+      if (parts.tasks === undefined && parts.waits === undefined) Object.assign(style, { minHeight: `${main.offsetHeight}px`, overflowAnchor: 'none' })
+      if (!style.minHeight) steady(document.documentElement, main, draws)
       else {
         draws()
-        if (parts.tasks !== undefined && parts.waits !== undefined) for (const [name] of VIEWS) byId(name).style.minHeight = ''
+        if (parts.tasks !== undefined && parts.waits !== undefined) style.minHeight = style.overflowAnchor = ''
       }
       drawRole()
       drawView()
