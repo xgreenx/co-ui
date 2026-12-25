@@ -16,6 +16,10 @@ const SENDING = 'Sent. Waiting for the answer\u2026'
 /** A member reads a word within seconds, or at the end of the step it is in. */
 const LATE_MS = 2 * 60_000
 
+const KINDS = ['word', 'said', 'answer']
+/** Whether this page can draw an entry: a later `co` may tell of kinds that it does not know. @param {Said} entry */
+const known = ({ kind }) => KINDS.includes(kind)
+
 /** How long until a word that nobody has read is late, in ms; none for any other. @param {Said} entry */
 const patience = (entry) => (entry.kind === 'word' && (entry.stands?.is === 'sent' || entry.stands?.is === 'unsent') ? Date.parse(entry.stands.since) + LATE_MS - Date.now() : undefined)
 
@@ -252,7 +256,7 @@ export function talk(send) {
     const said = near.find(([key]) => typeof key === 'string') ?? tops.findLast(([key]) => typeof key === 'string')
     left.set(id, {
       lines: [near[0], ...(said ? [said] : [])].map(([key, begins]) => [key, begins - from]),
-      last: held.entries[0]?.place,
+      last: held.entries.find(known)?.place,
       unseen: [...unseen],
     })
   }
@@ -348,7 +352,8 @@ export function talk(send) {
       refocus()
       return stand()
     }
-    const { entries, next, hidden } = held
+    const { next, hidden } = held
+    const entries = held.entries.filter(known)
     /** @type {typeof lines} */
     const drawn = new Map()
     /** @type {typeof days} */
