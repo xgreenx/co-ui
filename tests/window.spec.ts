@@ -56,6 +56,8 @@ test('half a sentence is still there after "back"', async ({ company, page }) =>
 
 // Breaks: give "More" no step, and the page is left; or give the form a second one, and it takes two to be back.
 test('"back" closes "More", and the form that was opened from it', async ({ company, page }) => {
+  // In a wide window "New task" stands beside "More", not in it.
+  await page.setViewportSize({ width: 390, height: 750 })
   await company.open('/#priorities')
   await page.locator('#more').click()
   await expect(more(page)).toBeVisible()
