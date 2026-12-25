@@ -113,7 +113,7 @@ for (const [gap, ms] of [
 test('the forms that failed to load as the card was drawn load at the next press', async ({ company, page }) => {
   let down = true
   const failed = new Set<string>()
-  await page.route(/\/say\/(fields|sending)\.js$/, (route) => {
+  await page.route((url) => /\/say\/(fields|sending)\.js$/.test(url.pathname), (route) => {
     if (!down) return route.fallback()
     failed.add(new URL(route.request().url()).pathname)
     return route.abort('internetdisconnected')
