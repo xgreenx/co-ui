@@ -7,7 +7,8 @@ import { read, reading } from '../source.js'
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DynamicDrawUsage, Points, ShaderMaterial, Vector3 } from '../three/three.js'
 import { PRESS } from './hands.js'
 import { colour } from './look/square.js'
-import { numbers } from './numbers.js'
+import { numbers, seed } from './numbers.js'
+import { onSky } from './view.js'
 
 /** @import { OwnerSaid } from '../answers.js' */
 /** @import { Box } from './titles.js' */
@@ -48,9 +49,6 @@ function ease(a, b, x) {
   return k * k * (3 - 2 * k)
 }
 const mix = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ k) => a + (b - a) * k
-
-/** A number that follows from an id, so a star keeps its place on every device. @param {string} id */
-const seed = (id) => [...id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 2147483629, 7) + 1
 
 const spot = new Vector3()
 
@@ -127,7 +125,7 @@ void main() {
 
   /** Where one stands against its planet, or against the sun. @param {OwnerSaid} one @param {Home | undefined} its */
   function placed(one, its) {
-    const number = numbers(seed(one.id))
+    const number = numbers(seed(one.id, 7, 2147483629) + 1)
     // The first numbers of near seeds are near each other.
     number()
     number()
@@ -192,10 +190,10 @@ void main() {
   }
 
   /** The star that a pointer on the picture itself means. @param {PointerEvent} event */
-  function under({ clientX, clientY, pointerType, target }) {
+  function under(event) {
+    const { pointerType, target } = event
     const finger = pointerType === 'touch'
-    const { x: left, y: top } = sky.getBoundingClientRect()
-    const q = { x: clientX - left, y: clientY - top }
+    const q = onSky(sky, event)
     if (!shown || !(target instanceof HTMLCanvasElement) || taken(q, finger)) return
     return near(q, finger)
   }

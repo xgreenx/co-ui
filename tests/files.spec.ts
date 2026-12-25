@@ -104,7 +104,7 @@ test('where the browser shows no PDF, a press saves it under its name and says w
   await expect(file.getByRole('link')).toHaveCount(1)
   await expect(file.getByRole('link')).toHaveAttribute('download', 'plan.pdf')
   await file.getByRole('link').click()
-  await expect(file.getByRole('status')).toHaveText('In your downloads')
+  await expect(file.getByRole('status')).toHaveText('Goes to your downloads')
 })
 
 // Break, in WebKit: leave `link.focus` out of files.js.

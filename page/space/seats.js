@@ -2,7 +2,7 @@
 // wide gaps. All go round at one pace, so what fits at one moment fits at every other, but for what the camera does to it.
 
 import { ORBITS } from '../orbits.js'
-import { numbers } from './numbers.js'
+import { numbers, seed } from './numbers.js'
 import { HALF } from './view.js'
 
 /** @import { Orbit } from '../answers.js' */
@@ -76,7 +76,7 @@ export function seated(tasks, radius, before) {
     const reach = bands(far)
     const spots = [...stay]
     for (const { id, r } of come) {
-      const next = numbers([...id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 99991, 9))
+      const next = numbers(seed(id, 9, 99991))
       const group = of.get(id)
       const [from, to] = reach[GROUPS.findIndex((one) => one === group)]
       const own = spots.filter((one) => of.get(one.id) === group)

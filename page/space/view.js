@@ -17,6 +17,12 @@ const LAG = 0.14
 /** What a short tap of a key gives of that speed. */
 const TAP = 0.6
 const USUAL = { turn: 0, slant: 0.5 }
+
+/** Where on the picture an event is. @param {HTMLElement} sky @param {{ clientX: number, clientY: number }} event */
+export function onSky(sky, { clientX, clientY }) {
+  const { left, top } = sky.getBoundingClientRect()
+  return { x: clientX - left, y: clientY - top }
+}
 /** A long lens: a planet at the far side of the system is almost as large as one at the near side. */
 const ANGLE = 12
 export const HALF = Math.tan((ANGLE * Math.PI) / 360)
