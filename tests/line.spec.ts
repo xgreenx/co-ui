@@ -6,20 +6,20 @@
 
 import type { Page } from '@playwright/test'
 import { type Company, expect, test } from './open.js'
-import { about, writing } from './talk.js'
+import { about, answering, writing } from './talk.js'
 
 const lost = (page: Page) => page.locator('#lost')
 const dialog = (page: Page) => page.locator('dialog.say')
 
-/** Opens a card with its chat, and waits a moment after it is drawn for what sends and for the forms' files. */
-async function stands(company: Company, page: Page) {
+/** Waits a moment for what sends and for the forms, with their styles, once `opens` is through. */
+async function stands<T>(page: Page, opens: () => Promise<T>) {
   const loaded = new Set<string>()
   page.on('requestfinished', (request) => loaded.add(new URL(request.url()).pathname))
-  const opened = await writing(company, page)
-  await page.clock.runFor(1)
+  const opened = await opens()
+  await page.clock.runFor(100)
   // A page that doesn't load them goes on all the same: what he sees then is what the test asserts.
-  const both = () => ['/say/sending.js', '/say/fields.js'].every((file) => loaded.has(file))
-  await expect.poll(both, { timeout: 3_000 }).toBe(true).catch(() => {})
+  const all = () => ['/say/sending.js', '/say/fields.js', '/say/field.css', '/ask.css'].every((file) => loaded.has(file))
+  await expect.poll(all, { timeout: 3_000 }).toBe(true).catch(() => {})
   return opened
 }
 
@@ -40,7 +40,7 @@ for (const [gap, ms] of [
   test.describe(`a line back after ${gap}`, () => {
     test('an open card stays as it was, says that it has no line, and is read anew by itself', async ({ company, page }) => {
       await page.clock.install()
-      const { talk } = await stands(company, page)
+      const { talk } = await stands(page, () => writing(company, page))
       await expect(talk.locator('.log')).toContainText('Print the day')
       const back = await cut(page)
       company.move('store')
@@ -57,7 +57,7 @@ for (const [gap, ms] of [
     // Break: leave out `setTimeout(says.ready)` in main.js, and his first word finds nothing to send it.
     test('a line typed while there is none goes out once, when he sends it again', async ({ company, page }) => {
       await page.clock.install()
-      const { talk, text, send } = await stands(company, page)
+      const { talk, text, send } = await stands(page, () => writing(company, page))
       const back = await cut(page)
       await text.fill('A line on the train')
       await send.click()
@@ -72,7 +72,7 @@ for (const [gap, ms] of [
 
     test('a file picked while there is none says so, and arrives once when he tries again', async ({ company, page }) => {
       await page.clock.install()
-      const { talk } = await stands(company, page)
+      const { talk } = await stands(page, () => writing(company, page))
       const back = await cut(page)
       const picker = page.waitForEvent('filechooser')
       await talk.getByRole('button', { name: 'Add files' }).click()
@@ -85,10 +85,9 @@ for (const [gap, ms] of [
       expect(company.files.size).toBe(1)
     })
 
-    // Break: leave out `setTimeout(says.ready)` in main.js, and the form waits for files that can't come.
     test('a form opened while there is none opens, and its word goes out once when he sends it again', async ({ company, page }) => {
       await page.clock.install()
-      await stands(company, page)
+      await stands(page, () => writing(company, page))
       const back = await cut(page)
       await page.keyboard.press('Escape')
       await page.keyboard.press('Escape')
@@ -123,3 +122,49 @@ test('the forms that failed to load as the card was drawn load at the next press
   await page.getByRole('button', { name: 'New task' }).click()
   await expect(dialog(page).getByRole('textbox')).toBeVisible()
 })
+
+/** Leaves the card, and the page of it that stands open. */
+async function leaves(page: Page) {
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('dialog.card')).toBeHidden()
+}
+
+// Breaks, each red in its own case: leave `ready()` out of `enter` in main.js, out of `enlist`, or out of `tools`.
+for (const [where, deep, opens] of [
+  ['the bare space', true, async (company, page) => {
+    await company.open()
+    await expect(page.locator('.space-sky canvas')).toBeVisible()
+  }],
+  // The lists in the space's place bring the forms along; no other view does.
+  ['another view without 3D', false, async (company, page) => {
+    await company.open('/#disk')
+    await expect(page.locator('#disk')).toBeVisible()
+  }],
+  ['a card before the space came', true, async (company, page) => {
+    company.missing = { file: 'space/systems.js', told: false }
+    await writing(company, page)
+  }],
+] satisfies [string, boolean, (company: Company, page: Page) => Promise<void | unknown>][])
+  test.describe(`a line that breaks over ${where}`, () => {
+    test.use({ deep })
+
+    test(`leaves "New task", whose word goes out once when the line is back: ${where}`, async ({ company, page }) => {
+      answering(company)
+      await page.clock.install()
+      await stands(page, () => opens(company, page))
+      const back = await cut(page)
+      if (await page.locator('dialog.card').isVisible()) await leaves(page)
+      await company.unfold()
+      await page.getByRole('button', { name: 'New task' }).click()
+      await dialog(page).getByRole('textbox').fill('Seeds on the train')
+      const send = dialog(page).getByRole('button', { name: 'Send', exact: true })
+      await send.click()
+      await expect(dialog(page)).toContainText('Nothing went out.')
+      await page.clock.runFor(5_000)
+      back()
+      await send.click()
+      await expect(dialog(page).locator('.goes')).toBeVisible()
+      expect(company.sent.filter((sent) => sent.send === 'word')).toHaveLength(1)
+    })
+  })

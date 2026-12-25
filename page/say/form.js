@@ -2,6 +2,7 @@
 
 import { button, el } from '../dom.js'
 import { seesOther } from '../sight.js'
+import { closed, gone, opened } from '../window.js'
 import { inSight, LOST, SENDING, tooLong } from './words.js'
 
 /** @import { Picked, Word } from '../answers.js' */
@@ -26,7 +27,13 @@ import { inSight, LOST, SENDING, tooLong } from './words.js'
 export function form(send) {
   const dialog = el('dialog', 'ask again say')
   dialog.setAttribute('aria-labelledby', 'say-title')
-  dialog.addEventListener('close', () => dialog.replaceChildren())
+  const shut = () => dialog.close()
+  dialog.addEventListener('close', () => {
+    // Another form may stand there by now.
+    if (dialog.open) return
+    dialog.replaceChildren()
+    closed(shut)
+  })
   document.body.append(dialog)
   /** Scrolls what is typed, or the sentence that was written down, above the buttons, which stand over the text's end. */
   const clear = () => {
@@ -58,7 +65,10 @@ export function form(send) {
     const further = button('Send', () => void go(first), true)
     const aside = other && button(other.words, () => void go({ ...other, brief: false }))
     const senders = aside ? [aside, further] : [further]
-    const close = () => dialog.close()
+    const close = () => {
+      dialog.close()
+      closed(shut)
+    }
 
     /** Shows one step. The owner may have closed the form, or opened another, before an answer. @param {...HTMLElement} step */
     function show(...step) {
@@ -108,11 +118,11 @@ export function form(send) {
       for (const sender of senders) sender.disabled = true
       if (fields.length) told.textContent = SENDING
       else tell(SENDING)
-      went(await send(word, files()), way)
+      await went(await send(word, files()), way)
     }
 
     /** @param {Went} answer @param {Pick<Form, 'make' | 'said' | 'brief'>} way */
-    function went(answer, way) {
+    async function went(answer, way) {
       if ('again' in answer) {
         const again = button('Send it again', () => {
           tell(SENDING)
@@ -123,7 +133,10 @@ export function form(send) {
       if ('refused' in answer) return stays(answer.refused)
       dialog.removeEventListener('close', leave)
       // Another form may stand there by now.
-      if (way.brief && head.isConnected) dialog.close()
+      if (way.brief && head.isConnected) {
+        close()
+        await gone()
+      }
       way.said?.()
       if (way.brief) return
       const end = button('Close', close)
@@ -139,6 +152,7 @@ export function form(send) {
     inputs.addEventListener('input', check)
     dialog.replaceChildren(head)
     if (!dialog.open) dialog.showModal()
+    opened(shut)
     if (fields.length) edit()
     else void go(first)
   }

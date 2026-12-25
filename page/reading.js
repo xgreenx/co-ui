@@ -10,7 +10,8 @@ import { arrive, leave } from './visit.js'
 const PARTS = /** @type {const} */ ([
   ['waits', 'page.waits', ['waits', 'store']],
   ['tasks', 'page.tasks', ['store', 'prs']],
-  ['members', 'page.members', ['staff']],
+  // What one waits for moves with a row and with a run; an ask and its answer begin and end a turn, which `staff` tells.
+  ['members', 'page.members', ['staff', 'store', 'runs']],
   ['traffic', 'msg.traffic', ['mail']],
   ['switches', 'page.switches', ['store', 'quiet']],
 ])
@@ -56,14 +57,9 @@ export function reader(page) {
   /** Whether the marks themselves got none. */
   let offline = false
 
-  /** Reads anew what waits. An old list shows no press, so without an answer none stays. */
+  /** Reads anew what waits. */
   const look = () =>
-    take('waits', 'page.waits', AbortSignal.timeout(LOOK_MS)).then(() => {}, () => {
-      old = began
-      parts = { ...parts, waits: null }
-      page.draw()
-      awaitNext(null)
-    })
+    take('waits', 'page.waits', new AbortController().signal, {}, LOOK_MS).then(() => {})
   /** When the next thing put off comes back, which moves no mark. @type {ReturnType<typeof setTimeout> | undefined} */
   let returns
   /** @param {Parts['waits']} waits */
@@ -109,15 +105,16 @@ export function reader(page) {
    * @param {keyof Routes} route
    * @param {AbortSignal} signal
    * @param {Record<string, string>} [fields] of its ask
+   * @param {number} [within] how long the ask may take
    * @returns {Promise<boolean>} whether an answer came
    */
-  async function take(part, route, signal, fields) {
+  async function take(part, route, signal, fields, within) {
     const mine = ++began
-    const answer = await (part === 'traffic' ? messages(signal) : read(route, signal, fields)).catch(() => null)
+    const answer = await (part === 'traffic' ? messages(signal) : read(route, signal, fields, within)).catch(() => null)
     if (part !== 'look') await naming
     signal.throwIfAborted()
     if (part === 'waits') {
-      if (mine <= old) return take(part, route, signal, fields)
+      if (mine <= old) return take(part, route, signal, fields, within)
       old = mine
       awaitNext(/** @type {Parts['waits']} */ (answer))
     }
@@ -125,8 +122,8 @@ export function reader(page) {
     // marked in it and a press that has begun.
     if (answer) lost.delete(part)
     else lost.add(part)
-    // What was read before stays without an answer, but for the list of what waits: an old one shows no press.
-    const now = answer ?? (part === 'waits' ? null : (parts[part] ?? null))
+    // What was read before stays without an answer. Of what waits the page then takes no press.
+    const now = answer ?? parts[part] ?? null
     const same = !PARTS.some(([one]) => one === part) && JSON.stringify(now) === JSON.stringify(parts[part])
     if (part === 'members' && answer && parts.members) renamed ||= names(/** @type {Parts['members']} */ (answer)) !== names(parts.members)
     if (!same) parts = { ...parts, [part]: now }
@@ -333,11 +330,19 @@ export function reader(page) {
     while (!signal.aborted) {
       try {
         const next = await moves(signal)
-        const held = marks
+        const before = told
         told = next
         offline = false
         page.tell()
-        if (held && (held.started !== next.started || held.unnamed !== next.unnamed)) {
+        // Another server counts from its own start, so its marks say nothing beside those held: all is read anew, and what
+        // stands stays until each answer comes.
+        const starts = !!before && before.started !== next.started
+        if (starts) {
+          marks = settled = staffAsked = diskAsked = undefined
+          renamed = true
+          paced = -Infinity
+          if (parts.missed) void readMissed()
+        } else if (before && before.unnamed !== next.unnamed) {
           // What may be shown has changed: nothing read before stays, nor what is on its way.
           stop()
           reads.clear()
@@ -362,10 +367,10 @@ export function reader(page) {
         late = changed && left() > 0
         if (changed && !late) paced = performance.now()
         const now = PARTS.filter((one) => (changed && one[0] === 'tasks' ? !late : moved.includes(one)))
-        if (!parts.look) {
+        if (!parts.look || starts) {
           const first = Promise.withResolvers()
-          if (!reads.has('look')) naming = Promise.race([first.promise, new Promise((done) => setTimeout(done, NAMES_MS))]).then(() => {})
-          keep('look', false, (own) => sure(take('look', 'page.look', own)).finally(() => first.resolve(undefined)))
+          if (!parts.look && !reads.has('look')) naming = Promise.race([first.promise, new Promise((done) => setTimeout(done, NAMES_MS))]).then(() => {})
+          keep('look', starts, (own) => sure(take('look', 'page.look', own)).finally(() => first.resolve(undefined)))
         }
         readOpened()
         if (marks?.store !== next.store || marks?.mail !== next.mail) page.card()?.again()

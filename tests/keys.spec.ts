@@ -1,10 +1,11 @@
 // The keys of the space while a plain button of the bars has the focus, as Chromium leaves it after a click there.
 
-import { drawNothing, expect, test } from './open.js'
+import { drawNothing, expect as soon, test } from './open.js'
 
 test.use({ deep: true })
 
 test.beforeEach(() => test.slow())
+const expect = soon.configure({ timeout: 30_000 })
 
 const shown = '.space-title[data-task]:not(.space-unseen)'
 

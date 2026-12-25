@@ -171,7 +171,7 @@ test('what did not change does not come again', async ({ page }) => {
   const server = createServer(async (asked, answer) => {
     const { pathname, search } = new URL(asked.url ?? '/', 'http://page.test')
     answer.setHeader('cache-control', 'no-store')
-    if (pathname === '/source.js') return answer.setHeader('content-type', 'text/javascript').end(await readFile(new URL('../page/source.js', import.meta.url)))
+    if (pathname.endsWith('.js')) return answer.setHeader('content-type', 'text/javascript').end(await readFile(new URL(`../page${pathname}`, import.meta.url)))
     if (!pathname.startsWith('/answers/')) return answer.setHeader('content-type', 'text/html').end('')
     const etag = `W/"${notes}"`
     const held = asked.headers['if-none-match']
