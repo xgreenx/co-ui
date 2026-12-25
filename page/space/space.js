@@ -71,7 +71,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
   const floor = ground()
   const crew = crowd(look.flock(), look.pods(), (task) => (task === null ? sun : planets.all.get(task)))
   const lines = chained()
-  scene.add(heaven.behind, heaven.sun, floor.group, lines.object, small.object, crew.object)
+  scene.add(heaven.behind, heaven.sun, floor.group, lines.object, small.object)
   renderer.setClearColor('#05070c')
 
   const { sunTitle, coming, layer, none, says } = above((event) => {

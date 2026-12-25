@@ -3,6 +3,9 @@
 
 import { rested } from './look/chip.js'
 
+/** So many parts of the members are drawn the first time in one turn: their bodies share one program. */
+const ALIKE = 8
+
 /** @import { Object3D, Scene, WebGLRenderer } from 'three' */
 /** @import { Look } from './look.js' */
 /** @import { crowd } from './crowd.js' */
@@ -21,15 +24,40 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
   let coming = 0
   /** The space without its planets, painted and compiled once. @type {Promise<void> | undefined} */
   let opening
+  /** The same of the members. @type {Promise<void> | undefined} */
+  let joined
+  /** What has been drawn once. @type {WeakSet<Object3D>} */
+  const warmed = new WeakSet()
   async function unfold() {
     await heaven.paint?.(renderer)
-    await crew.paint?.()
     if (signal.aborted) return
     await renderer.compileAsync(scene, V.eye)
     if (signal.aborted) return
-    await warm(scene)
+    await warm(scene, { which: shows })
     ready = !signal.aborted
     if (ready) performance.mark('space: sky')
+    ask()
+  }
+
+  /** The members and all that the first picture doesn't show: painted and compiled behind it, then drawn. */
+  async function people() {
+    await crew.paint?.()
+    if (signal.aborted) return
+    await renderer.compileAsync(crew.object, V.eye, scene)
+    if (signal.aborted) return
+    scene.add(crew.object)
+    await warm(scene, { which: (one) => !warmed.has(one), turn: ALIKE })
+    if (!signal.aborted) performance.mark('space: members')
+  }
+
+  /** Lets the members in; those that can't be painted have their emblems and names all the same. */
+  async function join() {
+    if (ready) await people().catch((error) => {
+      if (signal.aborted) return
+      crew.object.removeFromParent()
+      reportError(error)
+    })
+    crew.object.visible = true
     ask()
   }
 
@@ -52,6 +80,7 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
       reportError(error)
       ask()
     }))
+    await (joined ??= join())
     while (fresh.length) {
       const one = fresh.reduce((most, one) => (one.px > most.px ? one : most))
       fresh.splice(fresh.indexOf(one), 1)
@@ -68,30 +97,39 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
     }
   }
 
-  /** Draws each thing of `root` once in one dot, the hidden too, one a turn: the first draw with a program keeps the chip busy. @param {Object3D} root */
-  async function warm(root) {
+  /**
+   * Draws each thing of `root` once in one dot, the hidden too: the first draw with a program keeps the chip busy.
+   * @param {Object3D} root @param {{ which?: (one: Object3D) => boolean, turn?: number }} [how] turn: how many before the page answers
+   */
+  async function warm(root, { which = () => true, turn = 1 } = {}) {
     /** @type {Object3D[]} */
     const parts = []
     root.traverse((one) => {
-      if ('material' in one) parts.push(one)
+      if ('material' in one && which(one)) parts.push(one)
     })
-    for (const part of parts) {
+    while (parts.length) {
       if (signal.aborted) return
-      /** @type {[Object3D, boolean][]} */
-      const before = []
-      scene.traverse((one) => {
-        before.push([one, one.visible])
-        one.visible = one === part || !('material' in one)
-      })
-      renderer.setScissor(0, 0, 1, 1)
-      renderer.setScissorTest(true)
-      renderer.render(scene, V.eye)
-      renderer.setScissorTest(false)
-      for (const [one, seen] of before) one.visible = seen
-      // The dot took the picture's place.
+      for (const part of parts.splice(0, turn)) dot(part)
+      // The dots took the picture's place.
       if (ready) renderer.render(scene, V.eye)
       await rested(renderer)
     }
+  }
+
+  /** @param {Object3D} part */
+  function dot(part) {
+    warmed.add(part)
+    /** @type {[Object3D, boolean][]} */
+    const before = []
+    scene.traverse((one) => {
+      before.push([one, one.visible])
+      one.visible = one === part || !('material' in one)
+    })
+    renderer.setScissor(0, 0, 1, 1)
+    renderer.setScissorTest(true)
+    renderer.render(scene, V.eye)
+    renderer.setScissorTest(false)
+    for (const [one, seen] of before) one.visible = seen
   }
 
   return {
@@ -104,4 +142,12 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
     /** Whether it is drawn, or never will be. */
     settled: () => ready || failed,
   }
+}
+
+/** Whether nothing above it hides it. @param {Object3D} one */
+function shows(one) {
+  /** @type {Object3D | null} */
+  let above = one
+  while (above?.visible) above = above.parent
+  return !above
 }

@@ -38,6 +38,8 @@ export function crowd(flock, pods, spot) {
   const all = members(spot, far)
   const lines = trails()
   const object = new Group().add(lines.object, flock.object, pods.object)
+  // Until it is painted, or can't be: each member comes whole, with its emblem and its name.
+  object.visible = false
   /** The pods on their way, each round its task's planet. @type {{ task: string, since: number, seed: number }[]} */
   let flights = []
   let clock = 0
@@ -96,7 +98,7 @@ export function crowd(flock, pods, spot) {
       zoom = (height / 2) * eye.projectionMatrix.elements[5]
       eyes.copy(eye.position)
       const fliers = all.step(dt, still)
-      const drawn = fliers.filter(({ at }) => !balls.some((ball) => hides(ball, at, eye.position)))
+      const drawn = !object.visible ? [] : fliers.filter(({ at }) => !balls.some((ball) => hides(ball, at, eye.position)))
       shown = drawn
       const kinds = parts.look?.creatures ?? {}
       const reaches = flock.frame(drawn.map((one) => ({ ...one, kind: kinds[one.role ?? ''] })), eye, height, seconds)
