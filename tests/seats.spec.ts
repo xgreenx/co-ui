@@ -28,9 +28,10 @@ test('a planet keeps its place as others come and go, and leaves it for another 
   const all = tasks(20)
   const before = seated(all, radius)
   const [gone, moved, ...rest] = all
-  const after = seated([...rest, { ...moved!, orbit: 'later' }, { id: 'T-1100', orbit: 'now' }], radius, before)
+  const [come] = tasks(21).slice(20)
+  const after = seated([...rest, { ...moved!, orbit: 'later' }, come!], radius, before)
   expect(after.at.has(gone!.id)).toBe(false)
-  expect(after.at.has('T-1100')).toBe(true)
+  expect(after.at.has(come!.id)).toBe(true)
   expect(after.at.get(moved!.id)).not.toEqual(before.at.get(moved!.id))
   for (const { id } of rest) {
     const [was, is] = [before.at.get(id)!, after.at.get(id)!]
