@@ -24,6 +24,7 @@ export function still(places) {
   return () => {
     /** @type {Map<string, number>} */
     const seen = new Map()
+    const gone = new Set(spots.keys())
     for (const place of places)
       for (const button of /** @type {NodeListOf<HTMLElement>} */ (place.querySelectorAll('.button'))) {
         const words = `${button.closest('[id]')?.id ?? ''} ${(button.querySelector('b') ?? button).textContent}`
@@ -36,9 +37,11 @@ export function still(places) {
         for (let at = /** @type {Element | null} */ (button); at instanceof HTMLElement; at = at.offsetParent) [x, y] = [x + at.offsetLeft, y + at.offsetTop]
         const { offsetWidth, offsetHeight } = button
         if (!offsetHeight) continue
+        gone.delete(name)
         if (looked && !spots.has(name)) spots.set(name, { what: '', since: 0 })
         stands(spots, name, `${x} ${y} ${offsetWidth} ${offsetHeight}`)
       }
+    for (const name of gone) spots.delete(name)
     looked ||= spots.size > 0
   }
 }

@@ -234,30 +234,43 @@ test('a tap on an answer sends nothing when an item above grows and the merge mo
   await expect.poll(() => company.sent.some(({ send }) => send === 'press')).toBe(true)
 })
 
-/** Break: let a button that was not there before take a tap at once. */
-test('a merge that comes into an open item takes no tap in its first moment', async ({ company, page }) => {
+/** Breaks: let a button that was not there before take a tap at once; remember one that has gone. */
+test('a merge that comes into an open item, or back into it, takes no tap in its first moment', async ({ company, page }) => {
   await page.clock.install({ time: '2026-05-04T08:15:00Z' })
   const item = company.answers['page.waits']!.items.find(({ n }) => n === 2)!
   const ready = item.stand
-  item.stand = { is: 'listed', list: 1 }
+  const away = { is: 'listed', list: 1 } as const
+  item.stand = away
   await company.open('/#waits/2')
   const open = page.locator('#waits details[open]')
   const merge = open.getByRole('button', { name: 'Merge', exact: true })
   await expect(open.getByRole('button', { name: 'Answer: no' })).toBeVisible()
-  await expect(merge).toHaveCount(0)
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
-  item.stand = ready
-  company.move('waits')
-  await expect.poll(async () => {
-    await page.clock.runFor(20)
-    return merge.count()
-  }, { intervals: [20] }).toBe(1)
-  const { x, y, width, height } = (await merge.boundingBox())!
-  const tap = () => page.mouse.click(x + width / 2, y + height / 2)
+  const stands = async (stand: typeof item.stand, count: number) => {
+    item.stand = stand
+    company.move('waits')
+    await expect.poll(async () => {
+      await page.clock.runFor(20)
+      return merge.count()
+    }, { intervals: [20] }).toBe(count)
+  }
+  const tap = async () => {
+    const { x, y, width, height } = (await merge.boundingBox())!
+    await page.mouse.click(x + width / 2, y + height / 2)
+    await page.clock.runFor(100)
+  }
+  const presses = () => company.sent.filter(({ send }) => send === 'press')
+  await expect(merge).toHaveCount(0)
+  await stands(ready, 1)
   await tap()
-  await page.clock.runFor(100)
-  expect(company.sent.filter(({ send }) => send === 'press')).toEqual([])
+  expect(presses()).toEqual([])
+  await page.clock.runFor(600)
+  await stands(away, 0)
+  await page.clock.runFor(600)
+  await stands(ready, 1)
+  await tap()
+  expect(presses()).toEqual([])
   await page.clock.runFor(600)
   await tap()
-  await expect.poll(() => company.sent.some(({ send }) => send === 'press')).toBe(true)
+  await expect.poll(presses).toHaveLength(1)
 })

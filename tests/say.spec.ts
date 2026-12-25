@@ -576,6 +576,8 @@ test('an answer can be changed, and the last one counts', async ({ company, page
   waits.items = [first, { ...structuredClone(first), n: 8, mark: '8'.repeat(64), what: 'Sell bulbs too?' }]
   await company.open('/#task/T-0001')
   const tile = page.locator('#card .tile.needs')
+  // Before the clock stands: the card is drawn by it.
+  await expect(tile.locator('.advise')).toBeVisible()
   await page.clock.pauseAt('2026-05-04T12:01:00Z')
   await tile.locator('.advise').click()
   await expect(tile).toContainText('You answered: yes')
