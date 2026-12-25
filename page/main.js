@@ -3,7 +3,7 @@
 import { called, clock, el, SETTLES, style } from './dom.js'
 import { map } from './map/map.js'
 import { learn } from './named.js'
-import { opens, REST, stops, walk } from './needs.js'
+import { opens, REST, stops } from './needs.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
 import { AGAIN_MS, follow, lately, read, reading } from './source.js'
@@ -469,9 +469,9 @@ let made
 const cards = async () => (await Promise.all([import('./card.js'), tools()]))[0]
 /** Where the card stands in its window. */
 const stage = el('div', 'stage')
-/** The cards of the tasks that wait, one after another, while the address was reached by their button. */
-const round = walk((task) => turn(task))
-dialog.append(stage, round.place)
+/** Leads from one question that waits to the next, while the address was reached by their button. @type {ReturnType<typeof import('./walk.js').walk> | undefined} */
+let round
+dialog.append(stage)
 /** Where the card stands: beside the space, or over the view. @type {ReturnType<typeof import('./card.js').beside> | undefined} */
 let side
 /** Shows the card's place, beside the space where the card's script is there. */
@@ -481,6 +481,8 @@ function showCard() {
 }
 /** The address of the card that stands, once the page it names was opened. */
 let stood = ''
+/** The task of the card that the address names. */
+const here = () => location.hash.match(/^#task\/([^/]*)/)?.[1] ?? REST
 const inRound = () => !!history.state?.round
 const waits = () => stops(parts, opens(hand?.acts, hand?.says))
 /** When the card where nothing waits any more makes room for the next. @type {ReturnType<typeof setTimeout> | undefined} */
@@ -491,7 +493,7 @@ let turns = 0
 needs.addEventListener('click', () => {
   const [first] = waits()
   if (first === undefined) return nothing()
-  history.pushState({ card: true, round: true }, '', `#task/${first}`)
+  history.pushState({ card: true, round: true }, '', `#task/${first.at}`)
   stage.inert = true
   void drawCard().then(() => {
     // The window gives it to its first open button, the arrow back.
@@ -524,7 +526,7 @@ function nothing() {
   addEventListener('pointerdown', end, { signal: over.signal })
 }
 
-/** The card folds away and that of `stop` comes up; without one, the walk is over. @param {string} [stop] */
+/** The card folds away and that of `stop` comes up; without one, the walk is over. @param {ReturnType<typeof waits>[number]} [stop] */
 async function turn(stop) {
   stay()
   const mine = ++turns
@@ -539,8 +541,9 @@ async function turn(stop) {
       close()
       nothing()
     } else {
-      history.replaceState(history.state, '', `#task/${stop}`)
+      history.replaceState(history.state, '', `#task/${stop.at}`)
       await drawCard()
+      if (stop.key) shown?.ask(stop.key)
       if (!calm) stage.animate([{ opacity: 0, transform: 'translateY(14%) scale(0.94)' }, {}], { duration: 260, easing: 'ease-out' })
     }
   }
@@ -554,15 +557,15 @@ function stay() {
   passes = undefined
 }
 
-/** Shows how far he is; once nothing waits at this stop any more, the next one comes, unless he reads a page of the card. @param {string} here */
-function pass(here) {
-  if (!inRound()) return round.hide()
+/** Shows how far he is; once nothing waits at this stop any more, the next one comes, unless he reads a page of the card. */
+function pass() {
+  if (!inRound() || !round) return round?.hide()
   // Without an answer nobody knows what still waits.
   if (!parts.waits) return stay()
   const all = waits()
-  round.show(all, here)
-  if (all.includes(here) || shown?.reads()) stay()
-  else passes ??= setTimeout(() => void turn(round.after()), made?.STAYS)
+  round.show(all, here(), shown?.asks())
+  if (all.some(({ at }) => at === here()) || shown?.reads()) stay()
+  else passes ??= setTimeout(() => void turn(round?.after()), made?.STAYS)
 }
 /** The one that stands open. @type {ReturnType<typeof import('./card.js').card> | undefined} */
 let shown
@@ -608,6 +611,11 @@ async function drawCard() {
     }
     if (!loaded || made) return
     made = loaded
+    round = made.walk((to) => {
+      if (to.at === here() && to.key) shown?.ask(to.key)
+      else void turn(to)
+    })
+    dialog.append(round.place)
     if (dialog.open) dialog.close()
     const under = /** @type {HTMLElement} */ (byId('to-tasks').parentElement)
     side = made.beside(dialog, under, (covers, held) => shape.cover?.(covers, held), close)
@@ -623,18 +631,18 @@ async function drawCard() {
     rests = undefined
   }
   if (made && hand && task) {
-    shown ??= made.card(stage, hand.acts, hand.says, close)
+    shown ??= made.card(stage, hand.acts, hand.says, close, pass)
     shown.show(task, parts)
     if (stands) shown.stay(stands)
     stands = undefined
-    pass(task.id)
+    pass()
   } else if (made && hand && last()) {
     rests ??= made.rest(stage, hand.acts, hand.says, close)
     rests.show(parts)
-    pass(REST)
+    pass()
   } else {
     stay()
-    round.hide()
+    round?.hide()
     stood = ''
     if (side) side.hide()
     else dialog.close()
