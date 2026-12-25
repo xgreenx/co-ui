@@ -13,12 +13,18 @@ export function space(place, open, head, lost, look) {
     show: (parts) => shape.update(parts),
     read: async (task) => (await plan(task, off.signal).catch(() => null))?.rows ?? null,
     open,
+    went: head.went,
   })
   /** @type {Shape} */
   const shape = drawn(place, (task, page) => void all.press(task, page), { ...head, out: all.out }, lost, look)
   return {
     ...shape,
     update: (parts) => void all.update(parts),
+    away: () => all.inside() || !!shape.away?.(),
+    whole() {
+      all.out()
+      shape.whole?.()
+    },
     tell(beat) {
       // A playback tells of the company's tasks.
       if (beat) all.out()

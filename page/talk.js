@@ -4,6 +4,7 @@ import { clock, day, el, linked, moment, term } from './dom.js'
 import { attached } from './files.js'
 import { nameOf } from './named.js'
 import { field } from './say/field.js'
+import { LOST, SENDING, tooLong } from './say/words.js'
 import { reading as reads } from './source.js'
 import { svg } from './svg.js'
 
@@ -12,7 +13,6 @@ import { svg } from './svg.js'
 
 /** Reads a talk, below `before` where that is given. @typedef {(before: string | undefined, signal: AbortSignal) => Promise<Talk>} Read */
 
-const SENDING = 'Sent. Waiting for the answer\u2026'
 /** A member reads a word within seconds, or at the end of the step it is in. */
 const LATE_MS = 2 * 60_000
 
@@ -63,24 +63,24 @@ const sent = (stands, late) => {
   return to ? `Sent to ${to}` : 'Sent'
 }
 
-/** @param {Drawn} entry */
-function line(entry) {
+/** @param {Drawn} entry @param {HTMLElement[]} files as `attached` made them */
+function line(entry, files) {
   const time = entry.at ? clock(new Date(entry.at)) : ''
   /** @param {...string} words */
   const foot = (...words) => el('small', 'quiet', [...words, time].filter(Boolean).join(' · '))
   if (entry.kind === 'merged') return el('li', 'theirs', el('p', '', ...linked(entry.prs.join(' '))), foot('Merged'))
   if (entry.kind === 'answer' || entry.kind === 'note') {
-    return el('li', 'theirs', el('p', '', ...(entry.text === null ? [`${entry.kind === 'note' ? 'A note' : 'An answer'} that is not shown here`] : linked(entry.text))), ...attached(entry.files ?? []), foot(entry.by ? nameOf(entry.by) : 'A member'))
+    return el('li', 'theirs', el('p', '', ...(entry.text === null ? [`${entry.kind === 'note' ? 'A note' : 'An answer'} that is not shown here`] : linked(entry.text))), ...files, foot(entry.by ? nameOf(entry.by) : 'A member'))
   }
   const words = entry.kind === 'word' && !entry.stands ? foot(reading(entry.readers)) : foot()
   if (entry.kind === 'word' && entry.stands) {
     const { stands, readers } = entry
     words.prepend(stands.is === 'sent' || stands.is === 'unsent' ? el('strong', 'sent', sent(stands, Number(patience(entry)) <= 0)) : having(stands, readers), ...(time ? [' · '] : []))
   }
-  return el('li', 'yours', el('p', '', ...linked(entry.text)), ...attached((entry.kind === 'word' && entry.files) || []), words, ...outcome(entry.settled))
+  return el('li', 'yours', el('p', '', ...linked(entry.text)), ...files, words, ...outcome(entry.settled))
 }
 
-/** One that waits on the owner, with the buttons that answer it. @typedef {{ place: HTMLElement, since: string, open: boolean }} Asked */
+/** One that waits on the owner, with the buttons that answer it. @typedef {{ key: string, place: HTMLElement, since: string, open: boolean }} Asked */
 
 /** Whether a sentence was said after `since`; one without a time stands at the start of its day. @param {Said} entry @param {string} since */
 const after = (entry, since) => (entry.at ? Date.parse(entry.at) > Date.parse(since) : entry.day > since.slice(0, 10))
@@ -129,8 +129,8 @@ export function talk(send, seen) {
   /** What was typed or picked in each talk and not sent, until the page is loaded again. @type {Map<string, HTMLElement[]>} */
   const drafts = new Map()
 
-  /** The field below the talk. @param {(text: string) => Word} word */
-  function writes(word) {
+  /** The field below the talk named `name`. @param {string} name @param {(text: string) => Word} word */
+  function writes(name, word) {
     const own = field('Write here')
     own.rows(1)
     const go = el('button', 'button advise', svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M12 19V5m-6 6 6-6 6 6' })))
@@ -141,14 +141,16 @@ export function talk(send, seen) {
     const told = el('p', 'going')
     told.role = 'status'
     const check = () => {
-      go.disabled = !own.ready()
+      const long = tooLong(own.text())
+      go.disabled = !own.ready() || !!long
+      told.replaceChildren(long)
     }
 
     /** @param {string} why */
     function edit(why) {
       inputs.disabled = false
-      told.replaceChildren(why)
       check()
+      if (why) told.replaceChildren(why)
       // The browser drops the focus of what was disabled to what holds it, and Safari only some time later.
       const at = document.activeElement
       if (at?.contains(inputs) || inputs.contains(at)) own.focus()
@@ -160,6 +162,8 @@ export function talk(send, seen) {
       if ('said' in answer) {
         own.clear()
         edit('')
+        // Another talk may stand here by now.
+        if (name !== id) return
         if (!held?.entries.some((one) => one.kind === 'word' && one.id === answer.said.id)) sentence = answer.said.id
         log.scrollTop = log.scrollHeight
         look()
@@ -176,11 +180,11 @@ export function talk(send, seen) {
         told.replaceChildren(SENDING)
         void answer.again().then(went)
       })
-      told.replaceChildren('No answer came. Sent again, it still counts once.', again, button('Leave it', () => edit('')))
+      told.replaceChildren(LOST, again, button('Leave it', () => edit('')))
     }
 
     async function press() {
-      if (inputs.disabled || !own.ready()) return
+      if (inputs.disabled || go.disabled) return
       inputs.disabled = true
       told.replaceChildren(SENDING)
       went(await send(word(own.text()), own.files()))
@@ -204,7 +208,7 @@ export function talk(send, seen) {
   let read
   /** Its talk; none while the first answer is on its way, null when that did not come. @type {Talk | null | undefined} */
   let held
-  /** The lines that stand in the log, in their order, each by its place in the talk or by its question, with what it was drawn from. @type {Map<string | HTMLElement, { from: string, line: HTMLElement }>} */
+  /** The lines that stand in the log, in their order, each by its place in the talk or by its question, with what it was drawn from and its files. @type {Map<string | HTMLElement, { from: string, line: HTMLElement, sums: string, files: HTMLElement[] }>} */
   let lines = new Map()
   /** Each day's head and list. @type {Map<string, [HTMLElement, HTMLElement]>} */
   let days = new Map()
@@ -233,8 +237,12 @@ export function talk(send, seen) {
   const unseen = new Set()
   /** What waits on the owner in it, the oldest first. @type {Asked[]} */
   let asks = []
+  /** The one of them to go to, by its key. @type {string | undefined} */
+  let sought
   /** Whether it was just opened, so that its first answer still says where it stands. */
   let opens = false
+  /** Whether it was opened: until then nothing of it is read. */
+  let begun = false
   const earlier = el('button', 'button')
   earlier.addEventListener('click', () => void older())
   /** Reads the newest entries. What was read stays when a later answer does not come. */
@@ -355,7 +363,7 @@ export function talk(send, seen) {
     if (target instanceof HTMLElement) hand = [target, top(target)]
   }, { capture: true })
   // What the page changes is made good before it is drawn; a picture that comes, or a window that turns, right after.
-  new MutationObserver(keep).observe(log, { subtree: true, childList: true, characterData: true, attributeFilter: ['class', 'hidden', 'open'] })
+  new MutationObserver(keep).observe(log, { subtree: true, childList: true, characterData: true })
   const grows = new ResizeObserver(keep)
   grows.observe(log)
 
@@ -395,7 +403,7 @@ export function talk(send, seen) {
       const list = own.map((entry) => {
         const from = 'since' in entry ? '' : JSON.stringify([entry, Number(patience(entry)) <= 0])
         const stood = lines.get(entry.place)
-        const one = stood?.from === from ? stood : { from, line: 'since' in entry ? waits(entry) : line(entry) }
+        const one = stood?.from === from ? stood : drew(entry, from, stood)
         // A question grows, and a picture that does not come leaves its name alone.
         if (one !== stood) grows.observe(one.line, { box: 'border-box' })
         drawn.set(entry.place, one)
@@ -428,22 +436,32 @@ export function talk(send, seen) {
     look()
   }
 
+  /** Draws one anew. Its files stay the ones that stand there: a picture made again is blank until it has loaded. @param {Drawn | Asked} entry @param {string} from @param {{ sums: string, files: HTMLElement[] } | undefined} stood */
+  function drew(entry, from, stood) {
+    if ('since' in entry) return { from, line: waits(entry), sums: '', files: [] }
+    const own = ('files' in entry && entry.files) || []
+    const sums = JSON.stringify(own)
+    const files = stood?.sums === sums ? stood.files : attached(own)
+    return { from, line: line(entry, files), sums, files }
+  }
+
   /** @param {Asked} one */
   const waits = ({ place }) => place.parentElement ?? el('li', 'asked', place)
 
-  /** Goes where he left this talk in this visit; the first time to the oldest question that is open, else to the newest sentence. */
+  /** Goes to the question that is sought; else where he left this talk in this visit; the first time to the oldest question that is open, else to the newest sentence. */
   function stand() {
     const was = id === undefined ? undefined : left.get(id)
     const [key, below] = was?.lines.find(([one]) => lines.has(one)) ?? []
     // He read further up than the newest entries reach.
-    if (was && held?.next && key === undefined && !failed) return void older()
+    const named = asks.find((one) => one.key === sought)?.place
+    if (!named && was && held?.next && key === undefined && !failed) return void older()
     if (was && key !== undefined && below !== undefined) {
       const order = [...lines.keys()]
       const last = was.last === undefined ? -1 : order.indexOf(was.last)
       for (const one of [...was.unseen, ...(last < 0 ? [] : order.slice(last + 1))]) if (lines.has(one)) unseen.add(one)
-      log.scrollTop = top(/** @type {{ line: HTMLElement }} */ (lines.get(key)).line) - below
+      log.scrollTop = named ? top(named) : top(/** @type {{ line: HTMLElement }} */ (lines.get(key)).line) - below
     } else {
-      const first = asks.find(({ open }) => open)?.place
+      const first = named ?? asks.find(({ open }) => open)?.place
       log.scrollTop = first ? top(first) : log.scrollHeight
     }
     // What comes with the first answer moves it once more.
@@ -504,20 +522,23 @@ export function talk(send, seen) {
       asks = sorted
       id = name
       read = reader
-      const draft = drafts.get(name) ?? writes(word)
+      const draft = drafts.get(name) ?? writes(name, word)
       drafts.set(name, draft)
       foot.replaceChildren(...draft)
       draw()
-      newest.again()
     },
-    /** Stands at what waits longest on the owner, else at the newest sentence. */
-    opened() {
+    /** Reads it, and stands at the question of the card, else where `stand` says. @param {string} [key] */
+    opened(key) {
       opens = true
+      sought = key
       stand()
+      if (begun) return
+      begun = true
+      newest.again()
     },
     /** Reads what was said since. */
     again() {
-      if (!id) return
+      if (!begun || !id) return
       if (unheard.delete(id)) {
         told.delete(id)
         look()
@@ -530,10 +551,10 @@ export function talk(send, seen) {
     clear() {
       newest.stop()
       digs?.abort()
-      digs = id = read = held = sentence = undefined
+      digs = id = read = held = sentence = sought = undefined
       failed = false
       asks = []
-      opens = false
+      opens = begun = false
       forget()
       log.replaceChildren()
       foot.replaceChildren()

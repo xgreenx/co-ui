@@ -11,5 +11,12 @@ export default defineConfig({
     // WebKit draws it too slowly there for many turns of the wheel in one go.
     { name: 'safari', grepInvert: /the wheel/, use: { ...devices['Desktop Safari'] } },
     { name: 'android', testIgnore: ['space.spec.ts', 'pull.spec.ts', 'keys.spec.ts', 'measure.spec.ts'], use: { ...devices['Pixel 7'], colorScheme: 'dark' } },
+    {
+      name: 'firefox',
+      // The space, the keys, the chat and the presses.
+      testMatch: /(space|pull|said|menu|page|press|talk|say|ask|merges)\.spec\.ts/,
+      // Without a graphics card it draws in 3D only when told to, and on Linux only beside a display.
+      use: { ...devices['Desktop Firefox'], launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true } } },
+    },
   ],
 })

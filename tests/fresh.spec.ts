@@ -1,0 +1,186 @@
+import type { Page } from '@playwright/test'
+import type { Ready } from '../page/answers.js'
+import { type Company, drawNothing, expect, rest, test } from './open.js'
+
+/** Longer than a hand rests before the page counts as left alone. */
+const LEFT_ALONE = 21_000
+
+/** Marks this load of the page; a new load has no mark. */
+const mark = (page: Page) => page.evaluate(() => { document.documentElement.dataset.old = 'yes' })
+const old = (page: Page) => page.locator('html[data-old]')
+
+/** The page is left alone so many times as long as it waits for; no picture is drawn meanwhile. */
+async function leaves(page: Page, times: number) {
+  for (let time = 0; time < times; time++) await page.clock.fastForward(LEFT_ALONE)
+}
+
+/** Left alone, the page loads anew; what still moves in it may take another while. */
+const loads = (page: Page) =>
+  expect(async () => {
+    await leaves(page, 1)
+    await expect(old(page)).toHaveCount(0, { timeout: 3_000 })
+  }).toPass({ timeout: 30_000 })
+
+/** The server starts again with other files. */
+function installs(company: Company) {
+  company.sum = 'b'.repeat(64)
+  company.move('store')
+}
+
+async function open(company: Company, page: Page, path: string) {
+  await page.clock.install()
+  await company.open(path)
+  await expect(page.locator('#priorities .orbits select').first()).toBeAttached()
+  await mark(page)
+}
+
+// Breaks: leave `changed()` out of `read` in source.js; leave `back()` out of main.js; leave the first sum out of the
+// comparison, and the page loads again and again; in Safari, end at the first `scrollTo`.
+test('a page left open loads the new one by itself, once, and stands where it stood', async ({ company, page }) => {
+  await page.setViewportSize({ width: 393, height: 340 })
+  await open(company, page, '/#priorities')
+  await page.mouse.move(100, 200)
+  await page.evaluate(() => scrollTo(0, 150))
+  // Other news of the same page changes nothing.
+  company.move('store')
+  await leaves(page, 1)
+  await expect(old(page)).toHaveCount(1)
+  await page.mouse.move(120, 200)
+  installs(company)
+  await page.clock.fastForward(LEFT_ALONE / 2)
+  await expect(old(page)).toHaveCount(1)
+  await loads(page)
+  await expect(page).toHaveURL(/#priorities$/)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(150)
+  await mark(page)
+  await leaves(page, 3)
+  await expect(old(page)).toHaveCount(1)
+})
+
+// Breaks: leave the open dialog out of `quiet`, `keeps` out of field.js, or it out of send.js or priorities.js.
+test('a card, a line that was not sent and a press on its way hold the new page back', async ({ company, page }) => {
+  await open(company, page, '/#task/T-0001')
+  const card = page.locator('dialog.card')
+  await expect(card).toBeVisible()
+  installs(company)
+  await leaves(page, 3)
+  await expect(old(page)).toHaveCount(1)
+  const text = page.getByRole('textbox', { name: 'Write here' })
+  const writes = async (line: string) => {
+    await page.evaluate(() => (location.hash = '#task/T-0001'))
+    await page.getByRole('button', { name: /^Chat/ }).click()
+    await text.fill(line)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await expect(card).toBeHidden()
+  }
+  await writes('Half a line')
+  await leaves(page, 3)
+  await expect(old(page)).toHaveCount(1)
+  await writes('')
+  await page.evaluate(() => (location.hash = '#priorities'))
+  // So does a press on its way, in both its steps, and one that got no answer and can be sent again.
+  const asked = Promise.withResolvers<{ ask: { sentence: string, mark: string } }>()
+  const lost = Promise.withResolvers<undefined>()
+  company.press = (sent) => (sent.send === 'ask' ? asked.promise : lost.promise)
+  await page.locator('#priorities .orbits select').first().selectOption('Later')
+  await expect.poll(() => company.sent.length).toBe(1)
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  await leaves(page, 2)
+  await expect(old(page)).toHaveCount(1)
+  asked.resolve({ ask: { sentence: 'To Later', mark: 'c4' } })
+  await expect.poll(() => company.sent.length).toBe(2)
+  await leaves(page, 2)
+  await expect(old(page)).toHaveCount(1)
+  lost.resolve(undefined)
+  const again = page.getByRole('button', { name: 'Send it again' })
+  await expect(again).toBeVisible()
+  await leaves(page, 3)
+  await expect(old(page)).toHaveCount(1)
+  company.press = () => ({ said: { id: 'W-0001', sentence: 'To Later', undoable: true } })
+  await again.click()
+  await expect(page.locator('#priorities aside')).toContainText('Moved.')
+  await loads(page)
+})
+
+// Breaks: leave the typed line in its field when a ready answer goes out; hold for each word without an answer.
+test('what he gave up holds nothing back: a line whose question is answered, and a word he no longer sends', async ({ company, page }) => {
+  await page.clock.install()
+  await company.open('/#waits/1')
+  const item = page.locator('#waits details[open]')
+  const press = (name: string) => page.locator('dialog.say').getByRole('button', { name, exact: true }).click()
+  await item.getByRole('button', { name: 'Another answer' }).click()
+  await page.locator('dialog.say').getByRole('textbox').fill('yes, from')
+  await press('Not now')
+  await mark(page)
+  installs(company)
+  await leaves(page, 3)
+  await expect(old(page)).toHaveCount(1)
+  company.press = (sent) => (sent.send === 'ask' ? { ask: { sentence: 'Item 1: yes', mark: 'c4' } } : undefined)
+  const answers = item.getByRole('button', { name: 'Answer: yes' })
+  await rest(page)
+  await answers.click()
+  await expect(page.locator('dialog.say')).toContainText('No answer came.')
+  await press('Close')
+  company.press = (sent) => (sent.send === 'ask' ? { ask: { sentence: 'Item 1: yes', mark: 'c4' } } : { said: { id: 'W-0001', sentence: 'Item 1: yes', undoable: false } })
+  await rest(page)
+  await answers.click()
+  await expect(page.locator('dialog.say')).toContainText('Written down')
+  await press('Close')
+  await loads(page)
+  // The word alone, with nothing typed.
+  await mark(page)
+  company.press = (sent) => (sent.send === 'ask' ? { ask: { sentence: 'Item 1: yes', mark: 'c4' } } : undefined)
+  await rest(page)
+  await answers.click()
+  await expect(page.locator('dialog.say')).toContainText('No answer came.')
+  await press('Close')
+  company.sum = 'c'.repeat(64)
+  company.move('store')
+  await loads(page)
+})
+
+// Break: count only the two calls to the server in send.js.
+test('a press whose passkey is still asked for holds the new page back', async ({ company, page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'credentials', { value: { get: () => new Promise(() => {}) } }))
+  const { stand } = company.answers['page.waits']!.items[1]!
+  ;(stand as Ready).shown.passkey = true
+  company.challenge = () => 'AQID'
+  await page.clock.install()
+  await company.open('/#waits/2')
+  await page.locator('#waits details[open] .press').click()
+  await mark(page)
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  installs(company)
+  await leaves(page, 3)
+  await expect(old(page)).toHaveCount(1)
+  expect(company.sent).toEqual([])
+})
+
+test.describe('in the space', () => {
+  test.use({ deep: true })
+
+  // Breaks: leave `away()` out of `keeps` in main.js, compare in it with `seenWhole`, or leave out `all.inside()`.
+  test('a planet or a system he looks at stays before him, and the whole loads anew', async ({ company, page }) => {
+    test.slow()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.clock.install()
+    await company.open()
+    await page.evaluate(drawNothing)
+    await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible({ timeout: 30_000 })
+    await mark(page)
+    await page.locator('.space-sky').focus()
+    await page.keyboard.press('Tab')
+    await expect(page.locator('.space-title[data-task]:not(.space-unseen)')).toHaveCount(1)
+    installs(company)
+    await leaves(page, 3)
+    await expect(old(page)).toHaveCount(1)
+    await page.keyboard.press('z')
+    // More tasks make the whole wider, and the view stays: nothing is lost there.
+    const { tasks } = company.answers['page.tasks']!
+    while (tasks.length < 30) tasks.push({ ...structuredClone(tasks[tasks.length % 5]!), id: `T-1${tasks.length}` })
+    company.move('store')
+    await expect(page.locator('.space-title[data-task]')).toHaveCount(30)
+    await loads(page)
+  })
+})

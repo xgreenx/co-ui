@@ -48,6 +48,19 @@ test('the team is an emblem and a number for each kind, and its page says who ha
   await page.screenshot({ path: info.outputPath('team.png') })
 })
 
+// Break: say whom they wait for in place of the question, or since when they asked.
+test('a member whom a question in their window holds up says so on the task, whomever they wait for', async ({ company, page }, info) => {
+  three(company)
+  company.answers['page.members']!.members[1]!.state = 'stuck'
+  await company.open('/#task/T-0001')
+  await page.locator('#card .team').getByRole('button', { name: 'Open Team' }).click({ position: { x: 20, y: 12 } })
+  const held = page.locator('#card .mates li').nth(1)
+  await expect(held).toHaveText(/^developer, dev-2Needs an answer in their windowsince [\d:]+, has Mail: a piece30 min$/)
+  await expect(held).not.toHaveClass(/under/)
+  await page.locator('#card .page').evaluate((one) => Promise.all(one.getAnimations().map((each) => each.finished)))
+  await page.screenshot({ path: info.outputPath('stuck.png') })
+})
+
 // Breaks: draw a part before the names are due, keep the keys where the names come later, look an emblem up by a role's
 // name, or send that name back.
 test('a role reads as the company calls it, and what is sent keeps its key', async ({ company, page }) => {
@@ -174,6 +187,35 @@ test('eleven kinds stand whole on the smallest phone', async ({ company, page },
   await page.screenshot({ path: info.outputPath('eleven.png') })
   for (const one of await tile.locator('.kinds > span').all()) await expect(one).toBeInViewport({ ratio: 0.95 })
 })
+
+// Breaks: take the rows' one height away, or let what they stand in be as high as the tile.
+for (const [width, height, named] of [[360, 560, 0], [393, 659, 4]] as const) {
+  test(`at ${width} by ${height} no line of the team is cut, with and without emblems`, async ({ company, page }, info) => {
+    await page.setViewportSize({ width, height })
+    const { answers } = company
+    const roles = Object.keys(SIGILS)
+    answers['page.members']!.members = roles.map((role) => ({ name: `${role}-1`, role, state: 'idle' as const, since: NOW }))
+    for (const emblems of [true, false]) {
+      answers['page.look']!.sigils = emblems ? Object.fromEntries(roles.map((name) => [name, name])) : {}
+      for (const many of [1, 2, 3, 4, 5, 6, 11]) {
+        answers['page.tasks']!.tasks[0].rows = roles.slice(0, many).map((role) => ({ id: role, label: null, owners: [`${role}-1`], says: null, taken: null, written: null, free_for: null, on_hold: null }))
+        await page.goto('about:blank')
+        await company.open('/#task/T-0001')
+        const kinds = page.locator('#card .team .kinds')
+        await expect(kinds.locator('> span')).toHaveCount(many)
+        const [whole, cut] = await kinds.evaluate((all) => {
+          const bottom = Math.min(all.getBoundingClientRect().bottom, all.closest('.body')!.getBoundingClientRect().bottom)
+          const lines = [...all.children].map((one) => one.getBoundingClientRect())
+          const whole = lines.filter((line) => line.bottom <= bottom + 1).length
+          return [whole, lines.filter((line) => line.top < bottom - 1).length - whole]
+        })
+        expect(cut, `${many} kinds`).toBe(0)
+        expect(whole, `${many} kinds`).toBeGreaterThanOrEqual(emblems ? many : Math.max(1, Math.min(many, named)))
+        if (many === 4) await page.screenshot({ path: info.outputPath(`team-${emblems}.png`) })
+      }
+    }
+  })
+}
 
 // Break: give the last row of the wide card one height, whatever it holds.
 for (const width of [1280, 700]) {

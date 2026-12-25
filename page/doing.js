@@ -7,7 +7,7 @@ import { nameOf } from './named.js'
 /** @import { Member, Parts, Row } from './answers.js' */
 
 /** How a member stands, in words. */
-export const STANDS = { working: 'At work', idle: 'At rest', headless: 'Wakes for messages', down: 'Not running', off: 'Held by its limits' }
+export const STANDS = { working: 'At work', idle: 'At rest', stuck: 'Needs an answer in their window', headless: 'Wakes for messages', down: 'Not running', off: 'Held by its limits' }
 
 /**
  * The pieces a member holds, the one written last first. One on hold is none of them; one that the plan has after

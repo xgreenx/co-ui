@@ -6,7 +6,7 @@ import { bend } from '../page/space/look/creatures/herd.js'
 import { SUNS } from '../page/space/look/suns.js'
 import { Vector3 } from '../page/three/three.js'
 import { waiting } from '../page/waiting.js'
-import { drawNothing, expect as soon, look, names, plain, tab, test } from './open.js'
+import { drawNothing, expect as soon, look, names, plain, rest, tab, test } from './open.js'
 
 test.use({ deep: true, viewport: { width: 900, height: 600 } })
 test.beforeEach(() => test.slow())
@@ -40,7 +40,7 @@ test('the space shows every task and counts what waits', async ({ company, page 
   await expect(page.locator('#needs')).toHaveText('5')
   await expect(page.locator('#count')).toBeHidden()
   for (const id of ['T-0001', 'T-0002', 'T-0003', 'T-0004', 'T-0005']) await expect(seen(page, id)).toBeVisible()
-  await expect(title(page, 'T-0001')).toHaveText('Garden shop')
+  await expect(title(page, 'T-0001')).toContainText('Garden shop')
   await page.screenshot({ path: info.outputPath('space.png') })
 })
 
@@ -192,11 +192,11 @@ test('the space stands before its planets, whose lights stand for them meanwhile
     const [{ space }, { plain }] = await Promise.all(['/space/space.js', '/space/look/plain.js'].map((file) => import(file)))
     const place = document.body.appendChild(document.createElement('div'))
     place.style.cssText = 'position:fixed;inset:0;width:1600px;height:1000px'
-    // Whether a picture was drawn on the screen: what is drawn ahead goes into one dot.
+    // Whether this space, not the page's own, drew a picture on the screen: what is drawn ahead goes into one dot.
     let whole = false
     const draw = WebGL2RenderingContext.prototype.drawElements
     WebGL2RenderingContext.prototype.drawElements = function (...what) {
-      if (!this.getParameter(this.FRAMEBUFFER_BINDING) && !this.isEnabled(this.SCISSOR_TEST)) whole = true
+      if (place.contains(this.canvas as HTMLCanvasElement) && !this.getParameter(this.FRAMEBUFFER_BINDING) && !this.isEnabled(this.SCISSOR_TEST)) whole = true
       draw.apply(this, what)
     }
     let paint = () => {}
@@ -260,7 +260,7 @@ test('the words that the window of the view covered are back once it closes', as
 })
 
 // Breaks, each in turn, in keys.js: let Tab go to any task; leave `closest('button, a')` out of Enter; answer Tab with
-// nothing that waits; let Enter open the last one that Tab came to, marked or not.
+// nothing that waits; let Enter open the last one that Tab came to, marked or not. Or, in space.js, let `whole` keep the mark.
 test('Tab goes to the next one that waits, Enter opens it, and Z shows the whole again', async ({ company, page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   plain(company)
@@ -289,18 +289,72 @@ test('Tab goes to the next one that waits, Enter opens it, and Z shows the whole
   await page.keyboard.press('Enter')
   await expect.poll(() => new URL(page.url()).hash).toContain(second!)
   await page.keyboard.press('Escape')
-  await page.locator('.space-sky').focus()
-  await page.keyboard.press('z')
-  await expect(cards).toHaveCount(0)
-  // Enter opens only what is marked.
-  const away = page.url()
-  await page.keyboard.press('Enter')
   await expect(page.locator('dialog.card')).toBeHidden()
-  expect(page.url()).toBe(away)
+  await page.locator('.space-sky').focus()
+  const away = page.url()
+  for (const home of ['z', 'Home']) {
+    await page.keyboard.press('Tab')
+    await expect(cards).toHaveCount(1)
+    await page.keyboard.press(home)
+    await expect(cards).toHaveCount(0)
+    // Enter opens only what is marked.
+    await page.keyboard.press('Enter')
+    await expect(page.locator('dialog.card')).toBeHidden()
+    expect(page.url()).toBe(away)
+  }
   await names(page)
   await expect(cards).toHaveCount(5)
   await page.keyboard.up('v')
   await expect(cards).toHaveCount(0)
+})
+
+// Break: set `inside` in `went` of main.js before it looks for an open card.
+test('a card beside the space that closes leaves the view where Tab brought it', async ({ company, page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  plain(company)
+  await company.open()
+  await enter(page)
+  await title(page, 'T-0002').focus()
+  await page.keyboard.up('v')
+  await page.keyboard.press('Enter')
+  const card = page.locator('dialog.card')
+  await expect(card).toBeVisible()
+  expect(await card.evaluate((one) => one.matches(':modal'))).toBe(false)
+  await page.locator('.space-sky').focus()
+  await page.keyboard.press('Tab')
+  const sun = page.locator('.space-sun:not(.space-unseen)')
+  await expect(sun).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(card).toBeHidden()
+  await rest(page)
+  await expect(sun).toHaveCount(0)
+})
+
+// Breaks, each in turn: in seats.js let every card be tall; in space.js leave `first(one) ||` out of what a card says.
+test('a card says how its task stands where that has room, and the one under the pointer always does', async ({ company, page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const { tasks } = company.answers['page.tasks']!
+  const [one] = tasks
+  // Short names, so that each finds room for its card, whatever the letters of the machine.
+  tasks.push(...Array.from({ length: 35 }, (_, i) => ({ ...one!, id: `T-${1000 + i}`, title: `${i}`, orbit: (['now', 'next', 'later'] as const)[i % 3]! })))
+  await company.open()
+  await enter(page)
+  const cards = page.locator('.space-title[data-task]:not(.space-unseen)')
+  // No second line takes another card's place.
+  await expect(cards).toHaveCount(40)
+  const boxes = await cards.evaluateAll((all) => all.map((card) => ({ ...(card.getBoundingClientRect().toJSON() as DOMRect), says: card.lastElementChild!.textContent })))
+  const said = boxes.filter(({ says }) => says)
+  expect(said.length).toBeGreaterThan(18)
+  expect(Math.max(...boxes.map(({ height }) => height))).toBeLessThan(36)
+  expect(boxes.filter((a) => boxes.some((b) => a !== b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom))).toEqual([])
+  await page.screenshot({ path: info.outputPath('facts.png') })
+  const short = cards.filter({ has: page.locator('small:empty') })
+  const id = await short.first().getAttribute('data-task')
+  const { x, y, height } = (await title(page, id!).boundingBox())!
+  await page.mouse.move(x - BESIDE, y + height / 2)
+  await expect(title(page, id!)).toContainText('\u00b7')
 })
 
 test('a drag and a held key fly, and the space is seen from below', async ({ company, page }) => {
@@ -444,7 +498,40 @@ test('a window that is dragged wider is measured once, when it holds still, or a
   expect(await measures()).toBe(before + 2)
 })
 
-// Breaks, each in turn: leave `waits`, `store` or `mail` out of `letters` in main.js; leave `one.asks` out of `unread` in space.js.
+// Breaks, each in turn, in space.js: put the cards of `first` before `spots`; make `ASIDE` `[0]`; or, in titles.js, leave
+// `whole` out of what a measure is kept for.
+test('the card of the planet he points at covers no sign of another', async ({ company, page }) => {
+  const answer = company.answers['page.tasks']!
+  const blockers = answer.tasks.find(({ blockers }) => blockers.length)!.blockers
+  answer.tasks = Array.from({ length: 40 }, (_, i) => ({ ...answer.tasks[i % 5]!, id: `T-${1000 + i}`, blockers }))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await company.open()
+  await page.evaluate(drawNothing)
+  await expect(page.locator('.space-mark:not(.space-unseen)')).toHaveCount(40)
+  const covered = await page.evaluate(async () => {
+    const frame = () => new Promise((done) => requestAnimationFrame(done))
+    const box = (one: Element) => one.getBoundingClientRect()
+    const sky = document.querySelector('.space-sky')!
+    const found: string[] = []
+    for (const mark of document.querySelectorAll('.space-mark')) {
+      const { right, bottom } = box(mark)
+      const at = { clientX: right + 6, clientY: bottom + 3, bubbles: true, pointerType: 'mouse' }
+      sky.dispatchEvent(new PointerEvent('pointermove', at))
+      for (let i = 0; i < 4; i++) await frame()
+      const card = document.querySelector('.space-title.space-all:not(.space-unseen)')
+      if (!card) { found.push('no card'); continue }
+      const own = box(card)
+      for (const other of document.querySelectorAll('.space-mark')) {
+        const it = box(other)
+        if (own.left < it.right && it.left < own.right && own.top < it.bottom && it.top < own.bottom) found.push(card.textContent!)
+      }
+    }
+    return found
+  })
+  expect(covered).toEqual([])
+})
+
+// Breaks, each in turn: leave `waits`, `store` or `mail` out of `letters` in reading.js; leave `one.asks` out of `unread` in space.js.
 test('a letter stands at a planet with something unread, until he has read it or something waits on him there', async ({ company, page }) => {
   const mail = (...tasks: string[]) => { company.answers['page.mail'] = { tasks: tasks.map((task) => ({ task, unread: 2 })) } }
   const asks = new Set(waiting(company.answers['page.waits']).map(({ task }) => task))
@@ -501,6 +588,75 @@ test('a planet that went and came back is painted again', async ({ company, page
   expect(painted).toEqual([5, 5, 5, 10])
 })
 
+// Break: close the planets of the system he leaves, let the way back forget them, or keep the planet of a task that ended.
+test('the way into a system and out of it paints no planet anew', async ({ company, page }) => {
+  plain(company)
+  await company.open()
+  const seen = await page.evaluate(async (tasks) => {
+    const [{ space }, { plain }] = await Promise.all(['/space/space.js', '/space/look/plain.js'].map((file) => import(file)))
+    let [painted, closed] = [0, 0]
+    const planet = (of: object) => {
+      const one = plain.planet(of)
+      return { ...one, paint: async () => { painted++ }, close: () => { closed++; one.close() } }
+    }
+    const place = document.body.appendChild(document.createElement('div'))
+    const shape = space(place, () => {}, { sight: place, over: [], beside: [], put: () => {} }, () => {}, { ...plain, planet, system: undefined })
+    const inner = { tasks: tasks!.tasks.slice(0, 2).map((task: object, nth: number) => ({ ...task, id: `Piece ${nth}` })), unread: 0 }
+    const after: number[][] = []
+    const fewer = { ...tasks, tasks: tasks!.tasks.slice(1) }
+    for (const parts of [{ tasks }, { tasks: inner, system: 'one' }, { tasks }, { tasks: inner, system: 'one' }, { tasks: fewer }, { tasks }]) {
+      shape.update(parts)
+      while (place.querySelector('canvas')!.ariaBusy === 'true') await new Promise((done) => setTimeout(done))
+      after.push([painted, closed])
+    }
+    shape.close()
+    return { after, left: painted - closed }
+  }, company.answers['page.tasks'])
+  // A task that ended while he was in the system lets go of its planet.
+  expect(seen).toEqual({ after: [[5, 0], [7, 0], [7, 0], [7, 0], [7, 1], [8, 1]], left: 0 })
+})
+
+// Breaks: keep the planets of each system he was in; keep a system as it was drawn while its task has more pieces.
+test('five systems later the space keeps the planets of the company and of one system', async ({ company, page }) => {
+  plain(company)
+  await company.open()
+  const seen = await page.evaluate(async (tasks) => {
+    const [{ space }, { plain }] = await Promise.all(['/space/space.js', '/space/look/plain.js'].map((file) => import(file)))
+    let open = 0
+    const drawn: number[] = []
+    const planet = (of: object) => {
+      const one = plain.planet(of)
+      open++
+      return { ...one, close: () => { open--; one.close() } }
+    }
+    const system = (of: { pieces: number }) => {
+      drawn.push(of.pieces)
+      return planet({ ...of, radius: 60 })
+    }
+    const place = document.body.appendChild(document.createElement('div'))
+    const shape = space(place, () => {}, { sight: place, over: [], beside: [], put: () => {} }, () => {}, { ...plain, planet, system })
+    const [first, ...rest] = tasks!.tasks
+    const company = (all: number) => ({ ...tasks, tasks: [{ ...first, filled: { done: 0, all } }, ...rest.map((task: object) => ({ ...task, filled: undefined }))] })
+    const inside = (of: string) => ({ tasks: rest.slice(0, 2).map((task: object, nth: number) => ({ ...task, id: `${of} ${nth}`, filled: undefined })), unread: 0 })
+    const after: number[] = []
+    const show = async (parts: object) => {
+      shape.update(parts)
+      while (place.querySelector('canvas')!.ariaBusy === 'true') await new Promise((done) => setTimeout(done))
+      after.push(open)
+    }
+    await show({ tasks: company(30) })
+    for (const one of ['a', 'b', 'c', 'd', 'e']) await show({ tasks: inside(one), system: one })
+    await show({ tasks: company(30) })
+    const same = [...drawn]
+    await show({ tasks: inside('e'), system: 'e' })
+    await show({ tasks: company(60) })
+    shape.close()
+    return { after, same, drawn, open }
+  }, company.answers['page.tasks'])
+  // Straight from one system into the next he may still turn back.
+  expect(seen).toEqual({ after: [5, 7, 9, 9, 9, 9, 7, 7, 7], same: [30], drawn: [30, 60], open: 0 })
+})
+
 // Break: leave `z-index` out of `.space-sun`.
 test('no mark stands over the number that waits', async ({ company, page }) => {
   await company.open()
@@ -518,13 +674,17 @@ test('no mark stands over the number that waits', async ({ company, page }) => {
 })
 
 test('what happened to the tasks and what was decided is read in 3D alone, and only as it moved', async ({ company, page }) => {
+  company.missing = { file: 'space/space.js', told: true }
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
   const before = company.reads()
   for (const read of ['page.day', 'page.decisions', 'page.mail']) expect(before).not.toContain(read)
+  company.missing = null
+  await page.reload()
   await enter(page)
   const all: string[] = []
-  await expect.poll(() => (all.push(...company.reads()), [...new Set(all)].toSorted())).toEqual(['page.day', 'page.decisions', 'page.mail'])
+  const past = () => (all.push(...company.reads()), [...new Set(all)].filter((read) => !before.includes(read)).toSorted())
+  await expect.poll(past).toEqual(['page.day', 'page.decisions', 'page.mail'])
   // The only form of a moment that the server reads.
   expect(company.queries['page.day']).toMatch(/^\?since=\d{4}-\d\d-\d\dT\d\d%3A\d\d%3A\d\d%2B00%3A00$/)
   company.move('mail')
@@ -738,11 +898,15 @@ test('behind another window the space draws nothing once it stands', async ({ co
     }
     let front = false
     document.hasFocus = () => front
+    // The page may have opened its own space already, in front.
+    window.dispatchEvent(new Event('blur'))
     const place = document.body.appendChild(document.createElement('div'))
     place.style.cssText = 'position:fixed;inset:0;width:1600px;height:1000px'
-    const sky = (of: { radius: number }) => ({ ...plain.sky(of), paint: () => new Promise(() => {}) })
+    const sky = (of: { radius: number }) => ({ ...plain.sky(of), paint: undefined })
     const shape = space(place, () => {}, { sight: place, over: [], beside: [], put: () => {} }, () => {}, { ...plain, sky })
     shape.update(parts)
+    // A planet changes its orbit in the picture only once it is drawn itself.
+    while (place.querySelector('canvas')!.ariaBusy !== 'false') await new Promise((done) => later(done, 5))
     const opened = await stands()
     front = true
     window.dispatchEvent(new Event('focus'))
@@ -752,8 +916,8 @@ test('behind another window the space draws nothing once it stands', async ({ co
     front = false
     window.dispatchEvent(new Event('blur'))
     const left = await stands()
-    // The planet he is close to goes to another orbit.
-    const moved = parts.tasks!.tasks.map((task) => ({ ...task, orbit: task.orbit === 'later' ? 'now' as const : 'later' as const }))
+    // The planet he is close to goes further out.
+    const moved = parts.tasks!.tasks.map((task) => ({ ...task, orbit: task.orbit === 'now' ? 'later' as const : task.orbit }))
     shape.update({ ...parts, tasks: { ...parts.tasks!, tasks: moved } })
     const carried = await stands()
     shape.close()
@@ -1010,7 +1174,7 @@ test('colours change by themselves only once asked, and never where less motion 
     }
     one.step(500, false)
     const unasked = now()
-    ;[...document.querySelectorAll('button')].find((button) => button.textContent === 'Change by itself')!.click()
+    ;[...bar.querySelectorAll('button')].find((button) => button.textContent === 'Change by itself')!.click()
     one.step(500, true)
     const calm = now()
     one.step(1, false)
@@ -1026,8 +1190,10 @@ test('a space closed while its colours change keeps the ones chosen', async ({ c
   const { closed, chosen } = await page.evaluate(async () => {
     const files = ['chooser', 'tint', 'colours'].map((name) => import(`/space/look/${name}.js`))
     const [{ chooser }, { tint }, { SUNS }] = await Promise.all(files)
-    const one = chooser(document.body.appendChild(document.createElement('div')), () => {}, () => {})
-    document.querySelector<HTMLElement>('[aria-label=Sun] button:nth-of-type(2)')!.click()
+    const place = document.body.appendChild(document.createElement('div'))
+    const one = chooser(place, () => {}, () => {})
+    // The page's own space has such a button too.
+    place.querySelector<HTMLElement>('[aria-label=Sun] button:nth-of-type(2)')!.click()
     one.step(0.4, false)
     one.close()
     const { sun } = JSON.parse(localStorage.getItem('space-colours')!)
@@ -1151,7 +1317,8 @@ const member = (page: Page) => page.locator('.space-sky').evaluate((sky) => {
   const to = document.querySelector('.space-title[data-task="T-0004"]')!.getBoundingClientRect()
   const found: { x: number, y: number }[] = []
   for (let y = top + 90; y < bottom - 90; y += 14) for (let x = left + 20; x < right - 80; x += 14) {
-    if (document.elementFromPoint(x, y) !== canvas) continue
+    // The drag begins with 20 px each way: a card there would get the member as the hand lets go.
+    if ([0, 20].some((by) => document.elementFromPoint(x + by, y + by) !== canvas)) continue
     canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true, pointerId: 1, pointerType: 'mouse' }))
     if (sky.classList.contains('space-take')) found.push({ x, y })
   }
