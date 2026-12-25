@@ -6,7 +6,7 @@ import { bend } from '../page/space/look/creatures/herd.js'
 import { SUNS } from '../page/space/look/suns.js'
 import { Vector3 } from '../page/three/three.js'
 import { waiting } from '../page/waiting.js'
-import { drawNothing, expect as soon, look, names, plain, tab, test } from './open.js'
+import { drawNothing, expect as soon, look, names, plain, rest, tab, test } from './open.js'
 
 test.use({ deep: true, viewport: { width: 900, height: 600 } })
 test.beforeEach(() => test.slow())
@@ -306,6 +306,29 @@ test('Tab goes to the next one that waits, Enter opens it, and Z shows the whole
   await expect(cards).toHaveCount(5)
   await page.keyboard.up('v')
   await expect(cards).toHaveCount(0)
+})
+
+// Break: set `inside` in `went` of main.js before it looks for an open card.
+test('a card beside the space that closes leaves the view where Tab brought it', async ({ company, page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  plain(company)
+  await company.open()
+  await enter(page)
+  await title(page, 'T-0002').focus()
+  await page.keyboard.up('v')
+  await page.keyboard.press('Enter')
+  const card = page.locator('dialog.card')
+  await expect(card).toBeVisible()
+  expect(await card.evaluate((one) => one.matches(':modal'))).toBe(false)
+  await page.locator('.space-sky').focus()
+  await page.keyboard.press('Tab')
+  const sun = page.locator('.space-sun:not(.space-unseen)')
+  await expect(sun).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(card).toBeHidden()
+  await rest(page)
+  await expect(sun).toHaveCount(0)
 })
 
 test('a drag and a held key fly, and the space is seen from below', async ({ company, page }) => {

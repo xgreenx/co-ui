@@ -598,8 +598,10 @@ function open(task, page) {
 let inside = false
 /** Going closer in the space is a step, so that "back" shows the whole again and doesn't leave the page. */
 function went() {
+  // A card that stands beside the space keeps its own step.
+  if (history.state?.card) return
   inside = true
-  if (!history.state?.card && !history.state?.inside) history.pushState({ inside: true }, '')
+  if (!history.state?.inside) history.pushState({ inside: true }, '')
 }
 
 /** Closes the card as "back" does, or in place when the page was opened at it. */
