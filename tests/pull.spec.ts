@@ -32,6 +32,41 @@ test.describe('in the space', () => {
   test.use({ deep: true, viewport: { width: 900, height: 600 } })
   test.beforeEach(() => test.slow())
 
+  // Breaks: write a fault into the orbits' shader; light the line inside the one that is meant; leave it alight.
+  test('the orbit under the hand shines, and one without a planet has its line then', async ({ company, page }) => {
+    await company.open()
+    const seen = await page.evaluate(async () => {
+      const files = ['/space/ground.js', '/three/three.js']
+      const [{ ground }, T] = await Promise.all(files.map((file) => import(file)))
+      const renderer = new T.WebGLRenderer({ preserveDrawingBuffer: true })
+      renderer.setSize(400, 400)
+      const floor = ground()
+      const scene = new T.Scene().add(floor.group)
+      const eye = new T.PerspectiveCamera((2 * Math.atan(1 / 5) * 180) / Math.PI, 1, 1, 10_000)
+      eye.position.set(0, 5000, 0.01)
+      eye.lookAt(0, 0, 0)
+      /** How bright it is at each of three distances from the sun, away from its axes. */
+      const at = (lines?: number[], lit?: number) => {
+        floor.aim(lines, lit)
+        renderer.render(scene, eye)
+        const paper = new OffscreenCanvas(400, 400).getContext('2d')!
+        paper.drawImage(renderer.domElement, 0, 0)
+        return [300, 600, 900].map((far) => {
+          const { data } = paper.getImageData(200 + (far / 5) * 0.6 - 2, 200 + (far / 5) * 0.8 - 2, 5, 5)
+          return Math.max(...data.filter((_, i) => i % 4 === 1))
+        })
+      }
+      floor.orbits([300, 0, 900])
+      return { rest: at(), aimed: at([300, 600, 900], 1), after: at() }
+    })
+    const { rest, aimed, after } = seen
+    expect(rest[1]).toBeLessThan(10)
+    expect(aimed[1]).toBeGreaterThan(150)
+    expect(aimed[1]).toBeGreaterThan(2 * Math.max(aimed[0], aimed[2]))
+    expect(Math.min(rest[0], rest[2], aimed[0], aimed[2])).toBeGreaterThan(10)
+    expect(after).toEqual(rest)
+  })
+
   const line = (page: Page) => page.locator('.space-carry')
   const sent = (company: Company) => company.sent.flatMap((one) => (one.send === 'word' ? [one.word] : []))
 
@@ -49,23 +84,8 @@ test.describe('in the space', () => {
     return { from: { x: card.x - BESIDE, y: card.y + card.height / 2 }, sun: { x: sun.x + sun.width / 2, y: sun.y + sun.height / 2 } }
   }
 
-  // Breaks: write a fault into the orbits' shader.
-  test('the orbit under the hand is drawn', async ({ company, page }, info) => {
-    const faults: string[] = []
-    page.on('console', (one) => /shader|webgl/i.test(one.text()) && one.type() === 'error' && faults.push(one.text()))
-    await company.open()
-    await enter(page, true)
-    await pulled(page)
-    // One picture with the line alight.
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
-    await page.screenshot({ path: info.outputPath('pulled.png') })
-    await page.keyboard.press('Escape')
-    await page.mouse.up()
-    expect(faults).toEqual([])
-  })
-
-  async function enter(page: Page, draws = false) {
-    if (!draws) await page.evaluate(drawNothing)
+  async function enter(page: Page) {
+    await page.evaluate(drawNothing)
     await expect(page.locator('.space-sky canvas')).toBeVisible()
     await names(page)
     await expect(page.locator('.space-title[data-task="T-0001"]:not(.space-unseen)')).toBeVisible()
