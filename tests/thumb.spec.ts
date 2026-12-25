@@ -152,10 +152,29 @@ test('the number that waits is first seen at the sun, never in a corner', async 
   expect(Math.max(...seen)).toBeLessThan((width * 3) / 4)
 })
 
-// Break: give `.space` in space.css a height of its own, `min-height: 26rem`.
+// Break: give `.space` in space.css a height of its own, `min-height: 26rem`; or take `--thumb` out of
+// it, or the safe area out of `--thumb`: the bar lies over a button.
 test('on its side the phone shows the whole space, with both buttons', async ({ company, page }) => {
   await page.setViewportSize({ width: 734, height: 343 })
   await enter(page, company)
   for (const name of ['Names, while held', 'The whole']) await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
   expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0)
+  // Beside the camera too, whose room moves the buttons.
+  const cdp = await page.context().newCDPSession(page)
+  for (const left of [0, 47, 59]) {
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left } })
+    for (const name of ['Names, while held', 'The whole']) {
+      const button = page.locator('.space-thumb').getByRole('button', { name, exact: true })
+      await expect.poll(async () => (await button.boundingBox())!.x).toBeGreaterThanOrEqual(left)
+      const hit = await button.evaluate((one) => {
+        const { x, y, width, height } = one.getBoundingClientRect()
+        return [0.5, 0.95].every((part) => one.contains(document.elementFromPoint(x + width * part, y + height / 2)))
+      })
+      expect(hit, `${name} at ${left}`).toBe(true)
+    }
+  }
+  const lift = await hold(page, 'Names, while held')
+  await expect(named(page)).not.toHaveCount(0)
+  await lift()
+  await expect(named(page)).toHaveCount(0)
 })

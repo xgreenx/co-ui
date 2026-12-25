@@ -270,8 +270,8 @@ test.describe('in the space', () => {
     await expect.poll(off).toBeLessThan(12)
   })
 
-  // Break: call `takes` at once in `rests` of hands.js, however late the timer is.
-  test('a swipe that began while the page stood still moves no task', async ({ company, page }) => {
+  // Breaks, in `rests` of hands.js: wait for all of the rest in one part; or take the planet however late the last part ends.
+  for (const [still, begins] of [[205, 0], [300, 0], [120, 100]] as const) test(`a swipe that began while the page stood still for ${still} ms, ${begins} ms after the press, moves no task`, async ({ company, page }) => {
     writes(company)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await company.open()
@@ -279,7 +279,7 @@ test.describe('in the space', () => {
     const { from, sun } = await ends(page)
     const far = 200 / Math.hypot(from.x - sun.x, from.y - sun.y)
     const to = { x: from.x + (from.x - sun.x) * far, y: from.y + (from.y - sun.y) * far }
-    const said = await page.evaluate(async ([from, to]) => {
+    const said = await page.evaluate(async ([from, to, still, begins]) => {
       const sky = document.querySelector<HTMLElement>('.space-sky')!
       sky.setPointerCapture = () => {}
       const send = (type: string, { x, y }: { x: number; y: number }) =>
@@ -291,15 +291,16 @@ test.describe('in the space', () => {
           send('pointermove', { x: (from!.x + to!.x) / 2, y: (from!.y + to!.y) / 2 })
           send('pointermove', to!)
           done()
-        }, 210),
+        }, 201),
       )
-      const until = performance.now() + 300
+      if (begins) await new Promise((go) => setTimeout(go, begins))
+      const until = performance.now() + still
       while (performance.now() < until);
       await moves
       const said = document.querySelector('.space-carry:not([hidden])')?.textContent ?? ''
       send('pointerup', to!)
       return said
-    }, [from, to] as const)
+    }, [from, to, still, begins] as const)
     expect(said).toBe('')
     await expect(page.locator('dialog.say')).toHaveCount(0)
     expect(sent(company)).toEqual([])
