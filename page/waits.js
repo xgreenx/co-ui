@@ -72,6 +72,7 @@ export function waits(view, acts, above, says) {
   function over(key) {
     const one = drawn.get(key)
     if (!one?.wait) return
+    holds(one.line)
     if (!one.item.classList.contains('answered')) one.told.replaceChildren(el('p', 'quiet', 'It no longer waits for you.'))
     one.item.classList.add('answered')
     one.quick.replaceChildren()
