@@ -48,12 +48,18 @@ test('a held eye names the planets in sight, cuts none at the edge and counts th
   await expect(page.locator('.space-thumb b')).toBeEmpty()
 })
 
-// Break: leave `pressed.next()` out of space.js: the number leads to the list.
-test('the red number comes near a planet that waits, and "The whole" leads back', async ({ company, page }) => {
+// Breaks: leave `pressed.next()` out of space.js: the sun's number leads to the list. Leave out the listener on the
+// numbers beside the space: the one in the corner opens a card.
+test('the red numbers lead from one planet that waits to the next, and "The whole" leads back', async ({ company, page }) => {
   await enter(page, company)
   await page.locator('.space-sun').tap()
   await expect(named(page)).toHaveCount(1)
   await expect(page.locator('.space-sun:not(.space-unseen)')).toHaveCount(0)
+  const first = await named(page).getAttribute('data-task')
+  await page.locator('#needs').tap()
+  await expect(page.locator(`.space-title[data-task="${first}"]:not(.space-unseen)`)).toHaveCount(0)
+  await expect(named(page)).toHaveCount(1)
+  await expect(page.getByRole('dialog')).toBeHidden()
   await page.getByRole('button', { name: 'The whole', exact: true }).tap()
   await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
   await expect(named(page)).toHaveCount(0)

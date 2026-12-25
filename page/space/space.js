@@ -269,6 +269,12 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
   const pressed = keys(sky, { ...steer, out: () => void out?.() }, signal)
   const thumbs = thumb({ cards: steer.cards, whole: () => { if (steer.whole()) out?.() } })
   place.append(thumbs.element)
+  // Under a thumb the number beside the space leads on as well, for the sun may be out of sight by then.
+  for (const number of beside) {
+    number.addEventListener('click', (event) => {
+      if (!place.hidden && matchMedia('(hover: none)').matches && pressed.next()) event.stopImmediatePropagation()
+    }, { capture: true, signal })
+  }
 
   /** Whether a planet or a member is meant at a place of the screen. @param {{ x: number, y: number }} q @param {boolean} finger */
   const meant = (q, finger) => !!carried.under(q, finger) || [sun, ...order].some((one) => one.seen && Math.hypot(one.x - q.x, one.y - q.y) < Math.max(LEAST, one.px))
