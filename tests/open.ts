@@ -10,7 +10,7 @@ import { type Answers, marks, sample } from './answers.js'
 const TYPES: Record<string, string> = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp' }
 
 /** What a press is answered. */
-type Answer = Stand | PressedList | Freeing | DockerAsked | Switched | Refused | AskedWord | SaidWord | undefined
+type Answer = Stand | PressedList | Freeing | DockerAsked | Switched | Refused | AskedWord | SaidWord | 'unfit' | undefined
 
 /** What the server leaves of `moves` for a page that holds the messages up to `last`. */
 function follows(moves: Moves, last: string) {
@@ -51,7 +51,7 @@ export class Company {
   challenged: Sent[] = []
   /** What the passkey signs for a press; null at home, none where nobody answers. */
   challenge: (sent: Sent) => string | null | undefined = () => null
-  /** Answers a press; none where nobody does. */
+  /** Answers a press; none where nobody does, `unfit` where the server can't read it. */
   press: (sent: Sent) => Answer | Promise<Answer> = () => undefined
   /** The files the server keeps, by their sums: here `s1` for the first. */
   files = new Map<string, Buffer>()
@@ -135,6 +135,7 @@ export class Company {
         const signed = route.request().headers()['press-signed']
         this.signed.push(signed && JSON.parse(Buffer.from(signed, 'base64url').toString()))
         const json = await this.press(sent)
+        if (json === 'unfit') return route.fulfill({ status: 400 }).catch(() => {})
         return (json ? route.fulfill({ json }) : route.fulfill({ status: 503 })).catch(() => {})
       }
       if (url.pathname === '/stumble') {

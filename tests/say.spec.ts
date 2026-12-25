@@ -40,6 +40,16 @@ test('a ready answer goes out with one click, and a typed one with one press of 
   expect(words(company)[1]?.word).toEqual({ ...word, text: 'yes, from July' })
 })
 
+// Break: let what the server could not read count as no answer.
+test('a word that the server cannot read says so, and not that no answer came', async ({ company, page }) => {
+  company.press = () => 'unfit'
+  await company.open('/#waits/1')
+  await page.locator('#waits details[open]').getByRole('button', { name: 'Answer: yes' }).click()
+  await expect(dialog(page)).toContainText('Our tool could not read what this page sent, so nothing went out.')
+  await expect(dialog(page)).not.toContainText('No answer came')
+  expect(words(company)).toEqual([])
+})
+
 // Break: offer "Change it" at each answer, and it is refused once the question is off the list.
 test('an answer that ends its question leaves nothing to change', async ({ company, page }) => {
   writes(company, 'Item 1: yes')
