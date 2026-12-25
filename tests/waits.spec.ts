@@ -1,6 +1,6 @@
 import { expect, test } from './open.js'
 
-test('all that waits stands on one page, and the first is open in full', async ({ company, page }, info) => {
+test('all that waits stands on one page, and one opens in full', async ({ company, page }, info) => {
   await company.open()
   await page.getByRole('link', { name: 'Waits on you' }).click()
   const list = page.getByRole('region', { name: 'Waits on you' })
@@ -11,6 +11,7 @@ test('all that waits stands on one page, and the first is open in full', async (
     'Which town comes second?Bus times',
   ])
   const open = list.locator('details[open]')
+  await list.getByText('Offer delivery on Sundays?').click()
   await expect(open).toHaveCount(1)
   for (const text of [
     'One in five orders asks for a Sunday.',
@@ -36,7 +37,7 @@ test('an answer that ends a decision says which', async ({ company, page }) => {
   const [first, second] = asked.details!.choices
   first.ends = { decision: { id: 'P-0007', settles: 'No delivery on Sundays.', keeps: 'each new delivery day' } }
   second.ends = 'earlier'
-  await company.open('/#waits')
+  await company.open('/#waits/1')
   const open = page.locator('#waits details[open]')
   await expect(open).toContainText('This ends P-0007: No delivery on Sundays.')
   await expect(open).toContainText('This ends an earlier decision.')
@@ -49,7 +50,7 @@ test('a question that is the owner\'s to decide says why', async ({ company, pag
   const [first, second] = company.answers['page.waits']!.items.filter(({ details }) => details)
   first.details!.his = { decision: { id: 'P-0007', keeps: 'each new delivery day' } }
   second.details!.his = { topic: 'deploy' }
-  await company.open('/#waits')
+  await company.open('/#waits/1')
   const list = page.getByRole('region', { name: 'Waits on you' })
   await expect(list.getByText('P-0007 keeps this for you: each new delivery day')).toBeVisible()
   await list.getByText(second.what).click()
@@ -60,7 +61,7 @@ test('a question that is the owner\'s to decide says why', async ({ company, pag
 test('an act that is the owner\'s to do says what it is', async ({ company, page }) => {
   const [first] = company.answers['page.waits']!.items.filter(({ details }) => details)
   first.details!.his = { act: 'merge a change of the contracts' }
-  await company.open('/#waits')
+  await company.open('/#waits/1')
   const list = page.getByRole('region', { name: 'Waits on you' })
   await expect(list.getByText('This is yours to do: merge a change of the contracts')).toBeVisible()
 })
@@ -74,8 +75,6 @@ test('what is answered keeps its words and its place, and waits no more', async 
   await page.getByRole('link', { name: 'Waits on you' }).click()
   const list = page.getByRole('region', { name: 'Waits on you' })
   await expect(list.locator('details.ask > summary').first()).toHaveText('Offer delivery on Sundays?Garden shop · answered')
-  // The first that is open is the one to read.
-  await expect(list.locator('details.ask').nth(1)).toHaveAttribute('open')
   await list.getByText('Offer delivery on Sundays?').click()
   await expect(list.locator('details[open]')).toContainText('“Yes, from June.”')
   await expect(list.locator('details[open]').getByRole('button', { name: 'Change it' })).toBeVisible()
@@ -101,10 +100,11 @@ test('one opens at a time, and its steps link to GitHub alone', async ({ company
   company.answers['page.waits']!.items[1].stand = null
   company.answers['page.waits']!.items[1].details!.act.push('Not https://github.com.evil.example/acme')
   await company.open('/#waits')
+  await page.getByText('Offer delivery on Sundays?').click()
   await page.getByText('Merge the calendar').click()
   const open = page.locator('#waits details[open]')
   await expect(open).toHaveCount(1)
-  await expect(open.getByRole('link')).toHaveText(['acme/site/pull/12', 'Merge acme/site/pull/12'])
+  await expect(open.getByRole('link')).toHaveText(['Merge acme/site/pull/12'])
   for (const link of await open.getByRole('link').all())
     await expect(link).toHaveAttribute('href', 'https://github.com/acme/site/pull/12')
 })
@@ -122,16 +122,16 @@ test('a link opens the page that its words name', async ({ company, page }) => {
 })
 
 test('marks around an address are not part of it', async ({ company, page }) => {
-  const address = 'https://github.com/acme/site/pull/12'
+  const to = (n: number) => `https://github.com/acme/site/pull/${n}`
   company.answers['page.waits']!.items[0].details!.act = [
-    `Read \`${address}\`.`,
-    `Open "${address}", then **${address}**`,
-    `See [this](${address}): is it \u201c${address}\u201d?`,
+    `Read \`${to(1)}\`.`,
+    `Open "${to(2)}", then **${to(3)}**`,
+    `See [this](${to(4)}): is it \u201c${to(5)}\u201d?`,
   ]
   await company.open('/#waits/1')
   const links = page.locator('#waits details[open]').getByRole('link')
-  await expect(links).toHaveText(Array(5).fill('acme/site/pull/12'))
-  for (const link of await links.all()) await expect(link).toHaveAttribute('href', address)
+  await expect(links).toHaveText([1, 2, 3, 4, 5].map((n) => `acme/site/pull/${n}`))
+  for (const [at, link] of (await links.all()).entries()) await expect(link).toHaveAttribute('href', to(at + 1))
 })
 
 test('an address with a question opens it', async ({ company, page }) => {

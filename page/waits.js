@@ -1,6 +1,8 @@
-// The page of all that waits on the owner: each opens where it stands.
+// The page of all that waits on the owner: a line each, with yes and no on it, which unfolds where it stands.
 
 import { called, el, moment, once, style, swap } from './dom.js'
+import { single } from './links.js'
+import { still } from './still.js'
 import { answer, listed, missing, whole } from './waiting.js'
 
 /** @import { Parts } from './answers.js' */
@@ -17,7 +19,7 @@ await style('ask.css')
  */
 export function waits(view, acts, above, says) {
   const place = el('div', '')
-  /** @type {Map<string, { item: HTMLDetailsElement, what: HTMLElement, task: HTMLElement, body: HTMLElement, n: number | undefined }>} */
+  /** @type {Map<string, { item: HTMLDetailsElement, line: HTMLElement, quick: HTMLElement, what: HTMLElement, task: HTMLElement, body: HTMLElement, n: number | undefined }>} */
   const drawn = new Map()
   const note = el('p', 'none quiet')
   place.append(note)
@@ -25,6 +27,7 @@ export function waits(view, acts, above, says) {
   const back = el('ul', '')
   const later = el('details', 'later', off, back)
   view.append(above, place)
+  const look = still(place, (button) => `${button.closest('.waits-line')?.firstElementChild?.id} ${button.textContent}`)
 
   /** @param {string} key */
   function make(key) {
@@ -37,8 +40,10 @@ export function waits(view, acts, above, says) {
     const item = el('details', 'ask', title, body)
     // The browser closes the one that was open.
     item.name = 'waits'
+    const quick = el('div', 'quick')
+    const line = el('div', 'waits-line', item, quick)
     item.id = `waits-${key}`
-    const made = { item, what, task, body, n: /** @type {number | undefined} */ (undefined) }
+    const made = { item, line, quick, what, task, body, n: /** @type {number | undefined} */ (undefined) }
     item.addEventListener('toggle', () => {
       if (item.open && made.n !== undefined) acts.opened(made.n)
     })
@@ -48,10 +53,10 @@ export function waits(view, acts, above, says) {
 
   /** @param {string} key */
   function show(key) {
-    const item = drawn.get(key)?.item
-    if (!item) return
-    item.open = true
-    item.scrollIntoView({ block: 'start' })
+    const one = drawn.get(key)
+    if (!one) return
+    one.item.open = true
+    one.line.scrollIntoView({ block: 'start' })
   }
 
   return {
@@ -63,7 +68,6 @@ export function waits(view, acts, above, says) {
     update(parts, named) {
       // What is answered stays where it stood, with its button to change the answer, until the manager takes it off.
       const all = listed(parts.waits)
-      const open = Math.max(0, all.findIndex(({ answered }) => !answered))
       const first = drawn.size === 0
       note.textContent = parts.waits
         ? missing(parts.waits).join(' ') || (all.some(({ answered }) => !answered) ? '' : 'Nothing waits on you.')
@@ -71,25 +75,26 @@ export function waits(view, acts, above, says) {
           ? 'What waits on you has no answer now.'
           : 'Reading what waits on you\u2026'
       const keys = new Set(all.map((wait) => wait.key))
-      for (const [key, { item }] of drawn) {
+      for (const [key, { line }] of drawn) {
         if (!keys.has(key)) {
-          item.remove()
+          line.remove()
           drawn.delete(key)
         }
       }
       all.forEach((wait, i) => {
         const made = drawn.get(wait.key) ?? make(wait.key)
-        const { item, what, task, body } = made
+        const { item, line, quick, what, task, body } = made
         made.n = wait.n
         what.textContent = wait.what
         const its = parts.tasks?.tasks.find((one) => one.id === wait.task)
         task.textContent = [...(its ? [called(its)] : []), ...(wait.answered ? ['answered'] : [])].join(' · ')
-        item.classList.toggle('answered', !!wait.answered)
-        const fresh = el('div', '', ...answer(wait), ...whole(wait, parts, wait.n === undefined ? undefined : acts.of(wait.n, item.open)), ...says.wait(wait))
+        item.classList.toggle('answered', says.answered(wait))
+        swap(quick, el('div', '', ...says.quick(wait, wait.n === undefined ? undefined : acts.quick(wait.n))), item.querySelector('summary'))
+        const fresh = single(el('div', '', ...answer(wait), ...whole(wait, parts, wait.n === undefined ? undefined : acts.of(wait.n, item.open)), ...says.wait(wait)))
         swap(body, fresh, item.querySelector('summary'))
-        if (place.children[i] !== item) place.insertBefore(item, place.children[i] ?? null)
-        if (first && i === open && !(named && keys.has(named))) item.open = true
+        if (place.children[i] !== line) place.insertBefore(line, place.children[i] ?? null)
       })
+      look()
       if (first && named) show(named)
       const { later: put = [], later_hidden: more = 0 } = parts.waits ?? {}
       if (!put.length && !more) return later.remove()

@@ -90,7 +90,7 @@ test('a read between a press and its answer leaves no word of a change', async (
     company.move('waits')
     return answer.promise
   }
-  await company.open('/#waits')
+  await company.open('/#waits/1')
   await several(page).getByLabel('All of them').check()
   await several(page).getByRole('button', { name: 'Run all 3' }).click()
   await expect(page.locator('#waits details[open]')).toContainText('It waits for its turn.')
@@ -104,7 +104,7 @@ test('an item on its way in a list takes no press of its own, though it changes 
   three(company)
   const answer = Promise.withResolvers<PressedList>()
   company.press = () => answer.promise
-  await company.open('/#waits')
+  await company.open('/#waits/1')
   const item = page.locator('#waits details[open]')
   await expect(item.locator('.press')).toHaveText('Start the workflow')
   await several(page).getByLabel('All of them').check()
@@ -125,7 +125,7 @@ test('what is pressed alone goes into no list until its answer is there', async 
   three(company)
   const answer = Promise.withResolvers<Stand>()
   company.press = () => answer.promise
-  await company.open('/#waits')
+  await company.open('/#waits/1')
   await several(page).getByLabel('All of them').check()
   const read = several(page).getByRole('button', { name: 'Run all 3' })
   await expect(read).toBeEnabled()

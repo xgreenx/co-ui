@@ -110,6 +110,31 @@ export function ways({ send, button, turn }, draw) {
       const ends = brief ? (details?.choices ?? []).flatMap(({ say, ends }) => (ends ? over(ends).map((text, at) => el('p', 'ends', at ? text : `“${say}” ends ${text}`)) : [])) : []
       return [...(answer === undefined ? [] : said), ...ends, all]
     },
+    /**
+     * Yes and no on the line of one that waits, or what he answered. An answer that ends a decision is given where that
+     * is told, and one that waits for its button where the button stands.
+     * @param {Wait} wait
+     * @param {HTMLElement | null} [press] the button that says yes; null while it takes no press here
+     */
+    quick(wait, press) {
+      const answer = told(wait)
+      if (answer !== undefined) return [el('span', 'given', answer ? `You answered: ${answer}` : 'You answered.')]
+      const { n, mark, details, recommend } = wait
+      if (n === undefined || !mark) return []
+      /** @param {string} text @returns {Word} */
+      const words = (text) => ({ says: 'answer', item: n, mark, text })
+      const plain = (details?.choices ?? []).filter(({ say, ends }) => !ends && /^(yes|no)$/i.test(say))
+      return plain.flatMap(({ say }) => {
+        if (say.toLowerCase() === 'yes' && press !== undefined) return press ? [press] : []
+        const one = button(say, ({ answer }) => answer(words, wait, (text) => {
+          given.set(read(wait), { text, before: wait.answered?.at })
+          draw()
+        }, true, say))
+        one.classList.toggle('advise', say === recommend)
+        one.dataset.mark = mark
+        return [one]
+      })
+    },
     /** The form that puts it off; none for one that has no number. @param {Wait} wait @param {'list' | 'card' | 'tile'} where */
     later: (wait, where) => (wait.n === undefined ? [] : [button('Later', ({ later }) => later(/** @type {number} */ (wait.n), wait, where !== 'list'))]),
     /** The forms at a role. @param {RoleSetup} role */
