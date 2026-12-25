@@ -40,6 +40,8 @@ export function fresh(busy) {
       return
     }
     sessionStorage.setItem(PLACE, JSON.stringify({ hash: location.hash, y: scrollY }))
+    // Safari goes to its own place once all is loaded, after `back` went to this one.
+    history.scrollRestoration = 'manual'
     location.reload()
   }
   return () => {
@@ -53,9 +55,11 @@ export function fresh(busy) {
 /** Goes back to where the page stood before it loaded itself anew, once its lists are long enough. */
 export function back() {
   const kept = sessionStorage.getItem(PLACE)
+  if (!kept) return
   sessionStorage.removeItem(PLACE)
+  addEventListener('load', () => setTimeout(() => { history.scrollRestoration = 'auto' }), { once: true })
   /** @type {{ hash: string, y: number }} */
-  const { hash, y } = JSON.parse(kept ?? '{"hash":"","y":0}')
+  const { hash, y } = JSON.parse(kept)
   if (!y || hash !== location.hash) return
   const over = new AbortController()
   const { signal } = over
