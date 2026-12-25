@@ -123,6 +123,7 @@ test('a role is drawn as the creature the company gives it, and its name knows h
   const spot = (task: string | null) => ({ at: { x: 0, y: task === 'T-0001' ? 220 * MEMBER : 0, z: 0 }, radius: 11 * MEMBER })
   const look = await flock()
   const all = crowd(look, pods(), spot)
+  all.object.visible = true
   // One waits for the other, far below it, and so looks straight down.
   const members = (['Ada', 'Bo'] as const).map((name) => ({
     name,
@@ -177,6 +178,7 @@ test('a creature turns right round without tipping over', async () => {
 test('each name knows where to stand, however many members there are', async () => {
   const look = await flock()
   const all = crowd(look, pods(), () => ({ at: { x: 0, y: 0, z: 0 }, radius: 10 }))
+  all.object.visible = true
   const members = Array.from({ length: 257 }, (_, i) => ({
     name: `m-${i}`,
     role: null,
