@@ -77,7 +77,7 @@ export function ways({ send, button, turn }, draw) {
     const it = el('button', 'button', words)
     it.type = 'button'
     it.addEventListener('click', press)
-    return opens(it)
+    return it
   }
 
   return {
@@ -116,7 +116,7 @@ export function ways({ send, button, turn }, draw) {
       const asked = wrote === undefined ? [] : [el('p', 'given', wrote ? `You wrote: ${wrote}` : 'You wrote to it.')]
       if (answer !== undefined && wait.question) return [...said, ...asked]
       if (answer !== undefined && !changing.has(read(wait))) {
-        return [...said, ...asked, at(el('div', 'buttons', plain('Change it', () => { changing.add(read(wait)); draw() })))]
+        return [...said, ...asked, at(el('div', 'buttons', opens(plain('Change it', () => { changing.add(read(wait)); draw() }))))]
       }
       const open = (details?.choices ?? []).filter((one) => !acts || one !== yes(wait))
       const choices = open.map(({ say, then }) => {
@@ -135,7 +135,7 @@ export function ways({ send, button, turn }, draw) {
       const own = opens(button(choices.length ? 'Another answer' : 'Answer', ({ answer }) => answer(words, wait, keep, written)))
       own.classList.add('own')
       const last = answer !== undefined
-        ? [plain('Keep it', () => { changing.delete(read(wait)); draw() })]
+        ? [opens(plain('Keep it', () => { changing.delete(read(wait)); draw() }))]
         : brief ? [] : this.later(wait, where)
       const all = at(el('div', 'buttons says', ...choices, own, ...last))
       // The list says it beside what follows each answer.
@@ -154,6 +154,7 @@ export function ways({ send, button, turn }, draw) {
       const { answered: answer } = told(wait)
       if (answer !== undefined && !changing.has(read(wait))) {
         if (wait.question) return []
+        // It comes under the finger that gave the answer, so the second tap of a quick two is not for it.
         return [plain('Change it', () => {
           changing.add(read(wait))
           draw()
