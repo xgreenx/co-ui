@@ -58,7 +58,8 @@ test('a page left open loads the new one by itself, once, and stands where it st
 })
 
 // Breaks: leave `name` out of the toggle in waits.js, or out of its `hashchange`; use `pushState` in it; let
-// `back()` in fresh.js return where the page stood at its top.
+// `back()` in fresh.js return where the page stood at its top, end once the page
+// stands there, or go on in another view.
 test('the question he reads unfolded stands open again after the load, and "back" leaves the page as before', async ({ company, page }) => {
   await page.setViewportSize({ width: 393, height: 340 })
   await page.clock.install()
@@ -92,11 +93,27 @@ test('the question he reads unfolded stands open again after the load, and "back
   await page.evaluate(() => (location.hash = '#waits'))
   await expect(page).toHaveURL(/#waits\/1$/)
   await page.evaluate(() => scrollTo(0, 0))
+  // The browser tells of the new page's place before the list is read, which then brings the question into sight.
+  const read = Promise.withResolvers<void>()
+  company.held['page.waits'] = read.promise
   installs(company)
   await loads(page)
+  await expect(page.locator('#waits')).toContainText('Reading what waits for you')
+  await page.evaluate(() => new Promise((told) => {
+    addEventListener('scroll', told, { once: true })
+    dispatchEvent(new Event('scroll'))
+  }))
+  read.resolve()
   await expect(page).toHaveURL(/#waits\/1$/)
   await expect(line).toHaveAttribute('open')
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+  // Another view stands where he takes it.
+  await page.evaluate(() => (location.hash = '#priorities'))
+  await expect(page.locator('#priorities .orbits select').first()).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(150)
+  await page.evaluate(() => scrollTo(0, 150))
+  await page.waitForTimeout(300)
+  expect(await page.evaluate(() => scrollY)).toBe(150)
 })
 
 // Breaks: leave the open dialog out of `quiet`, `keeps` out of field.js, or it out of send.js or priorities.js.

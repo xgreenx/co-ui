@@ -31,8 +31,8 @@ const ASIDE = [0, ...Array.from({ length: 10 }, (_, i) => [-4 * (i + 1), 4 * (i 
  * }} space lap: seconds for a whole round; near: from this radius on the screen a planet is large, px
  * @param {() => {
  *   named: boolean, turned: number, pointed: Body | undefined, told: string | undefined, came: string | undefined, chain: Chain | undefined, order: Body[],
- *   spread: ReturnType<typeof seated> | undefined, begun: boolean, thumbs: ReturnType<typeof thumb>, decided: ReturnType<typeof said>, coming: { task: string | undefined, sign: HTMLElement },
- * }} now what of the space changes, or comes after the cards
+ *   spread: ReturnType<typeof seated> | undefined, begun: boolean, drawn: boolean, thumbs: ReturnType<typeof thumb>, decided: ReturnType<typeof said>, coming: { task: string | undefined, sign: HTMLElement },
+ * }} now what of the space changes, or comes after the cards; drawn: whether its first picture stands, or never will
  */
 export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, ask, lap, near }, now) {
   const covers = (all = over) => all.filter((one) => one.offsetWidth).map(box)
@@ -70,12 +70,13 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
   /** The signs, and the cards where they are asked for: always at the right, and those that find no room are left out. With a
    * card come the names of those at its planet. @param {(Named & { place: string | null })[]} fliers the members in the picture */
   function write(fliers) {
-    const { named, turned, pointed, told, came, chain, order, begun, thumbs, decided, coming } = now()
+    const { named, turned, pointed, told, came, chain, order, begun, drawn, thumbs, decided, coming } = now()
     if (due || (named && Math.abs(turned - widened) > (STRETCH / lap) * 2 * Math.PI)) give()
     const { w, h } = V.size
     /** @param {Thing} thing */
-    // Before `begin` the eye stands nowhere yet, and what it sees lies in a corner.
-    const inside = ({ seen, x, y }) => begun && seen && x > 0 && x < w && y > 0 && y < h
+    // Before `begin` the eye stands nowhere yet, and what it sees lies in a corner. Before the first picture no name or sign
+    // stands on the black: each comes with its planet, which stands from then on, as its light from far until it is painted.
+    const inside = ({ seen, x, y }) => begun && drawn && seen && x > 0 && x < w && y > 0 && y < h
     const focused = document.activeElement
     const byDepth = order.toSorted((a, b) => a.deep - b.deep)
     /** @param {Body} one */
@@ -140,7 +141,11 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
     const { top, foot } = edges()
     const right = V.size.w - V.room.right
     const room = { w: V.wide(), h: V.size.h, top, foot, right: Math.max(0, ...covers(beside).filter((one) => one.right >= right && one.y < V.size.h * 0.7).map((one) => right - one.x)), touch: matchMedia('(hover: none)').matches }
-    const from = JSON.stringify([room, ...spread.at])
+    // All that the measure reads: a planet's size and signs change while it stays where it is.
+    const from = JSON.stringify([room, ...[...spread.at].map(([id, at]) => {
+      const { radius, mark, mail } = /** @type {Body} */ (bodies.get(id))
+      return [id, at, radius, !mark.hidden, !!mail]
+    })])
     if (from === measured) return
     measured = from
     aside = room.right

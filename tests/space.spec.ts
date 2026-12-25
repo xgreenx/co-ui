@@ -158,6 +158,23 @@ async function planet(page: Page, id: string) {
   return { x: x - BESIDE, y: y + height / 2 }
 }
 
+test.describe('at two dots a pixel', () => {
+  test.use({ deviceScaleFactor: 2 })
+
+  /** Break: have a press look for its planet in the picture's dots, not in the page's pixels. */
+  test('the space shows its planets, and a press on one opens its card', async ({ browserName, company, page }) => {
+    test.skip(browserName !== 'webkit', 'the others keep the density of their device in every test')
+    plain(company)
+    await company.open()
+    await enter(page, true)
+    expect(await page.evaluate(() => devicePixelRatio)).toBe(2)
+    for (const { id } of company.answers['page.tasks']!.tasks) await expect(seen(page, id)).toBeVisible()
+    const { x, y } = await planet(page, 'T-0001')
+    await page.mouse.click(x, y)
+    await expect(page.getByRole('dialog', { name: 'Garden shop' })).toBeVisible()
+  })
+})
+
 /** Break: open the card alone, and the space behind it stays far. */
 test('a press opens the task of a planet and flies there', async ({ company, page }, info) => {
   plain(company)
@@ -1298,6 +1315,33 @@ test('the lists stand in while the browser has taken its 3D away', async ({ comp
   await expect(seen(page, 'T-0001')).toBeVisible()
   await expect(page.locator('#priorities')).toBeHidden()
   await expect(page.locator('#eye')).toBeVisible()
+})
+
+// Break: let `ask` in pace.js ask for a picture whatever `signal` says.
+test('a space whose 3D is taken away while it is being painted draws no more', async ({ company, page }) => {
+  await page.addInitScript(() => {
+    const real = requestAnimationFrame.bind(window)
+    const counted = Object.assign(window, { pictures: 0 })
+    window.requestAnimationFrame = (draws) => {
+      counted.pictures++
+      return real(draws)
+    }
+    // It draws each part in one dot first, before the first picture.
+    const scissor = WebGL2RenderingContext.prototype.scissor
+    WebGL2RenderingContext.prototype.scissor = function (...dot) {
+      scissor.apply(this, dot)
+      if (dot[2] === 1) setTimeout(() => this.getExtension('WEBGL_lose_context')?.loseContext())
+    }
+  })
+  const pictures = () => page.evaluate(() => (window as unknown as { pictures: number }).pictures)
+  await company.open()
+  await expect(page.locator('#shape')).toContainText('The browser has taken the 3D away for a moment')
+  await expect(page.locator('#priorities').getByRole('button', { name: 'Garden shop' })).toBeVisible()
+  // Whatever was on its way has come.
+  await page.waitForTimeout(1000)
+  const before = await pictures()
+  await page.waitForTimeout(1000)
+  expect(await pictures()).toBe(before)
 })
 
 /** Has the graphics card move points of a body, each given by its attributes; `size` is a unit's length in dots. */

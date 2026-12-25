@@ -21,6 +21,8 @@ const NAMES = {
 }
 /** The button at the edge, with how many things wait. */
 const needs = byId('needs')
+/** Its text changes and is never put in anew: Safari sends no click where that happens before he lets go. */
+const number = needs.appendChild(new Text())
 /** What stands before the space is there, and in its place. @type {Shape} */
 const NOTHING = { update() {}, close() {} }
 let shape = NOTHING
@@ -59,6 +61,9 @@ async function tools() {
     sending,
   )
   acts.update(reading.parts().waits?.items ?? [])
+  // Once the card or list that waited for these is drawn: a line that breaks before his first word or form would leave
+  // it nothing to go out with.
+  setTimeout(says.ready)
   return (hand = { acts, says: ways(says, draw, moves, lasts) })
 }
 
@@ -105,7 +110,7 @@ function draw() {
   )
   byId('count').hidden = !!waits && !many
   needs.hidden = !many
-  needs.textContent = `${many}`
+  number.data = `${many}`
   needs.ariaLabel = `${many} ${many === 1 ? 'thing waits' : 'things wait'} for you: open`
   const stopped = !!parts.switches?.stopped
   document.body.classList.toggle('stopped', stopped)

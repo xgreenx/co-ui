@@ -361,15 +361,13 @@ test('an answer carries the mark of the item as it is now, and the keyboard neve
   expect(words(company)[0]?.word).toMatchObject({ says: 'answer', mark: 'a2' })
 })
 
-test('a form loads when its button is pressed, and says so when it can’t', async ({ company, page }) => {
+// Its files load once the page is drawn, before the first press needs them (tests/line.spec.ts).
+test('a form opens at its button, and says so when its files can’t load', async ({ company, page }) => {
   await company.open()
   const create = page.getByRole('button', { name: 'New task' })
   await company.unfold()
-  await create.waitFor()
-  const before = company.bytes
   await create.click()
   await expect(page.getByRole('dialog', { name: 'A new task' })).toBeVisible()
-  expect(company.bytes).toBeGreaterThan(before)
 
   await page.route('**/say/form.js', (route) => route.abort())
   await page.reload()
