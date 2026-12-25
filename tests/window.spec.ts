@@ -1,0 +1,86 @@
+import type { Page } from '@playwright/test'
+import { type Company, expect, rest, test } from './open.js'
+
+const form = (page: Page) => page.locator('dialog.say[open]')
+const more = (page: Page) => page.locator('#under:popover-open')
+const back = (page: Page) => page.evaluate(() => history.back())
+
+/** The view that lies under the page's own steps, and then the first question's card, as a press on the number leads there. */
+async function card(company: Company, page: Page) {
+  await company.open('/#priorities')
+  await page.locator('#needs').click()
+  await expect(page.locator('#card')).toBeVisible()
+  await rest(page)
+}
+
+for (const name of ['Later', 'Another answer'])
+  // Break: let the window put no step into the history: the card goes and the window stays.
+  test(`"back" closes "${name}" and leaves its card, a second one closes the card`, async ({ company, page }) => {
+    await card(company, page)
+    const at = page.url()
+    await page.locator('#card').getByRole('button', { name }).first().click()
+    await expect(form(page)).toBeVisible()
+    await back(page)
+    await expect(form(page)).toBeHidden()
+    await expect(page.locator('#card')).toBeVisible()
+    expect(page.url()).toBe(at)
+    await back(page)
+    await expect(page.locator('#card')).toBeHidden()
+    await expect(page).toHaveURL(/#priorities$/)
+  })
+
+// Break: leave the step where it is when a window is closed by its own button.
+test('a window closed by its own button leaves no step behind', async ({ company, page }) => {
+  await card(company, page)
+  await page.locator('#card').getByRole('button', { name: 'Another answer' }).first().click()
+  await form(page).getByRole('button', { name: 'Not now' }).click()
+  await expect(form(page)).toBeHidden()
+  await expect.poll(() => page.evaluate(() => 'window' in (history.state ?? {}))).toBe(false)
+  await back(page)
+  await expect(page.locator('#card')).toBeHidden()
+  await expect(page).toHaveURL(/#priorities$/)
+})
+
+// Break: throw the fields away with the window.
+test('half a sentence is still there after "back"', async ({ company, page }) => {
+  await card(company, page)
+  const answer = page.locator('#card').getByRole('button', { name: 'Another answer' }).first()
+  await answer.click()
+  await form(page).getByRole('textbox').fill('Half a sen')
+  await back(page)
+  await expect(form(page)).toBeHidden()
+  await rest(page)
+  await answer.click()
+  await expect(form(page).getByRole('textbox')).toHaveValue('Half a sen')
+})
+
+// Breaks: give "More" no step, and the page is left; or give the form a second one, and it takes two to be back.
+test('"back" closes "More", and the form that was opened from it', async ({ company, page }) => {
+  await company.open('/#priorities')
+  await page.locator('#more').click()
+  await expect(more(page)).toBeVisible()
+  await back(page)
+  await expect(more(page)).toBeHidden()
+  await expect(page).toHaveURL(/#priorities$/)
+  await page.locator('#more').click()
+  await more(page).getByRole('button', { name: 'New task' }).click()
+  await expect(form(page)).toBeVisible()
+  await back(page)
+  await expect(form(page)).toBeHidden()
+  await expect(page).toHaveURL(/#priorities$/)
+  await expect.poll(() => page.evaluate(() => 'window' in (history.state ?? {}))).toBe(false)
+})
+
+// Breaks: take a link in "More" for a "back", and its view does not come; or stop at the step that lies under it.
+test('a view opened from "More" comes, and one "back" leads out of it', async ({ company, page }) => {
+  await company.open('/#priorities')
+  await page.locator('#more').click()
+  await more(page).getByRole('link', { name: 'Roles' }).click()
+  await expect(page).toHaveURL(/#roles$/)
+  await expect(page.locator('#roles')).toBeVisible()
+  await expect(more(page)).toBeHidden()
+  await back(page)
+  await expect(page).toHaveURL(/#priorities$/)
+  await expect(page.locator('#priorities')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => 'window' in (history.state ?? {}))).toBe(false)
+})

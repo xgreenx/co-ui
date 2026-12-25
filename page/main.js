@@ -10,6 +10,7 @@ import { onOtherFiles } from './source.js'
 import { staged } from './stage.js'
 import { again, styled, viewed, VIEWS } from './views.js'
 import { all, asked, known, opens } from './waiting.js'
+import { closed, gone, opened, turned } from './window.js'
 
 /** @import { Parts, Shape } from './answers.js' */
 /** @import { Hand } from './stage.js' */
@@ -197,6 +198,17 @@ const views = viewed({
   left: () => playing?.abort(),
 })
 
+const under = byId('under')
+const shut = () => under.hidePopover()
+under.addEventListener('toggle', () => (under.matches(':popover-open') ? opened(shut) : closed(shut)))
+// A link leads on from the window's own step.
+under.addEventListener('click', (event) => {
+  const link = event.target instanceof Element && event.target.closest('a')
+  if (!link || !link.hash || event.ctrlKey || event.metaKey || event.shiftKey) return
+  event.preventDefault()
+  location.replace(link.hash)
+})
+
 /** Whether he is closer to something in the space, by a step that "back" undoes. */
 let inside = !!history.state?.inside
 /** The big task he is in. Its step names it, so that a page loaded anew finds the way in again. @type {string | undefined} */
@@ -214,6 +226,8 @@ let owed = false
 /** Going closer in the space is a step, so that "back" shows the whole again and doesn't leave the page. @param {string} [task] the one he goes into */
 function went(task) {
   if (views.view() !== 'shape') return
+  const wait = gone()
+  if (wait) return void wait.then(() => went(task))
   inside = true
   far = false
   // Closer to a piece he is still in its task.
@@ -253,6 +267,7 @@ function returned(still) {
 }
 
 addEventListener('popstate', ({ state }) => {
+  if (turned(state)) return
   const before = views.view()
   views.draw()
   views.role()
