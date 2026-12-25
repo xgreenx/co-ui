@@ -11,6 +11,7 @@ import { carry } from './carry.js'
 import { crowd } from './crowd.js'
 import { ground } from './ground.js'
 import { hands } from './hands.js'
+import { keys } from './keys.js'
 import { FULL, GONE } from './look.js'
 import { chipless, rested } from './look/chip.js'
 import { plain } from './look/plain.js'
@@ -244,6 +245,8 @@ export function space(place, open, { bar, over, beside = [], put }, lost, look =
     asking: () => order.filter((one) => one.asks).sort((a, b) => a.goal.distance - b.goal.distance || a.goal.angle - b.goal.angle).map(({ id }) => id),
     open,
   }
+  // Z at the whole goes nowhere further in the company's system.
+  keys(sky, { ...steer, whole: () => (steer.whole(), false), out: () => {} }, signal)
 
   /** Whether a planet or a member is meant at a place of the screen. @param {{ x: number, y: number }} q @param {boolean} finger */
   const meant = (q, finger) => !!carried.under(q, finger) || [sun, ...order].some((one) => one.seen && Math.hypot(one.x - q.x, one.y - q.y) < Math.max(LEAST, one.px))
