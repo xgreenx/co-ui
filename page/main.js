@@ -558,6 +558,8 @@ function pass(here) {
 }
 /** The one that stands open. @type {ReturnType<typeof import('./card.js').card> | undefined} */
 let shown
+/** The page that was open in it when what may be shown changed: read anew, it stands there again. @type {ReturnType<ReturnType<typeof import('./card.js').card>['stands']>} */
+let stands
 /** The card of what waits without a task, while it stands. @type {ReturnType<typeof import('./card.js').rest> | undefined} */
 let rests
 
@@ -571,12 +573,17 @@ async function drawCard() {
   if (parts.tasks === undefined && /^#task\/T-/.test(location.hash)) {
     void cards().catch(() => null)
     if (shown || rests || !dialog.open) {
+      stands = shown?.stands()
       shown?.clear()
       rests?.clear()
       shown = rests = undefined
       stood = ''
       stay()
-      stage.replaceChildren(el('p', 'none quiet', 'Reading the task…'))
+      const waits = el('p', 'none quiet', 'Reading the task…')
+      const page = el('section', 'page glass', waits)
+      page.style.animation = 'none'
+      // Where a page of it stood open the card keeps its ground, so that nothing flashes.
+      stage.replaceChildren(stands ? el('article', 'deck', page) : waits)
       showCard()
     }
     return
@@ -601,7 +608,7 @@ async function drawCard() {
   const task = named()
   if (!task) {
     shown?.clear()
-    shown = undefined
+    shown = stands = undefined
   }
   if (task || !last()) {
     rests?.clear()
@@ -610,6 +617,8 @@ async function drawCard() {
   if (made && hand && task) {
     shown ??= made.card(stage, hand.acts, hand.says, close)
     shown.show(task, parts)
+    if (stands) shown.stay(stands)
+    stands = undefined
     pass(task.id)
   } else if (made && hand && last()) {
     rests ??= made.rest(stage, hand.acts, hand.says, close)
