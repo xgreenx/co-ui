@@ -49,8 +49,23 @@ test.describe('in the space', () => {
     return { from: { x: card.x - BESIDE, y: card.y + card.height / 2 }, sun: { x: sun.x + sun.width / 2, y: sun.y + sun.height / 2 } }
   }
 
-  async function enter(page: Page) {
-    await page.evaluate(drawNothing)
+  // Breaks: write a fault into the orbits' shader.
+  test('the orbit under the hand is drawn', async ({ company, page }, info) => {
+    const faults: string[] = []
+    page.on('console', (one) => /shader|webgl/i.test(one.text()) && one.type() === 'error' && faults.push(one.text()))
+    await company.open()
+    await enter(page, true)
+    await pulled(page)
+    // One picture with the line alight.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    await page.screenshot({ path: info.outputPath('pulled.png') })
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    expect(faults).toEqual([])
+  })
+
+  async function enter(page: Page, draws = false) {
+    if (!draws) await page.evaluate(drawNothing)
     await expect(page.locator('.space-sky canvas')).toBeVisible()
     await names(page)
     await expect(page.locator('.space-title[data-task="T-0001"]:not(.space-unseen)')).toBeVisible()
@@ -78,7 +93,7 @@ test.describe('in the space', () => {
   }
 
   // Breaks: send no word as the hand lets go; send one for a nudge, or after Escape.
-  test('the mouse pulls a planet to another orbit, and one press takes that back', async ({ company, page }, info) => {
+  test('the mouse pulls a planet to another orbit, and one press takes that back', async ({ company, page }) => {
     writes(company)
     await company.open()
     await enter(page)
@@ -98,7 +113,6 @@ test.describe('in the space', () => {
     // It swings home.
     await page.waitForTimeout(2500)
     await pulled(page)
-    await page.screenshot({ path: info.outputPath('pulled.png') })
     await page.mouse.up()
     const dialog = page.locator('dialog.say')
     await expect(dialog).toContainText('Written down as W-0001.')
