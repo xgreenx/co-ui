@@ -138,6 +138,62 @@ test('while V is held the name of a finished piece is grey, and an open one keep
   await expect(title('T-0001/Survey')).toHaveCSS('color', 'rgb(147, 160, 173)')
 })
 
+// Breaks: hand `lines.set` in space.js the steps of the lit chain alone, or draw each line by itself.
+test('inside a big task the line of each step stands without a press, all in one draw', async ({ company, page }) => {
+  await page.addInitScript(() => {
+    const drawn = { counts: [] as number[] }
+    const draw = WebGL2RenderingContext.prototype.drawElements
+    WebGL2RenderingContext.prototype.drawElements = function (mode, count, type, offset) {
+      drawn.counts.push(count)
+      draw.call(this, mode, count, type, offset)
+    }
+    Object.assign(window, { drawn })
+  })
+  big(company)
+  await company.open()
+  const title = (id: string) => page.locator(`.space-title[data-task="${id}"]`)
+  await expect(page.locator('.space-sky canvas')).toBeVisible()
+  // Four steps between open pieces, of two triangles each.
+  const lines = () => page.evaluate(() => {
+    const { drawn } = window as unknown as { drawn: { counts: number[] } }
+    return drawn.counts.splice(0).includes(4 * 6)
+  })
+  await expect(page.locator('.space-title:not(.space-unseen), .space-mark:not(.space-unseen)').first()).toBeVisible()
+  expect(await lines()).toBe(false)
+  await title('T-0001').focus()
+  await page.keyboard.press('Enter')
+  await expect(title('T-0001/Walls')).toBeAttached()
+  await expect.poll(lines).toBe(true)
+})
+
+// Breaks: give each line the light of a lit one in `set`; or make the geometry anew at each picture.
+test('a lit chain is brighter than the other lines, and no picture makes room for them anew', async ({ company, page }) => {
+  await company.open()
+  const seen = await page.evaluate(async () => {
+    const [{ chained }, { PerspectiveCamera, Vector3 }] = await Promise.all(['/space/chain.js', '/three/three.js'].map((file) => import(file)))
+    const lines = chained()
+    const eye = new PerspectiveCamera()
+    const bodies = new Map(Array.from({ length: 249 }, (_, i) => [`${i}`, { seenAt: new Vector3(i * 5, 0, 0), radius: 1 }]))
+    const steps = Array.from({ length: 248 }, (_, i) => [`${i}`, `${i + 1}`])
+    const light = (step: number) => lines.object.geometry.getAttribute('light').getX(step * 4)
+    lines.set(steps)
+    lines.frame(bodies, eye, 800, 0)
+    const [room, calm] = [lines.object.geometry, light(0)]
+    lines.set(steps, [steps[0]])
+    for (let i = 0; i < 3; i++) lines.frame(bodies, eye, 800, i)
+    const told = { calm, lit: light(0), beside: light(1), same: lines.object.geometry === room, shown: [lines.object.visible] }
+    lines.frame(undefined, eye, 800, 0)
+    told.shown.push(lines.object.visible)
+    // A piece without its planet yet: its line has no length.
+    lines.frame(new Map([...bodies].slice(1)), eye, 800, 0)
+    const { geometry } = lines.object
+    return { ...told, length: geometry.getAttribute('to').getX(0) - geometry.getAttribute('from').getX(0) }
+  })
+  expect(seen.lit).toBeGreaterThan(seen.calm)
+  expect(seen.calm).toBeGreaterThan(seen.beside)
+  expect(seen).toMatchObject({ same: true, shown: [true, false], length: 0 })
+})
+
 // Breaks: let every piece shine; or let a finished piece shine as the others step back.
 test('the pieces of the chain shine and the others step back', async ({ company, page }) => {
   big(company)

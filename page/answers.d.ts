@@ -755,6 +755,8 @@ export interface Parts {
   tasks?: Tasks | null
   /** The planets that shine while the others step back; without one, all shine. */
   chain?: Chain
+  /** Each step from an open piece to one that waits for it. */
+  steps?: Chain['steps']
   switches?: Switches | null
   waits?: Asked | null
   members?: Members | null
