@@ -240,11 +240,13 @@ export function talk(send, goes, seen) {
   /** A scroll goes on, or his hand may begin one. */
   function run() {
     if (runs !== undefined) cancelAnimationFrame(runs)
-    let [at, since] = [log.scrollTop, performance.now()]
-    // Looks at each picture: under load a timer ends, and an event comes, out of step with what he sees.
+    let [at, since] = [log.scrollTop, Infinity]
+    // Looks at each picture: under load a timer ends, and an event comes, out of step with what he sees. The rest counts
+    // from the first one, since a key's scroll begins only with it.
     const rests = () => {
-      if (log.scrollTop !== at) [at, since] = [log.scrollTop, performance.now()]
-      if (performance.now() - since < RESTS_MS) return void (runs = requestAnimationFrame(rests))
+      const now = performance.now()
+      if (since === Infinity || log.scrollTop !== at) [at, since] = [log.scrollTop, now]
+      if (now - since < RESTS_MS) return void (runs = requestAnimationFrame(rests))
       runs = undefined
       for (const does of late.splice(0)) does()
     }
