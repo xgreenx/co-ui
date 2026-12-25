@@ -223,3 +223,38 @@ test.describe('in the space', () => {
     await loads(page)
   })
 })
+
+test.describe('in the space', () => {
+  test.use({ deep: true })
+
+  // Breaks: leave `into` out of what main.js gives the space; or let `went` write `true` in place of the task.
+  test('the new page stands in the big task he was in, and one step back leads out', async ({ company, page }) => {
+    test.slow()
+    const step = () => page.evaluate(() => history.state as unknown)
+    const task = page.locator('.space-title[data-task="T-0001"]')
+    const pieces = page.locator('.space-title[data-task^="T-0001/"]')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.addInitScript(drawNothing)
+    await page.clock.install()
+    await company.open()
+    await task.press('Enter')
+    await expect(pieces.first()).toBeAttached()
+    await mark(page)
+    // In front of him it stays as it is.
+    installs(company)
+    await leaves(page, 3)
+    await expect(old(page)).toHaveCount(1)
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await loads(page)
+    await expect(pieces.first()).toBeAttached()
+    await expect(task).toHaveCount(0)
+    expect(await step()).toEqual({ inside: 'T-0001' })
+    await page.goBack()
+    await expect(task).toBeAttached()
+    await expect(pieces).toHaveCount(0)
+    expect(await step()).toBeNull()
+  })
+})

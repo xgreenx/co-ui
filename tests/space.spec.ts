@@ -373,7 +373,7 @@ test('the way into a big task is one step, which "back" and Escape each undo', a
   for (const out of [() => page.goBack(), () => page.keyboard.press('Escape')]) {
     await title(page, task!.id).press('Enter')
     await expect(title(page, task!.id)).toBeHidden()
-    expect(await state(page)).toEqual({ inside: true })
+    expect(await state(page)).toEqual({ inside: task!.id })
     await out()
     await expect(title(page, task!.id)).toBeAttached()
     await expect.poll(() => state(page)).toBeNull()

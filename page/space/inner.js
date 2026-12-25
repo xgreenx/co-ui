@@ -66,10 +66,12 @@ export function inner(task, rows) {
  * @param {(parts: Parts) => void} does.show the planets to show, and what is their sun
  * @param {(task: string) => Promise<PlanRow[] | null>} does.read all rows of a task's plan
  * @param {(task: string, page?: 'needs') => void} does.open the card of a task
- * @param {() => void} [does.went] he goes into a task
+ * @param {(task: string) => void} [does.went] he goes into a task
+ * @param {() => void} [does.returned] the task he was in can't be shown again
  * @param {(task?: string) => void} [does.comes] whose pieces are on their way, or none's
+ * @param {string} [does.into] the task he was in before the page loaded anew
  */
-export function systems({ show, read, open, went, comes }) {
+export function systems({ show, read, open, went, returned, comes, into }) {
   /** @type {Parts | undefined} */
   let company
   /** The task whose inside is shown, or was asked for last. @type {string | undefined} */
@@ -88,8 +90,8 @@ export function systems({ show, read, open, went, comes }) {
     const sun = { asks, says: called(task), pieces: task.filled?.all ?? 0, press: () => open(task.id, asks ? 'needs' : undefined) }
     show({ ...company, mail: null, system: task.id, sun, tasks: { tasks: inner(task, rows), unread: 0 } })
   }
-  /** @param {string} id */
-  async function enter(id) {
+  /** @param {string} id @param {boolean} [again] he was in it already */
+  async function enter(id, again) {
     inside = id
     rows = undefined
     tell()
@@ -99,10 +101,10 @@ export function systems({ show, read, open, went, comes }) {
     if (!came) {
       inside = undefined
       tell()
-      return open(id)
+      return again ? returned?.() : open(id)
     }
     rows = came
-    went?.()
+    went?.(id)
     draw()
   }
   return {
@@ -117,6 +119,11 @@ export function systems({ show, read, open, went, comes }) {
         if (inside === task && came) rows = came
       }
       draw()
+      if (!into || !parts.tasks) return
+      const was = parts.tasks.tasks.find(({ id }) => id === into)
+      into = undefined
+      if (was && big(was)) await enter(was.id, true)
+      else returned?.()
     },
     /** A press or Enter on a planet; with a page, on the sign at it. @param {string} id @param {'needs'} [page] */
     async press(id, page) {
@@ -132,7 +139,7 @@ export function systems({ show, read, open, went, comes }) {
     /** Back to the company; whether there was a way out. */
     out() {
       const was = inside !== undefined
-      inside = rows = undefined
+      inside = rows = into = undefined
       if (was) draw()
       return was
     },

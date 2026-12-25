@@ -273,14 +273,14 @@ async function enter() {
   if (!script) return enlist('The space did not load', again())
   byId('shape').replaceChildren()
   try {
-    shape = script.space(byId('shape'), open, { sight, over: head, beside: [needs], put, move, moves, went, returned }, stand)
+    shape = script.space(byId('shape'), open, { sight, over: head, beside: [needs], put, move, moves, went, returned, into: typeof inside === 'string' ? inside : undefined }, stand)
   } catch {
     return enlist(NO_DEPTH)
   }
   enlisted = false
   drawView()
-  // It opens with the whole in sight, or at the planet of the card that stands.
-  if (!history.state?.card) returned()
+  // It opens in the task he was in, at the planet of the card that stands, or with the whole in sight.
+  if (typeof inside !== 'string' && !history.state?.card) returned()
   shape.update(now())
   // The space has not heard of the card that stands.
   stood = ''
@@ -612,27 +612,31 @@ function open(task, page) {
 }
 
 /** A card's step; it says whether that of a way closer lies under it. */
-const over = () => (history.state?.inside ? { card: true, inside: true } : { card: true })
+const over = () => (history.state?.inside ? { card: true, inside: history.state.inside } : { card: true })
 
-/** Whether he is closer to something in the space, by a step that "back" undoes. */
-let inside = !!history.state?.inside
+/**
+ * Whether he is closer to something in the space, by a step that "back" undoes: in a task, its id, which finds the way
+ * in again when the page loads anew. @type {string | boolean}
+ */
+let inside = history.state?.inside ?? false
 /** Whether that step is being taken away. */
 let leaves = false
 /** Whether it lies undone under a card, to be passed over once the card is closed. */
 let undone = false
-/** Going closer in the space is a step, so that "back" shows the whole again and doesn't leave the page. */
-function went() {
+/** Going closer in the space is a step, so that "back" shows the whole again and doesn't leave the page. @param {string} [task] the one he goes into */
+function went(task) {
   if (view !== 'shape') return
-  inside = true
+  // Closer to a piece he is still in its task.
+  inside = task ?? (inside || true)
   undone = false
   const { state } = history
   // One that is being taken away comes back once it is gone.
-  if (state?.inside) return
+  if (state?.inside) return history.replaceState({ ...state, inside }, '')
   const { hash, pathname } = location
-  if (!/^#task\//.test(hash)) return history.pushState({ inside: true }, '')
+  if (!/^#task\//.test(hash)) return history.pushState({ inside }, '')
   // A card closes first, so the step goes under it.
-  history.replaceState(state?.card ? { inside: true } : null, '', pathname)
-  if (!state?.card) history.pushState({ inside: true }, '')
+  history.replaceState(state?.card ? { inside } : null, '', pathname)
+  if (!state?.card) history.pushState({ inside }, '')
   history.pushState({ ...state, ...over() }, '', hash)
 }
 
@@ -696,7 +700,7 @@ addEventListener('popstate', ({ state }) => {
   if (state?.card) return
   if (leaves) {
     leaves = false
-    if (inside) history.pushState({ inside: true }, '')
+    if (inside) history.pushState({ inside }, '')
     return
   }
   if (undone && state?.inside) {
@@ -704,7 +708,9 @@ addEventListener('popstate', ({ state }) => {
     return history.back()
   }
   if (inside && !state?.inside && view === 'shape') shape.whole?.()
-  inside = !!state?.inside
+  // Under a card he may have gone into another task; "forward" leads into none.
+  inside = !!state?.inside && (inside || true)
+  if (inside) history.replaceState({ ...state, inside }, '')
 })
 
 /** Plays back in the space what the owner missed. */

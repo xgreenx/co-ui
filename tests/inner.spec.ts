@@ -112,3 +112,43 @@ test('a big task tells that its pieces are on their way until they stand, he lea
   await other
   expect(seen.at(-1)).toBe(`card ${second.id}, sign gone`)
 })
+
+// Breaks: forget `into`; or open the card where no pieces come; or go in again with every answer; or after he went out.
+test('a page loaded anew goes into the task he was in, and gives the way up where it is gone', async () => {
+  const tasks = company()
+  const task = large(tasks.tasks[0]!)
+  tasks.tasks = [task]
+  const again = (rows: PlanRow[] | null, into = task.id) => {
+    const seen: string[] = []
+    const all = systems({
+      show: ({ system }) => seen.push(system ?? 'company'),
+      read: () => Promise.resolve(rows),
+      open: (id) => seen.push(`card ${id}`),
+      went: (id) => seen.push(`into ${id}`),
+      returned: () => seen.push('returned'),
+      into,
+    })
+    return { all, seen }
+  }
+  const back = again(ROWS)
+  await back.all.update({} as Parts)
+  await back.all.update({ tasks } as Parts)
+  expect(back.seen).toEqual(['company', 'company', `into ${task.id}`, task.id])
+  await back.all.update({ tasks: { ...tasks } } as Parts)
+  back.all.out()
+  await back.all.update({ tasks: { ...tasks } } as Parts)
+  expect(back.seen.slice(4)).toEqual([task.id, 'company', 'company'])
+
+  const none = again(null)
+  await none.all.update({ tasks } as Parts)
+  expect(none.seen).toEqual(['company', 'returned'])
+  const gone = again(ROWS, 'T-0009')
+  await gone.all.update({ tasks } as Parts)
+  expect(gone.seen).toEqual(['company', 'returned'])
+
+  const left = again(ROWS)
+  await left.all.update({} as Parts)
+  left.all.out()
+  await left.all.update({ tasks } as Parts)
+  expect(left.seen).toEqual(['company', 'company'])
+})
