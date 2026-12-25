@@ -8,11 +8,11 @@ import { numbers } from '../numbers.js'
 import { NOISE } from './grounds.js'
 import { tint } from './tint.js'
 
-const STONES = 620
-const DUST = 2600
+const STONES = 900
+const DUST = 6400
 /** Half the ring's breadth and height. */
-const BROAD = 62
-const HIGH = 16
+const BROAD = 74
+const HIGH = 18
 
 /** Where a stone is: `place` holds its turn, its distance from the ring's middle, its height and its size. */
 const ROUND = `
@@ -53,7 +53,7 @@ export function stones({ time }) {
   many.setAttribute('position', one.getAttribute('position'))
   many.setIndex(one.getIndex())
   many.instanceCount = STONES
-  const places = Array.from({ length: STONES }, () => [...place(), 0.8 + 5.4 * number() ** 5])
+  const places = Array.from({ length: STONES }, () => [...place(), 0.9 + 6.2 * number() ** 4])
   const spins = places.flatMap(() => {
     const { x, y, z } = new Vector3(number() - 0.5, number() - 0.5, number() - 0.5).normalize()
     return [x, y, z, (number() - 0.5) * 0.9]
