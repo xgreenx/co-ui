@@ -1,6 +1,5 @@
 // Opens the page without a server: the browser gets each file and each answer from here.
 
-import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { test as base, type Page } from '@playwright/test'
@@ -102,11 +101,7 @@ export class Company {
         }
         const json = structuredClone(this.answers[name as keyof Answers])
         await this.held[name as keyof Answers]
-        if (!json) return route.fulfill({ status: 503 }).catch(() => {})
-        const etag = `W/"${createHash('sha256').update(JSON.stringify(json)).digest('hex')}"`
-        const headers = { 'page-sum': this.sum, etag }
-        const same = route.request().headers()['if-none-match'] === etag
-        return (same ? route.fulfill({ status: 304, headers }) : route.fulfill({ json, headers })).catch(() => {})
+        return (json ? route.fulfill({ json, headers: { 'page-sum': this.sum } }) : route.fulfill({ status: 503 })).catch(() => {})
       }
       if (url.pathname === '/press') {
         if (route.request().headers()['press-pass'] !== this.pass) return route.fulfill({ status: 403 })
