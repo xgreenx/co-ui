@@ -26,6 +26,7 @@ import { within } from '../map/camera.js'
  * @property {(thing: Thing) => void} press
  * @property {(thing: Thing | null) => void} point what a mouse without a pressed button is over
  * @property {(thing: Thing) => void} fly
+ * @property {() => void} none a press on neither a planet nor a member
  * @property {(spot: Spot) => void} toward a flight to an empty place
  * @property {() => void} home
  * @property {() => void} back one step out
@@ -239,7 +240,7 @@ export function hands(sky, V, does, close, signal) {
     (event) => {
       if (event.button === 1 || (event.target instanceof Element && event.target.closest('a, button'))) return
       const q = inSky(event)
-      const thing = at(q)
+      const thing = at(q, event.target)
       V.stop()
       sky.setPointerCapture(event.pointerId)
       fingers.set(event.pointerId, q)
@@ -333,11 +334,13 @@ export function hands(sky, V, does, close, signal) {
         // A finger that took a member or a planet and lifts before it pulled is a slow tap.
         const tapped = down && (!down.moved || ((does.carry.busy() || held) && !down.pulled))
         const pressed = tapped && end === 'pointerup' ? down?.thing : null
+        const empty = tapped && end === 'pointerup' && !down?.thing && !(down && does.carry.under(down.q, event.pointerType === 'touch'))
         free(end === 'pointerup' && !tapped)
         down = undefined
         void does.carry.end(end === 'pointerup')
         sky.classList.remove('space-held')
         if (pressed) does.press(pressed)
+        else if (empty) does.none()
         does.moved()
       },
       { signal },

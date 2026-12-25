@@ -6,6 +6,7 @@ import { letters, spots } from './marks.js'
 import { CARD, EDGE, measure, past } from './seats.js'
 import { titles } from './titles.js'
 
+/** @import { Chain } from '../answers.js' */
 /** @import { Thing } from './hands.js' */
 /** @import { names, Named } from './names.js' */
 /** @import { Body } from './space.js' */
@@ -29,7 +30,7 @@ const ASIDE = [0, ...Array.from({ length: 10 }, (_, i) => [-4 * (i + 1), 4 * (i 
  *   beside: HTMLElement[], crewNames: ReturnType<typeof names>, ask: () => void, lap: number, near: number,
  * }} space lap: seconds for a whole round; near: from this radius on the screen a planet is large, px
  * @param {() => {
- *   named: boolean, turned: number, pointed: Body | undefined, told: string | undefined, came: string | undefined, order: Body[],
+ *   named: boolean, turned: number, pointed: Body | undefined, told: string | undefined, came: string | undefined, chain: Chain | undefined, order: Body[],
  *   spread: ReturnType<typeof seated> | undefined, begun: boolean, thumbs: ReturnType<typeof thumb>, decided: ReturnType<typeof said>, coming: { task: string | undefined, sign: HTMLElement },
  * }} now what of the space changes, or comes after the cards
  */
@@ -69,7 +70,7 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
   /** The signs, and the cards where they are asked for: always at the right, and those that find no room are left out. With a
    * card come the names of those at its planet. @param {(Named & { place: string | null })[]} fliers the members in the picture */
   function write(fliers) {
-    const { named, turned, pointed, told, came, order, begun, thumbs, decided, coming } = now()
+    const { named, turned, pointed, told, came, chain, order, begun, thumbs, decided, coming } = now()
     if (due || (named && Math.abs(turned - widened) > (STRETCH / lap) * 2 * Math.PI)) give()
     const { w, h } = V.size
     /** @param {Thing} thing */
@@ -78,7 +79,7 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
     const focused = document.activeElement
     const byDepth = order.toSorted((a, b) => a.deep - b.deep)
     /** @param {Body} one */
-    const first = (one) => one === pointed || one.id === told || one.id === came || one.title === focused
+    const first = (one) => one === pointed || one.id === told || one.id === came || one.id === chain?.of || one.title === focused
     /** @param {Body} one @returns {Title} */
     const card = (one) => {
       const whole = first(one)

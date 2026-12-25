@@ -23,6 +23,8 @@ export function space(place, open, head, lost, look) {
   const shape = drawn(place, (task, page) => void all.press(task, page), {
     ...head,
     out: all.out,
+    press: all.light,
+    letGo: all.letGo,
     // The whole of a task is not that of the company.
     returned: () => void (all.inside() || head.returned?.()),
   }, lost, look)
