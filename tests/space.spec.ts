@@ -742,6 +742,8 @@ test('behind another window the space draws nothing once it stands', async ({ co
     }
     let front = false
     document.hasFocus = () => front
+    // The page may have opened its own space already, in front.
+    window.dispatchEvent(new Event('blur'))
     const place = document.body.appendChild(document.createElement('div'))
     place.style.cssText = 'position:fixed;inset:0;width:1600px;height:1000px'
     const sky = (of: { radius: number }) => ({ ...plain.sky(of), paint: () => new Promise(() => {}) })
