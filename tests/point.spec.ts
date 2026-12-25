@@ -32,6 +32,8 @@ async function meant(page: import('@playwright/test').Page, points: { x: number,
     const V = { stop: nothing }
     hands(sky, V, does, () => 100, new AbortController().signal)
     Object.assign(window, { seen })
+    // Until it is drawn, WebKit gives a move there to the page beneath.
+    await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)))
     return points
   }, points)
 }
@@ -47,12 +49,7 @@ test('two planets close to each other: the one the hover lights is the one a pre
   const found = []
   for (const { x, y } of points) {
     await page.evaluate(() => Object.assign((window as unknown as { seen: { lit: string[], opened: string[] } }).seen, { lit: [], opened: [] }))
-    // WebKit drops a single move now and then; a hand's pointer sends many.
-    await expect(async () => {
-      await page.mouse.move(x, y - 1)
-      await page.mouse.move(x, y)
-      expect(await page.evaluate(() => (window as unknown as { seen: { lit: string[] } }).seen.lit.length)).toBeGreaterThan(0)
-    }).toPass()
+    await page.mouse.move(x, y)
     await page.mouse.down()
     await page.mouse.up()
     found.push(await page.evaluate(() => {
