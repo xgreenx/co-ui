@@ -1,11 +1,11 @@
 // Where the members are in the space, reckoned without a page.
 
 import { expect, test } from '@playwright/test'
-import type { Act, Standing } from '../page/answers.js'
-import { hides } from '../page/space/crowd.js'
-import { members } from '../page/space/members.js'
+import type { Act, Parts, Standing } from '../page/answers.js'
+import { crowd as flown, hides } from '../page/space/crowd.js'
+import { members, SEEN } from '../page/space/members.js'
 import { LASTS, trails } from '../page/space/trails.js'
-import { PerspectiveCamera, Vector3 } from '../page/three/three.js'
+import { Group, PerspectiveCamera, Vector3 } from '../page/three/three.js'
 
 const NOW = Date.parse('2026-05-04T10:00:00Z')
 const planets = new Map([['T-0001', { x: 300, y: 0, z: 0 }], ['T-0002', { x: -300, y: 0, z: 0 }]])
@@ -137,6 +137,69 @@ test('one whose planet goes flies on from where it was', () => {
   expect(Math.hypot(next!.at.x - at.x, next!.at.z - at.z)).toBeLessThan(10)
   const home = after(all, LANDED).Ada!.at
   expect(wide(home)).toBeCloseTo(SUNS, 3)
+})
+
+// Breaks: give `least` 32 px for each planet; or leave those at work out of `busy`.
+test('for a whole round from far away, each member at work flies close round a planet that is drawn', () => {
+  const HEIGHT = 750
+  const eye = new PerspectiveCamera(40, 1.6, 1, 1e6)
+  eye.position.set(0, 6000, 12_000)
+  eye.lookAt(0, 0, 0)
+  eye.updateMatrixWorld()
+  const pixel = (at: { x: number, y: number, z: number }) => {
+    const { x, y } = new Vector3(at.x, at.y, at.z).project(eye)
+    return { x: (x * HEIGHT * eye.aspect) / 2, y: (y * HEIGHT) / 2 }
+  }
+  const close = () => {}
+  const all = flown(
+    { object: new Group(), frame: (fliers) => fliers.map(() => 0), close },
+    { object: new Group(), lasts: 1, frame: close, close },
+    spot,
+  )
+  const row = (id: string, owner: string) => ({ id, rows: [{ id: 'Beds', owners: [owner] }] })
+  const staff = ['Ada', 'Bo'].map((name) => ({ name, role: null, state: 'working' }))
+  all.update({ members: { members: staff }, tasks: { tasks: [row('T-0001', 'Ada'), row('T-0002', 'Bo')] } } as unknown as Parts)
+  for (let i = 0; i < 60 * 20; i++) {
+    const { drawn } = all.frame(1 / 20, false, [], eye, HEIGHT, i / 20)
+    expect(drawn).toHaveLength(2)
+    expect([...all.busy()].sort()).toEqual(['T-0001', 'T-0002'])
+    for (const { at, place } of drawn) {
+      const [one, body] = [pixel(at), pixel(planets.get(place!)!)]
+      expect(Math.hypot(one.x - body.x, one.y - body.y)).toBeLessThan(4 * SEEN)
+    }
+  }
+  all.close()
+})
+
+// Breaks: hold those whose planet is gone to `AT_ONCE`; or let them wait for the right moment.
+test('nobody goes on round a planet that is gone, however many were there', () => {
+  const own = new Map(planets)
+  const all = members((task) => (task && !own.has(task) ? undefined : spot(task)))
+  all.stand(Array.from({ length: 9 }, (_, i) => stands(`Ada ${i}`, 'T-0001')))
+  all.play([], NOW)
+  after(all, 8)
+  own.delete('T-0001')
+  expect(all.step(1 / 20).filter(({ state }) => state !== 'way')).toHaveLength(9)
+  expect(all.step(1 / 20).filter(({ state }) => state !== 'way')).toEqual([])
+})
+
+// Break: leave `all.clear()` out of `stand`: all fly from where their planets stood in the other system.
+test('in another system each is at its piece from the first picture', () => {
+  const pieces = new Map([['T-0001/Beds', { x: 0, y: 0, z: 200 }]])
+  let inside = false
+  const all = members((task) => {
+    const at = task === null ? { x: 0, y: 0, z: 0 } : (inside ? pieces : planets).get(task)
+    return at && { at, radius: task === null ? 90 : 10 }
+  })
+  const staff = Array.from({ length: 9 }, (_, i) => `Ada ${i}`)
+  all.stand(staff.map((name) => stands(name, 'T-0001')))
+  after(all, 5)
+  inside = true
+  all.stand(staff.map((name) => stands(name, 'T-0001/Beds')), 'T-0001')
+  for (const { at, state } of all.step(1 / 20)) {
+    expect(state).toBe('work')
+    expect(Math.hypot(at.x, at.z - 200)).toBeLessThan(30)
+  }
 })
 
 // Break: leave `close` out of `hover`, or out of the flight.

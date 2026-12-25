@@ -16,6 +16,7 @@ import { FULL, GONE } from './look.js'
 import { chipless } from './look/chip.js'
 import { plain } from './look/plain.js'
 import { beat } from './marks.js'
+import { SEEN } from './members.js'
 import { names } from './names.js'
 import { LAP, pace } from './pace.js'
 import { painting } from './painting.js'
@@ -88,7 +89,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
   /** @param {Body} one */
   const shines = ({ id }) => (told !== undefined ? id === told : !chain || chain.pieces.has(id))
   /** @param {Body} one */
-  const light = (one) => Math.min(shines(one) ? 1 : BACK, told === undefined && one.task.step === 'done' ? DONE : 1)
+  const light = (one) => Math.min(shines(one) ? 1 : BACK, told === undefined && one.task.step === 'done' && !crew.busy().has(one.id) ? DONE : 1)
   const sky = el('div', 'space-sky', renderer.domElement, layer)
   sky.tabIndex = -1
   place.classList.add('space')
@@ -199,7 +200,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     if (!lively) trip.join()
     const { company } = trip
     floor.frame(V.at, renderer.getPixelRatio(), company && { x: company.at.x, z: company.at.z, wide: company.radius * company.reach })
-    const lights = planets.order.filter((one) => one.seen).map((one) => ({ at: one.seenAt, px: one.ready ? one.px : Math.min(one.px, FULL), tone: one.planet.tone, light: light(one) }))
+    const lights = planets.order.filter((one) => one.seen).map((one) => ({ at: one.seenAt, px: one.ready ? one.px : Math.min(one.px, FULL), tone: one.planet.tone, light: light(one), least: crew.busy().has(one.id) ? SEEN : undefined }))
     small.frame(lights, V.eye, V.size.h, clock)
     const balls = [sun, ...planets.order.filter((one) => one.seen && one.px >= FULL)]
     const members = crew.frame(travels() ? dt : 0, still.matches, balls, V.eye, V.size.h, clock)

@@ -59,13 +59,13 @@ function heading(a, b, at) {
 /**
  * When to set out and how long to fly, so that both rings lead the way it goes: the seconds it waits, and those it takes.
  * @param {(seconds: number) => End} from the seat it leaves, so many seconds from now @param {(seconds: number) => End} to the one it comes to
- * @param {number} takes seconds of the flight at least
+ * @param {number} takes seconds of the flight at least @param {number} [most] so many seconds it waits at most
  */
-export function aligned(from, to, takes) {
+export function aligned(from, to, takes, most = WAITS) {
   /** @param {End} end @param {Spot} way */
   const along = ({ along }, way) => (along.x * way.x + along.z * way.z) / Math.max(1e-6, Math.hypot(along.x, along.z))
   let best = { waits: 0, takes, good: -Infinity }
-  for (let waits = 0; waits <= WAITS; waits++)
+  for (let waits = 0; waits <= most; waits++)
     for (const longer of LONGER) {
       const [a, b] = [from(waits), to(waits + takes * longer)]
       const good = along(a, heading(a.at, b.at, a.at)) + along(b, heading(a.at, b.at, b.at)) - waits / HURRY
