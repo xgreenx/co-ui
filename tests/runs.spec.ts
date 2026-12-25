@@ -67,7 +67,7 @@ test('it is told of a change, keeps the older ends open, and its times go on', a
   await expect(line(page, /runs 16 min/)).toHaveCount(1)
   await expect(view(page).getByRole('heading').first()).toHaveText('2 tests are running, 2 wait')
   company.move('runs')
-  await expect(view(page).getByRole('heading').first()).toHaveText('1 test run is going, 2 wait')
+  await expect(view(page).getByRole('heading').first()).toHaveText('1 test is running, 2 wait')
   await expect(older).toBeVisible()
 })
 
