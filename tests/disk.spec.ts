@@ -134,7 +134,7 @@ test('the disk is looked at with the page, and measured anew when it is asked', 
   await button(page, 'Look again').click()
   await expect(view(page)).toContainText('a new measurement is running')
   expect(company.queries['disk.look']).toBe('?again=true')
-  await expect(button(page, 'Look again')).toBeDisabled()
+  await expect(button(page, 'Measuring…')).toBeDisabled()
   Object.assign(look(company), { looking: false, free: 70_000_000_000 })
   company.move('disk')
   await expect(view(page).getByRole('heading').first()).toHaveText('70 GB free')
@@ -148,6 +148,19 @@ test('the disk is looked at with the page, and measured anew when it is asked', 
   await button(page, 'Look again').click()
   await expect(page.locator('#lost')).toContainText('The disk can’t be updated')
   await expect(view(page)).toContainText('Docker is off, so')
+})
+
+// Break: draw nothing before the look is answered.
+test('"Look again" says that it measures before the answer is there', async ({ company, page }) => {
+  await company.open('/#disk')
+  await expect(button(page, 'Look again')).toBeEnabled()
+  const answer = Promise.withResolvers<void>()
+  company.held['disk.look'] = answer.promise
+  await button(page, 'Look again').click()
+  await expect(button(page, 'Measuring…')).toBeDisabled()
+  await expect(view(page)).not.toContainText('a new measurement is running')
+  answer.resolve()
+  await expect(button(page, 'Look again')).toBeEnabled()
 })
 
 test('a disk without an answer says so', async ({ company, page }) => {

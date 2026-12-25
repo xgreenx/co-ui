@@ -105,7 +105,7 @@ const spot = new Vector3()
 
 /**
  * @param {HTMLElement} sky what hears the pointer
- * @param {Pick<ReturnType<typeof view>, 'eye' | 'size' | 'seen'>} V
+ * @param {Pick<ReturnType<typeof view>, 'eye' | 'size' | 'seen' | 'middle'>} V
  * @param {(at: { x: number, y: number }, finger: boolean) => boolean} taken whether a planet, member or star is meant there
  * @param {() => void} open opens "What we know"
  * @param {() => void} moved something has to be drawn
@@ -199,6 +199,11 @@ void main() {
   let first = true
   let shown = true
   let over = -1
+  /** The one that the keys came to. @type {string | undefined} */
+  let chosen
+
+  /** The one under the pointer glows, or the one that the keys came to. */
+  const glows = () => { uniforms.hoverId.value = over >= 0 ? over : list.findIndex(({ id }) => id === chosen) }
 
   /** @param {LiveNote[]} notes */
   function lay(notes) {
@@ -242,9 +247,10 @@ void main() {
     object.visible = shown && list.length > 0
     if (over >= list.length) {
       over = -1
-      uniforms.hoverId.value = -1
       sky.classList.remove('space-crystal')
     }
+    if (!list.some(({ id }) => id === chosen)) chosen = undefined
+    glows()
     moved()
   }
 
@@ -260,10 +266,14 @@ void main() {
     const finger = pointerType === 'touch'
     const q = onSky(sky, event)
     if (taken(q, finger)) return -1
+    return nearest(q, finger ? FINGER : MOUSE)
+  }
+
+  /** The crystal in sight that is nearest to a place, or -1. @param {{ x: number, y: number }} q @param {number} reach px @param {boolean} [bare] only one that nothing stands before */
+  function nearest(q, reach, bare = false) {
     const ring = uniforms.ring.value
     const t = gentle.matches ? 0 : clock
     let best = -1
-    let reach = finger ? FINGER : MOUSE
     for (let i = 0; i < list.length; i++) {
       const { angle, radial, y } = list[i]
       const far = Math.max(ring + radial, MIN_FAR)
@@ -272,7 +282,7 @@ void main() {
       const { x, y: sy, deep } = V.seen(spot)
       if (deep <= V.eye.near || x < 0 || x > V.size.w || sy < 0 || sy > V.size.h) continue
       const away = Math.hypot(x - q.x, sy - q.y)
-      if (away < reach) {
+      if (away < reach && !(bare && taken({ x, y: sy }, false))) {
         best = i
         reach = away
       }
@@ -293,6 +303,8 @@ void main() {
   sky.addEventListener('pointerdown', (event) => {
     const second = !!waiting
     cancel()
+    chosen = undefined
+    glows()
     const { pointerId: id, target, clientX: x, clientY: y, button } = event
     if (target instanceof HTMLCanvasElement && !button) pointers.add(id)
     down = !second && !covered() && pointers.size === 1 && target instanceof HTMLCanvasElement && !button ? { id, x, y, hit: under(event) >= 0 } : undefined
@@ -301,7 +313,8 @@ void main() {
     const next = event.pointerType !== 'touch' && !event.buttons ? under(event) : -1
     if (next === over) return
     over = next
-    uniforms.hoverId.value = next
+    if (next >= 0) chosen = undefined
+    glows()
     sky.classList.toggle('space-crystal', next >= 0)
     moved()
   }, { signal })
@@ -328,6 +341,19 @@ void main() {
 
   return {
     object,
+    /** Whether the keys came to one. */
+    get chosen() {
+      return chosen !== undefined
+    },
+    /** Comes to the one nearest the middle, or lets go. @param {boolean} on @returns {boolean} whether there is one */
+    choose(on) {
+      const at = on && shown ? nearest(V.middle(), Infinity, true) : -1
+      chosen = list[at]?.id
+      glows()
+      moved()
+      return at >= 0
+    },
+    open,
     /** Sets the middle radius of the belt. @param {number} far */
     belt(far) {
       uniforms.ring.value = far > 0 ? Math.max(far, MIN_RING) : DEFAULT_RING
@@ -340,6 +366,7 @@ void main() {
       list = []
       first = true
       over = -1
+      chosen = undefined
       down = undefined
       cancel()
       pointers.clear()
@@ -355,6 +382,7 @@ void main() {
       object.visible = on && list.length > 0
       if (!on) {
         over = -1
+        chosen = undefined
         down = undefined
         cancel()
         pointers.clear()

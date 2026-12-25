@@ -39,7 +39,7 @@ import { aligned, flown, long, ring, soft } from './way.js'
 
 /** The longest a flight takes and the shortest, seconds, and how far it goes in one. */
 const FLIGHT = { least: 5, most: 12, speed: 110 }
-/** So many fly at once; the next one waits for a landing. */
+/** So many fly at once; the next one waits for a landing, unless its planet is gone. */
 const AT_ONCE = 6
 /** An act older than this is over: nothing is played late. */
 const LATE_MS = 30_000
@@ -59,8 +59,12 @@ const WIDER = 0.14
 /** Who asks the owner something comes so much closer to the sun, over so many seconds. */
 const CLOSER = 0.3
 const COMES = 3
-/** The radius of a ring: in the radii of what it goes round, and at least so many px for a planet far away. */
-export const RING = { planet: 2.1, sun: 2.2, px: 32 }
+/** The radius of a ring: in the radii of what it goes round. */
+export const RING = { planet: 2.1, sun: 2.2 }
+/** The least radius on the screen of a planet that somebody is at, px. */
+export const SEEN = 6
+/** The least radius of the ring round a planet far away, px: close enough to a small one that it is seen to be its middle. @param {number} px the planet's radius */
+export const least = (px) => Math.min(32, 3 * Math.max(px, SEEN))
 /** How far from a body its first ring is, in its radii; the sun's is `null`. @param {string | null} place @param {{ radius: number }} body */
 const usual = (place, { radius }) => radius * (place === null ? RING.sun : RING.planet)
 
@@ -74,6 +78,8 @@ export function members(spot, far = usual) {
   /** The acts of the last answer; none before the first. @type {Set<string> | undefined} */
   let known
   let clock = 0
+  /** The system they are in. @type {string | undefined} */
+  let where
 
   /** The task when it has a planet, else the sun. @param {string | null} task */
   const placed = (task) => (spot(task) ? task : null)
@@ -145,6 +151,8 @@ export function members(spot, far = usual) {
       (seconds) => on(left, start, seat, clock + seconds, close),
       (seconds) => on(place, body, one.seat, clock + seconds),
       takes,
+      // Round a planet that is gone nobody waits.
+      spot(left) ? undefined : 0,
     )
     one.flight = { place: left, stood, seat, close, since: clock + moment.waits, takes: moment.takes, turn: 0 }
   }
@@ -152,8 +160,10 @@ export function members(spot, far = usual) {
   const flying = () => [...all.values()].filter((one) => one.flight).length
 
   return {
-    /** How each stands now. Who is new is there at once. @param {Standing[]} standings */
-    stand(standings) {
+    /** How each stands now. Who is new is there at once, and so are all in another system. @param {Standing[]} standings @param {string} [system] */
+    stand(standings, system) {
+      if (system !== where) all.clear()
+      where = system
       const names = new Set(standings.map(({ name }) => name))
       for (const name of all.keys()) if (!names.has(name)) all.delete(name)
       for (const now of standings) {
@@ -210,7 +220,7 @@ export function members(spot, far = usual) {
       // A guest comes after its host, whose seat its own is beside.
       for (const one of [...all.values()].sort((a, b) => guest(a) - guest(b))) {
         if (one.now.state === 'work' || one.now.meets) one.worked = clock
-        if (one.flight || one.hand || one.back || (!still && flying() >= AT_ONCE)) continue
+        if (one.flight || one.hand || one.back || (!still && spot(one.place) && flying() >= AT_ONCE)) continue
         if (one.visit && spot(one.visit)) {
           one.until = clock + FLIGHT.most + VISIT
           send(one, one.visit)
