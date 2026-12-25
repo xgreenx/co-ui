@@ -1,7 +1,6 @@
 // The views: which one the address names, their scripts, the tabs and the menu.
 
 import { byId, el, style } from './dom.js'
-import { steady } from './steady.js'
 import { readTo } from './visit.js'
 
 /** @import { DockerWish, Parts, Shape, Switching } from './answers.js' */
@@ -256,17 +255,7 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
     entry: showNamed,
     /** @param {Parts} parts */
     update(parts) {
-      const draws = () => { for (const one of opened.values()) one?.update(parts, role) }
-      const main = /** @type {HTMLElement} */ (byId('waits').parentElement)
-      const { style } = main
-      // Where what may be shown changes all of it goes: the page keeps its height, and with it his place, until what waits
-      // and the tasks, whose names stand in it, are read. The browser would hold on to a line that is not whole yet.
-      if (parts.tasks === undefined && parts.waits === undefined) Object.assign(style, { minHeight: `${main.offsetHeight}px`, overflowAnchor: 'none' })
-      if (!style.minHeight) steady(document.documentElement, main, draws)
-      else {
-        draws()
-        if (parts.tasks !== undefined && parts.waits !== undefined) style.minHeight = style.overflowAnchor = ''
-      }
+      for (const one of opened.values()) one?.update(parts, role)
       drawRole()
       drawView()
     },
