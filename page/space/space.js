@@ -2,7 +2,7 @@
 // inside moving. A picture is drawn only while something moves.
 
 import { called, el, style } from '../dom.js'
-import { settle as assign } from '../planets.js'
+import { numbered, settle as assign } from '../planets.js'
 import { turnTo, within } from '../map/camera.js'
 import { awake, spoken } from '../map/planet.js'
 import { ORBITS } from '../orbits.js'
@@ -563,6 +563,8 @@ export function space(place, open, { sight, over, beside = [], put, move, out },
   function lay({ tasks, waits, mail }) {
     const shown = tasks?.tasks ?? []
     const all = waiting(waits)
+    // Inside a big task the pieces have no number, and the company's stay: its star among them.
+    if (!system) numbered(shown)
     assign(shown.map(({ id }) => id))
     for (const one of [...bodies.values()]) {
       const task = shown.find(({ id }) => id === one.id)
