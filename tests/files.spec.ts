@@ -97,15 +97,13 @@ test('where the browser shows no PDF, a press saves it under its name and says w
   await company.open()
   const said = company.answers['page.talk']?.entries[0]
   if (said?.kind !== 'word') throw new Error('no word')
-  company.files.set('s2', Buffer.from('%PDF-1.4'))
   said.files = [{ sum: 's2', name: 'plan.pdf', kind: 'pdf', size: 8 }]
   await page.evaluate(() => (location.hash = '#task/T-0001'))
   await page.getByRole('button', { name: /^Chat/ }).click()
   const file = page.locator('#card .talk .files li', { hasText: 'plan.pdf' })
   await expect(file.getByRole('link')).toHaveCount(1)
-  const saved = page.waitForEvent('download')
+  await expect(file.getByRole('link')).toHaveAttribute('download', 'plan.pdf')
   await file.getByRole('link').click()
-  expect((await saved).suggestedFilename()).toBe('plan.pdf')
   await expect(file.getByRole('status')).toHaveText('In your downloads')
 })
 

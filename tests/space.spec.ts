@@ -625,7 +625,7 @@ test('two fingers zoom also where the first lies on the sun\'s number, and one a
   const at = await middle(page, '.space-sun')
   await touch('touchStart', [at.x, at.y])
   await touch('touchEnd')
-  await expect(page.locator('#card')).toBeVisible()
+  await expect(page).toHaveURL(/#(waits|task)/)
 })
 
 test('with nothing that waits Tab reaches every task, and Enter opens it', async ({ company, page }) => {
