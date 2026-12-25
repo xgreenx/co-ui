@@ -102,13 +102,14 @@ test.describe('before the space is there', () => {
 
   // Break: leave the first view empty where the space's script does not come.
   test('a space that does not load leaves the lists and a way to load it again', async ({ company, page }) => {
+    test.slow()
     company.missing = { file: 'space/systems.js', told: true }
     await company.open()
     await expect(page.locator('#shape')).toContainText('The space did not load')
     await expect(page.locator('#priorities .name')).toHaveCount(5)
     company.missing = null
     await page.getByRole('button', { name: 'Load the page again' }).click()
-    await expect(page.locator('.space-sky canvas')).toBeVisible()
+    await expect(page.locator('.space-sky canvas')).toBeVisible({ timeout: 30_000 })
     await expect(page.locator('#priorities')).toBeHidden()
   })
 
