@@ -268,7 +268,13 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
   }
   const pressed = keys(sky, { ...steer, out: () => void out?.() }, signal)
   const thumbs = thumb({ cards: steer.cards, whole: () => { if (steer.whole()) out?.() } })
-  place.append(thumbs)
+  place.append(thumbs.element)
+  // Under a thumb the number beside the space leads on as well, for the sun may be out of sight by then.
+  for (const number of beside) {
+    number.addEventListener('click', (event) => {
+      if (!place.hidden && matchMedia('(hover: none)').matches && pressed.next()) event.stopImmediatePropagation()
+    }, { capture: true, signal })
+  }
 
   /** Whether a planet or a member is meant at a place of the screen. @param {{ x: number, y: number }} q @param {boolean} finger */
   const meant = (q, finger) => !!carried.under(q, finger) || [sun, ...order].some((one) => one.seen && Math.hypot(one.x - q.x, one.y - q.y) < Math.max(LEAST, one.px))
@@ -417,8 +423,10 @@ export function space(place, open, { sight, over, beside = [], put, out }, lost,
       { element: sunTitle, spots: inside(sun) ? [{ x: sun.x, y: sun.y, up: 0.5, side: 0 }] : [], always: true },
       ...byDepth.filter((one) => !first(one)).toSorted((a, b) => b.asks - a.asks).map(card),
     ]
-    const covered = [...head, ...covers([...beside, thumbs])]
-    written = setTitles(shown, covered)
+    const covered = [...head, ...covers([...beside, thumbs.element])]
+    // No card is cut by the window's edge; the eye tells how many found no room.
+    written = setTitles(shown, [...covered, { x: w, y: 0, right: Infinity, bottom: h }])
+    if (named) thumbs.left(order.filter((one) => inside(one) && one.title.classList.contains('space-unseen')).length)
     decided.write(covered, edges(head))
   }
 
