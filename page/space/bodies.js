@@ -10,6 +10,7 @@ import { Vector3 } from '../three/three.js'
 import { asksOf } from '../waiting.js'
 import { big } from './inner.js'
 import { letter, mark, marked } from './marks.js'
+import { seed } from './numbers.js'
 import { seated } from './seats.js'
 import { touch } from './touch.js'
 
@@ -31,7 +32,7 @@ import { touch } from './touch.js'
  */
 
 /** A number of a task's own, the same each time. @param {string} id */
-export const seedOf = (id) => [...id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 7)
+export const seedOf = (id) => seed(id, 7, 9973)
 
 /** The radius of a planet: a task without pieces. */
 const PLANET = 40
