@@ -68,7 +68,7 @@ test('200 finished pieces make no program of their own', async ({ company, page 
   expect(await into(company, page, 204)).toBeLessThanOrEqual(MOST)
 })
 
-// Break: in space.js draw each of them by itself.
+// Break: in space.js let `rich` be true for all, with the break above.
 test('all finished pieces are one draw', async ({ company, page }) => {
   big(company, 200)
   await into(company, page, 204)
@@ -112,11 +112,10 @@ const seen = (page: Page, over: number | undefined) =>
     const eye = new T.PerspectiveCamera(32, 1, 1, 40_000)
     eye.position.set(1000, 0, 200)
     eye.updateMatrixWorld()
-    const ball = [{ at: { x: 1000, y: 0, z: 0 }, size: 40, tone: '#909090', light: 1, over }]
-    await new Promise<void>((done) => {
-      many.frame(ball, renderer, done)
-      if (over === undefined) done()
-    })
+    const ball = { size: 40, tone: '#909090', light: 1 }
+    // The second is out of sight: it brings the ground of the dead ones.
+    const both = [{ ...ball, at: { x: 1000, y: 0, z: 0 }, over }, { ...ball, at: { x: -1000, y: 0, z: 0 }, over: 1 }]
+    await new Promise<void>((done) => many.frame(both, renderer, done))
     renderer.render(scene, eye)
     const paper = new OffscreenCanvas(120, 120).getContext('2d')!
     paper.drawImage(renderer.domElement, 0, 0)
