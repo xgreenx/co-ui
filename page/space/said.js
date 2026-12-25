@@ -216,13 +216,6 @@ void main() {
     show(down.star)
     moved()
   }, { signal })
-  sky.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !open) return
-    show(undefined)
-    event.stopImmediatePropagation()
-    moved()
-  }, { signal, capture: true })
-
   /** How much of a star's light is let through at a place of the screen: none before the sun, a small planet or words. @param {number} x @param {number} y @param {Home | undefined} its @param {{ x: number, y: number, px: number }} sun @param {Box[]} words */
   function clear(x, y, its, sun, words) {
     let far = Math.hypot(x - sun.x, y - sun.y) - sun.px * 1.1
@@ -233,6 +226,27 @@ void main() {
 
   return {
     object,
+    /** The star whose words are open. */
+    get open() {
+      return open?.said.id
+    },
+    /** Opens the words of a star, or puts them away. @param {string} [id] @returns {string} the words */
+    choose(id) {
+      show(stars.find(({ said }) => said.id === id))
+      moved()
+      return open ? [...words.children].map(({ textContent }) => textContent).join('. ') : ''
+    },
+    /**
+     * The star in sight after another from left to right, or before it; without another the first or the last.
+     * @param {string | undefined} id @param {1 | -1} by
+     */
+    next(id, by) {
+      if (!shown) return
+      const from = stars.find(({ said }) => said.id === id)
+      /** @param {Star} a @param {Star} b */
+      const order = (a, b) => (a.x - b.x || (a.said.id < b.said.id ? -1 : 1)) * by
+      return stars.filter((one) => one.seen && one !== from && (!from || order(from, one) < 0)).sort(order)[0]?.said.id
+    },
     /** Whether a star is open or stands under this pointer place. @param {{ x: number, y: number }} q @param {boolean} finger */
     has: (q, finger) => !!open || !!near(q, finger),
     /** Puts the words of the open star beside it, where nothing else stands. @param {Box[]} over @param {{ top: number, foot: number }} edges how far what stays over the space reaches in */
