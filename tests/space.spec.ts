@@ -493,6 +493,47 @@ test('the way into a system and out of it paints no planet anew', async ({ compa
   expect(seen).toEqual({ after: [[5, 0], [7, 0], [7, 0], [7, 0], [7, 0], [7, 0]], left: 0 })
 })
 
+// Breaks: keep the planets of each system he was in; keep a system as it was drawn while its task has more pieces.
+test('five systems later the space keeps the planets of the company and of one system', async ({ company, page }) => {
+  plain(company)
+  await company.open()
+  const seen = await page.evaluate(async (tasks) => {
+    const [{ space }, { plain }] = await Promise.all(['/space/space.js', '/space/look/plain.js'].map((file) => import(file)))
+    let open = 0
+    const drawn: number[] = []
+    const planet = (of: object) => {
+      const one = plain.planet(of)
+      open++
+      return { ...one, close: () => { open--; one.close() } }
+    }
+    const system = (of: { pieces: number }) => {
+      drawn.push(of.pieces)
+      return planet({ ...of, radius: 60 })
+    }
+    const place = document.body.appendChild(document.createElement('div'))
+    const shape = space(place, () => {}, { sight: place, over: [], beside: [], put: () => {} }, () => {}, { ...plain, planet, system })
+    const [first, ...rest] = tasks!.tasks
+    const company = (all: number) => ({ ...tasks, tasks: [{ ...first, filled: { done: 0, all } }, ...rest.map((task: object) => ({ ...task, filled: undefined }))] })
+    const inside = (of: string) => ({ tasks: rest.slice(0, 2).map((task: object, nth: number) => ({ ...task, id: `${of} ${nth}`, filled: undefined })), unread: 0 })
+    const after: number[] = []
+    const show = async (parts: object) => {
+      shape.update(parts)
+      while (place.querySelector('canvas')!.ariaBusy === 'true') await new Promise((done) => setTimeout(done))
+      after.push(open)
+    }
+    await show({ tasks: company(30) })
+    for (const one of ['a', 'b', 'c', 'd', 'e']) await show({ tasks: inside(one), system: one })
+    await show({ tasks: company(30) })
+    const same = [...drawn]
+    await show({ tasks: inside('e'), system: 'e' })
+    await show({ tasks: company(60) })
+    shape.close()
+    return { after, same, drawn, open }
+  }, company.answers['page.tasks'])
+  // Straight from one system into the next he may still turn back.
+  expect(seen).toEqual({ after: [5, 7, 9, 9, 9, 9, 7, 7, 7], same: [30], drawn: [30, 60], open: 0 })
+})
+
 // Break: leave `z-index` out of `.space-sun`.
 test('no mark stands over the number that waits', async ({ company, page }) => {
   await company.open()
