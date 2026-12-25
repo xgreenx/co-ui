@@ -254,7 +254,7 @@ test('a chat stands at the same question where what waits is read last', async (
   company.held['page.waits'] = late.promise
   company.move('unnamed')
   await expect.poll(() => old!.evaluate((one) => one.isConnected)).toBe(false)
-  await expect(page.locator('#unread')).toHaveText('2 tasks not read whole')
+  await expect(page.locator('#unread')).toHaveText('2 tasks can’t be read whole')
   late.resolve()
   await expect(card(page).locator('.log .ask')).toHaveCount(2)
   await expect(bar(page)).toContainText('2 of 2')

@@ -17,8 +17,8 @@ const OUT = '/door/out'
 /** What can end there, the words of its button, and what that does. */
 const ENDS = /** @type {const} */ ([
   ['here', 'Sign out here', 'This browser alone.'],
-  ['all', 'Sign out everywhere', 'Every browser. What was pressed in a list starts no further item.'],
-  ['page', 'Close the page', 'Every browser, and nobody gets in over the internet until you have the page opened again in your chat.'],
+  ['all', 'Sign out everywhere', 'Every browser. If you started several things at once, those not begun yet won’t start.'],
+  ['page', 'Lock the page', 'Signs out every browser. Nobody can sign in over the internet until you ask the manager to open it again.'],
 ])
 /** Where every address begins that a provider sends the browser back to. */
 const BACK = '/door/back/'
@@ -38,7 +38,7 @@ const MAKERS = new Map([
 /** Said where the browser has no passkeys at all, as one inside another app. */
 const NONE_HERE = 'This browser can’t use passkeys. Open the page in Safari.'
 /** Said at `/`, where only a passkey made before gets anybody in. */
-const FIRST = 'No passkey yet? Ask in your chat to have the page opened for a first one.'
+const FIRST = 'No passkey yet? Ask the manager to open the page for a first one.'
 /** Where that number stands in what a device says of itself. */
 const MAKER = [37, 53]
 
@@ -125,14 +125,14 @@ async function ask(words, shown = [], { why = '', next = '' } = {}) {
   const from = await start()
   if (mine !== turn) return
   if (from) {
-    const title = joins() ? 'New proofs' : shown.length ? 'One more' : 'Sign in'
+    const title = joins() ? 'Add a way to sign in' : shown.length ? 'One more step' : 'Sign in'
     const lines = [el('p', 'quiet', words), el('p', 'quiet why', why), el('p', 'quiet', next)].filter((line) => line.textContent)
     return place.replaceChildren(el('h1', '', title), ...lines, kinds(from, shown))
   }
   const closed = joins()
-    ? 'New proofs are taken for ten minutes after you had the page opened for them.'
+    ? 'You can do this for ten minutes after you ask the manager for it.'
     : 'The page can’t sign anybody in right now.'
-  place.replaceChildren(el('h1', '', 'No answer now'), el('p', 'quiet', closed), button('Ask again', () => ask(words, shown, { why, next })))
+  place.replaceChildren(el('h1', '', 'That can’t be done right now'), el('p', 'quiet', closed), button('Ask again', () => ask(words, shown, { why, next })))
 }
 
 /** @param {string} provider @returns {Promise<void>} */
@@ -194,12 +194,12 @@ async function go(at) {
       // Where the page stood at `/`, its place in the address stays.
       return location.pathname === '/' ? location.reload() : location.replace('/')
     case 'one_more':
-      return ask(`That counts until ${clock(new Date(at.until))}. Show one of another kind.`, at.shown)
+      return ask(`That worked, until ${clock(new Date(at.until))}. Now sign in a second way too.`, at.shown)
     case 'code':
       sessionStorage.setItem(CODE, JSON.stringify(at))
       return wait(at)
     default:
-      return ask(joins() ? 'That was not taken.' : 'That did not sign you in.')
+      return ask(joins() ? 'That was not accepted.' : 'That did not sign you in.')
   }
 }
 
@@ -220,11 +220,11 @@ async function wait({ code, brought, until }) {
   const from = await start()
   if (mine !== turn) return
   place.replaceChildren(
-    el('h1', '', 'Type this code in the chat where you had the page opened'),
+    el('h1', '', 'Type this code in the chat where you asked the manager to open the page'),
     el('p', 'code', code),
     el('ul', '', ...brought.map((one) => el('li', '', named(one, from)))),
-    el('p', 'quiet', `It stands for exactly these: type it only if each is yours. By hand, until ${clock(new Date(until))}; a pasted code does not count. This page then opens by itself.`),
-    ...(from ? [el('p', 'quiet', 'Or bring one more first, which gives a new code:'), kinds(from, brought.map(({ kind }) => kind))] : []),
+    el('p', 'quiet', `This code adds the ways to sign in listed here. Type it only if all of them are yours. Type it by hand before ${clock(new Date(until))}: a pasted code is refused. This page then opens by itself.`),
+    ...(from ? [el('p', 'quiet', 'Or add one more first, which gives a new code:'), kinds(from, brought.map(({ kind }) => kind))] : []),
   )
   for (;;) {
     const at = /** @type {AtDoor | null} */ (await send('joins'))
@@ -232,7 +232,7 @@ async function wait({ code, brought, until }) {
     if (at?.is === 'in') return go(at)
     if (at?.is === 'gone') {
       sessionStorage.removeItem(CODE)
-      return ask('That code has run out, and nothing it stood for was taken.')
+      return ask('That code is too old. Nothing was added.')
     }
     await new Promise((again) => setTimeout(again, AGAIN_MS))
     if (mine !== turn) return
@@ -255,12 +255,11 @@ async function end(ends) {
   const again = el('a', '', 'Sign in again')
   again.href = '/'
   if (at.is === 'gone') {
-    const why = 'This browser is signed in no more, so nothing was ended now. Sign in, then do it again.'
-    return place.replaceChildren(el('h1', '', 'Nothing was ended'), el('p', 'quiet', why), again)
+    const why = 'This browser was already signed out, so nothing changed. Sign in, then do it again.'
+    return place.replaceChildren(el('h1', '', 'Nothing changed'), el('p', 'quiet', why), again)
   }
-  const undone = ends === 'page' ? 'open the page again' : 'undo it'
-  const lacks = `It isn’t written down yet, so a restart would ${undone}. It is tried again by itself.`
-  const title = el('h1', '', ends === 'page' ? 'The page is closed' : 'Signed out')
+  const lacks = 'Not saved yet: a restart now would undo it. The page keeps trying to save it.'
+  const title = el('h1', '', ends === 'page' ? 'The page is locked' : 'Signed out')
   place.replaceChildren(title, ...(at.written ? [] : [el('p', 'quiet', lacks)]), again)
 }
 

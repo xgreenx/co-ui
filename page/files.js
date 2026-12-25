@@ -58,7 +58,7 @@ function one(file) {
     link.download = name
     const told = el('small', 'quiet')
     told.setAttribute('role', 'status')
-    link.addEventListener('click', () => (told.textContent = 'In your downloads'))
+    link.addEventListener('click', () => (told.textContent = 'Goes to your downloads'))
     return el('li', '', link, told)
   }
   /** Its bytes, read once for the line and the viewer; again where they did not come. @type {Promise<Blob> | undefined} */

@@ -146,6 +146,6 @@ export function deployments(draw) {
       }
     },
     /** All of them, for the page of the tile. */
-    all: () => (lost && !all.length ? [el('p', 'quiet', 'The deployments have no answer now.')] : all.map(whole)),
+    all: () => (lost && !all.length ? [el('p', 'quiet', 'The deployments can’t be read right now.')] : all.map(whole)),
   }
 }

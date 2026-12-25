@@ -7,22 +7,44 @@ import { firstTasks } from './orbits.js'
 /** The owner, as a blocker names whom it goes to. */
 const OWNER = 'owner'
 
+/** Two meet over an ask that stands so long; about half are answered sooner. */
+const MEETS_MS = 60_000
+
 /**
  * How each member stands: at work, waiting for the one it asked, or at rest; and at which task, by its last ask or its
- * first open row.
+ * first open row. Who asks and who is asked meet at the task of the first.
  * @param {Members} members
  * @param {Tasks} tasks
  * @param {Moves} moves
+ * @param {number} now ms
  * @returns {Standing[]}
  */
-export function standings({ members }, { tasks }, { asks }) {
+export function standings({ members }, { tasks }, { asks }, now) {
   const first = firstTasks(tasks)
-  return members.map(({ name, role, state }) => {
+  const all = members.map(({ name, role, state }) => {
     const working = state === 'working'
     const ask = working ? undefined : last(asks.filter((ask) => ask.from === name && ask.state === 'waiting'))
-    const now = working ? 'work' : ask ? 'wait' : 'rest'
-    return { name, role, state: now, task: ask?.task ?? first.get(name)?.id ?? null, to: ask?.to ?? null }
+    /** @type {Standing} */
+    const stands = { name, role, state: working ? 'work' : ask ? 'wait' : 'rest', task: ask?.task ?? first.get(name)?.id ?? null, to: ask?.to ?? null, meets: null }
+    return stands
   })
+  meet(all, asks.filter(({ since, state, review }) => state === 'waiting' && !review && now - Date.parse(since) >= MEETS_MS))
+  return all
+}
+
+/**
+ * Brings the two of each ask together, each member once: the oldest ask first, so that a new one parts nobody.
+ * @param {Standing[]} standings
+ * @param {Moves['asks']} asks
+ */
+function meet(standings, asks) {
+  const named = new Map(standings.map((one) => [one.name, one]))
+  for (const { from, to } of [...asks].sort((a, b) => Date.parse(a.since) - Date.parse(b.since))) {
+    const [host, guest] = [named.get(from), named.get(to)]
+    if (!host?.task || !guest || host === guest || host.meets || guest.meets) continue
+    host.meets = { whom: to, hosts: true }
+    guest.meets = { whom: from, hosts: false }
+  }
 }
 
 /**

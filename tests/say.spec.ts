@@ -313,12 +313,12 @@ test('a task is paused and let go on, and the card says how it stands', async ({
 })
 
 test('the machine is made quiet where it can be, and a stop shows since when', async ({ company, page }, info) => {
-  writes(company, 'This machine builds one thing at a time, slowly.')
+  writes(company, 'This Mac builds one thing at a time, slowly.')
   await company.open('/#roles')
   const machine = page.locator('#machine')
   await machine.scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('machine.png') })
-  await machine.getByRole('button', { name: 'Build slowly' }).click()
+  await machine.getByRole('button', { name: 'Build slowly, keep the Mac free' }).click()
   await press(page, 'Close')
   expect(words(company)[0]?.word).toEqual({ says: 'quiet', on: true })
   company.answers['page.switches'] = { stopped: '2026-05-04T09:50:00Z', quiet: { since: '2026-05-04T09:51:00Z' } }

@@ -11,8 +11,11 @@ export const next = (stand) => (stand?.is === 'ready' ? stand : stand?.is === 'f
 /** @param {unknown} one @param {unknown} other */
 export const same = (one, other) => JSON.stringify(one) === JSON.stringify(other)
 
+/** How GitHub joins the commits: he never chose it, so it is read only where it changed. */
+const HOW = 'Merged'
+
 /**
- * Every part of what a press does.
+ * Every part of what a press does that he may weigh.
  * @param {Shown} shown
  * @param {Set<string>} [changed] the names of the parts to mark
  */
@@ -20,7 +23,7 @@ export const facts = ({ facts }, changed) =>
   el(
     'dl',
     '',
-    ...facts.flatMap(({ name, text }) => [el('dt', changed?.has(name) ? 'changed' : '', name), el('dd', '', text)]),
+    ...facts.filter(({ name }) => name !== HOW || changed?.has(name)).flatMap(({ name, text }) => [el('dt', changed?.has(name) ? 'changed' : '', name), el('dd', '', text)]),
   )
 
 /** What is good to know before a press. @param {Shown} shown */

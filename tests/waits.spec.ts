@@ -66,13 +66,16 @@ test('a question that is the owner\'s to decide says why', async ({ company, pag
   await expect(list.getByText('You decide on deploy.')).toBeVisible()
 })
 
-/** Break: leave out whose act it is. */
+/** Breaks: leave out whose act it is; or say so before a whole sentence too. */
 test('an act that is the owner\'s to do says what it is', async ({ company, page }) => {
-  const [first] = company.answers['page.waits']!.items.filter(({ details }) => details)
+  const [first, second] = company.answers['page.waits']!.items.filter(({ details }) => details)
   first.details!.his = { act: 'merge a change of the contracts' }
+  second.details!.his = { act: 'It changes src/pay.rs. That always needs your yes.' }
   await company.open('/#waits/1')
   const list = page.getByRole('region', { name: 'Waits for you' })
   await expect(list.getByText('This is yours to do: merge a change of the contracts')).toBeVisible()
+  await list.getByText(second.what).click()
+  await expect(list.getByText('It changes src/pay.rs. That always needs your yes.', { exact: true })).toBeVisible()
 })
 
 /** Break: put what is answered last. */

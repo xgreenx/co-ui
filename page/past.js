@@ -2,6 +2,7 @@
 
 import { day, el, linked, swap } from './dom.js'
 import { reading } from './source.js'
+import { deeper } from './talk/joined.js'
 import { numbered } from './waiting.js'
 
 /** @import { Done, Outcome, Past } from './answers.js' */
@@ -91,7 +92,7 @@ export function past(read) {
     if (signal.aborted) return
     digs = undefined
     failed = !answer
-    if (answer && held?.next === before) held = { entries: [...held.entries, ...answer.entries], next: answer.next, hidden: held.hidden + answer.hidden }
+    if (answer && held) held = deeper(held, before, answer)
     draw()
   }
 

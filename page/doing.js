@@ -7,7 +7,7 @@ import { nameOf } from './named.js'
 /** @import { Member, Parts, Row } from './answers.js' */
 
 /** How a member stands, in words. */
-export const STANDS = { working: 'At work', idle: 'At rest', stuck: 'Needs an answer in their window', headless: 'Wakes for messages', down: 'Not running', off: 'Held by its limits' }
+export const STANDS = { working: 'At work', idle: 'At rest', stuck: 'Waits for an answer in its own window', headless: 'Asleep until a message comes', down: 'Not running', off: 'Out of usage for now' }
 
 /**
  * The pieces a member holds, the one written last first. One on hold is none of them; one that the plan has after
@@ -41,13 +41,13 @@ export function doing(name, parts) {
   const held = pieces(name, parts)
   const [now] = held
   if (!now) {
-    if (!parts.tasks || member?.state === 'idle') return el('p', 'doing', el('b', '', stands(member)))
-    return el('p', 'doing', el('b', '', 'On no piece shown here'), stand)
+    if (!parts.tasks || member?.state !== 'working') return el('p', 'doing', el('b', '', stands(member)))
+    return el('p', 'doing', el('b', '', 'Works on something hidden here'), stand)
   }
   const { task, row } = now
-  const title = row.label ?? row.id ?? 'A piece not shown here'
+  const title = row.label ?? row.id ?? 'A piece hidden on this page'
   if (held.length === 1) return el('p', 'doing', el('b', '', title), el('span', '', [[called(task), long(row)].filter(Boolean).join(' '), short(row)].filter(Boolean).join(', ')), stand)
   // Which of several they are on nobody writes down: the last one written is the latest known.
-  if (!row.written && !row.taken) return el('p', 'doing', el('b', '', `Holds ${held.length} pieces`), stand)
+  if (!row.written && !row.taken) return el('p', 'doing', el('b', '', `Has ${held.length} pieces`), stand)
   return el('p', 'doing', el('b', '', title), el('span', '', [`One of ${held.length} pieces`, called(task), short(row)].filter(Boolean).join(', ')), stand)
 }

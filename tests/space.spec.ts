@@ -500,6 +500,31 @@ test.describe('beside a card', () => {
     await expect(sun(page)).toBeVisible()
   })
 
+  // Break: leave `owed` out of `popstate`.
+  for (const [by, path] of [['a link', '/#task/T-0003'], ['a press', '/']] as const)
+    test(`a way closer while a page of a card that ${by} opened is read is undone after the card`, async ({ company, page }) => {
+      await steps(company, page, path)
+      const card = page.locator('dialog.card')
+      if (by === 'a press') await page.evaluate(() => {
+        history.pushState({ card: true }, '', '#task/T-0003')
+        dispatchEvent(new PopStateEvent('popstate', { state: history.state }))
+      })
+      await card.getByRole('button', { name: 'Open Status' }).click()
+      await expect(card.locator('.page')).toBeVisible()
+      await page.locator('.space-sky').focus()
+      await page.keyboard.press('Tab')
+      await expect(sun(page)).toHaveCount(0)
+      await page.goBack()
+      await expect(card.locator('.page')).toBeHidden()
+      await expect(card).toBeVisible()
+      await expect.poll(() => state(page)).toEqual({ card: true, inside: true })
+      await page.goBack()
+      await expect(card).toBeHidden()
+      await expect(sun(page)).toHaveCount(0)
+      await page.goBack()
+      await expect(sun(page)).toBeVisible()
+    })
+
   // Break: leave `undone` out of `popstate`.
   test('Z beside a card leaves no step under it', async ({ company, page }) => {
     await steps(company, page)
