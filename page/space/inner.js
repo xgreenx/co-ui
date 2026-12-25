@@ -91,13 +91,23 @@ export function inner(task, rows) {
 }
 
 /**
- * Who is seen inside `task`: of those at work only who works on one of its pieces.
+ * Who is seen inside `task`: of those at work only who works on one of its pieces, and of those that wait only who does it
+ * here, each at the piece it waits with.
  * @param {Members} members @param {Task} task @param {Task[]} pieces @param {Task[]} tasks the company's @returns {Members}
  */
 export function here({ members }, task, pieces, tasks) {
   const first = firstTasks(tasks)
   const at = firstTasks(pieces)
-  return { members: members.filter(({ name, state }) => state !== 'working' || (first.get(name)?.id === task.id && at.has(name))) }
+  return {
+    members: members.flatMap((one) => {
+      const { name, state, stands } = one
+      if (state === 'working') return first.get(name)?.id === task.id && at.has(name) ? [one] : []
+      if (stands?.is !== 'waits') return [one]
+      if ((stands.task ?? first.get(name)?.id) !== task.id) return []
+      const its = pieces.find(({ id }) => id === `${task.id}${OF}${stands.row}`) ?? at.get(name)
+      return its ? [{ ...one, stands: { ...stands, task: its.id } }] : []
+    }),
+  }
 }
 
 /**

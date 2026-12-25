@@ -10,7 +10,8 @@ import { arrive, leave } from './visit.js'
 const PARTS = /** @type {const} */ ([
   ['waits', 'page.waits', ['waits', 'store']],
   ['tasks', 'page.tasks', ['store', 'prs']],
-  ['members', 'page.members', ['staff']],
+  // What one waits for moves with a row and with a run; an ask and its answer begin and end a turn, which `staff` tells.
+  ['members', 'page.members', ['staff', 'store', 'runs']],
   ['traffic', 'msg.traffic', ['mail']],
   ['switches', 'page.switches', ['store', 'quiet']],
 ])
@@ -333,11 +334,19 @@ export function reader(page) {
     while (!signal.aborted) {
       try {
         const next = await moves(signal)
-        const held = marks
+        const before = told
         told = next
         offline = false
         page.tell()
-        if (held && (held.started !== next.started || held.unnamed !== next.unnamed)) {
+        // Another server counts from its own start, so its marks say nothing beside those held: all is read anew, and what
+        // stands stays until each answer comes.
+        const starts = !!before && before.started !== next.started
+        if (starts) {
+          marks = settled = staffAsked = diskAsked = undefined
+          renamed = true
+          paced = -Infinity
+          if (parts.missed) void readMissed()
+        } else if (before && before.unnamed !== next.unnamed) {
           // What may be shown has changed: nothing read before stays, nor what is on its way.
           stop()
           reads.clear()
@@ -362,10 +371,10 @@ export function reader(page) {
         late = changed && left() > 0
         if (changed && !late) paced = performance.now()
         const now = PARTS.filter((one) => (changed && one[0] === 'tasks' ? !late : moved.includes(one)))
-        if (!parts.look) {
+        if (!parts.look || starts) {
           const first = Promise.withResolvers()
-          if (!reads.has('look')) naming = Promise.race([first.promise, new Promise((done) => setTimeout(done, NAMES_MS))]).then(() => {})
-          keep('look', false, (own) => sure(take('look', 'page.look', own)).finally(() => first.resolve(undefined)))
+          if (!parts.look && !reads.has('look')) naming = Promise.race([first.promise, new Promise((done) => setTimeout(done, NAMES_MS))]).then(() => {})
+          keep('look', starts, (own) => sure(take('look', 'page.look', own)).finally(() => first.resolve(undefined)))
         }
         readOpened()
         if (marks?.store !== next.store || marks?.mail !== next.mail) page.card()?.again()

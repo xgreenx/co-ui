@@ -91,6 +91,17 @@ test('inside a task those at work are who works on a piece of it now', () => {
   expect(here(staff, garden, pieces, [garden, bus]).members.map(({ name }) => name)).toEqual(['Ada', 'Bo', 'Di'])
 })
 
+// Breaks: show those that wait in another task; or leave each at its first piece.
+test('inside a task those that wait are who does it here, each at the piece it waits with', () => {
+  const { tasks } = company()
+  const garden = { ...tasks[0]!, rows: [{ ...tasks[0]!.rows[0]!, id: 'Beds', owners: ['Ada', 'Bo'] }] }
+  const at = (id: string) => `${garden.id}/${id}`
+  const waits = (task: string | null, row: string | null) => ({ is: 'waits' as const, for: 'run' as const, task, row, whom: [], since: null })
+  const staff = { members: Object.entries({ Ada: waits(garden.id, 'Paths'), Bo: waits(null, null), Cy: waits('T-0009', 'Paths'), Di: null }).map(([name, stands]) => ({ name, role: null, state: 'idle', since: null, stands })) } as Members
+  const pieces = inner(garden, [{ ...row('Beds', 'held'), owners: ['Ada', 'Bo'] }, row('Paths', 'waiting')])
+  expect(here(staff, garden, pieces, [garden]).members.map(({ name, stands }) => [name, stands?.is === 'waits' ? stands.task : null])).toEqual([['Ada', at('Paths')], ['Bo', at('Beds')], ['Di', null]])
+})
+
 // Breaks: show the pieces that come after he has left; or open the card of a big task; or give the star no pieces.
 test('a press flies into a big task and opens a small one, and the way out leads back to the company', async () => {
   const tasks = company()
