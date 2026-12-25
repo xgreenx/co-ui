@@ -90,6 +90,23 @@ test.describe('on a laptop', () => {
     await expect(edge(page)).toHaveAttribute('aria-valuenow', '42')
   })
 
+  /** Breaks: leave `leave()` out of `open` in stage.js; or the step closer out of `popstate` for a card in main.js. */
+  test('a card opened from a page of another takes its place, and one back leaves both', async ({ company, page }) => {
+    plain(company)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await company.open()
+    await names(page)
+    await title(page).click()
+    await card(page).getByRole('button', { name: 'Open Status' }).click()
+    await expect(page.locator('#card .page')).toBeVisible()
+    // Wherever its words are by now: he is close to the first one.
+    await page.locator('.space-title[data-task="T-0002"]').dispatchEvent('click')
+    await expect(page).toHaveURL(/#task\/T-0002$/)
+    await expect(page.locator('#card .page')).toBeHidden()
+    await page.goBack()
+    await expect(page.locator('#card')).toBeHidden()
+  })
+
   /** Break: hear the key on the card alone, and he flies home under an open card. */
   test('Escape closes it while the space has the keyboard, a page of it first', async ({ company, page }) => {
     plain(company)

@@ -453,8 +453,9 @@ let spoken
  * @param {ReturnType<typeof ways>} says
  * @param {() => void} close
  * @param {() => void} turned another question stands on it
+ * @param {{ open: (page: Name) => void, shut: () => void }} step a page of it opens by a step that "back" takes again
  */
-export function card(place, acts, says, close, turned) {
+export function card(place, acts, says, close, turned, step) {
   const title = el('h2', '')
   title.id = 'card-title'
   title.tabIndex = -1
@@ -462,11 +463,11 @@ export function card(place, acts, says, close, turned) {
   const sub = el('p', 'quiet')
   const top = el('div', 'top', share.place, el('div', '', title, sub), button('round glass', 'Close', close, icon('close')))
 
-  const status = tile('status', open)
-  const needs = tile('needs', open)
-  const decisions = tile('decisions', open)
-  const pieces = tile('parts', open)
-  const team = tile('team', open)
+  const status = tile('status', step.open)
+  const needs = tile('needs', step.open)
+  const decisions = tile('decisions', step.open)
+  const pieces = tile('parts', step.open)
+  const team = tile('team', step.open)
   const now = el('b', 'now')
   const aim = el('p', 'aim')
   const doing = el('ul', 'some')
@@ -492,12 +493,12 @@ export function card(place, acts, says, close, turned) {
     firm.querySelector('input')?.focus()
   }, icon('drop'))
   drop.ariaExpanded = 'false'
-  const chat = button('bubble glass', 'Chat', () => open('chat'), icon('chat'), mark)
+  const chat = button('bubble glass', 'Chat', () => step.open('chat'), icon('chat'), mark)
   const unread = el('p', 'tile glass unread', 'What waits for you can’t be read right now.')
   const home = el('div', 'home', top, ...[status, needs, decisions, pieces, team].map((one) => one.place), unread)
   const first = urgent(needs, home, acts, says, turned, () => at === 'chat')
 
-  const back = button('round glass', 'Back', shut, icon('back'))
+  const back = button('round glass', 'Back', step.shut, icon('back'))
   const asking = questions(acts, says, back)
   const asked = asks(acts, says, back)
   const goal = el('p', 'goal')
@@ -560,6 +561,8 @@ export function card(place, acts, says, close, turned) {
 
   /** The page that is open. @type {Name | undefined} */
   let at
+  /** How many questions its page holds, those answered just now among them. */
+  let waiting = 0
   /** @type {string | undefined} */
   let id
 
@@ -583,10 +586,10 @@ export function card(place, acts, says, close, turned) {
     back.focus({ preventScroll: true })
   }
 
-  /** Goes back to the tiles; whether a page was open. */
+  /** Goes back to the tiles. */
   function shut() {
     page.style.animation = ''
-    if (!at) return false
+    if (!at) return
     const from = at === 'chat' ? chat : { status, needs, decisions, parts: pieces, team }[at].opener
     const talked = at === 'chat'
     at = undefined
@@ -595,7 +598,6 @@ export function card(place, acts, says, close, turned) {
     // The tile of an answered question may be gone.
     ;(from.checkVisibility() ? from : title).focus({ preventScroll: true })
     if (talked) first.again()
-    return true
   }
 
   /** @param {Task} task @param {Parts} parts */
@@ -654,8 +656,7 @@ export function card(place, acts, says, close, turned) {
     unread.hidden = waits !== null
     home.classList.toggle('calm', !own.length && waits !== null)
     asking.show(own, parts)
-    // The last question was answered elsewhere while its page was open.
-    if (at === 'needs' && !own.length) shut()
+    waiting = own.length
 
     team.more.textContent = on.length ? `${on.length}` : ''
     // Another plan may have pieces of the same names.
@@ -719,11 +720,16 @@ export function card(place, acts, says, close, turned) {
     turned: words.turned,
     /** Reads its deployments anew. */
     deployed: deploys.again,
-    /** Closes what is open over the tiles; whether anything was. */
-    back: () => fold() || shut(),
-    /** Opens what waits on the owner, where something does. */
-    needs() {
-      if (first.left()) open('needs')
+    /** Closes the slider; whether it was open. */
+    fold,
+    /** Whether something waits on the owner. */
+    asked: () => !!first.left(),
+    /** Shows this page of it, or the tiles; false for the page of what waits once nothing stands there any more. @param {Name} [which] */
+    turn(which) {
+      if (which === 'needs' && !waiting) return false
+      if (!which) shut()
+      else if (which !== at) open(which)
+      return true
     },
     /** The key of the question that stands, and the way to another. */
     asks: first.asks,

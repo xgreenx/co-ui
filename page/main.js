@@ -216,6 +216,8 @@ function went(task) {
   const { state } = history
   // One that is being taken away comes back once it is gone.
   if (state?.inside) return history.replaceState({ ...state, ...closer() }, '')
+  // The step goes under the card, once "back" has closed the page that is open in it.
+  if (state?.page) return
   const { hash, pathname } = location
   if (!/^#task\//.test(hash)) return history.pushState(closer(), '')
   // A card closes first, so the step goes under it.
@@ -250,7 +252,10 @@ addEventListener('popstate', ({ state }) => {
   void card.draw()
   views.entry()
   // A card lies over the step below it.
-  if (state?.card) return
+  if (state?.card) {
+    if (inside && !state.inside && !state.page) went(within)
+    return
+  }
   if (leaves) {
     leaves = false
     if (inside) history.pushState(closer(), '')
