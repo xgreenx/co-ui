@@ -182,7 +182,9 @@ test('what is pressed alone goes into no list until its answer is there', async 
   answer.resolve(done)
   await expect(page.locator('#waits details[open]').getByRole('heading', { name: /^Done, / })).toBeVisible()
   await expect(several(page).getByRole('button', { name: 'Do all 2' })).toBeEnabled()
-  await expect(several(page).getByRole('checkbox')).toHaveCount(3)
+  // Its line stays, so that the button does not come up under the hand.
+  await expect(several(page).getByRole('checkbox', { disabled: false })).toHaveCount(3)
+  await expect(several(page).getByRole('checkbox', { disabled: true })).toHaveCount(1)
   expect(company.sent).toHaveLength(1)
 })
 
