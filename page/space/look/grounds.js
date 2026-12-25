@@ -1,4 +1,4 @@
-// What the six kinds of planets are made of: what its ground is painted from, and how that looks in
+// What the five kinds of planets are made of: what its ground is painted from, and how that looks in
 // the light of the sun.
 
 import { CHANCE } from './chance.js'
