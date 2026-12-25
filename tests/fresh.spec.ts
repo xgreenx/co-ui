@@ -57,7 +57,7 @@ test('a page left open loads the new one by itself, once, and stands where it st
   await expect(old(page)).toHaveCount(1)
 })
 
-// Breaks: leave the open dialog out of `quiet`, `keeps` out of field.js, or a half of it out of send.js.
+// Breaks: leave the open dialog out of `quiet`, `keeps` out of field.js, or it out of send.js or priorities.js.
 test('a card, a line that was not sent and a press on its way hold the new page back', async ({ company, page }) => {
   await open(company, page, '/#task/T-0001')
   const card = page.locator('dialog.card')
@@ -100,6 +100,40 @@ test('a card, a line that was not sent and a press on its way hold the new page 
   company.press = () => ({ said: { id: 'W-0001', sentence: 'To Later', undoable: true } })
   await again.click()
   await expect(page.locator('#priorities aside')).toContainText('Moved.')
+  await loads(page)
+})
+
+// Breaks: leave the typed line in its field when a ready answer goes out; hold for each word without an answer.
+test('what he gave up holds nothing back: a line whose question is answered, and a word he no longer sends', async ({ company, page }) => {
+  await page.clock.install()
+  await company.open('/#waits/1')
+  const item = page.locator('#waits details[open]')
+  const press = (name: string) => page.locator('dialog.say').getByRole('button', { name, exact: true }).click()
+  await item.getByRole('button', { name: 'Another answer' }).click()
+  await page.locator('dialog.say').getByRole('textbox').fill('yes, from')
+  await press('Close')
+  await mark(page)
+  installs(company)
+  await leaves(page, 3)
+  await expect(old(page)).toHaveCount(1)
+  company.press = (sent) => (sent.send === 'ask' ? { ask: { sentence: 'Item 1: yes', mark: 'c4' } } : undefined)
+  const answers = item.getByRole('button', { name: 'Answer: yes' })
+  await answers.click()
+  await expect(page.locator('dialog.say')).toContainText('No answer came.')
+  await press('Close')
+  company.press = (sent) => (sent.send === 'ask' ? { ask: { sentence: 'Item 1: yes', mark: 'c4' } } : { said: { id: 'W-0001', sentence: 'Item 1: yes', undoable: false } })
+  await answers.click()
+  await expect(page.locator('dialog.say')).toContainText('Written down')
+  await press('Close')
+  await loads(page)
+  // The word alone, with nothing typed.
+  await mark(page)
+  company.press = (sent) => (sent.send === 'ask' ? { ask: { sentence: 'Item 1: yes', mark: 'c4' } } : undefined)
+  await answers.click()
+  await expect(page.locator('dialog.say')).toContainText('No answer came.')
+  await press('Close')
+  company.sum = 'c'.repeat(64)
+  company.move('store')
   await loads(page)
 })
 

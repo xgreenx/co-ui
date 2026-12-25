@@ -55,7 +55,11 @@ export function fields(send) {
    * @param {(text: string, back?: boolean) => void} given @param {boolean} brief @param {string} [ready]
    */
   function answer(says, { key, what, n, mark }, given, brief, ready) {
-    if (ready) return open({ title: what, make: () => says(ready), waits: true, brief, said: () => given(ready) })
+    if (ready) return open({ title: what, make: () => says(ready), waits: true, brief, said: () => {
+      // Nothing leads back to what he had typed: the item is answered.
+      drafts.get(`answer ${key}`)?.clear()
+      given(ready)
+    } })
     const own = text(`answer ${key}`, 'Your answer')
     /** @param {boolean} back */
     const said = (back) => () => {

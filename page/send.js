@@ -9,9 +9,7 @@ const PRESS = 'press'
 
 /** How many presses and files are on their way, from the click to the answer: the passkey is asked for in between. */
 let going = 0
-/** The last word got no answer: it may be written down, and the page offers to send it again. */
-let unanswered = false
-keeps(() => going > 0 || unanswered)
+keeps(() => going > 0)
 /** @template T @param {() => Promise<T>} sends @returns {Promise<T>} */
 async function counted(sends) {
   going++
@@ -110,12 +108,7 @@ export const expectMerges = () => expectPress(switching('on'))
 export const askWord = (word, files = []) => send({ send: 'ask', word, ...(files.length ? { files } : {}) })
 
 /** The owner's word, with the mark of its sentence. @param {WordSent} sent @returns {Promise<SaidWord>} */
-export async function say(sent) {
-  unanswered = true
-  const answer = await send({ send: 'word', ...sent })
-  unanswered = false
-  return answer
-}
+export const say = (sent) => send({ send: 'word', ...sent })
 
 /** How far he has seen the talk of a task: `place` is that of its newest entry. He only reads, so nothing sends him to the door. @param {string} task @param {string} place */
 export async function seen(task, place) {
