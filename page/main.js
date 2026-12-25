@@ -48,13 +48,9 @@ function lasts(task) {
   return !tasks || !!tasks.unread || tasks.tasks.some(({ id }) => id === task)
 }
 
-/**
- * Loads them: every card and list shares one, which knows what was pressed and answered here. What sends a word loads
- * with them: a line that breaks before his first word leaves that word nothing to go out with.
- * @returns {Promise<Hand>}
- */
+/** Loads them: every card and list shares one, which knows what was pressed and answered here. @returns {Promise<Hand>} */
 async function tools() {
-  const [{ buttons }, { ways }, { press, takeBack, expectPress }] = await Promise.all([import('./press.js'), import('./say/ways.js'), sends(), import('./say/sending.js')])
+  const [{ buttons }, { ways }, { press, takeBack, expectPress }] = await Promise.all([import('./press.js'), import('./say/ways.js'), sends()])
   if (hand) return hand
   const acts = buttons(
     { press: (sent, passkey) => reading.answered(press(sent, passkey)), takeBack: (n) => reading.answered(takeBack(n)), expect: (sent) => expectPress({ send: 'press', ...sent }) },
@@ -63,6 +59,9 @@ async function tools() {
     sending,
   )
   acts.update(reading.parts().waits?.items ?? [])
+  // Once the card or list that waited for these is drawn: a line that breaks before his first word or form would leave
+  // it nothing to go out with.
+  setTimeout(says.ready)
   return (hand = { acts, says: ways(says, draw, moves, lasts) })
 }
 

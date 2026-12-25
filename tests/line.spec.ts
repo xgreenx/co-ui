@@ -5,10 +5,21 @@
 // talk.write.spec.ts).
 
 import type { Page } from '@playwright/test'
-import { expect, test } from './open.js'
+import { type Company, expect, test } from './open.js'
 import { about, writing } from './talk.js'
 
 const lost = (page: Page) => page.locator('#lost')
+const dialog = (page: Page) => page.locator('dialog.say')
+
+/** Opens a card with its chat, and waits a moment after it is drawn for what sends and for the forms' files. */
+async function stands(company: Company, page: Page) {
+  const loaded = new Set<string>()
+  page.on('requestfinished', (request) => loaded.add(new URL(request.url()).pathname))
+  const opened = await writing(company, page)
+  await page.clock.runFor(1)
+  await expect.poll(() => ['/say/sending.js', '/say/fields.js'].every((file) => loaded.has(file))).toBe(true)
+  return opened
+}
 
 /** Cuts the line: each request fails as on a phone without one, until the call it gives back. */
 async function cut(page: Page) {
@@ -27,7 +38,7 @@ for (const [gap, ms] of [
   test.describe(`a line back after ${gap}`, () => {
     test('an open card stays as it was, says that it has no line, and is read anew by itself', async ({ company, page }) => {
       await page.clock.install()
-      const { talk } = await writing(company, page)
+      const { talk } = await stands(company, page)
       await expect(talk.locator('.log')).toContainText('Print the day')
       const back = await cut(page)
       company.move('store')
@@ -41,9 +52,10 @@ for (const [gap, ms] of [
       await expect(page.locator('dialog.card')).toBeVisible()
     })
 
+    // Break: leave out `setTimeout(says.ready)` in main.js, and his first word finds nothing to send it.
     test('a line typed while there is none goes out once, when he sends it again', async ({ company, page }) => {
       await page.clock.install()
-      const { talk, text, send } = await writing(company, page)
+      const { talk, text, send } = await stands(company, page)
       const back = await cut(page)
       await text.fill('A line on the train')
       await send.click()
@@ -58,7 +70,7 @@ for (const [gap, ms] of [
 
     test('a file picked while there is none says so, and arrives once when he tries again', async ({ company, page }) => {
       await page.clock.install()
-      const { talk } = await writing(company, page)
+      const { talk } = await stands(company, page)
       const back = await cut(page)
       const picker = page.waitForEvent('filechooser')
       await talk.getByRole('button', { name: 'Add files' }).click()
@@ -69,6 +81,28 @@ for (const [gap, ms] of [
       await talk.locator('.field li').getByRole('button', { name: 'Try again' }).click()
       await expect(talk.locator('.field li')).toContainText('6 bytes')
       expect(company.files.size).toBe(1)
+    })
+
+    // Break: leave out `setTimeout(says.ready)` in main.js, and the form waits for files that can't come.
+    test('a form opened while there is none opens, and its word goes out once when he sends it again', async ({ company, page }) => {
+      await page.clock.install()
+      await stands(company, page)
+      const back = await cut(page)
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      await expect(page.locator('dialog.card')).toBeHidden()
+      await company.unfold()
+      await page.getByRole('button', { name: 'New task' }).click()
+      const text = dialog(page).getByRole('textbox')
+      await text.fill('Seeds on the train')
+      await dialog(page).getByRole('button', { name: 'Send', exact: true }).click()
+      await expect(dialog(page)).toContainText('Nothing went out.')
+      await expect(text).toHaveValue('Seeds on the train')
+      await page.clock.runFor(ms)
+      back()
+      await dialog(page).getByRole('button', { name: 'Send', exact: true }).click()
+      await expect(dialog(page).locator('.goes')).toBeVisible()
+      expect(company.sent.filter((sent) => sent.send === 'word')).toHaveLength(1)
     })
   })
 }
