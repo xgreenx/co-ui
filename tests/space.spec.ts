@@ -513,15 +513,25 @@ test('an emblem is small from far, and gives way to a sign or a word', async ({ 
   expect([free!.unseen, covered!.unseen]).toEqual([false, true])
 })
 
-// Break: write the names at all times, or never.
-test('the members have their names while the cards are asked for', async ({ company, page }) => {
+// Breaks: write the names at all times, or never; or leave out those at the planet pointed at.
+test('the members have their names while the cards are asked for, and those at a planet while it is pointed at', async ({ company, page }) => {
   await company.open()
   await enter(page)
   const names = page.locator('.space-name')
   await expect(page.locator('.space-name:not(.space-unseen)').first()).toBeVisible()
   await expect(page.locator('.space-sign').first()).toBeAttached()
+  const planets = await Promise.all(company.answers['page.tasks']!.tasks.map(({ id }) => planet(page, id)))
   await page.keyboard.up('v')
   await expect(names).toHaveCount(0)
+  // Attached, not seen: a name may find no room.
+  await expect(async () => {
+    const named = async (at: { x: number, y: number }) => {
+      await page.mouse.move(at.x, at.y)
+      return names.first().waitFor({ state: 'attached', timeout: 2_000 }).then(() => true, () => false)
+    }
+    for (const at of planets) if (await named(at)) return
+    throw new Error('no planet names its members')
+  }).toPass({ timeout: 30_000 })
 })
 
 test('a member flies to the task whose row it takes', async ({ company, page }) => {
