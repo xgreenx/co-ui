@@ -251,8 +251,8 @@ void main() {
 
   const asked = reading((signal) => read('page.notes', signal), ({ notes }) => lay(notes))
 
-  /** Whether an open dialog or popover owns the next press. */
-  const covered = () => !!document.querySelector('dialog[open], :popover-open')
+  /** Whether a modal dialog or open popover owns the next press. */
+  const covered = () => !!document.querySelector('dialog:modal, :popover-open')
 
   /** The crystal index that a pointer on the canvas means, or -1. @param {PointerEvent} event */
   function under({ clientX, clientY, pointerType, target }) {

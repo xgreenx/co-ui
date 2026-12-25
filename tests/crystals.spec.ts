@@ -299,6 +299,26 @@ test('a double click on a crystal flies closer and leaves What we know closed, w
   await expect(notes).toBeVisible()
 })
 
+// Break: set `DOUBLE_MS` back to 300 in `crystals.js`.
+test('two presses 400 ms apart on a crystal leave What we know closed', async ({ company, page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.clock.install()
+  company.answers['page.notes'] = { notes: belt, waiting: 0, unread: 0 }
+  await company.open()
+  await enter(page)
+  await expect.poll(() => crystal(page)).not.toBeNull()
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  const at = await crystal(page)
+  expect(at).not.toBeNull()
+  const notes = page.getByRole('region', { name: 'What we know' })
+  await page.mouse.click(at!.x, at!.y)
+  await page.clock.runFor(400)
+  await page.mouse.click(at!.x, at!.y)
+  await page.clock.runFor(600)
+  await expect(notes).toBeHidden()
+  expect(new URL(page.url()).hash).toBe('')
+})
+
 // Break: omit the open-popover check and toggle cancel in `crystals.js`.
 test('a press that closes the look window does not open What we know', async ({ company, page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -339,6 +359,32 @@ test('the look has a switch for them, and it is kept', async ({ company, page })
   await page.reload()
   await page.locator('#eye').click()
   await expect(pressed).toHaveAttribute('aria-pressed', 'false')
+})
+
+test.describe('beside a card', () => {
+  test.use({ viewport: { width: 1200, height: 700 } })
+
+  // Break: ask for `dialog[open]` instead of `dialog:modal` in `covered` in `crystals.js`.
+  test('with a task card open beside the space, a press on a crystal still opens What we know', async ({ company, page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    company.answers['page.notes'] = { notes: belt, waiting: 0, unread: 0 }
+    await page.addInitScript(drawNothing)
+    await company.open('/#task/T-0001')
+    const card = page.getByRole('dialog', { name: 'Garden shop' })
+    await expect(card).toBeVisible()
+    await expect(page.getByRole('separator', { name: 'Width of the card' })).toBeVisible()
+    await names(page)
+    await expect(page.locator('.space-title[data-task="T-0001"]:not(.space-unseen)')).toBeVisible()
+    await page.keyboard.up('v')
+    await page.locator('.space-sky').press('0')
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+    await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
+    await expect.poll(() => crystal(page)).not.toBeNull()
+    await expect(card).toBeVisible()
+    const at = (await crystal(page))!
+    await page.mouse.click(at.x, at.y)
+    await expect(page.getByRole('region', { name: 'What we know' })).toBeVisible()
+  })
 })
 })
 
