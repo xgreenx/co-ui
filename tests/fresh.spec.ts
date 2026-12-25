@@ -111,7 +111,7 @@ test('what he gave up holds nothing back: a line whose question is answered, and
   const press = (name: string) => page.locator('dialog.say').getByRole('button', { name, exact: true }).click()
   await item.getByRole('button', { name: 'Another answer' }).click()
   await page.locator('dialog.say').getByRole('textbox').fill('yes, from')
-  await press('Close')
+  await press('Not now')
   await mark(page)
   installs(company)
   await leaves(page, 3)
