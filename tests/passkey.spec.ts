@@ -42,7 +42,7 @@ test('a press over the internet carries what the passkey signed, asked for befor
   await expect.poll(() => company.challenged).toEqual([{ send: 'press', item: 2, mark: MARK }])
   open = false
   await button(page).click()
-  await expect(page.locator('#waits details[open]')).toContainText('It runs.')
+  await expect(page.locator('#waits details[open]')).toContainText('It is on its way.')
   expect(company.signed).toEqual([SIGNED])
 })
 
@@ -90,7 +90,7 @@ test('at home a click presses, without the passkey', async ({ company, page }) =
   company.press = () => pressed
   await company.open('/#waits/2')
   await button(page).click()
-  await expect(page.locator('#waits details[open]')).toContainText('It runs.')
+  await expect(page.locator('#waits details[open]')).toContainText('It is on its way.')
   expect(company.signed).toEqual([undefined])
 })
 

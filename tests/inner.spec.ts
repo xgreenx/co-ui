@@ -1,9 +1,9 @@
 // The inside of a big task: a planet for each of its pieces, and the ways in and out.
 
 import { expect, test } from '@playwright/test'
-import type { Parts, PlanRow, Task } from '../page/answers.js'
+import type { Members, Parts, PlanRow, Task } from '../page/answers.js'
 import { kind, numbered, settle } from '../page/planets.js'
-import { chain, inner, steps, systems } from '../page/space/inner.js'
+import { chain, here, inner, steps, systems } from '../page/space/inner.js'
 import { sample } from './answers.js'
 
 const row = (id: string, state: PlanRow['state'], ...after: string[]): PlanRow =>
@@ -40,6 +40,18 @@ test('the pieces of a task the company numbered have planets of their own', () =
   settle(pieces.map(({ id }) => id))
   expect(new Set(pieces.map(({ id }) => kind(id))).size).toBe(pieces.length)
   numbered([])
+})
+
+// Breaks: leave out the first task of all, or whether a piece is theirs.
+test('inside a task those at work are who works on a piece of it now', () => {
+  const { tasks } = company()
+  const owned = (id: string, ...owners: string[]) => ({ ...tasks[0]!.rows[0]!, id, owners })
+  const garden = { ...tasks[0]!, rows: [owned('Beds', 'Ada'), owned('Paths', 'Bo'), owned('Unlisted', 'Eve')] }
+  const bus = { ...tasks[1]!, rows: [owned('Stops', 'Bo', 'Cy')] }
+  const staff = { members: ['Ada', 'Bo', 'Cy', 'Di', 'Eve'].map((name) => ({ name, role: null, state: name === 'Di' ? 'idle' : 'working' })) } as Members
+  const pieces = inner(garden, [{ ...row('Beds', 'held'), owners: ['Ada'] }, { ...row('Paths', 'held'), owners: ['Bo'] }])
+  expect(here(staff, garden, pieces, [bus, garden]).members.map(({ name }) => name)).toEqual(['Ada', 'Di'])
+  expect(here(staff, garden, pieces, [garden, bus]).members.map(({ name }) => name)).toEqual(['Ada', 'Bo', 'Di'])
 })
 
 // Breaks: show the pieces that come after he has left; or open the card of a big task; or give the star no pieces.

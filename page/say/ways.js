@@ -9,6 +9,7 @@ import { over } from '../waiting.js'
 /** @import { underWay } from '../orbits.js' */
 /** @import { forms } from './say.js' */
 /** @import { Wait } from '../waiting.js' */
+/** @import { Quick } from '../press.js' */
 
 /**
  * What stands on the button of an answer: its words, whether we advise it, and what follows it.
@@ -148,11 +149,12 @@ export function ways({ send, button, turn }, draw, under, goes) {
      * Yes and no on the line of one that waits, or the way to change what he answered. An answer that ends a decision is
      * given where that is told, and one that waits for its button where the button stands.
      * @param {Wait} wait
-     * @param {HTMLElement | null | undefined} press the button that says yes; null while it takes no press here
+     * @param {Quick | undefined} act the button that says yes, where one does; while its press is on its way nothing else is said
      * @param {() => void} unfold shows the whole of it, where its other answers stand
      * @returns {HTMLElement[]}
      */
-    quick(wait, press, unfold) {
+    quick(wait, act, unfold) {
+      if (act?.goes) return []
       const { answered: answer } = told(wait)
       if (answer !== undefined && !changing.has(read(wait))) {
         if (wait.question) return []
@@ -160,7 +162,7 @@ export function ways({ send, button, turn }, draw, under, goes) {
         return [plain('Change it', () => {
           changing.add(read(wait))
           draw()
-          if (!this.quick(wait, press, unfold).length) unfold()
+          if (!this.quick(wait, act, unfold).length) unfold()
         })]
       }
       const { n, mark, details, recommend } = wait
@@ -169,7 +171,7 @@ export function ways({ send, button, turn }, draw, under, goes) {
       const words = (text) => ({ says: 'answer', item: n, mark, text })
       const either = (details?.choices ?? []).filter(({ say, ends }) => !ends && /^(yes|no)$/i.test(say))
       return either.flatMap(({ say }) => {
-        if (say.toLowerCase() === 'yes' && press !== undefined) return press ? [press] : []
+        if (say.toLowerCase() === 'yes' && act) return act.press ? [act.press] : []
         const one = button(say, ({ answer }) => answer(words, wait, keeper(wait), true, say))
         one.classList.toggle('advise', say === recommend)
         one.dataset.mark = mark
