@@ -115,6 +115,7 @@ export function together(place, sends, look, redraw, sending, standOf) {
     const many = chosen.size
     const press = act('press-chosen', many ? (many === 1 ? 'Do it' : `Do all ${many}`) : 'Choose some first', () => void go(all(), takesPasskey()), true)
     if (many && takesPasskey() && !busy) sends.expect(all())
+    press.dataset.mark = [...chosen.values()].join(' ')
     press.disabled ||= !many || many > MOST || [...chosen.keys()].some((n) => sending.has(n))
     return [
       el('h2', '', 'Do several at once'),
