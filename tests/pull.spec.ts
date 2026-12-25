@@ -186,12 +186,12 @@ test.describe('in the space', () => {
   test('a nudge means no orbit, however high its planet stands', async ({ company, page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     const { tasks } = company.answers['page.tasks']!
-    tasks.push(...Array.from({ length: 35 }, (_, i) => ({ ...tasks[0]!, id: `T-${1000 + i}`, title: `A small task ${i}`, orbit: (['now', 'next', 'later'] as const)[i % 3]! })))
+    // Short names, so that each of the 40 finds room for its card, whatever the letters of the machine.
+    tasks.push(...Array.from({ length: 35 }, (_, i) => ({ ...tasks[0]!, id: `T-${1000 + i}`, title: `${i}`, orbit: (['now', 'next', 'later'] as const)[i % 3]! })))
     await company.open()
     await enter(page)
     const cards = page.locator('.space-title[data-task]:not(.space-unseen)')
-    // A card or two find no room where the letters are wide.
-    await expect.poll(() => cards.count()).toBeGreaterThan(35)
+    await expect(cards).toHaveCount(40)
     const ids = await cards.evaluateAll((all) => all.map((card) => (card as HTMLElement).dataset.task!))
     const said: string[] = []
     for (const id of ids) {
