@@ -14,7 +14,7 @@ export default defineConfig({
     {
       name: 'firefox',
       // The space, the keys, the chat and the presses.
-      testMatch: /(space|pull|said|menu|page|press|talk|say|ask|merges)\.spec\.ts/,
+      testMatch: /(space|pull|said|menu|page|press|talk|talk\.\w+|say|ask|merges)\.spec\.ts/,
       // Without a graphics card it draws in 3D only when told to, and on Linux only beside a display.
       use: { ...devices['Desktop Firefox'], launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true } } },
     },
