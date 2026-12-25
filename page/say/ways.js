@@ -5,6 +5,7 @@ import { nameOf, titleOf } from '../named.js'
 import { over } from '../waiting.js'
 
 /** @import { Orbit, Parts, RoleSetup, Task, Word } from '../answers.js' */
+/** @import { underWay } from '../orbits.js' */
 /** @import { forms } from './say.js' */
 /** @import { Wait } from '../waiting.js' */
 
@@ -32,8 +33,9 @@ const ORBITS = [['now', 'Now'], ['next', 'Next'], ['later', 'Later']]
 /**
  * @param {ReturnType<typeof forms>} forms
  * @param {() => void} draw draws what waits again
+ * @param {ReturnType<typeof underWay>} under the tasks on their way to another orbit
  */
-export function ways({ send, button, turn }, draw) {
+export function ways({ send, button, turn }, draw, under) {
   /**
    * What he said to it: the answer he gave, and what he wrote since that is none; null for words that are not shown.
    * @typedef {{ answered?: string | null, wrote?: string | null }} Said
@@ -190,7 +192,10 @@ export function ways({ send, button, turn }, draw) {
       const near = [...names.filter((name) => on.has(name)), ...names.filter((name) => !on.has(name))]
       const free = names.filter((name) => !on.has(name))
       const moves = ORBITS.filter(([orbit]) => orbit !== task.orbit).map(([to, words]) =>
-        button(`Move to ${words}`, ({ move }) => move(task, to)),
+        button(`Move to ${words}`, ({ move }) => {
+          const way = under.start(task.id, to)
+          move(task, to, { said: () => under.written(way), left: () => under.drop(way) })
+        }),
       )
       const people = [
         ...(near.length ? [button('Write to a member', ({ line }) => line(near))] : []),
