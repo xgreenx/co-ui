@@ -10,6 +10,8 @@ class Pieces extends AudioWorkletProcessor {
     this.piece = new Int16Array(PIECE)
     this.at = 0
     this.ended = false
+    // `sounds` says once that the microphone gives sound: at its first sample that is not silence.
+    this.heard = false
     // `end` asks for the last piece, then `done` says no more come.
     this.port.onmessage = () => {
       this.send()
@@ -29,6 +31,10 @@ class Pieces extends AudioWorkletProcessor {
   process([input]) {
     if (this.ended) return false
     for (const sample of input?.[0] ?? []) {
+      if (!this.heard && sample !== 0) {
+        this.heard = true
+        this.port.postMessage('sounds')
+      }
       this.piece[this.at++] = Math.round(Math.max(-1, Math.min(1, sample)) * 0x7fff)
       if (this.at === PIECE) this.send()
     }

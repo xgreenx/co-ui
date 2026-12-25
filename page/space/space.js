@@ -72,7 +72,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
   const floor = ground()
   const crew = crowd(look.flock(), look.pods(), (task) => (task === null ? sun : planets.all.get(task)))
   const lines = chained()
-  scene.add(heaven.behind, heaven.sun, floor.group, lines.object, small.object, crew.object)
+  scene.add(heaven.behind, heaven.sun, floor.group, lines.object, small.object)
   renderer.setClearColor('#05070c')
 
   const { sunTitle, coming, layer, none, says } = above((event) => {
@@ -129,7 +129,9 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     },
   })
   const deck = cards(V, { sky, over, sun, sunTitle, bodies: planets.all, beside, crewNames, ask, lap: LAP, near: NEAR }, () => ({
-    named: by.named, turned: pictures.turned, pointed: by.pointed, told, came: trip.came, chain, order: planets.order, spread: planets.spread, begun, drawn: paint.settled(),
+    named: by.named, turned: pictures.turned, pointed: by.pointed, told, came: trip.came, chain, order: planets.order, spread: planets.spread,
+    // With no planet the eye stays where it stands.
+    begun: begun || !planets.order.length, drawn: paint.settled(),
     thumbs: by.thumbs, decided, coming,
   }))
   const trip = flight(V, still, planets, deck, { large: NEAR, moved, returned })
@@ -207,7 +209,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     const members = crew.frame(travels() ? dt : 0, still.matches, balls, V.eye, V.size.h, clock)
     deck.write(members.drawn)
     signed(members.drawn, V, deck.written())
-    lines.frame(told === undefined ? (chain?.steps ?? []) : [], planets.all, V.eye, V.size.h, still.matches ? undefined : clock)
+    lines.frame(told === undefined ? planets.all : undefined, V.eye, V.size.h, still.matches ? undefined : clock)
     by.carried.frame()
     if (decided.frame(clock, renderer.getPixelRatio(), sun, deck.written())) lively = true
     if (learned.frame(clock)) lively = true
@@ -225,7 +227,8 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
     deck.limits()
     if (planets.spread && !begun && V.size.w > 1) begin()
     planets.travel(0)
-    paint.prepare(planets.order, planets.all)
+    // The first picture waits until it is known which planets there are.
+    if (parts.tasks) paint.prepare(planets.order, planets.all)
   }
 
   function begin() {
@@ -295,6 +298,7 @@ export function space(place, open, { sight, over, beside = [], put, move, moves 
       }
       middle = parts.sun
       chain = parts.chain
+      lines.set(parts.steps ?? [], chain?.steps)
       if (other) centre()
       says(parts)
       laid = parts
