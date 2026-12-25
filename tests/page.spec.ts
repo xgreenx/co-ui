@@ -395,11 +395,13 @@ for (const [width, height] of [[390, 664], [360, 560], [1280, 800]]) {
     if (merge.stand?.is === 'ready') Object.assign(merge.stand.shown, { notes: [long, long, long] })
     await company.open('/#task/T-0001')
     const card = page.getByRole('dialog')
-    await expect(card.locator('.needs .press')).toBeVisible()
+    // Where the letters are too wide for the whole question, the button that opens it stands in place of the merge.
+    const press = card.locator('.needs :is(.press, .read)').filter({ visible: true })
+    await expect(press).toHaveCount(1)
     await page.screenshot({ path: info.outputPath('long.png') })
     const outside = await card.evaluate((dialog) => {
       const whole = dialog.getBoundingClientRect()
-      return [...dialog.querySelectorAll('.home > *, .needs .press')]
+      return [...dialog.querySelectorAll('.home > *, .needs :is(.press, .read)')]
         .filter((one) => one.checkVisibility())
         .filter((one) => {
           const { top, bottom, left, right } = one.getBoundingClientRect()
@@ -408,7 +410,7 @@ for (const [width, height] of [[390, 664], [360, 560], [1280, 800]]) {
         .map((one) => one.className)
     })
     expect(outside).toEqual([])
-    const [button, tile] = await Promise.all([card.locator('.needs .press').boundingBox(), card.locator('.needs').boundingBox()])
+    const [button, tile] = await Promise.all([press.boundingBox(), card.locator('.needs').boundingBox()])
     expect(button!.y + button!.height).toBeLessThanOrEqual(tile!.y + tile!.height)
   })
 }
