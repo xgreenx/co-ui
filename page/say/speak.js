@@ -81,8 +81,9 @@ function hushed(stream, context) {
  * A button that speaks into `text`, telling in `told` what went wrong.
  * @param {HTMLTextAreaElement} text
  * @param {HTMLElement} told
+ * @param {() => boolean} [counts] whether what stands in the field can still be sent
  */
-export function speak(text, told) {
+export function speak(text, told, counts = () => true) {
   const button = el('button', 'button speak', svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: MIC })))
   button.type = 'button'
   button.addEventListener('keydown', once)
@@ -98,15 +99,17 @@ export function speak(text, told) {
     told.textContent = ''
     shows('Speak')
   })
-  // The kept sound lives as long as its "Drop it" stands: a field cleared or a question gone takes both.
+  // The kept sound lives as long as its "Drop it" stands in the field: a field cleared takes both. A closed card takes
+  // the field out of the page with both in it, as a draft.
+  const offered = () => drop.parentNode === told
   new MutationObserver(() => {
-    if (kept.length > 0 && !drop.isConnected) {
+    if (kept.length > 0 && !offered()) {
       kept = []
       shows('Speak')
     }
   }).observe(told, { childList: true })
   // A new page would end the recording, and the text with it, or drop the sound kept to send again.
-  keeps(() => button.isConnected && (!!on || (kept.length > 0 && drop.isConnected)))
+  keeps(() => !!on || (kept.length > 0 && offered() && counts()))
   // A button whose card closed or was swiped on has no size left, and ends its recording as if pressed: the text goes
   // into the field. Scrolled out of the window, it keeps its size and records on.
   new ResizeObserver(([seen]) => {
@@ -235,7 +238,7 @@ export function speak(text, told) {
   }
 
   button.addEventListener('click', () => {
-    if (kept.length > 0 && !drop.isConnected) kept = []
+    if (kept.length > 0 && !offered()) kept = []
     on ? on.end() : void record()
   })
   shows('Speak')

@@ -260,19 +260,67 @@ test('a field cleared takes the kept sound with its offer to send it again', asy
   await expect(page.getByRole('button', { name: 'Drop it' })).toHaveCount(0)
 })
 
+/** The page in place of its question's card, which holds a field that counts while `window.gone` is unset. */
+const carded = (page: Page) =>
+  page.evaluate(async (file) => {
+    const { field } = await import(file)
+    const own = field('Write here', () => !Reflect.has(window, 'gone'))
+    const card = document.body.appendChild(document.createElement('div'))
+    card.append(own.place, own.tools)
+    Object.assign(window, { card })
+  }, '/say/field.js')
+
+/** Closes the card: its field stays a draft beside the page. */
+const closes = (page: Page) => page.evaluate(() => Reflect.get(window, 'card').remove())
+
+/** Asks for the new page and lets three rests pass; whether the old one still stands. */
+async function stands(page: Page) {
+  await page.evaluate(async (file) => (await import(file)).fresh()(), '/fresh.js')
+  for (let time = 0; time < 3; time++) {
+    await page.clock.fastForward(21_000)
+    await page.waitForTimeout(300)
+  }
+  return (await page.locator('html[data-old]').count()) === 1
+}
+
+// Break: ask in `keeps` whether the button stands in the page, and a closed card lets the new page drop what the
+// server writes, or the kept sound.
+for (const kept of [false, true]) {
+  test(`a closed card holds the new page back while ${kept ? 'its sound is kept' : 'the server writes'}`, async ({ page }) => {
+    await page.clock.install()
+    const heard = await speaking(page, kept ? { refused: 'The program did not answer.' } : { text: 'Merge it.' })
+    const held = Promise.withResolvers<void>()
+    if (!kept) await page.route(`${SITE}/speech/r1/end`, async (route) => {
+      await held.promise
+      await route.fulfill({ json: { text: 'Merge it.' } }).catch(() => {})
+    })
+    await carded(page)
+    await page.evaluate(() => { document.documentElement.dataset.old = 'yes' })
+    await page.getByRole('button', { name: 'Speak' }).last().click()
+    await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(0)
+    await page.getByRole('button', { name: 'Stop and write' }).last().click()
+    await expect(page.getByRole('button', { name: kept ? 'Send again' : 'Writing\u2026' }).last()).toBeAttached()
+    await closes(page)
+    expect(await stands(page)).toBe(true)
+    held.resolve()
+  })
+}
+
 // Break: ask the kept sound alone in `keeps`, and a question that is gone holds the new page back for good.
-test('sound kept by a button that is gone holds no new page back', async ({ page }) => {
+test('sound kept for a question that is gone holds no new page back', async ({ page }) => {
   await page.clock.install()
   const heard = await speaking(page, { refused: 'The program did not answer.' })
+  await carded(page)
   await page.evaluate(() => { document.documentElement.dataset.old = 'yes' })
-  await page.getByRole('button', { name: 'Speak' }).click()
+  await page.getByRole('button', { name: 'Speak' }).last().click()
   await expect.poll(() => heard.pieces.length, { timeout: 15_000 }).toBeGreaterThan(0)
-  await page.getByRole('button', { name: 'Stop and write' }).click()
-  await expect(page.getByRole('button', { name: 'Send again' })).toBeEnabled()
-  await page.evaluate(() => document.body.replaceChildren())
-  await page.evaluate(async (file) => (await import(file)).fresh()(), '/fresh.js')
+  await page.getByRole('button', { name: 'Stop and write' }).last().click()
+  await expect(page.getByRole('button', { name: 'Send again' }).last()).toBeEnabled()
+  await closes(page)
+  await page.evaluate(() => Object.assign(window, { gone: true }))
   await expect(async () => {
     await page.clock.fastForward(21_000)
+    await page.evaluate(async (file) => (await import(file)).fresh()(), '/fresh.js')
     await expect(page.locator('html[data-old]')).toHaveCount(0, { timeout: 3_000 })
   }).toPass({ timeout: 30_000 })
 })

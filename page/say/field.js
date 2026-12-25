@@ -192,7 +192,7 @@ export function field(words, counts = () => true) {
   return {
     place,
     /** What puts something into it, for the row of its form's buttons. */
-    tools: el('div', 'tools', more, speak(text, told), picker),
+    tools: el('div', 'tools', more, speak(text, told, counts), picker),
     text: () => text.value.trim(),
     /** @returns {Picked[]} */
     files: () => held.flatMap(({ sum, file: { name } }) => (sum ? [{ sum, name }] : [])),
