@@ -148,8 +148,8 @@ const turn = (page: Page) =>
 
 for (const [many, names] of [[40, false], [60, true]] as const)
   /**
-   * Breaks: place the sun's number after the open card in `write` of cards.js; or take the first place in titles.js where
-   * none is free; or measure a card with `offsetWidth`, which cuts its last part of a pixel.
+   * Breaks: place the sun's number after the open card in `write` of cards.js; or measure a card with `offsetWidth` in
+   * titles.js, which cuts its last part of a pixel.
    */
   test(`with ${many} tasks ${names ? 'and their names ' : ''}an open card hides no sign, over a whole round`, async ({ company, page }) => {
     tasks(company, many)

@@ -6,8 +6,8 @@
  * @typedef {{ x: number, y: number, up: number, side: number }} Spot up: how much of the words stands above it;
  *   side: -1 left of it, 0 round it, 1 right of it
  * @typedef {{ element: HTMLElement, spots: Spot[], always?: boolean, whole?: boolean, gives?: boolean }} Title always: with
- *   no free place it stands where it lies over the fewest others, at the first of those; whole: the words stand in full,
- *   where they are cut else; gives: its second line goes where it finds no free place with it
+ *   no free place it stands at the first; whole: the words stand in full, where they are cut else; gives: its second line
+ *   goes where it finds no free place with it
  */
 
 export function titles() {
@@ -57,10 +57,10 @@ export function titles() {
       element.classList.toggle('space-brief', brief)
       // It keeps its side while that stays free, so words do not jump about.
       const before = one.side ?? 0
-      const open = fits(boxes[before]) ? before : boxes.findIndex(fits)
-      const side = open < 0 && always ? least(boxes, covered, taken) : open
-      const found = boxes[side]
-      one.side = found && side
+      const first = always ? 0 : -1
+      const side = fits(boxes[before]) ? before : boxes.findIndex(fits)
+      const found = boxes[side < 0 ? first : side]
+      one.side = found && Math.max(side, 0)
       if (one.seen !== !!found) {
         one.seen = !!found
         element.classList.toggle('space-unseen', !found)
@@ -78,19 +78,6 @@ export function titles() {
   }
 }
 
-/** @param {Box} box @param {Box} other */
-const apart = (box, other) => box.right < other.x || box.x > other.right || box.bottom < other.y || box.y > other.bottom
-
 /** @param {Box} box @param {Box[]} others */
-export const free = (box, others) => others.every((other) => apart(box, other))
-
-/**
- * Which of `boxes` lies under the least of what covers the space, and among those over the fewest words and signs.
- * @param {Box[]} boxes @param {Box[]} covered @param {Box[]} taken
- */
-function least(boxes, covered, taken) {
-  /** @param {Box} box @param {Box[]} others */
-  const met = (box, others) => others.filter((other) => !apart(box, other)).length
-  const lies = boxes.map((box) => met(box, covered) * (taken.length + 1) + met(box, taken))
-  return lies.indexOf(Math.min(...lies))
-}
+export const free = (box, others) =>
+  others.every((other) => box.right < other.x || box.x > other.right || box.bottom < other.y || box.y > other.bottom)
