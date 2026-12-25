@@ -121,10 +121,10 @@ test('a refusal and a lost answer are told, and nothing is sent twice', async ({
   expect(company.sent).toHaveLength(2)
 })
 
-test('the disk is measured when its view opens and when it is asked again', async ({ company, page }) => {
+test('the disk is looked at with the page, and measured anew when it is asked', async ({ company, page }) => {
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
-  expect(company.reads()).not.toContain('disk.look')
+  expect(company.queries['disk.look']).not.toContain('again')
   await company.see('Disk')
   await expect(view(page).getByRole('heading').first()).toHaveText('61 GB free')
   company.reads()

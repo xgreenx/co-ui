@@ -24,6 +24,8 @@ test('a press sends the mark of what stands there in full, and says what became 
   await company.open('/#waits/2')
   for (const { name, text } of ready(company).shown.facts) await expect(open(page).locator('dl')).toContainText(name + text)
   await page.screenshot({ path: info.outputPath('press.png'), fullPage: true })
+  // The picture of the whole page lays it out anew.
+  await rest(page)
   await button(page).dblclick()
   await expect(open(page)).toContainText('It runs.')
   await expect(button(page)).toHaveCount(0)

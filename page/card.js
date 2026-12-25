@@ -25,7 +25,7 @@ import { answer, listed, missing, whole } from './waiting.js'
 export { beside } from './beside.js'
 
 // The style comes with the script: a card is never drawn without it.
-await Promise.all([style('card.css'), style('say/field.css')])
+await Promise.all([style('ask.css'), style('card.css'), style('say/field.css')])
 
 /** Who has a piece, or what it waits for. @param {Row} row */
 const state = ({ owners, free_for, on_hold }) =>
@@ -553,6 +553,7 @@ export function card(place, acts, says, close) {
 
   /** Goes back to the tiles; whether a page was open. */
   function shut() {
+    page.style.animation = ''
     if (!at) return false
     const from = at === 'chat' ? chat : { status, needs, decisions, parts: pieces, team }[at].opener
     at = undefined
@@ -666,6 +667,14 @@ export function card(place, acts, says, close) {
 
   return {
     show,
+    /** Which page of it is open and what has the keyboard there, for `stay`; none where the tiles stand. */
+    stands: () => (at ? { page: at, had: page.contains(document.activeElement) ? document.activeElement : null } : undefined),
+    /** Opens a page as it stood in the card that was cleared. @param {{ page: Name, had: Element | null }} was */
+    stay({ page: which, had }) {
+      page.style.animation = 'none'
+      open(which)
+      if (had instanceof HTMLElement && page.contains(had)) had.focus({ preventScroll: true })
+    },
     /** Reads what was said since. */
     again() {
       words.again()

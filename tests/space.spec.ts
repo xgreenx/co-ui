@@ -4,7 +4,7 @@
 import type { Page } from '@playwright/test'
 import { bend } from '../page/space/look/creatures/herd.js'
 import { Vector3 } from '../page/three/three.js'
-import { drawNothing, expect as soon, tab, test } from './open.js'
+import { drawNothing, expect as soon, look, tab, test, turn } from './open.js'
 
 test.use({ viewport: { width: 900, height: 600 } })
 test.beforeEach(() => test.slow())
@@ -21,7 +21,7 @@ async function middle(page: Page, selector: string) {
 /** Opens the space and waits for its first picture; `painted` for a test that looks at more than words. */
 async function enter(page: Page, painted = false) {
   if (!painted) await page.evaluate(drawNothing)
-  await page.getByRole('button', { name: 'In 3D' }).click()
+  await turn(page, '3D')
   await expect(page.locator('.space-sky canvas')).toBeVisible()
   await expect(seen(page, 'T-0001')).toBeVisible()
   // Until then all words lie in the corner.
@@ -64,14 +64,14 @@ test('a red mark stands beside what waits on the owner and what is blocked', asy
   await page.screenshot({ path: info.outputPath('marks.png') })
 })
 
-test('the head lies over the space, its buttons in one bar at the bottom left', async ({ company, page }) => {
+test('the head lies over the space, the buttons about the company in one bar at the bottom left', async ({ company, page }) => {
   await company.open()
   const { width, height } = page.viewportSize()!
   const bar = page.locator('#rest')
   const stop = page.getByRole('button', { name: 'Stop all work' })
   await enter(page)
   expect(await page.locator('.space-sky').boundingBox()).toEqual({ x: 0, y: 0, width, height })
-  await expect(bar.getByRole('button', { name: 'Whole space' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'View', exact: true })).toBeInViewport({ ratio: 1 })
   await expect(stop).toBeVisible()
   const low = (await bar.boundingBox())!
   expect(low.x).toBeLessThan(30)
@@ -84,8 +84,39 @@ test('the head lies over the space, its buttons in one bar at the bottom left', 
 
   // Every other view keeps its head at the top.
   await company.see('Roles')
-  await expect(page.getByRole('button', { name: 'Whole space' })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'View', exact: true })).toBeHidden()
   await expect.poll(async () => (await stop.boundingBox())!.y).toBeLessThan(height / 4)
+})
+
+// Break: leave the rule for `.short` out of space.css: the words fall below the window.
+test('over the space the names of the bar and the word on a short press stand inside the window', async ({ company, page, isMobile }) => {
+  test.skip(isMobile, 'a phone has them under "More"')
+  await company.open()
+  await enter(page)
+  for (const name of ['New task', 'Stop all work']) {
+    const button = page.getByRole('button', { name })
+    await button.hover()
+    await expect(button.locator('span')).toHaveCSS('opacity', '1')
+    await expect(button.locator('span')).toBeInViewport({ ratio: 1 })
+  }
+  await page.getByRole('button', { name: 'Stop all work' }).click()
+  const said = page.getByText('Hold for one second')
+  await expect(said).toBeInViewport({ ratio: 1 })
+})
+
+// Break: leave `hang()` out of `mark()` in main.js.
+test('the window of the view stays under its button as the shape changes', async ({ company, page }) => {
+  await company.open()
+  await page.evaluate(drawNothing)
+  const far = async () => {
+    const [eye, sight] = await Promise.all([page.locator('#eye').boundingBox(), page.locator('#sight').boundingBox()])
+    return Math.round(Math.abs(eye!.x + eye!.width - sight!.x - sight!.width))
+  }
+  for (const name of ['3D', 'Flat map']) {
+    await look(page, name)
+    await expect(page.locator('.space-sky')).toHaveCount(name === '3D' ? 1 : 0)
+    await expect.poll(far).toBeLessThanOrEqual(1)
+  }
 })
 
 /** So far over its words is the middle of a planet with members at work, px: the words keep off their ring. */
@@ -188,6 +219,23 @@ test('after a pause the wheel goes on to the same planet', async ({ company, pag
   await expect(seen(page, 'T-0003')).toBeVisible()
 })
 
+// Break: leave the listener for `toggle` out of space.js: with still planets the words stay away.
+test('the words that the window of the view covered are back once it closes', async ({ company, page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await company.open()
+  await enter(page)
+  await expect(seen(page, 'T-0003')).toBeVisible()
+  await page.evaluate(() => {
+    const all = new CSSStyleSheet()
+    all.replaceSync('#sight:popover-open { inset: 0 !important; width: 100vw !important; height: 100vh !important }')
+    document.adoptedStyleSheets = [all]
+  })
+  await page.locator('#eye').click()
+  await expect(seen(page, 'T-0003')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(seen(page, 'T-0003')).toBeVisible()
+})
+
 test('an arrow leads to what lies outside, and one key back', async ({ company, page }) => {
   // Else the planets travel on, and on a slow machine the arrow never stands still for the press.
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -199,7 +247,8 @@ test('an arrow leads to what lies outside, and one key back', async ({ company, 
   const arrow = page.locator('.space-arrow.space-asks', { hasText: 'wait on you' })
   await arrow.click()
   await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible()
-  await page.getByRole('button', { name: 'Whole space' }).click()
+  await look(page, 'Whole space')
+  await page.keyboard.press('Escape')
   await expect(page.locator('.space-arrow:visible')).toHaveCount(0)
   await expect(seen(page, 'T-0003')).toBeVisible()
 })
@@ -315,7 +364,7 @@ test('a planet that went and came back is painted again', async ({ company, page
     const planet = (of: object) => ({ ...plain.planet(of), paint: async () => { count++ } })
     const place = document.body.appendChild(document.createElement('div'))
     const sky = (of: object) => ({ ...plain.sky(of), paint: undefined })
-    const shape = space(place, () => {}, { bar: place, over: [] }, () => {}, { ...plain, planet, sky })
+    const shape = space(place, () => {}, { sight: place, over: [], beside: [], put: () => {} }, () => {}, { ...plain, planet, sky })
     const after: number[] = []
     for (const answer of [tasks, tasks, undefined, tasks]) {
       shape.update({ tasks: answer })
@@ -416,7 +465,7 @@ test('a member has its name near by, and none from far', async ({ company, page 
     const sky = (of: { radius: number }) => ({ ...plain.sky(of), paint: () => new Promise(() => {}) })
     const place = document.body.appendChild(document.createElement('div'))
     place.style.cssText = 'position:fixed;inset:0;width:900px;height:600px'
-    const shape = space(place, () => {}, { bar: place, over: [] }, () => {}, { ...plain, flock, sky })
+    const shape = space(place, () => {}, { sight: place, over: [], beside: [], put: () => {} }, () => {}, { ...plain, flock, sky })
     shape.update(parts)
     shape.live({ day: { events: [], next: null, unread: 0 }, moves: { asks: [], messages: [], more: false } })
     const until = async (over: () => boolean) => {
@@ -463,7 +512,7 @@ test('a member flies to the task whose row it takes', async ({ company, page }) 
     const flock = () => ({ object: new Group(), frame, close() {} })
     const place = document.body.appendChild(document.createElement('div'))
     place.style.cssText = 'position:fixed;width:200px;height:120px'
-    const shape = space(place, () => {}, { bar: place, over: [] }, () => {}, { ...plain, flock })
+    const shape = space(place, () => {}, { sight: place, over: [], beside: [], put: () => {} }, () => {}, { ...plain, flock })
     const moves = { asks: [], messages: [], more: false }
     shape.update(parts)
     shape.live({ day: { events: [], next: null, unread: 0 }, moves })
@@ -510,7 +559,7 @@ test('at rest members circle in at most 20 pictures a second, and a touch brings
     place.style.cssText = 'position:fixed;inset:0;width:1600px;height:1000px'
     // Painting waits too, so nothing is painted.
     const sky = (of: { radius: number }) => ({ ...plain.sky(of), paint: () => new Promise(() => {}) })
-    const shape = space(place, () => {}, { bar: place, over: [] }, () => {}, { ...plain, sky })
+    const shape = space(place, () => {}, { sight: place, over: [], beside: [], put: () => {} }, () => {}, { ...plain, sky })
     shape.update(parts)
     shape.live({ day: { events: [], next: null, unread: 0 }, moves: { asks: [], messages: [], more: false } })
     const quickest = async (seconds: number) => {
@@ -555,7 +604,7 @@ test('the members start at their tasks also when their answer comes first', asyn
     }
     const place = document.body.appendChild(document.createElement('div'))
     place.style.cssText = 'position:fixed;inset:0'
-    const shape = space(place, () => {}, { bar: place, over: [] }, () => {}, { ...plain, flock })
+    const shape = space(place, () => {}, { sight: place, over: [], beside: [], put: () => {} }, () => {}, { ...plain, flock })
     shape.update({ members })
     await more()
     shape.update({ members, tasks })
@@ -572,7 +621,7 @@ test('the choice stays, and the flat map is one press away', async ({ company, p
   await enter(page)
   await page.reload()
   await expect(seen(page, 'T-0001')).toBeVisible()
-  await page.getByRole('button', { name: 'Flat map' }).click()
+  await turn(page, 'Flat map')
   await expect(page.locator('.map-planet[data-task="T-0001"]')).toBeVisible()
   await expect(page.locator('.space-sky')).toHaveCount(0)
 })
@@ -592,10 +641,10 @@ test('the flat map stands in while the browser has taken its 3D away', async ({ 
   await enter(page, true)
   await chip('loseContext')
   await expect(page.locator('.map-planet[data-task="T-0001"]')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'In 3D' })).toBeVisible()
+  await expect(page.locator('#flat')).toHaveAttribute('aria-pressed', 'true')
   await chip('restoreContext')
   await expect(seen(page, 'T-0001')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Flat map' })).toBeVisible()
+  await expect(page.locator('#solid')).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('without 3D the flat map stays and offers nothing else', async ({ company, page }) => {
@@ -608,7 +657,7 @@ test('without 3D the flat map stays and offers nothing else', async ({ company, 
   })
   await company.open()
   await expect(page.locator('.map-planet[data-task="T-0001"]')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'In 3D' })).toBeHidden()
+  await expect(page.locator('#eye')).toBeHidden()
 })
 
 /** Has the graphics card move points of a body, each given by its attributes; `size` is a unit's length in dots. */
@@ -748,10 +797,10 @@ for (const { kept, gold } of [
 
 // Breaks: have `passes()` in tint.js make new uniforms in place of the old: the shaders keep the old ones. Leave out the
 // line on `:popover-open` in hands.js: in Safari the panel stays.
-test('a press in the look changes the sun at once, and the choice stays', async ({ company, page }, info) => {
+test('a press in the window of the view changes the sun at once, and the choice stays', async ({ company, page }, info) => {
   await company.open()
   await enter(page, true)
-  await page.getByRole('button', { name: 'Look', exact: true }).click()
+  await page.locator('#eye').click()
   const suns = page.getByRole('group', { name: 'Sun' })
   await expect(suns.getByRole('button', { name: 'Blue' })).toHaveAttribute('aria-pressed', 'true')
   await suns.getByRole('button', { name: 'Gold' }).click()
@@ -763,7 +812,7 @@ test('a press in the look changes the sun at once, and the choice stays', async 
     return light > 300 && red > 1.1 && blue < 1
   }).toBe(true)
   await page.reload()
-  await page.getByRole('button', { name: 'Look', exact: true }).click()
+  await page.locator('#eye').click()
   await expect(suns.getByRole('button', { name: 'Gold' })).toHaveAttribute('aria-pressed', 'true')
 })
 
@@ -776,7 +825,7 @@ test('colours change by themselves only once asked, and never where less motion 
     const { chooser }: typeof import('../page/space/look/chooser.js') = await import(file)
     const bar = document.body.appendChild(document.createElement('div'))
     let touches = 0
-    const one = chooser(bar, () => touches++)
+    const one = chooser(bar, () => {}, () => touches++)
     const now = () => {
       const { sky, sun } = JSON.parse(localStorage.getItem('space-colours') ?? '{"sky":"blue","sun":"blue"}')
       return `${sky} ${sun}`
@@ -799,7 +848,7 @@ test('a space closed while its colours change keeps the ones chosen', async ({ c
   const { closed, chosen } = await page.evaluate(async () => {
     const files = ['chooser', 'tint', 'colours'].map((name) => import(`/space/look/${name}.js`))
     const [{ chooser }, { tint }, { SUNS }] = await Promise.all(files)
-    const one = chooser(document.body.appendChild(document.createElement('div')), () => {})
+    const one = chooser(document.body.appendChild(document.createElement('div')), () => {}, () => {})
     document.querySelector<HTMLElement>('[aria-label=Sun] button:nth-of-type(2)')!.click()
     one.step(0.4, false)
     one.close()
@@ -810,11 +859,11 @@ test('a space closed while its colours change keeps the ones chosen', async ({ c
 })
 
 // Break: give the bar's notes in space.css `flex: 0 1 auto`: with wider letters they take a row of their own.
-test('the bar with the look in it stays one row, with wider letters too', async ({ company, page }) => {
+test('the bar stays one row, with wider letters too', async ({ company, page }) => {
   await company.open()
   await enter(page)
   await expect(page.locator('#read')).toContainText('Read at')
-  const look = page.getByRole('button', { name: 'Look', exact: true })
+  const stop = page.getByRole('button', { name: 'Stop all work' })
   for (const letters of ['0', '0.06em', '0.12em']) {
     await page.evaluate((letters) => {
       const wider = new CSSStyleSheet()
@@ -822,11 +871,14 @@ test('the bar with the look in it stays one row, with wider letters too', async 
       document.adoptedStyleSheets = [wider]
     }, letters)
     const bar = (await page.locator('#rest').boundingBox())!
-    expect(bar.height).toBeLessThan((await look.boundingBox())!.height * 1.5)
+    expect(bar.height).toBeLessThan((await stop.boundingBox())!.height * 1.5)
     expect(bar.x + bar.width).toBeLessThanOrEqual(900)
-    // Every button is whole; only the words beside them give way.
+    // Every button is whole, an icon by its picture, since its name stands outside; only the words beside them give way.
     for (const button of await page.locator('#rest button:visible').all())
-      expect(await button.evaluate((one) => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0)
+      expect(await button.evaluate((one) => {
+        const icon = one.querySelector('svg')
+        return icon ? icon.getBoundingClientRect().right - one.getBoundingClientRect().right : one.scrollWidth - one.clientWidth
+      })).toBeLessThanOrEqual(0)
   }
 })
 
@@ -870,17 +922,13 @@ for (const [state, stopped] of [['goes on', null], ['stands still', '2026-05-04T
     await whole(960, 288)
   })
 
-// Break: leave out the listener for a click on `opener` in chooser.js: the menu stays over the space.
-test('in a narrow window the look leaves two thirds of the space to see', async ({ company, page }, info) => {
+// Break: give each of its buttons a row of its own in sight.css.
+test('in a narrow window the window of the view leaves three fifths of the space to see', async ({ company, page }, info) => {
   await page.setViewportSize({ width: 390, height: 700 })
   await company.open()
-  await page.locator('#more').click()
-  await page.getByRole('button', { name: 'In 3D' }).click()
-  await page.locator('#more').click()
-  await page.getByRole('button', { name: 'Look', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Whole space' })).toBeHidden()
-  for (const name of ['Emerald', 'Jade', 'Change by itself']) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
-  expect((await page.locator('.space-look').boundingBox())!.height).toBeLessThan(700 / 3)
+  await look(page, '3D')
+  for (const name of ['Whole space', 'Emerald', 'Jade', 'Change by itself']) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
+  expect((await page.locator('#sight').boundingBox())!.height).toBeLessThan((700 * 2) / 5)
   await page.getByRole('button', { name: 'Emerald' }).click()
   await page.screenshot({ path: info.outputPath('phone.png') })
 })
@@ -1093,23 +1141,20 @@ test('a member pulled onto a task is put on it, and let go elsewhere it is not',
 
 // Breaks: leave the menu open over the space it opened; or count an open menu in `edges` of space.js: the sun stands
 // under the menu.
-test('on a phone the space opens in the middle and closes the menu, and the whole space comes back there', async ({ company, page }) => {
+test('on a phone the space opens in the middle, and the whole space comes back there', async ({ company, page }) => {
   await page.setViewportSize({ width: 390, height: 760 })
   // Without motion the view is there at once, so what the test reads is where it ends.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await company.open()
-  await company.unfold()
-  await page.getByRole('button', { name: 'In 3D' }).click()
-  await expect(page.locator('#rest')).toBeHidden()
+  await turn(page, '3D')
   const words = page.locator('.space-sun:not(.space-unseen)')
   const high = async () => (await words.boundingBox())?.y ?? 0
   await expect.poll(high, { message: 'the words at the sun, from the top' }).toBeGreaterThan(250)
   expect(await high()).toBeLessThan(480)
-  await company.unfold()
-  await page.getByRole('button', { name: 'Whole space' }).click()
-  await expect(page.locator('#rest')).toBeVisible()
+  await look(page, 'Whole space')
+  await expect(page.locator('#sight')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.locator('#rest')).toBeHidden()
+  await expect(page.locator('#sight')).toBeHidden()
   await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))))
   expect(await high()).toBeGreaterThan(250)
   expect(await high()).toBeLessThan(480)

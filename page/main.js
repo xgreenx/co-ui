@@ -4,8 +4,9 @@ import { called, clock, el, SETTLES, style } from './dom.js'
 import { map } from './map/map.js'
 import { learn } from './named.js'
 import { opens, REST, stops, walk } from './needs.js'
+import { company } from './say/company.js'
 import { forms } from './say/say.js'
-import { AGAIN_MS, askWord, expectMerges, expectPress, follow, freeDisk, lately, press, pressList, read, reading, say, switchMerges, wishDocker } from './source.js'
+import { AGAIN_MS, follow, lately, read, reading } from './source.js'
 import { arrive, leave, readTo } from './visit.js'
 import { waiting } from './waiting.js'
 
@@ -70,15 +71,21 @@ const answered = (press) =>
   })
 /** The items with a press on its way, alone or in a list: none takes another. @type {Set<number>} */
 const sending = new Set()
-const says = forms(askWord, (sent) => answered(say(sent)))
-byId('say').append(...says.company)
+/** What sends his presses and words. It loads with the first thing that can send. */
+const sends = () => import('./send.js')
+const says = forms(async () => {
+  const [{ sending }, { askWord, say }] = await Promise.all([import('./say/sending.js'), sends()])
+  return sending(askWord, (sent) => answered(say(sent)))
+})
+/** The buttons about the whole company. */
+const whole = company(byId('say'), says)
 /** @typedef {{ acts: ReturnType<typeof import('./press.js').buttons>, says: ReturnType<typeof import('./say/ways.js').ways> }} Hand */
 /** The buttons and the forms at what waits, once a card or a list has loaded them. @type {Hand | undefined} */
 let hand
 
 /** Loads them: every card and list shares one, which knows what was pressed and answered here. @returns {Promise<Hand>} */
 async function tools() {
-  const [{ buttons }, { ways }] = await Promise.all([import('./press.js'), import('./say/ways.js')])
+  const [{ buttons }, { ways }, { press, expectPress }] = await Promise.all([import('./press.js'), import('./say/ways.js'), sends()])
   if (hand) return hand
   const acts = buttons(
     { press: (sent, passkey) => answered(press(sent, passkey)), expect: (sent) => expectPress({ send: 'press', ...sent }) },
@@ -99,7 +106,7 @@ function measure() {
 /** Asks for the machine that Docker runs in, or lets it go. @param {DockerWish['wish']} wish */
 async function wishMachine(wish) {
   try {
-    return await wishDocker(wish)
+    return await (await sends()).wishDocker(wish)
   } finally {
     diskAsked = undefined
     readOpened()
@@ -109,7 +116,7 @@ async function wishMachine(wish) {
 /** Turns merging by itself on or off. @param {Switching['switch']} to */
 async function switchSelf(to) {
   try {
-    return await switchMerges(to)
+    return await (await sends()).switchMerges(to)
   } finally {
     readOpened()
   }
@@ -118,8 +125,9 @@ async function switchSelf(to) {
 /** Deletes from the disk. A look that began before the press doesn't know of it. @param {string[]} marks */
 async function free(marks) {
   if (asked?.part === 'disk') asked.stop.abort()
+  looking?.abort()
   try {
-    const answer = await freeDisk(marks)
+    const answer = await (await sends()).freeDisk(marks)
     if ('freeing' in answer && parts.disk) parts = { ...parts, disk: { ...parts.disk, ...answer } }
     draw()
     return answer
@@ -160,7 +168,8 @@ const styled = async (script, href) => (await Promise.all([script, style(href)])
  */
 const LATER = {
   waits: async (place) => {
-    const [{ waits }, { together }, { acts, says }] = await Promise.all([import('./waits.js'), import('./together.js'), tools()])
+    const [{ waits }, { together }, { acts, says }, { pressList, expectPress }] =
+      await Promise.all([import('./waits.js'), import('./together.js'), tools(), sends()])
     const several = el('div', 'several')
     const lists = together(
       several,
@@ -190,12 +199,22 @@ const LATER = {
     return roles(place, says)
   },
   wishes: async (place) => (await styled(import('./wishes.js'), 'wishes.css')).wishes(place),
-  merges: async (place) => (await styled(import('./merges.js'), 'merges.css')).merges(place, switchSelf, expectMerges),
+  merges: async (place) => {
+    const [{ merges }, { expectMerges }] = await Promise.all([styled(import('./merges.js'), 'merges.css'), sends()])
+    return merges(place, switchSelf, expectMerges)
+  },
   runs: async (place) => (await styled(import('./runs.js'), 'runs.css')).runs(place, open),
-  disk: async (place) => (await import('./disk.js')).disk(place, measure, free, wishMachine),
+  disk: async (place) => (await Promise.all([import('./disk.js'), sends()]))[0].disk(place, measure, free, wishMachine),
 }
 /** Those of them that were opened, `null` until their files are there. @type {Map<string, View | null>} */
 const opened = new Map()
+
+/** What stands in the place of a script that did not load. */
+function again() {
+  const button = el('button', 'button', 'Load the page again')
+  button.addEventListener('click', () => location.reload())
+  return button
+}
 
 /** @param {typeof VIEWS[number][0]} name */
 async function load(name) {
@@ -208,9 +227,7 @@ async function load(name) {
   one?.update(parts, role)
   if (name === 'waits') showNamed()
   if (!one) {
-    const again = el('button', 'button', 'Load the page again')
-    again.addEventListener('click', () => location.reload())
-    place.replaceChildren(el('p', 'none', 'This view did not load.'), again)
+    place.replaceChildren(el('p', 'none', 'This view did not load.'), again())
   }
 }
 
@@ -265,8 +282,11 @@ function draw() {
   const stopped = !!parts.switches?.stopped
   document.body.classList.toggle('stopped', stopped)
   byId('more').ariaLabel = stopped ? 'More: all work stands still' : 'More'
+  const room = parts.disk && `${Math.round(parts.disk.free / 1e9)} GB`
+  byId('room').textContent = room ?? ''
+  byId('free').textContent = room ? `, ${room} free` : ''
   shape.update(parts)
-  says.update(parts)
+  whole.update(parts)
   hand?.acts.update(waits?.items ?? [])
   for (const one of opened.values()) one?.update(parts, role)
   drawRole()
@@ -284,8 +304,10 @@ function drawRole() {
   opened.get('roles')?.update(parts, role)
 }
 
-/** The button between the flat map and the space. */
-const depth = byId('depth')
+/** The window of all that changes the view, and its two buttons between the space and the flat map. */
+const sight = byId('sight')
+const solid = byId('solid')
+const flat = byId('flat')
 /** Where the choice between them is kept. */
 const CHOICE = 'shape'
 /** The canvas whose 3D the browser took away. @type {HTMLCanvasElement | undefined} */
@@ -302,11 +324,11 @@ async function choose(name) {
   shape.close()
   try {
     if (name === 'space' && !next) throw new Error('the space did not load')
-    shape = next ? next.space(byId('shape'), open, { bar: byId('rest'), over: head, beside: [needs], put }, stand) : map(byId('shape'), open, [needs])
+    shape = next ? next.space(byId('shape'), open, { sight, over: head, beside: [needs], put }, stand) : map(byId('shape'), open, [needs])
   } catch {
-    return flat()
+    return flatten()
   }
-  depth.textContent = next ? 'Flat map' : 'In 3D'
+  mark(!!next)
   shape.update(parts)
   // The new shape has not heard of the card that stands.
   stood = ''
@@ -319,10 +341,10 @@ async function choose(name) {
 const put = (member, task) => says.reach((form) => form.put(task, member))
 
 /** Where 3D fails, the flat map stands in. */
-function flat() {
+function flatten() {
   shape.close()
   shape = map(byId('shape'), open, [needs])
-  depth.textContent = 'In 3D'
+  mark(false)
   shape.update(parts)
 }
 
@@ -330,16 +352,28 @@ function flat() {
 function stand(canvas) {
   taken = canvas
   canvas.addEventListener('webglcontextrestored', () => { if (taken === canvas) void choose('space') }, { once: true })
-  flat()
+  flatten()
 }
 
-depth.textContent = 'In 3D'
-depth.addEventListener('click', () => {
-  const name = depth.textContent === 'In 3D' ? 'space' : 'map'
-  localStorage.setItem(CHOICE, name)
-  panel.hidePopover()
-  void choose(name)
-})
+/** @param {boolean} deep whether the space stands */
+function mark(deep) {
+  solid.ariaPressed = `${deep}`
+  flat.ariaPressed = `${!deep}`
+  hang()
+}
+for (const [button, name] of /** @type {const} */ ([[solid, 'space'], [flat, 'map']]))
+  button.addEventListener('click', () => {
+    if (button.ariaPressed === 'true') return
+    localStorage.setItem(CHOICE, name)
+    void choose(name)
+  })
+/** Hangs the window under its button, which stands elsewhere over the space. */
+function hang() {
+  const { right, bottom } = byId('eye').getBoundingClientRect()
+  sight.style.setProperty('--top', `${bottom}px`)
+  sight.style.setProperty('--right', `${innerWidth - right}px`)
+}
+sight.addEventListener('beforetoggle', hang)
 
 /** The question that the address names. */
 const named = () => location.hash.match(/^#waits\/(.+)$/)?.[1]
@@ -349,7 +383,7 @@ function showNamed() {
 }
 
 /** The views in the menu until the owner chooses. @type {string[]} */
-const FIRST = VIEWS.slice(0, 8).map(([name]) => name)
+const FIRST = [...VIEWS.slice(0, 8), ...VIEWS.slice(-1)].map(([name]) => name)
 /** Those he chose, in his order. A view that a later version brings is none of them, so it stands under "More". */
 let chosen = FIRST
 try {
@@ -371,10 +405,21 @@ function tuck() {
   for (const [name, link] of VIEWS) byId(link).hidden = name !== view && !chosen.includes(name)
 }
 const panel = byId('under')
+/** Whether the style of both windows is there: the first that opens waits for it. */
+let ready = false
+for (const [it, source] of [[panel, byId('more')], [sight, byId('eye')]])
+  it.addEventListener('beforetoggle', async (event) => {
+    if (ready || /** @type {ToggleEvent} */ (event).newState !== 'open') return
+    event.preventDefault()
+    // Without its style a window still does all it can.
+    await style('sight.css').catch(() => {})
+    ready = true
+    if (!it.matches(':popover-open')) it.showPopover({ source })
+  })
 /** @type {Promise<ReturnType<typeof import('./menu.js').menu>> | undefined} */
 let menu
 panel.addEventListener('beforetoggle', (event) => {
-  if (/** @type {ToggleEvent} */ (event).newState !== 'open') return
+  if (event.defaultPrevented || /** @type {ToggleEvent} */ (event).newState !== 'open') return
   panel.style.setProperty('--at', `${byId('more').offsetLeft}px`)
   menu ??= styled(import('./menu.js'), 'menu.css').then(({ menu }) =>
     menu(byId('views'), VIEWS.map(([name, link]) => ({ name, tab: byId(link) })), FIRST, chosen, (names) => {
@@ -404,7 +449,8 @@ function drawView() {
     if (opens) tab.parentElement?.scrollTo({ left: tab.offsetLeft - tab.parentElement.offsetLeft - tab.parentElement.clientWidth / 3 })
   }
   void load(view)
-  depth.hidden = view !== 'shape' || !deep
+  byId('eye').hidden = view !== 'shape' || !deep
+  if (view !== 'shape') sight.hidePopover()
   if (view !== 'shape') playing?.abort()
   if (view === 'missed' && parts.missed) readTo(parts.missed.next ?? parts.missed.until)
 }
@@ -512,6 +558,8 @@ function pass(here) {
 }
 /** The one that stands open. @type {ReturnType<typeof import('./card.js').card> | undefined} */
 let shown
+/** The page that was open in it when what may be shown changed: read anew, it stands there again. @type {ReturnType<ReturnType<typeof import('./card.js').card>['stands']>} */
+let stands
 /** The card of what waits without a task, while it stands. @type {ReturnType<typeof import('./card.js').rest> | undefined} */
 let rests
 
@@ -525,12 +573,17 @@ async function drawCard() {
   if (parts.tasks === undefined && /^#task\/T-/.test(location.hash)) {
     void cards().catch(() => null)
     if (shown || rests || !dialog.open) {
+      stands = shown?.stands()
       shown?.clear()
       rests?.clear()
       shown = rests = undefined
       stood = ''
       stay()
-      stage.replaceChildren(el('p', 'none quiet', 'Reading the task…'))
+      const waits = el('p', 'none quiet', 'Reading the task…')
+      const page = el('section', 'page glass', waits)
+      page.style.animation = 'none'
+      // Where a page of it stood open the card keeps its ground, so that nothing flashes.
+      stage.replaceChildren(stands ? el('article', 'deck', page) : waits)
       showCard()
     }
     return
@@ -555,7 +608,7 @@ async function drawCard() {
   const task = named()
   if (!task) {
     shown?.clear()
-    shown = undefined
+    shown = stands = undefined
   }
   if (task || !last()) {
     rests?.clear()
@@ -564,6 +617,8 @@ async function drawCard() {
   if (made && hand && task) {
     shown ??= made.card(stage, hand.acts, hand.says, close)
     shown.show(task, parts)
+    if (stands) shown.stay(stands)
+    stands = undefined
     pass(task.id)
   } else if (made && hand && last()) {
     rests ??= made.rest(stage, hand.acts, hand.says, close)
@@ -858,6 +913,9 @@ async function sure(came) {
   if (!(await came)) throw new Error('no answer')
 }
 
+/** The last look at the disk for its icon. @type {AbortController | undefined} */
+let looking
+
 /** @param {AbortSignal} signal */
 async function live(signal) {
   /** The reads of this time in view, each by itself: none waits for another. @type {Map<string, ReturnType<typeof reading>>} */
@@ -884,6 +942,15 @@ async function live(signal) {
     stop()
     marks = settled
   })
+  // No mark tells of the room left on the disk.
+  const room = () => {
+    looking?.abort()
+    looking = new AbortController()
+    void take('disk', 'disk.look', AbortSignal.any([looking.signal, signal])).catch(() => {})
+  }
+  const minutely = setInterval(room, 60_000)
+  signal.addEventListener('abort', () => clearInterval(minutely))
+  room()
   while (!signal.aborted) {
     try {
       const next = await moves(signal)
@@ -907,6 +974,7 @@ async function live(signal) {
         day = undefined
         play()
         draw()
+        room()
       }
       const has = marks
       const stirs = (/** @type {typeof PARTS[number]} */ [, , on]) => on.some((/** @type {keyof Marks} */ mark) => has?.[mark] !== next[mark])

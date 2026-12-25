@@ -6,24 +6,19 @@ header { display: flex; flex-wrap: wrap; align-items: center; justify-content: s
 header p { margin: 0; }
 /* What a narrow window folds behind one button stands in the row of a wide one. */
 .rest { display: contents; color: inherit; }
-.under:popover-open { position: fixed; inset: calc(max(1.25rem, env(safe-area-inset-top)) + 3.4rem) auto auto min(var(--at), calc(100vw - 25rem)); display: grid; gap: 1rem; width: max-content; min-width: 14rem; max-height: calc(100dvh - 6rem); margin: 0; padding: 1rem; overflow-y: auto; border: 0; border-radius: var(--r-card); background: var(--panel); color: inherit; box-shadow: 0 1rem 3rem #0006; }
 #more { margin-right: auto; }
-.under:has(ol) > :not(.views) { display: none; }
-.under .out { display: grid; place-content: center; justify-self: start; text-decoration: none; }
-#count { order: 1; }
+#count, #eye { order: 1; }
 .rest > * { order: 2; }
-#depth { order: 0; }
 @media (max-width: 37.5rem) {
   header { flex-wrap: nowrap; gap: 0.5rem; padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) 0.75rem max(0.75rem, env(safe-area-inset-left)); }
-  header .switch { flex: 1; min-width: 0; scrollbar-width: none; }
+  header .switch { flex: 1; flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   /* The number alone; without one its words take a row. */
   #count:has(b) :is(span, small) { display: none; }
   #count b { font-size: 2rem; }
   header:has(#count:not(:empty)):not(:has(#count b)) { flex-wrap: wrap; }
   #count:not(:has(b)) { order: 3; flex: 1 0 100%; }
-  #more { order: 2; margin: 0; flex: none; position: relative; padding: 0 0.9rem; }
-  .under:popover-open { inset: calc(max(0.75rem, env(safe-area-inset-top)) + 4rem) max(0.75rem, env(safe-area-inset-right)) auto auto; }
-  .stopped #more::after { content: ""; position: absolute; top: 0; right: 0; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--you); }
+  #more { order: 2; margin: 0; }
+  .switch a:not([aria-current]) span { width: 1px; padding: 0; overflow: hidden; top: 0; }
   .rest { display: grid; gap: 0.75rem; justify-items: start; }
 }
 main { padding: 0 1.25rem 3rem; }
@@ -34,28 +29,24 @@ main > section { scroll-margin-top: 100vh; }
 #machine:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; max-width: 61.5rem; margin: 0 auto 1.5rem; }
 #machine:has(+ #roles[hidden]) { display: none; }
 
-.switch { max-width: 100%; overflow-x: auto; }
-.switch a { flex: none; display: grid; place-content: center; min-height: var(--touch); padding: 0 1.05rem; border-radius: 2rem; color: var(--quiet); font-weight: 600; text-decoration: none; }
-/* The row cuts what stands out of it. */
-.switch a:focus-visible { outline-offset: -3px; }
-.switch [aria-current] { background: var(--soft); color: var(--ink); }
-
+.switch { flex-wrap: wrap; max-width: 100%; }
+/* What stands as an icon: a plate that is seen as a button before anybody touches it. */
+.icon, .switch a { position: relative; flex: none; display: flex; align-items: center; justify-content: center; gap: 0.45rem; min-width: var(--touch); min-height: var(--touch); padding: 0 0.6rem; border-radius: var(--r-ask); }
+.switch a { background: var(--soft); box-shadow: inset 0 0 0 1px var(--rim); color: var(--ink); font-weight: 600; text-decoration: none; }
+header svg { flex: none; width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#more svg { stroke-width: 3; }
+.switch [aria-current] { background: var(--press); color: var(--on-press); }
+.switch [aria-current] b { display: none; }
+/* Its name stands beside the open one; the others show theirs under a pointer or with the keyboard. */
+.icon span, .switch a:not([aria-current]) span { position: absolute; z-index: 5; top: calc(100% + 0.4rem); left: 0; padding: 0.3rem 0.7rem; border-radius: 0.7rem; background: var(--press); color: var(--on-press); font-size: var(--t-body); white-space: nowrap; opacity: 0; pointer-events: none; }
+:is(.icon, .switch a):focus-visible span { opacity: 1; }
+@media (hover: hover) { :is(.icon, .switch a):hover:not(:has(+ :popover-open)) span { opacity: 1; } }
 #waits { max-width: 44rem; margin: 0 auto; }
 /* Safari gives a chooser a height only where it draws none itself. */
 select { appearance: none; min-height: var(--touch); padding: 0 2.2rem 0 0.9rem; border: 0; border-radius: 2rem; background: linear-gradient(45deg, #0000 50%, currentColor 50%) calc(100% - 1.2rem) 55% / 0.35rem 0.35rem no-repeat, linear-gradient(-45deg, #0000 50%, currentColor 50%) calc(100% - 0.85rem) 55% / 0.35rem 0.35rem no-repeat, var(--soft); color: var(--ink); font: inherit; font-size: 1rem; text-overflow: ellipsis; }
 summary { display: grid; gap: 0.2rem; min-height: var(--touch); align-content: center; cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 summary strong { font-size: var(--t-ask); line-height: 1.25; }
-.later { margin-top: 1.2rem; color: var(--quiet); }
-.later summary { text-decoration: underline; }
-.later ul { margin: 0; padding: 0; list-style: none; }
-.later li { display: grid; padding: 0.5rem 0; overflow-wrap: anywhere; }
-details.ask:is(:not([open]), .answered) { border-color: var(--line); background: none; box-shadow: none; }
-.ask section h4 { margin-top: 0.9rem; color: var(--quiet); font-size: var(--t-small); font-weight: 600; }
-.ask section p, .ask ol { margin: 0.2rem 0 0; }
-.ask ol { padding-left: 1.3rem; }
-.ask .what { margin: 0.2rem 0 0; color: var(--ink); font-size: var(--t-ask); }
-.ask a { color: inherit; overflow-wrap: anywhere; }
 p:has(> .go) { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.6rem; }
 .go { display: inline-grid; align-content: center; min-width: 0; overflow-wrap: anywhere; text-decoration: none; }
 .go + .quiet { flex: none; }
@@ -80,7 +71,6 @@ dialog.card { touch-action: pan-y; }
 
 /* On a phone the card rises from the thumb's side. */
 @media (max-width: 37.5rem) {
-  .switch a { padding: 0 0.7rem; }
   dialog.card { width: 100%; height: 100dvh; margin: 0; border-radius: 0; }
 }
 
@@ -102,12 +92,6 @@ dialog.card { touch-action: pan-y; }
 @media (min-width: 37.5rem) { dialog.card:has(.walk:not([hidden])) { height: min(53.75rem, 100dvh - 2rem); } }
 dialog.card[open] { display: flex; flex-direction: column; }
 .stage { flex: 1; min-height: 0; border-radius: inherit; }
-.walk { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.5rem 0.75rem max(0.5rem, env(safe-area-inset-bottom)); background: #03140c; color: #f4fffa; }
-.walk[hidden] { display: none; }
-.walk p { margin: 0; font-weight: 600; }
-.walk .button { background: #ffffff1f; color: inherit; }
-.walk .button:disabled { opacity: 0.35; }
-.walk .button { width: 4.5rem; height: 2.75rem; font-size: 1.6rem; line-height: 1; }
 .nothing { position: fixed; z-index: 6; top: 50%; left: 50%; width: max-content; max-width: calc(100% - 2rem); margin: 0; padding: 0.9rem 1.4rem; border-radius: var(--r-card); background: #03140c; color: #f4fffa; font-size: 1.25rem; font-weight: 650; text-align: center; box-shadow: 0 0 1.6rem #4dffa066; transform: translate(-50%, -50%); }
 .nothing:empty { display: none; }
 #lost { position: fixed; z-index: 6; bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 4rem); left: 50%; width: max-content; max-width: calc(100% - 2rem); padding: 0.5rem 1rem; border-radius: var(--r-card); background: #03140c; color: #f4fffa; text-align: center; pointer-events: none; transform: translateX(-50%); }

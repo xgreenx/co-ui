@@ -75,8 +75,6 @@ body {
 
 /* Switch of views */
 .switch { display: inline-flex; gap: 0.25rem; padding: 0.25rem; border-radius: 2rem; background: var(--soft); }
-.switch button { min-height: 2.25rem; padding: 0 1.05rem; border: 0; border-radius: 2rem; background: none; color: var(--quiet); font: inherit; font-weight: 600; cursor: pointer; }
-.switch [aria-selected="true"] { background: var(--soft); color: var(--ink); }
 
 /* Glass over what lies behind it, in the card and in the head of the page while that stands over the space. Its place
    sets --base, --glass, --edge, --glow, --solid and --blur, 0 where what lies behind moves; --dim is what is left of the light behind it. */
@@ -95,24 +93,12 @@ body {
 .bar { overflow: hidden; }
 .bar i { display: block; height: 100%; transform: translateX(calc((var(--p, 0) - 1) * 100%)); border-radius: inherit; background: var(--done); transition: transform var(--slow); }
 
-/* A question to the reader */
-.ask { margin-top: 1rem; padding: 0.95rem 1.05rem 1rem; border: 1.5px solid var(--you); border-radius: var(--r-ask); background: var(--panel-you); box-shadow: 0 0 1.6rem -0.5rem var(--you); }
-.ask small { color: var(--you); font-size: var(--t-small); font-weight: 600; }
-.ask h4 { margin: 0.2rem 0 0; font-size: var(--t-ask); letter-spacing: -0.01em; line-height: 1.25; }
-.ask .buttons { margin-top: 0.8rem; }
-.ask .merge { justify-content: space-between; padding-top: 0.75rem; border-top: 1px solid var(--line); }
-
 /* Red sign: the number of things that wait on the reader */
 .sign { display: inline-grid; place-content: center; min-width: 2.125rem; height: 2.125rem; border-radius: 2rem; background: var(--you); color: var(--on-you); font-size: 1.1875rem; font-weight: 800; box-shadow: 0 0 1.25rem color-mix(in srgb, var(--you) 75%, transparent); }
 
 /* A person: a light and a name; .now while a step is under way */
 .light { display: inline-block; width: 0.5rem; aspect-ratio: 1; border-radius: 50%; background: var(--tone); }
 .light.now { width: 0.65rem; box-shadow: 0 0 0.6rem 0.15rem var(--tone); }
-
-@media (max-width: 37.5rem) {
-  .ask .advise { flex: 1 0 100%; min-height: 3.5rem; font-size: 1.0625rem; }
-  .ask .advise ~ .button { flex: 1 0 40%; min-height: 3.125rem; }
-}
 
 /* No motion for whoever asks for none */
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } .button:active { transform: none; } }

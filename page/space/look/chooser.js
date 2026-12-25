@@ -1,4 +1,5 @@
-// The button "Look" and its panel: the colours of the sky and the sun, one press for a surprise, and a change by itself.
+// What the window of the view holds for the space: the way back to the whole of it, the colours of the sky and the sun, one
+// press for a surprise, a change by itself, and the decisions as stars.
 
 import { el } from '../../dom.js'
 import { chosen, keep, SKIES, SUNS } from './colours.js'
@@ -11,8 +12,6 @@ import { passes } from './tint.js'
 const EVERY = 120
 const SLOW = 6
 const QUICK = 1.5
-/** Between the bar and the panel, px. */
-const GAP = 10
 
 /** A colour in linear light as the screen's. @param {Colour} colour */
 const css = (colour) => `rgb(${colour.map((part) => Math.round(255 * Math.min(part, 1) ** (1 / 2.2))).join(' ')})`
@@ -26,8 +25,8 @@ function other(all, but) {
   return rest[Math.floor(Math.random() * rest.length)]
 }
 
-/** @param {HTMLElement} bar @param {() => void} changed called for a press that changes the colours @returns {Chooser} */
-export function chooser(bar, changed) {
+/** @param {HTMLElement} place @param {() => void} whole @param {() => void} changed called for a press that changes the colours @returns {Chooser} */
+export function chooser(place, whole, changed) {
   let now = chosen()
   let seconds = 0
   /** @type {{ to: ReturnType<typeof passes>, start: number, takes: number } | undefined} */
@@ -73,34 +72,17 @@ export function chooser(bar, changed) {
     return group
   }
 
-  const panel = el(
-    'div',
-    'space-look glass',
+  /** All of it, in its order. */
+  const entries = [
+    button('Whole space', whole),
+    button('Surprise me', () => surprise()),
     row('Sky', SKIES, (id) => `linear-gradient(135deg, ${[3, 2, 5].map((i) => css(SKIES[id].tones[i])).join(', ')})`, 'sky'),
     row('Sun', SUNS, (id) => `radial-gradient(#fff 10%, ${css(deep(SUNS[id].light))} 80%)`, 'sun'),
-    el('div', 'buttons', button('Surprise me', () => surprise()), button('Change by itself', () => choose({ self: !now.self }, QUICK), () => now.self)),
-    el('div', 'buttons', button('Your decisions as stars', () => { choose({ decisions: !now.decisions }, QUICK); changed() }, () => now.decisions)),
-  )
-  panel.popover = 'auto'
-  const opener = button('Look', () => {})
-  opener.popoverTargetElement = panel
-  // In a narrow window the bar is a menu over the space: it goes, so that the space is seen as its colours change.
-  opener.addEventListener('click', (press) => {
-    if (!bar.closest(':popover-open')) return
-    press.preventDefault()
-    // Opened from no button, it closes the menu.
-    panel.showPopover()
-  })
-  panel.addEventListener('toggle', () => {
-    const { top, height } = opener.getBoundingClientRect()
-    // Over the bar, or at the foot of the window where the menu went.
-    const foot = height ? top : innerHeight
-    panel.style.top = `${Math.max(GAP, foot - GAP - panel.offsetHeight)}px`
-  })
+    button('Change by itself', () => choose({ self: !now.self }, QUICK), () => now.self),
+    button('Decisions as stars', () => { choose({ decisions: !now.decisions }, QUICK); changed() }, () => now.decisions),
+  ]
   mark()
-  bar.prepend(opener)
-  // Within the menu it would hold it open.
-  ;(bar.closest('[popover]') ?? bar).after(panel)
+  place.append(...entries)
 
   return {
     decisions: () => now.decisions,
@@ -118,8 +100,7 @@ export function chooser(bar, changed) {
     close() {
       // The colours outlive the space: they arrive where they were going.
       pass?.to(1)
-      opener.remove()
-      panel.remove()
+      entries.forEach((one) => one.remove())
     },
   }
 }
