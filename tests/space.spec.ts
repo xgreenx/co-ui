@@ -444,6 +444,39 @@ test('a window that is dragged wider is measured once, when it holds still, or a
   expect(await measures()).toBe(before + 2)
 })
 
+// Breaks, each in turn, in space.js: put the cards of `first` before `spots`; make `ASIDE` `[0]`; or, in titles.js, leave
+// `whole` out of what a measure is kept for.
+test('the card of the planet he points at covers no sign of another', async ({ company, page }) => {
+  const answer = company.answers['page.tasks']!
+  const blockers = answer.tasks.find(({ blockers }) => blockers.length)!.blockers
+  answer.tasks = Array.from({ length: 40 }, (_, i) => ({ ...answer.tasks[i % 5]!, id: `T-${1000 + i}`, blockers }))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await company.open()
+  await page.evaluate(drawNothing)
+  await expect(page.locator('.space-mark:not(.space-unseen)')).toHaveCount(40)
+  const covered = await page.evaluate(async () => {
+    const frame = () => new Promise((done) => requestAnimationFrame(done))
+    const box = (one: Element) => one.getBoundingClientRect()
+    const sky = document.querySelector('.space-sky')!
+    const found: string[] = []
+    for (const mark of document.querySelectorAll('.space-mark')) {
+      const { right, bottom } = box(mark)
+      const at = { clientX: right + 6, clientY: bottom + 3, bubbles: true, pointerType: 'mouse' }
+      sky.dispatchEvent(new PointerEvent('pointermove', at))
+      for (let i = 0; i < 4; i++) await frame()
+      const card = document.querySelector('.space-title.space-all:not(.space-unseen)')
+      if (!card) { found.push('no card'); continue }
+      const own = box(card)
+      for (const other of document.querySelectorAll('.space-mark')) {
+        const it = box(other)
+        if (own.left < it.right && it.left < own.right && own.top < it.bottom && it.top < own.bottom) found.push(card.textContent!)
+      }
+    }
+    return found
+  })
+  expect(covered).toEqual([])
+})
+
 // Breaks, each in turn: leave `waits`, `store` or `mail` out of `letters` in main.js; leave `one.asks` out of `unread` in space.js.
 test('a letter stands at a planet with something unread, until he has read it or something waits on him there', async ({ company, page }) => {
   const mail = (...tasks: string[]) => { company.answers['page.mail'] = { tasks: tasks.map((task) => ({ task, unread: 2 })) } }
