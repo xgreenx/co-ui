@@ -1,5 +1,9 @@
 // Reads that get no answer, or a late one: each ends, says so, and goes out again by itself.
 
+import { once } from 'node:events'
+import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import type { Page } from '@playwright/test'
 import { expect, test } from './open.js'
 
@@ -162,4 +166,43 @@ test('a read that began before a press was answered is made again, not drawn', a
   const drawn = () => reading.evaluate(({ drawn }) => [...new Set(drawn)].filter((hidden) => hidden !== undefined))
   await expect.poll(drawn).toContain(2)
   expect(await drawn()).toEqual([2])
+})
+
+// From a real server, since WebKit takes no 304 from a test. Breaks: send no tag; take a 304 for a failed read; name
+// the tag of another address; or give the object of the read before, which tells nobody that he read again.
+test('what did not change does not come again', async ({ page }) => {
+  let notes = 'one'
+  const sent: string[] = []
+  const server = createServer(async (asked, answer) => {
+    const { pathname, search } = new URL(asked.url ?? '/', 'http://page.test')
+    answer.setHeader('cache-control', 'no-store')
+    if (pathname === '/source.js') return answer.setHeader('content-type', 'text/javascript').end(await readFile(new URL('../page/source.js', import.meta.url)))
+    if (!pathname.startsWith('/answers/')) return answer.setHeader('content-type', 'text/html').end('')
+    const etag = `W/"${notes}"`
+    const held = asked.headers['if-none-match']
+    sent.push(`${search} ${held ?? 'none'}`)
+    answer.setHeader('etag', etag).setHeader('page-sum', 'a')
+    if (held === etag) return answer.writeHead(304).end()
+    answer.setHeader('content-type', 'application/json').end(JSON.stringify({ notes }))
+  })
+  await once(server.listen(0, '127.0.0.1'), 'listening')
+  try {
+    await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`)
+    const source = await page.evaluateHandle(async () => {
+      const { read } = await import('/source.js' as string) as typeof import('../page/source.js')
+      const ask = (fields?: Record<string, string>) => read('page.notes', new AbortController().signal, fields)
+      return { ask, first: await ask() }
+    })
+    expect(await source.evaluate(async ({ ask, first }) => {
+      const again = await ask()
+      return [again, again === first]
+    })).toEqual([{ notes: 'one' }, false])
+    notes = 'two'
+    expect(await source.evaluate(({ ask }) => ask())).toEqual({ notes: 'two' })
+    expect(await source.evaluate(({ ask }) => ask({ task: 'other' }))).toEqual({ notes: 'two' })
+    expect(sent).toEqual([' none', ' W/"one"', ' W/"one"', '?task=other none'])
+  } finally {
+    server.closeAllConnections()
+    server.close()
+  }
 })

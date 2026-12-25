@@ -160,9 +160,9 @@ test('a scroll that the browser has not reported yet counts already', async ({ c
   expect(Math.abs((await top('Sentence 60')) - before)).toBeLessThan(40)
   // From the end up to a sentence, in the step that draws the next one.
   await tab.evaluate(() => {
-    const { json } = Response.prototype
-    Response.prototype.json = async function () {
-      const answer = await json.call(this)
+    const { text } = Response.prototype
+    Response.prototype.text = async function () {
+      const answer = await text.call(this)
       if (this.url.includes('page.talk')) [...document.querySelectorAll('.log p')].find((one) => one.textContent === 'Sentence 45')!.scrollIntoView({ block: 'center' })
       return answer
     }
@@ -245,8 +245,8 @@ for (const late of [0, 400]) test(`a key that scrolls while the first answer is 
   const { log, still } = await read(company, tab, 60)
   let answer = () => {}
   company.held['page.talk'] = new Promise<void>((done) => (answer = done))
+  // The chat stands open again by itself.
   await tab.reload()
-  await tab.getByRole('button', { name: /^Chat/ }).click()
   await still()
   const question = log.locator('.asked').first()
   await expect(question).toContainText(LONG.trim())
