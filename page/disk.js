@@ -1,7 +1,7 @@
 // The disk: what can be deleted because it can be made again, one press that deletes it, and what became of it.
 
 import { docker } from './docker.js'
-import { el, moment, once, style } from './dom.js'
+import { button, el, moment, style } from './dom.js'
 
 /** @import { DiskKind, DiskLook, DiskRun, DockerAsked, DockerWish, Freeing, Parts, Refused } from './answers.js' */
 
@@ -39,7 +39,7 @@ function ran({ began, ended, free_before, free_after, went, stays, docker }, kin
     return `${known?.name ?? kind}, ${known?.up_to ? 'up to ' : ''}${size(bytes)}`
   })
   const free = free_after === null ? '' : ` Free space went from ${size(free_before)} to ${size(free_after)}.`
-  const back = !docker ? '' : 'bytes' in docker ? ` Docker gave ${size(docker.bytes)} back to the Mac.` : ` Docker gave nothing back to the Mac: ${docker.nothing}.`
+  const back = !docker ? '' : 'bytes' in docker ? ` Docker gave ${size(docker.bytes)} back to the computer.` : ` Docker gave nothing back to the computer: ${docker.nothing}.`
   return [
     el('h3', '', ended ? `Done, ${moment(ended)}` : runs ? `Deleting since ${moment(began)}` : `Stopped halfway, started ${moment(began)}`),
     el('p', '', `${gone.length ? `Deleted: ${gone.join('; ')}.` : ended || !runs ? 'Nothing was deleted.' : 'Nothing is deleted yet.'}${back}${free}`),
@@ -105,22 +105,19 @@ export function disk(place, look, press, wish) {
     draw()
   }
 
-  /** @param {string} id @param {string} words @param {() => void} act @param {boolean} off */
-  function button(id, words, act, off) {
-    const made = el('button', id === 'free-disk' ? 'button advise' : 'button', words)
-    made.type = 'button'
+  /** @param {string} id @param {string} words @param {() => void} does @param {boolean} off */
+  function act(id, words, does, off) {
+    const made = button(words, does, id === 'free-disk')
     made.id = id
     made.disabled = off
-    made.addEventListener('keydown', once)
-    made.addEventListener('click', ({ detail }) => detail < 2 && act())
     return made
   }
 
-  const machine = docker(wish, button, () => draw())
+  const machine = docker(wish, act, () => draw())
 
   function drawn() {
     if (now === undefined) return [el('p', 'none quiet', 'Reading the disk…')]
-    const again = button('look-again', 'Look again', look, busy || runs() || !!now?.looking)
+    const again = act('look-again', 'Look again', look, busy || runs() || !!now?.looking)
     if (now === null) return [el('p', 'none quiet', 'The disk can’t be read right now.'), el('p', 'buttons', again)]
     const { looked_at, looking, failed, kinds, freeing, run, run_failed, docker_off, by_settings } = now
     const missed = failed && !looking ? [el('p', 'late', `The last measurement failed: ${failed}.`)] : []
@@ -134,9 +131,9 @@ export function disk(place, look, press, wish) {
       ...(run && !(freeing && run.ended) ? ran(run, kinds, !!freeing) : []),
       ...(run_failed && !freeing ? [el('p', 'late', `The last clean-up failed: ${run_failed}.`)] : []),
       el('ul', '', ...kinds.map(line)),
-      el('p', 'quiet', docker_off ? 'Docker gave no answer. We can’t tell what its containers use, so every folder is kept.' : by_settings ? 'Docker is off, so its images and the folders it may need are kept.' : 'Docker then gives its unused space back to the Mac. Containers and volumes hold data and are always kept.'),
+      el('p', 'quiet', docker_off ? 'Docker gave no answer. We can’t tell what its containers use, so every folder is kept.' : by_settings ? 'Docker is off, so its images and the folders it may need are kept.' : 'Docker then gives its unused space back to the computer. Containers and volumes hold data and are always kept.'),
       ...(all.length ? [el('p', '', `One press deletes ${all.map((one) => `${one.name.toLowerCase()} (${one.things})`).join(', ')}.`)] : []),
-      el('p', 'buttons', button('free-disk', runs() || busy ? 'It is running' : all.length ? `Delete these, frees ${held(all)}` : 'Choose something first', () => void free(), busy || runs() || !all.length), again),
+      el('p', 'buttons', act('free-disk', runs() || busy ? 'It is running' : all.length ? `Delete these, frees ${held(all)}` : 'Choose something first', () => void free(), busy || runs() || !all.length), again),
       ...(note ? [el('p', 'late', note)] : []),
     ]
   }

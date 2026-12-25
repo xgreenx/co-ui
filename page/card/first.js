@@ -83,21 +83,27 @@ export function urgent(one, home, acts, says, turned, talks) {
   }
 
   /**
-   * Until the whole question and its answers have room, the steps give way, then the decisions, then why it is asked.
-   * Then a question of more than a few lines stands without its answers: they are where one reads it whole. Beside a
-   * shorter one they scroll.
+   * Until the whole question and its answers have room, the steps give way, then the decisions, then why it is asked;
+   * then the status and the decisions stand in one row. Then a question of more than a few lines stands without its
+   * answers, cut only where it has no room: they are where one reads it whole. Beside a shorter one they scroll.
    */
   const fit = () => {
-    for (const tight of ['', 'steps', 'decisions', 'words', 'answers']) {
+    for (const tight of ['', 'steps', 'decisions', 'words', 'beside', 'answers']) {
       home.dataset.tight = tight
       if (one.body.scrollHeight <= one.body.clientHeight) break
     }
-    if (home.dataset.tight === 'answers' && what.scrollHeight <= what.clientHeight + 1) home.dataset.tight = 'words'
+    if (home.dataset.tight === 'answers') {
+      what.style.removeProperty('--lines')
+      const line = parseFloat(getComputedStyle(what).lineHeight)
+      const over = one.body.scrollHeight - one.body.clientHeight
+      if (what.scrollHeight < 3.5 * line) home.dataset.tight = 'beside'
+      else if (over > 0) what.style.setProperty('--lines', `${Math.max(3, Math.floor((what.clientHeight - over) / line + 0.05))}`)
+    }
     settle()
   }
   const sizes = new ResizeObserver(fit)
-  // It shrinks or moves too when what stands beside it grows.
-  for (const part of [home, one.body, ...home.children]) sizes.observe(part)
+  // It shrinks or moves too when what stands beside it grows; and what grows inside it changes no size of its own.
+  for (const part of [home, one.body, what, act, ...home.children]) sizes.observe(part)
 
   return {
     /** How many are still open. */

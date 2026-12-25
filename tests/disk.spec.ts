@@ -53,12 +53,12 @@ test('a run that ended says what went, what stayed and how much is free', async 
     docker: { bytes: 9_000_000_000 },
   }
   await company.open('/#disk')
-  await expect(view(page)).toContainText('Deleted: Build folders, 40 GB. Docker gave 9 GB back to the Mac. Free space went from 61 GB to 110 GB.')
+  await expect(view(page)).toContainText('Deleted: Build folders, 40 GB. Docker gave 9 GB back to the computer. Free space went from 61 GB to 110 GB.')
   await view(page).getByText('1 kept').click()
   await expect(view(page)).toContainText('work/timetable/target cargo has a file open in it')
   look(company).run!.docker = { nothing: 'it does not run' }
   company.move('disk')
-  await expect(view(page)).toContainText('Docker gave nothing back to the Mac: it does not run.')
+  await expect(view(page)).toContainText('Docker gave nothing back to the computer: it does not run.')
 })
 
 test('a run that was cut off or came to nothing says so, and the next can begin', async ({ company, page }) => {

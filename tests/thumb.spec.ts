@@ -163,7 +163,8 @@ test('the number that waits is first seen at the sun, never in a corner', async 
 })
 
 // Break: give `.space` in space.css a height of its own, `min-height: 26rem`; or take `--thumb` out of
-// it, or the safe area out of `--thumb`: the bar lies over a button.
+// it, or the safe area out of `--thumb`: the bar lies over a button. Or take it out of the head or the bar there: one
+// of them lies in a rounded corner.
 test('on its side the phone shows the whole space, with both buttons', async ({ company, page }) => {
   await page.setViewportSize({ width: 734, height: 343 })
   await enter(page, company)
@@ -172,7 +173,7 @@ test('on its side the phone shows the whole space, with both buttons', async ({ 
   // Beside the camera too, whose room moves the buttons.
   const cdp = await page.context().newCDPSession(page)
   for (const left of [0, 47, 59]) {
-    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left } })
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left, right: left, bottom: 21 } })
     for (const name of ['Names, while held', 'The whole']) {
       const button = page.locator('.space-thumb').getByRole('button', { name, exact: true })
       await expect.poll(async () => (await button.boundingBox())!.x).toBeGreaterThanOrEqual(left)
@@ -182,6 +183,12 @@ test('on its side the phone shows the whole space, with both buttons', async ({ 
       })
       expect(hit, `${name} at ${left}`).toBe(true)
     }
+    // The red number stands at the edge itself, and keeps its own words from it.
+    const out = await page.locator('header > :not(#needs):visible').evaluateAll((all, edge) => all.flatMap((one) => {
+      const { left: from, right, bottom, width } = one.getBoundingClientRect()
+      return !width || (from >= edge && right <= innerWidth - edge && bottom <= innerHeight - 21) ? [] : [one.id || one.className]
+    }), left)
+    expect(out, `at ${left}`).toEqual([])
   }
   const lift = await hold(page, 'Names, while held')
   await expect(named(page)).not.toHaveCount(0)

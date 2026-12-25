@@ -2,6 +2,7 @@
 // sky, below the orbits. A new one falls in and stays; a press shows its words and its day.
 
 import { day, el } from '../dom.js'
+import { gentle } from '../gentle.js'
 import { within } from '../map/camera.js'
 import { read, reading } from '../source.js'
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DynamicDrawUsage, Points, ShaderMaterial, Vector3 } from '../three/three.js'
@@ -150,7 +151,7 @@ void main() {
       const count = counts.get(its) ?? 0
       made.first = !one.replaced_by && count < (its ? NEWEST : NEWEST_OF_REST)
       if (!one.replaced_by) counts.set(its, count + 1)
-      if (!before && !first && !still.matches && falls.length < FALLS) {
+      if (!before && !first && !gentle.matches && falls.length < FALLS) {
         made.born = clock + FALL
         falls.push({ star: made, from: spot.set(i % 2 ? 0.34 : -0.34, 0.24, 0.1).applyQuaternion(V.eye.quaternion).clone() })
       }
@@ -160,7 +161,6 @@ void main() {
     if (open && !stars.includes(open)) show(undefined)
     moved()
   }
-  const still = matchMedia('(prefers-reduced-motion: reduce)')
   const asked = reading((signal) => read('page.decisions', signal), ({ decisions }) => lay(decisions))
 
   /** @param {Star | undefined} one */
@@ -299,7 +299,7 @@ void main() {
         uniforms.tall.value = unit * Math.abs(deep)
         const chosen = one === over || one === open
         const goal = one.first || born || chosen ? 1 : ease(COMES[0], COMES[1], V.limit.far / Math.max(deep, 1))
-        one.come = still.matches ? goal : one.come + Math.max(-dt / COMES_S, Math.min(dt / COMES_S, goal - one.come))
+        one.come = gentle.matches ? goal : one.come + Math.max(-dt / COMES_S, Math.min(dt / COMES_S, goal - one.come))
         if (one.come !== goal) comes = true
         const inside = deep > V.eye.near && x > 0 && y > 0 && x < V.size.w && y < V.size.h
         const free = inside && one.come > 0 ? clear(x, y, its, sun, words) : 0
@@ -308,7 +308,7 @@ void main() {
         const near = within((unit - 0.35) / 2, 0, 1)
         const age = seconds - born
         const flash = born ? Math.exp((-age * 3) / FLASH) : 0
-        const twinkle = still.matches ? 1 : 1 + 0.14 * Math.sin(seconds * (0.5 + 0.5 * ((off.x * 0.37) % 1)) + off.z)
+        const twinkle = gentle.matches ? 1 : 1 + 0.14 * Math.sin(seconds * (0.5 + 0.5 * ((off.x * 0.37) % 1)) + off.z)
         const lit = chosen ? 1.5 : bright * twinkle + flash * 1.2
         place.setXYZ(count, at.x, at.y, at.z)
         light.setXY(count++, free * one.come * lit, (chosen ? 1.5 : 1) * (1 + flash * 1.4) * (one.first ? mix(LARGER, 1, near) : 1))

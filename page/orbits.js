@@ -2,12 +2,8 @@
 
 /** @import { Orbit, Task, Tasks } from './answers.js' */
 
-/** Every orbit with its name, the most urgent first. A task on none is not placed yet. */
-export const ORBITS = /** @type {const} */ ([
-  ['now', 'Now'],
-  ['next', 'Next'],
-  ['later', 'Later'],
-])
+/** Every orbit, the most urgent first. A task on none is not placed yet. */
+export const ORBITS = /** @type {const} */ (['now', 'next', 'later'])
 
 /**
  * The tasks as they would stand after these moves: a moved task comes last on its orbit.
@@ -21,7 +17,7 @@ export function after(tasks, moves) {
     return task ? [{ ...task, orbit }] : []
   })
   const all = [...stay, ...moved]
-  return [...ORBITS.map(([orbit]) => orbit), null].flatMap((orbit) => all.filter((task) => task.orbit === orbit))
+  return [...ORBITS, null].flatMap((orbit) => all.filter((task) => task.orbit === orbit))
 }
 
 /** @typedef {{ id: string, to: Orbit | null }} Moving a task on its way to another orbit */

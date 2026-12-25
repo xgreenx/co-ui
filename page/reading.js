@@ -130,7 +130,7 @@ export function reader(page) {
     const same = !PARTS.some(([one]) => one === part) && JSON.stringify(now) === JSON.stringify(parts[part])
     if (part === 'members' && answer && parts.members) renamed ||= names(/** @type {Parts['members']} */ (answer)) !== names(parts.members)
     if (!same) parts = { ...parts, [part]: now }
-    if (part === 'look') learn(parts.look?.names ?? {})
+    if (part === 'look') learn(parts.look)
     page.draw()
     if (part === 'traffic') play()
     return !!answer

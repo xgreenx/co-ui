@@ -21,7 +21,7 @@
 .deck [hidden] { display: none; }
 
 .home, .page { position: absolute; inset: 0; }
-.home { display: grid; gap: 0.625rem; padding: 0.75rem; padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); grid-template: "top top" minmax(3.25rem, auto) "status status" minmax(var(--status, 5.4rem), 1.7fr) "needs needs" minmax(0, max-content) "decisions decisions" minmax(var(--decided, 4.6rem), 1.5fr) "parts team" minmax(5.5rem, 0.7fr) / minmax(0, 1fr) minmax(0, 1fr); }
+.home { display: grid; gap: 0.625rem; padding: 0.75rem; padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); grid-template: "top top" minmax(3.25rem, auto) "status status" minmax(var(--status, 5.4rem), 1.7fr) "needs needs" minmax(0, max-content) "decisions decisions" minmax(var(--decided, 4.6rem), 1.5fr) "parts team" var(--foot, minmax(5.5rem, 0.7fr)) / minmax(0, 1fr) minmax(0, 1fr); }
 .home.calm { grid-template: "top top" minmax(3.25rem, auto) "status status" minmax(0, 1.5fr) "decisions decisions" minmax(0, 1.4fr) "parts team" minmax(5.5rem, 0.6fr) / minmax(0, 1fr) minmax(0, 1fr); }
 /* Under an open page the tiles would shine through its glass. */
 .home[inert] { visibility: hidden; }
@@ -271,7 +271,7 @@
 }
 @container deck (max-height: 40rem) {
   .home:has(.road) { --status: 8.5rem; }
-  .home { grid-template-rows: minmax(3.25rem, auto) minmax(var(--status, 4.5rem), 1fr) minmax(0, max-content) minmax(var(--decided, 4.2rem), 0.8fr) 4.1rem; }
+  .home { --foot: 4.1rem; grid-template-rows: minmax(3.25rem, auto) minmax(var(--status, 4.5rem), 1fr) minmax(0, max-content) minmax(var(--decided, 4.2rem), 0.8fr) var(--foot); }
   .acts .button:not(.aside *) { min-height: 2.5rem; padding-block: 0.2rem; }
   .home.calm { grid-template-rows: minmax(3.25rem, auto) minmax(0, 1.5fr) minmax(0, 1.4fr) 4.1rem; }
   .parts .quiet { display: none; }
@@ -298,7 +298,7 @@
 }
 @container deck (max-height: 40rem) and (max-width: 35rem) {
   .kinds:not(:has(small, > :nth-child(3))) { --row: 1.375rem; }
-  .home:has(.kinds > :nth-child(6)) { grid-template-rows: minmax(3.25rem, auto) minmax(var(--status, 4.5rem), 1fr) minmax(0, max-content) minmax(var(--decided, 4rem), 0.8fr) 5.25rem; }
+  .home:has(.kinds > :nth-child(6)) { --foot: 5.25rem; grid-template-rows: minmax(3.25rem, auto) minmax(var(--status, 4.5rem), 1fr) minmax(0, max-content) minmax(var(--decided, 4rem), 0.8fr) var(--foot); }
 }
 /* Half a laptop's screen */
 @container deck (min-width: 35rem) {
@@ -333,6 +333,14 @@
   .acts, .acts .says { margin-top: 0.2rem; }
   .acts { padding-top: 0; }
 }
+/* Above the keyboard of a phone on its side the chat keeps two lines, its field and its buttons. */
+@container deck (max-height: 15rem) {
+  .head { padding-block: 0.25rem; }
+  .page:has(.talk:not([hidden])) .inside { padding-bottom: 0.25rem; }
+  .write { padding-top: 0.25rem; }
+  .write fieldset { row-gap: 0; }
+  .write textarea { max-height: var(--touch); }
+}
 /* What gives way to a question and its answers, one after the other: a line that has no room is left out whole. */
 @container deck (max-width: 35rem) {
   .home:not([data-tight='']) { --status: 6.1rem; }
@@ -341,12 +349,18 @@
   .home:not([data-tight=''], [data-tight='steps']) { --status: 4.5rem; }
   .home:not([data-tight=''], [data-tight='steps']) .status .body > :not(.now) { display: none; }
   .home:not([data-tight=''], [data-tight='steps']) .now { overflow: hidden; font-size: 1.25rem; text-overflow: ellipsis; white-space: nowrap; }
+  /* Both stand in one row, by their names; each opens as before. */
+  .home[data-tight='beside'] { grid-template-areas: "top top" "status decisions" "needs needs" "parts team"; grid-template-rows: minmax(3.25rem, auto) minmax(2.75rem, 1fr) minmax(0, max-content) var(--foot, minmax(5.5rem, 0.7fr)); }
+  /* A word that has no room for its whole line goes to a column out of sight. */
+  .home[data-tight='beside'] .status .body { flex-flow: column wrap; }
+  .home[data-tight='beside'] .status .body::before { content: ''; width: 100%; height: 1px; }
+  .home[data-tight='beside'] .now { width: 100%; }
 }
 .home:not([data-tight=''], [data-tight='steps']) { --decided: 2.75rem; }
 @container deck (max-width: 35rem) or (min-height: 26rem) { .home:not([data-tight=''], [data-tight='steps']) .decisions .body { display: none; } }
-.home:is([data-tight='words'], [data-tight='answers']) .why { display: none; }
+.home:is([data-tight='words'], [data-tight='beside'], [data-tight='answers']) .why { display: none; }
 /* Whoever cannot read a question whole answers it where he can. */
-.home[data-tight='answers'] .say { -webkit-line-clamp: 3; }
+.home[data-tight='answers'] .say { -webkit-line-clamp: var(--lines, none); }
 .home[data-tight='answers'] .acts, .home:not([data-tight='answers']) .needs .read { display: none; }
 @media (prefers-reduced-motion: reduce) { .deck .runs { display: none; } .road .goes i::after { animation: none; } }
 

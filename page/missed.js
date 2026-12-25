@@ -1,7 +1,7 @@
 // What happened while the owner was away: what each task changed, those that wait on the owner first.
 
 import { called, el, moment } from './dom.js'
-import { ORBITS } from './orbits.js'
+import { orbitOf } from './named.js'
 import { moment as asked, read } from './source.js'
 import { waiting } from './waiting.js'
 
@@ -64,7 +64,7 @@ export function change(task, events, waits) {
   const prs = new Map()
   for (const event of events) {
     if (event.kind === 'created') fresh = true
-    else if (event.kind === 'moved') orbit = ORBITS.find(([one]) => one === event.to)?.[1]
+    else if (event.kind === 'moved') orbit = orbitOf(event.to)
     else if (event.kind === 'stepped') step = event.step
     else if (event.kind === 'linked') prs.set(event.pr, 'open')
     else if (event.kind === 'settled') prs.set(event.pr, event.state)
@@ -111,7 +111,7 @@ export function missed(place, open, since, again, play) {
    * @param {boolean} opens whether the task is open, and so has a card
    */
   function row({ task: id, at, waits, words }, title, opens) {
-    const name = el(opens ? 'button' : 'strong', 'name', title)
+    const name = el(opens ? 'button' : 'strong', 'name plain', title)
     if (opens) name.addEventListener('click', () => open(id))
     return el('li', waits ? 'you' : '', name, el('small', 'quiet', moment(at)), el('small', '', words.join(', ')))
   }

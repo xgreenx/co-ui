@@ -7,9 +7,6 @@ import { HALF } from './view.js'
 
 /** @import { Orbit } from '../answers.js' */
 
-/** The orbits from the sun outwards; the unplaced stand with the later ones. */
-const GROUPS = ORBITS.map(([orbit]) => orbit)
-
 /** @typedef {{ angle: number, distance: number, height: number }} Seat height: over the plane */
 /** @typedef {{ at: Map<string, Seat>, lines: number[], belt: number }} Seats lines: how far each orbit's line is from the sun, 0 without one; belt: between the last two */
 
@@ -60,7 +57,7 @@ export function seated(tasks, radius, before) {
 
   /** From where to where each orbit reaches: as much of the plane as its planets need. @param {number} far */
   function bands(far) {
-    const need = GROUPS.map((group) => all.filter(({ id }) => of.get(id) === group).reduce((sum, { r }) => sum + 60 + 2 * r, 0))
+    const need = ORBITS.map((group) => all.filter(({ id }) => of.get(id) === group).reduce((sum, { r }) => sum + 60 + 2 * r, 0))
     const whole = need.reduce((a, b) => a + b, 0) || 1
     let from = NEAREST ** 2
     const room = far ** 2 - from
@@ -78,7 +75,7 @@ export function seated(tasks, radius, before) {
     for (const { id, r } of come) {
       const next = numbers(seed(id, 9, 99991))
       const group = of.get(id)
-      const [from, to] = reach[GROUPS.findIndex((one) => one === group)]
+      const [from, to] = reach[ORBITS.findIndex((one) => one === group)]
       const own = spots.filter((one) => of.get(one.id) === group)
       let one
       for (let i = 0; i < TRIES && !one; i++) {
@@ -105,7 +102,7 @@ export function seated(tasks, radius, before) {
     far *= 1.12
   }
   const reach = bands(far)
-  const lines = GROUPS.map((group, i) => (![...of.values()].includes(group) ? 0 : before?.lines[i] || ((reach[i][0] + reach[i][1]) / 2) * UNIT))
+  const lines = ORBITS.map((group, i) => (![...of.values()].includes(group) ? 0 : before?.lines[i] || ((reach[i][0] + reach[i][1]) / 2) * UNIT))
   return {
     of, lines,
     belt: before?.belt || reach[2][0] * UNIT,

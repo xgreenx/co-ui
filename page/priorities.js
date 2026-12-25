@@ -2,7 +2,7 @@
 
 import { called, el } from './dom.js'
 import { keeps } from './fresh.js'
-import { nameOf } from './named.js'
+import { nameOf, orbitOf } from './named.js'
 import { firstTasks, ORBITS } from './orbits.js'
 import { LOST } from './say/words.js'
 import { asksOf } from './waiting.js'
@@ -10,12 +10,6 @@ import { asksOf } from './waiting.js'
 /** @import { Orbit, Parts, Task, Word } from './answers.js' */
 /** @import { Moving, underWay } from './orbits.js' */
 /** @import { Went } from './say/sending.js' */
-
-/** The heading of the tasks that are on no orbit. */
-const UNPLACED = 'Not placed yet'
-
-/** @param {Orbit | null} orbit */
-const named = (orbit) => ORBITS.find(([one]) => one === orbit)?.[1] ?? UNPLACED
 
 /**
  * A move and how far it is. `said`: the word that it was written down as, none for one that can't be undone.
@@ -43,11 +37,12 @@ export function priorities(place, open, send, moves) {
   /** @type {Map<string, ReturnType<typeof make>>} */
   const drawn = new Map()
 
-  const orbits = [...ORBITS.map(([orbit]) => orbit), null].map((orbit) => {
+  const orbits = [...ORBITS, null].map((orbit) => {
     const count = el('span', 'quiet')
     const list = el('ul', '')
-    const section = el('section', '', el('h2', '', `${named(orbit)} `, count), list)
-    return { orbit, count, list, section }
+    const heading = el('span', '')
+    const section = el('section', '', el('h2', '', heading, ' ', count), list)
+    return { orbit, heading, count, list, section }
   })
   const list = el('div', 'orbits', ...orbits.map(({ section }) => section))
   const said = el('div', '')
@@ -106,16 +101,16 @@ export function priorities(place, open, send, moves) {
 
   /** @param {string} id */
   function make(id) {
-    const name = el('button', 'name')
+    const name = el('button', 'name plain')
     name.type = 'button'
     name.addEventListener('click', () => open(id))
     const signs = el('small', 'quiet')
     const choice = el('select', '')
-    const unplaced = el('option', '', UNPLACED)
+    const unplaced = el('option', '', orbitOf(null))
     unplaced.value = ''
-    choice.append(...ORBITS.map(([orbit, words]) => new Option(words, orbit)))
+    choice.append(...ORBITS.map((orbit) => new Option(orbitOf(orbit), orbit)))
     choice.addEventListener('change', () => {
-      const orbit = ORBITS.find(([one]) => one === choice.value)?.[0]
+      const orbit = ORBITS.find((one) => one === choice.value)
       const task = parts.tasks?.tasks.find((one) => one.id === id)
       const from = moves.of(id)?.to ?? task?.orbit ?? null
       if (task && orbit && orbit !== from) start(id, called(task), from, orbit, { says: 'orbit', task: id, to: orbit })
@@ -135,7 +130,8 @@ export function priorities(place, open, send, moves) {
         drawn.delete(id)
       }
     }
-    for (const { orbit, count, list, section } of orbits) {
+    for (const { orbit, heading, count, list, section } of orbits) {
+      heading.textContent = orbitOf(orbit)
       const on = shown.filter((task) => task.orbit === orbit)
       section.hidden = !real.length || (!orbit && !on.length)
       count.textContent = `${on.length}`
@@ -143,6 +139,7 @@ export function priorities(place, open, send, moves) {
         const made = drawn.get(task.id) ?? make(task.id)
         drawn.set(task.id, made)
         const { row, name, signs, choice, unplaced } = made
+        for (const option of choice.options) option.textContent = orbitOf(ORBITS.find((one) => one === option.value) ?? null)
         const asks = asksOf(waits, task.id)
         const was = real.find((one) => one.id === task.id)?.orbit
         name.textContent = called(task)
@@ -196,7 +193,7 @@ export function priorities(place, open, send, moves) {
     const { name, moving: { to }, is, why, switches } = last
     if (is === 'refused') return [el('h3', '', `${name} was not moved`), el('p', '', why ?? '')]
     return [
-      el('h3', '', `${name} to ${named(to)}`),
+      el('h3', '', `${name} to ${orbitOf(to)}`),
       el('p', 'quiet', { going: 'On its way…', said: 'Moved.', lost: LOST }[is]),
       ...(switches.length ? [who(switches)] : [el('p', '', 'Nobody changes task.')]),
     ]

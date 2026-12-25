@@ -13,18 +13,30 @@ async function whole(buttons: Locator, high = Infinity) {
       const { left, right, top, bottom, width, height } = one.getBoundingClientRect()
       const round = 0.3 * Math.min(width, height)
       const points = [[left + round, top + round], [right - round, top + round], [left + round, bottom - round], [right - round, bottom - round], [left + width / 2, top + height / 2]]
-      return points.filter(([x, y]) => y! > high || !one.contains(document.elementFromPoint(x!, y!))).length
+      return points
+        .map(([x, y]) => ({ x: x!, y: y!, over: document.elementFromPoint(x!, y!) }))
+        .filter(({ y, over }) => y > high || !one.contains(over))
+        .map(({ x, y, over }) => `${Math.round(x)}, ${Math.round(y)}: ${over ? `${over.localName}.${over.className}` : 'nothing'}, the page ${innerHeight} high at ${scrollY}`)
     }, high)
     // The page hears of another window a moment later.
-    await expect.poll(hidden, { message: `${await button.textContent()} is hidden` }).toBe(0)
+    await expect.poll(hidden, { message: `${await button.textContent()} is hidden` }).toEqual([])
   }
 }
 
+/** Scrolls to the page's end. Right after the window grew a scroll may be lost, so the page has to stand there at the next look too. */
+const toEnd = (page: Page, height: number) =>
+  expect.poll(() => page.evaluate((height) => {
+    const end = document.documentElement.scrollHeight - innerHeight
+    const stood = innerHeight === height && Math.abs(scrollY - end) < 1 ? 'at the end' : `${innerHeight} high, at ${scrollY} of ${end}`
+    scrollTo(0, end)
+    return stood
+  }, height)).toBe('at the end')
+
 /** An iPhone's keyboard, which lies over the window and leaves its size as it is. */
-const cover = (page: Page) => page.evaluate((height) => {
+const cover = (page: Page, high = TYPING.height) => page.evaluate((height) => {
   Object.defineProperty(visualViewport, 'height', { get: () => height })
   visualViewport!.dispatchEvent(new Event('resize'))
-}, TYPING.height)
+}, high)
 
 /** Its first and its last line lie in the dialog, above its buttons. */
 async function above(words: Locator) {
@@ -85,6 +97,23 @@ test('while he types in the chat its head stays in sight above the keyboard', as
   await page.screenshot({ path: info.outputPath('chat.png') })
 })
 
+// Breaks: give the card the window's height for a phone on its side in frame.css; or leave the low chat's rule out of card.css.
+test("on a phone's side the chat keeps two lines, its field and Send above the keyboard", async ({ company, page }, info) => {
+  const high = 160
+  await page.setViewportSize({ width: 734, height: 343 })
+  await company.open('/#task/T-0001')
+  await page.getByRole('button', { name: /^Chat/ }).click()
+  const card = page.locator('#card')
+  await card.getByRole('textbox').fill('Please open on Sundays')
+  await cover(page, high)
+  for (const name of ['Back', 'Send']) await whole(card.getByRole('button', { name }), high)
+  await whole(card.getByRole('textbox'), high)
+  const log = card.locator('.log')
+  const two = await log.evaluate((one) => 2 * parseFloat(getComputedStyle(one).lineHeight))
+  await expect.poll(() => log.evaluate((one) => one.clientHeight)).toBeGreaterThanOrEqual(two)
+  await page.screenshot({ path: info.outputPath('side.png') })
+})
+
 // Breaks: scroll nothing as the keyboard comes, as he types, or as the sentence comes; or scroll at each drag too.
 test('what he types stays in sight above the buttons and the keyboard, and so does what was written down', async ({ company, page }, info) => {
   const sentence = `The answer to a long question: ${'yes, from July; '.repeat(8)}`
@@ -139,7 +168,7 @@ test('a move can be undone on a phone without a scroll', async ({ company, page 
   }
   // The list ends above the note.
   await page.setViewportSize(PHONE)
-  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  await toEnd(page, PHONE.height)
   await whole(page.getByRole('combobox').last())
   await note.getByText('Who changes task: 1').click()
   await expect(note.getByRole('listitem')).toHaveText(['rev-1 to Bus times'])

@@ -318,7 +318,7 @@ test('the machine is made quiet where it can be, and a stop shows since when', a
   const machine = page.locator('#machine')
   await machine.scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('machine.png') })
-  await machine.getByRole('button', { name: 'Build slowly, keep the Mac free' }).click()
+  await machine.getByRole('button', { name: 'Build slowly, keep the computer free' }).click()
   await press(page, 'Close')
   expect(words(company)[0]?.word).toEqual({ says: 'quiet', on: true })
   company.answers['page.switches'] = { stopped: '2026-05-04T09:50:00Z', quiet: { since: '2026-05-04T09:51:00Z' } }

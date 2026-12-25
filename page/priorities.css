@@ -1,12 +1,11 @@
 /* The orbits in words, and beside them what follows a move */
 #priorities { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1rem 2.5rem; align-items: start; max-width: 60rem; margin: 0 auto; }
-.orbits { display: grid; gap: 1.6rem; }
+.orbits { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.6rem; overflow-wrap: anywhere; }
 .orbits h2 { margin: 0; font-size: var(--t-ask); }
 .orbits ul { margin: 0.3rem 0 0; padding: 0; list-style: none; }
 .orbits li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; align-items: center; padding: 0.35rem 0; border-top: 1px solid var(--line); }
-.orbits .name { min-height: var(--touch); padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .orbits small { grid-row: 2; }
-.orbits select { grid-area: 1 / 2 / span 2; }
+.orbits select { grid-area: 1 / 2 / span 2; max-width: min(16rem, 40vw); text-overflow: ellipsis; }
 .orbits .moved select { outline: 2px solid var(--ink); }
 .follows { position: sticky; top: 1rem; padding: 1.1rem; border-radius: var(--r-card); background: var(--panel); overflow-wrap: anywhere; }
 .follows h3, .follows p, .follows ul { margin: 0; }
