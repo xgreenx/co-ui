@@ -117,7 +117,7 @@ test('a refusal and a lost answer are told, and nothing is sent twice', async ({
   await expect(view(page)).toContainText('Nothing was deleted: a folder more than you saw would go.')
   company.press = () => undefined
   await press()
-  await expect(view(page)).toContainText('It may have begun: look again before you press once more.')
+  await expect(view(page)).toContainText('It may be running already. Press “Look again” first.')
   expect(company.sent).toHaveLength(2)
 })
 
@@ -143,7 +143,7 @@ test('the disk is looked at with the page, and measured anew when it is asked', 
   await expect(view(page)).toContainText('Docker gave no answer. We can’t tell what its containers use, so every folder is kept.')
   Object.assign(look(company), { docker_off: false, by_settings: true })
   await button(page, 'Look again').click()
-  await expect(view(page)).toContainText('Docker is off. A folder that its containers can see once it is on stays')
+  await expect(view(page)).toContainText('Docker is off, so its images and the folders it may need are kept.')
   delete company.answers['disk.look']
   await button(page, 'Look again').click()
   await expect(page.locator('#lost')).toContainText('The disk can’t be updated')
