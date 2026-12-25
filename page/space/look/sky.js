@@ -41,9 +41,9 @@ export function sky({ radius }) {
     time(seconds) {
       time.value = seconds
     },
-    /** Between the second orbit and the third there is room for the stones. */
-    orbits(radii) {
-      belt.lie((radii[1] + radii[2]) / 2)
+    /** How far out the stones lie. @param {number} far */
+    belt(far) {
+      belt.lie(far)
     },
     /** Once: who asks again meanwhile waits for the same. */
     paint: (renderer) => (painted ??= paint(renderer)),

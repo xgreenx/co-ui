@@ -192,7 +192,7 @@ void main() {
   ${belted ? 'float t = -o.y / d.y; vec4 r = belt(o, d, l, t) * smoothstep(.35, .8, firm); c = cover > 0. && t > hit ? over(c, r) : over(r, c);' : ''}
   if (max(c.a, max(c.r, max(c.g, c.b))) < .002) discard;
   c.rgb *= 1. - smoothstep(reach * .94, reach, off);
-  gl_FragColor = vec4((1. - exp(-c.rgb * 1.25)) * mix(.4, 1., awake), min(c.a, 1.));
+  gl_FragColor = vec4((1. - exp(-c.rgb * 1.25)) * mix(.15, 1., awake), min(c.a, 1.));
   #include <colorspace_fragment>
 }`
 }
@@ -256,10 +256,11 @@ void main() {
   brush.dispose()
 }
 
-/** @param {{ id: string, seed: number }} of @returns {Planet} */
-export function worlds({ id, seed }) {
+/** @param {{ id: string, seed: number, radius?: number }} of @returns {Planet} */
+export function worlds({ id, seed, radius: wanted }) {
   const kind = kindOf(id)
-  const { radius, reach, lean, spin } = GROUNDS[kind]
+  const { reach, lean, spin } = GROUNDS[kind]
+  const radius = wanted ?? GROUNDS[kind].radius
   /** Its own numbers, 0 to 1, say how its cloud is torn. @param {number} nth */
   const own = (nth) => (Math.sin(seed * 12.71 + nth * 4.13) * 9341.7) % 1 * 0.5 + 0.5
   const uniforms = {
@@ -302,7 +303,7 @@ export function worlds({ id, seed }) {
       uniforms.firm.value = soft * soft * (3 - 2 * soft)
     },
     wake(now) {
-      awake = now ? 1 : 0
+      awake = now
     },
     async paint(renderer) {
       if (closed) return
