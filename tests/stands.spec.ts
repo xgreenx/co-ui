@@ -70,7 +70,7 @@ test('a press during which the same answer comes counts', async ({ company, page
   await read(page, () => company.open('/#task/T-0001'))
   await page.locator('#card .tile.needs').getByRole('button', { name: /^yes/ }).hover()
   await page.mouse.down()
-  await again(company, page)
+  await read(page, () => company.move('waits'), 'page.follow')
   await page.mouse.up()
   await expect.poll(() => company.sent).toContainEqual(expect.objectContaining({ word: expect.objectContaining({ says: 'answer', text: 'yes' }) }))
 })

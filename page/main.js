@@ -3,6 +3,7 @@
 import { byId, called, clock, el, swap } from './dom.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
+import { finger } from './finger.js'
 import { back, fresh, keeps } from './fresh.js'
 import { underWay } from './orbits.js'
 import { reader } from './reading.js'
@@ -344,6 +345,7 @@ function cardOf(task) {
 document.addEventListener('visibilitychange', reading.visible)
 // A tab behind another one shows him no place in the space that a load could take.
 keeps(() => !!playing || (!document.hidden && !!shape.away?.()))
+finger()
 onOtherFiles(fresh())
 back()
 draw()
