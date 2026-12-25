@@ -15,7 +15,7 @@ function settle(company: Company, ...whats: string[]) {
   company.move('waits')
 }
 
-/** Break: leave the card of an answered task where it is, or say "nothing" while a thing without a task waits. */
+/** Breaks: leave the card of an answered task where it is; say "nothing" while a thing without a task waits; or count what the list holds, whatever he answered here. */
 test('an answer on the card brings the next one, until nothing waits', async ({ company, page, isMobile }, info) => {
   if (isMobile) await page.setViewportSize({ width: 390, height: 844 })
   company.press = (sent) => {
@@ -38,6 +38,9 @@ test('an answer on the card brings the next one, until nothing waits', async ({ 
   await expect(bar(page)).toContainText('Done')
   await expect(card(page).getByRole('heading', { name: 'Bus times' })).toBeVisible()
   await expect(bar(page)).toContainText('1 of 2')
+  // The list has not heard of his answer yet.
+  await expect(edge(page)).toHaveText('2')
+  await expect(page.locator('#count')).toContainText('2things wait on you')
   settle(company, 'Offer delivery on Sundays?', 'Which town comes second?')
   await expect(card(page).getByRole('heading', { name: 'Without a task' })).toBeVisible()
   await expect(card(page).locator('.ask')).toHaveText([/Order new paper/])

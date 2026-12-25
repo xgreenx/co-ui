@@ -1,14 +1,14 @@
 // The page: it shows what the address names, from what `reading.js` has read.
 
 import { called, clock, el, SETTLES, style } from './dom.js'
-import { opens, REST, stops } from './needs.js'
+import { REST, stops } from './needs.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
 import { back, fresh, keeps } from './fresh.js'
 import { reader } from './reading.js'
 import { onOtherFiles } from './source.js'
 import { readTo } from './visit.js'
-import { listed, waiting } from './waiting.js'
+import { all, known, listed, opens } from './waiting.js'
 
 /** @import { DockerWish, Parts, Shape, Switching } from './answers.js' */
 
@@ -175,7 +175,7 @@ async function load(name) {
   const place = byId(name)
   const one = await later(place).catch(() => null)
   opened.set(name, one)
-  one?.update(reading.parts(), role)
+  one?.update(now(), role)
   if (name === 'waits') showNamed()
   if (!one) {
     place.replaceChildren(el('p', 'none', 'This view did not load.'), again())
@@ -207,24 +207,31 @@ function tell() {
     : names.length ? `No answer for ${new Intl.ListFormat('en').format(names)}. Shown as before; asking again.` : ''
 }
 
+/** What was read, and what he answered or pressed here since. @returns {Parts} */
+function now() {
+  const parts = reading.parts()
+  return parts.waits ? { ...parts, waits: known(parts.waits, opens(hand?.acts, hand?.says)) } : parts
+}
+
 function draw() {
   tell()
-  const parts = reading.parts()
+  hand?.acts.update(reading.parts().waits?.items ?? [])
+  const parts = now()
   const { waits } = parts
-  const all = waiting(waits).length + (waits?.hidden ?? 0)
+  const many = all(waits)
   const unread = parts.tasks?.unread ?? 0
   byId('unread').textContent = unread ? `${unread} ${unread === 1 ? 'task' : 'tasks'} not read whole` : ''
   byId('count').replaceChildren(
-    ...(all
-      ? [el('b', '', `${all}`), el('span', '', all === 1 ? 'thing waits on you' : 'things wait on you')]
+    ...(many
+      ? [el('b', '', `${many}`), el('span', '', many === 1 ? 'thing waits on you' : 'things wait on you')]
       : waits === null
         ? ['What waits on you has no answer now']
         : []),
   )
-  byId('count').hidden = !!waits && !all
-  needs.hidden = !all
-  needs.textContent = `${all}`
-  needs.ariaLabel = `${all} ${all === 1 ? 'thing waits' : 'things wait'} for you: open`
+  byId('count').hidden = !!waits && !many
+  needs.hidden = !many
+  needs.textContent = `${many}`
+  needs.ariaLabel = `${many} ${many === 1 ? 'thing waits' : 'things wait'} for you: open`
   const stopped = !!parts.switches?.stopped
   document.body.classList.toggle('stopped', stopped)
   byId('more').ariaLabel = stopped ? 'More: all work stands still' : 'More'
@@ -233,7 +240,6 @@ function draw() {
   byId('free').textContent = room ? `, ${room} free` : ''
   shape.update(parts)
   whole.update(parts)
-  hand?.acts.update(waits?.items ?? [])
   for (const one of opened.values()) one?.update(parts, role)
   drawRole()
   drawView()
@@ -272,7 +278,7 @@ async function enter() {
   }
   enlisted = false
   drawView()
-  shape.update(reading.parts())
+  shape.update(now())
   // The space has not heard of the card that stands.
   stood = ''
   side?.again()
@@ -415,7 +421,7 @@ let stood = ''
 /** The task of the card that the address names. */
 const here = () => location.hash.match(/^#task\/([^/]*)/)?.[1] ?? REST
 const inRound = () => !!history.state?.round
-const waits = () => stops(reading.parts(), opens(hand?.acts, hand?.says))
+const waits = () => stops(now())
 /** When the card where nothing waits any more makes room for the next. @type {ReturnType<typeof setTimeout> | undefined} */
 let passes
 /** How many cards came up so far. */
