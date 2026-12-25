@@ -5,6 +5,7 @@ import { PICTURES, picture, size } from '../files.js'
 import { keeps } from '../fresh.js'
 import { keep } from '../send.js'
 import { svg } from '../svg.js'
+import { speak } from './speak.js'
 import { inSight } from './words.js'
 
 /** @import { Picked } from '../answers.js' */
@@ -191,7 +192,7 @@ export function field(words, counts = () => true) {
   return {
     place,
     /** What puts something into it, for the row of its form's buttons. */
-    tools: el('div', 'tools', more, picker),
+    tools: el('div', 'tools', more, speak(text, told, counts), picker),
     text: () => text.value.trim(),
     /** @returns {Picked[]} */
     files: () => held.flatMap(({ sum, file: { name } }) => (sum ? [{ sum, name }] : [])),

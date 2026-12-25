@@ -9,7 +9,7 @@ import { titles } from './titles.js'
 /** @import { Chain } from '../answers.js' */
 /** @import { Thing } from './hands.js' */
 /** @import { names, Named } from './names.js' */
-/** @import { Body } from './space.js' */
+/** @import { Body } from './bodies.js' */
 /** @import { said } from './said.js' */
 /** @import { seated } from './seats.js' */
 /** @import { thumb } from './thumb.js' */

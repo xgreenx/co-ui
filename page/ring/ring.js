@@ -86,7 +86,7 @@ export function ring(place, open) {
     const entry = (words, task) => {
       const about = parts.tasks?.tasks.find(({ id }) => id === task)
       if (!about) return el('li', '', words)
-      const go = el('button', 'about', called(about))
+      const go = el('button', 'about plain', called(about))
       go.type = 'button'
       go.addEventListener('click', () => open(about.id))
       return el('li', '', `${words}: `, go)
@@ -104,7 +104,7 @@ export function ring(place, open) {
     return [
       el('h3', '', nameOf(name), ...(role ? [el('small', 'quiet', ` ${nameOf(role)}`)] : [])),
       doing(name, parts),
-      all.length ? el('ul', '', ...all) : el('p', 'quiet', 'Waits for nobody, nobody waits for it'),
+      all.length ? el('ul', '', ...all) : el('p', 'quiet', 'No open question or message right now'),
     ]
   }
 

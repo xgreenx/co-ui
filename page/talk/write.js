@@ -1,6 +1,6 @@
 // The field below a talk: what he writes to it, and what became of that.
 
-import { el } from '../dom.js'
+import { button, el } from '../dom.js'
 import { field } from '../say/field.js'
 import { LOST, SENDING, tooLong } from '../say/words.js'
 import { svg } from '../svg.js'
@@ -52,13 +52,6 @@ export function writing(send, goes, wrote) {
         own.clear()
         edit('')
         return wrote(name, answer.said.id)
-      }
-      /** @param {string} words @param {() => void} press */
-      const button = (words, press) => {
-        const made = el('button', 'button', words)
-        made.type = 'button'
-        made.addEventListener('click', press)
-        return made
       }
       const again = button('Send it again', () => {
         told.replaceChildren(SENDING)

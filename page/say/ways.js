@@ -1,10 +1,11 @@
 // The forms at what waits, at a role and at a task, each beside what it is about.
 
 import { called, el } from '../dom.js'
-import { nameOf, titleOf } from '../named.js'
+import { nameOf, orbitOf, titleOf } from '../named.js'
+import { ORBITS } from '../orbits.js'
 import { over } from '../waiting.js'
 
-/** @import { Orbit, Parts, RoleSetup, Task, Word } from '../answers.js' */
+/** @import { Parts, RoleSetup, Task, Word } from '../answers.js' */
 /** @import { underWay } from '../orbits.js' */
 /** @import { forms } from './say.js' */
 /** @import { Wait } from '../waiting.js' */
@@ -26,9 +27,6 @@ const offers = ({ details, recommend }, text) => {
   const plain = (/** @type {string} */ words) => words.trim().toLowerCase().replace(/\.+$/, '')
   return [recommend, ...(details?.choices ?? []).map(({ say }) => say)].some((say) => say !== null && (say === text.trim() || say.toLowerCase() === plain(text)))
 }
-
-/** @type {[Orbit, string][]} */
-const ORBITS = [['now', 'Now'], ['next', 'Next'], ['later', 'Later']]
 
 /**
  * @param {ReturnType<typeof forms>} forms
@@ -193,8 +191,8 @@ export function ways({ send, button, turn }, draw, under, goes) {
       const on = new Set(task.rows.flatMap(({ owners }) => owners))
       const near = [...names.filter((name) => on.has(name)), ...names.filter((name) => !on.has(name))]
       const free = names.filter((name) => !on.has(name))
-      const moves = ORBITS.filter(([orbit]) => orbit !== task.orbit).map(([to, words]) =>
-        button(`Move to ${words}`, ({ move }) => {
+      const moves = ORBITS.filter((orbit) => orbit !== task.orbit).map((to) =>
+        button(`Move to ${orbitOf(to)}`, ({ move }) => {
           const way = under.start(task.id, to)
           move(task, to, { said: () => under.written(way), left: () => under.drop(way) })
         }),

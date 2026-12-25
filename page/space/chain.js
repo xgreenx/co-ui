@@ -6,7 +6,7 @@ import { colour, MIXED } from './look/square.js'
 
 /** @import { PerspectiveCamera } from 'three' */
 /** @import { Chain } from '../answers.js' */
-/** @import { Body } from './space.js' */
+/** @import { Body } from './bodies.js' */
 
 /** How many radii from the middle of its planet a line ends. */
 const OFF = 1.35

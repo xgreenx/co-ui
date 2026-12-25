@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import type { Said, Talk } from '../page/answers.js'
-import { joined } from '../page/talk.js'
+import { joined } from '../page/talk/joined.js'
 import { type Company, expect, rest, stopAt, test } from './open.js'
 import { opened, page, said, writing } from './talk.js'
 
@@ -369,7 +369,8 @@ test('the reader keeps his place while the question above grows and sentences co
   await sign.click()
   await expect(log.getByText('Sentence 62', { exact: true })).toBeInViewport()
   await expect(sign).toBeHidden()
-  await expect.poll(() => log.evaluate((one) => one.scrollHeight - one.clientHeight - one.scrollTop)).toBeLessThan(2)
+  // The scroll to the end is over: its last two pixels would count as a move below.
+  await expect.poll(() => log.evaluate((one) => one.scrollHeight - one.clientHeight - one.scrollTop)).toBeLessThan(1)
   // At the end nothing moves by itself either.
   const last = await top('Sentence 62')
   says(63)
@@ -397,9 +398,9 @@ test('a scroll that the browser has not reported yet counts already', async ({ c
   expect(Math.abs((await top('Sentence 60')) - before)).toBeLessThan(40)
   // From the end up to a sentence, in the step that draws the next one.
   await tab.evaluate(() => {
-    const { json } = Response.prototype
-    Response.prototype.json = async function () {
-      const answer = await json.call(this)
+    const { text } = Response.prototype
+    Response.prototype.text = async function () {
+      const answer = await text.call(this)
       if (this.url.includes('page.talk')) [...document.querySelectorAll('.log p')].find((one) => one.textContent === 'Sentence 45')!.scrollIntoView({ block: 'center' })
       return answer
     }
@@ -475,14 +476,15 @@ test('what grows above is made good before it is drawn', async ({ company, page:
   expect(Math.abs(moved)).toBeLessThan(1)
 })
 
-/** Breaks, each in turn: hear his hand in the wheel and the finger alone; draw an answer at once (WebKit and Firefox). */
-test('a key that scrolls while the first answer is on its way: the answer moves nothing', async ({ company, page: tab }) => {
+/** Breaks, each in turn: hear his hand in the wheel and the finger alone; draw an answer at once (WebKit and Firefox);
+ * count the rest from the key on. */
+for (const late of [0, 400]) test(`a key that scrolls while the first answer is on its way${late ? ', its first picture late' : ''}: the answer moves nothing`, async ({ company, page: tab }) => {
   for (const one of company.answers['page.waits']!.items) if (one.details) one.details.because = LONG.repeat(40)
   const { log, still } = await read(company, tab, 60)
   let answer = () => {}
   company.held['page.talk'] = new Promise<void>((done) => (answer = done))
+  // The chat stands open again by itself.
   await tab.reload()
-  await tab.getByRole('button', { name: /^Chat/ }).click()
   await still()
   const question = log.locator('.asked').first()
   await expect(question).toContainText(LONG.trim())
@@ -500,6 +502,9 @@ test('a key that scrolls while the first answer is on its way: the answer moves 
   expect((await top()) - down).toBeGreaterThan(50)
   // The key alone holds the answer back, not the scroll before it.
   await tab.waitForTimeout(1500)
+  await tab.evaluate((late) => addEventListener('keydown', () => {
+    for (const end = performance.now() + late; performance.now() < end;);
+  }, { once: true }), late)
   await tab.keyboard.press('PageDown')
   answer()
   await expect(log.getByText('60. ')).toBeAttached()

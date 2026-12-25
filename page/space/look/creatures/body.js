@@ -110,8 +110,7 @@ export class Body {
         const n = unit(cross(less(on(u + e, a), on(u - e, a)), less(on(u, a + e), on(u, a - e))))
         return this.#point(on(u, a), n, [x, y, z], [TISSUE.flesh, u, 0], [a / 6.28318 + 1, 1.22 + 0.74 * u])
       })
-      part.root = part.rows[0]
-      this.#net(part.rows, this.faces.flesh, true)
+      this.#skin(part, this.faces.flesh, true)
     })
   }
 
@@ -271,8 +270,7 @@ export class Body {
         p[1] += Math.sin(u * Math.PI) * 0.05 * (1 - t * 0.5)
         return this.#point(p, [0, 1, 0], root, [TISSUE.wing, t, lag], [u, t * ribs], limb)
       })
-      part.root = part.rows[0]
-      this.#net(part.rows, this.faces.wings, false)
+      this.#skin(part, this.faces.wings, false)
       this.#bone(root, lead, 0.032, 0.008, { sides: 5, steps: 10, lag }, net)
     })
   }
@@ -301,8 +299,7 @@ export class Body {
         p[1] += 0.05 * t * Math.sin(u * rays * Math.PI * 2)
         return this.#point(p, [0, 1, 0], root, [TISSUE.wing, t, lag], [t * 0.92, u * rays])
       })
-      part.root = part.rows[0]
-      this.#net(part.rows, this.faces.wings, false)
+      this.#skin(part, this.faces.wings, false)
       this.#bone(root, lead, 0.03, 0.006, { sides: 4, steps: 6, lag }, false)
     })
   }
@@ -566,6 +563,12 @@ export class Body {
       y + g * (Math.sin(5.3 * x + 2.9 * w) + 0.6 * Math.sin(11.7 * x - 7.3 * w + 2)),
       z + this.side * g * (Math.sin(4.7 * x + 3.1 * y + w * 2.3 + 0.8) + 0.5 * Math.sin(13.1 * x + 1.1)),
     ]
+  }
+
+  /** Spans the rows of a part that is held at its first one. @param {Part} part @param {number[]} into @param {boolean} out which way its faces look */
+  #skin(part, into, out) {
+    part.root = part.rows[0]
+    this.#net(part.rows, into, out)
   }
 
   /** @param {number[][]} rows @param {number[]} into @param {boolean} out which way its faces look */
