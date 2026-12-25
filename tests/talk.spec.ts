@@ -418,10 +418,17 @@ test('in the moment a yes comes to stand in the chat it takes no tap, and then i
   await company.open('/#task/T-0001')
   await page.clock.runFor(1000)
   await page.clock.pauseAt('2026-05-04T12:01:00Z')
+  const read = Promise.withResolvers<void>()
+  company.held['page.talk'] = read.promise
   const { talk } = await writing(company, page, true)
   const yes = talk.locator('.asked').first().getByRole('button', { name: /^yes/ })
   const went = () => company.sent.map(({ send }) => send).filter((send) => send === 'ask' || send === 'word')
-  // The question comes with the list and then is moved to its place by what was said.
+  await yes.click()
+  await expect(page.locator('dialog.say')).toBeHidden()
+  expect(went()).toEqual([])
+  await page.clock.runFor(600)
+  // It stood alone until then: what was said moves it to its place.
+  read.resolve()
   await expect(page.getByText('Sentence 60', { exact: true })).toBeAttached()
   await expect(yes).toBeInViewport({ ratio: 1 })
   await yes.click()
