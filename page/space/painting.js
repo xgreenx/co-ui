@@ -27,6 +27,7 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
     if (signal.aborted) return
     await warm(scene)
     ready = !signal.aborted
+    if (ready) performance.mark('space: sky')
     ask()
   }
 
@@ -53,6 +54,7 @@ export function painting(renderer, scene, V, { heaven, crew, signal, ask }) {
         scene.add(one.planet.group)
         await warm(one.planet.group)
         one.ready = true
+        if (!performance.getEntriesByName('space: planet').length) performance.mark('space: planet')
         ask()
       }
       if (!--coming) renderer.domElement.ariaBusy = 'false'
