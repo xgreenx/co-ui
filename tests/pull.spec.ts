@@ -145,6 +145,8 @@ test.describe('in the space', () => {
   // Breaks: leave the planet's place as it was when the hand lets go; keep it there after a refusal.
   test('it stays where it was let go, and goes home when nothing was written down', async ({ company, page }) => {
     company.press = () => ({ refused: 'Not now.' })
+    // Else the planet goes on round the sun while the test waits.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await company.open()
     await enter(page)
     const { from } = await ends(page)
