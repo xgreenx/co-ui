@@ -48,12 +48,11 @@ test('an answer on the card brings the next one, until nothing waits', async ({ 
   await expect(card(page)).toBeHidden()
   await expect(edge(page)).toBeHidden()
   await expect(page.locator('#count')).toBeEmpty()
-  await expect(page.locator('.map-sun')).toHaveText('nothing waits on you')
   await page.screenshot({ path: info.outputPath('nothing.png') })
   await expect(page.getByText('Nothing waits for you.')).toBeHidden()
 })
 
-/** Break: count the tasks in place of the questions, go to the first question of the task before, leave out the last stop, keep the bar for a card that was opened on the map, or let the arrow back have the focus first. */
+/** Break: count the tasks in place of the questions, go to the first question of the task before, leave out the last stop, keep the bar for a card that was opened by its name, or let the arrow back have the focus first. */
 test('the keys lead to the next and back, and close', async ({ company, page }) => {
   await company.open()
   await expect(edge(page)).toHaveText('5')
@@ -139,12 +138,7 @@ test('the walk shows all answers of a question at once, and its button covers no
     await page.keyboard.press('Escape')
     await expect(card(page)).toBeHidden()
     if (!isMobile) continue
-    const corner = (await page.locator('.map-corner').boundingBox())!
-    expect(corner.x).toBeGreaterThanOrEqual(0)
-    expect(corner.x + corner.width).toBeLessThanOrEqual((await edge(page).boundingBox())!.x)
-    await page.screenshot({ path: info.outputPath(`map-${width}-${height}.png`) })
-    await company.see('Versions')
-    await expect(page.locator('#versions table').first()).toBeVisible()
+    await page.screenshot({ path: info.outputPath(`lists-${width}-${height}.png`) })
     // Over a list it stands in the head.
     await expect(edge(page)).toHaveCSS('position', 'static')
   }

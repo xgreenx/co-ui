@@ -1,7 +1,6 @@
 // The page: it holds the answers, reads again what changed, and shows what the address names.
 
 import { called, clock, el, SETTLES, style } from './dom.js'
-import { map } from './map/map.js'
 import { learn } from './named.js'
 import { opens, REST, stops } from './needs.js'
 import { company } from './say/company.js'
@@ -10,7 +9,7 @@ import { AGAIN_MS, follow, lately, read, reading } from './source.js'
 import { arrive, leave, readTo } from './visit.js'
 import { waiting } from './waiting.js'
 
-/** @import { DockerWish, Life, Marks, Parts, Routes, Switching } from './answers.js' */
+/** @import { DockerWish, Life, Marks, Parts, Routes, Shape, Switching } from './answers.js' */
 
 /** Each part, its route and the marks that move with it; the first is read first. */
 const PARTS = /** @type {const} */ ([
@@ -42,7 +41,13 @@ const byId = (id) => /** @type {HTMLElement} */ (document.getElementById(id))
 const dialog = /** @type {HTMLDialogElement} */ (byId('card'))
 /** The button at the edge, with how many things wait. */
 const needs = byId('needs')
-let shape = map(byId('shape'), open, [needs])
+/** What stands before the space is there, and in its place. @type {Shape} */
+const NOTHING = { update() {}, close() {} }
+let shape = NOTHING
+/** Whether the lists stand in place of the space, and which. */
+let enlisted = false
+const LISTS = /** @type {const} */ (['waits', 'priorities'])
+const NO_DEPTH = 'This browser draws no 3D'
 /** Reads anew what waits. An old list shows no press, so without an answer none stays. */
 const look = () =>
   take('waits', 'page.waits', AbortSignal.timeout(LOOK_MS)).then(() => {}, () => {
@@ -192,7 +197,7 @@ const LATER = {
   ring: async (place) => (await import('./ring/ring.js')).ring(place, open),
   versions: async (place) => (await import('./versions.js')).versions(place),
   missed: async (place) =>
-    (await styled(import('./missed.js'), 'missed.css')).missed(place, open, () => since, () => void readMissed(), () => void playBack()),
+    (await styled(import('./missed.js'), 'missed.css')).missed(place, open, () => since, () => void readMissed(), deep && roomy ? () => void playBack() : undefined),
   notes: async (place) => (await import('./notes.js')).notes(place),
   roles: async (place) => {
     const [{ roles }, { machine }, hand] = await Promise.all([import('./roles.js'), import('./machine.js'), tools()])
@@ -301,7 +306,7 @@ function draw() {
   void drawCard()
 }
 
-/** The playback that runs on the map. @type {AbortController | undefined} */
+/** The playback that runs in the space. @type {AbortController | undefined} */
 let playing
 
 /** Draws the role that the address names; a card over it leaves it. */
@@ -311,33 +316,31 @@ function drawRole() {
   opened.get('roles')?.update(parts, role)
 }
 
-/** The window of all that changes the view, and its two buttons between the space and the flat map. */
+/** The window of all that changes the space. */
 const sight = byId('sight')
-const solid = byId('solid')
-const flat = byId('flat')
-/** Where the choice between them is kept. */
-const CHOICE = 'shape'
 /** The canvas whose 3D the browser took away. @type {HTMLCanvasElement | undefined} */
 let taken
 /** The parts of the head, which lie over the space. The button of what waits stands at the window's side there. */
 const head = /** @type {HTMLElement[]} */ ([...(document.querySelector('header')?.children ?? [])].filter((one) => one !== needs))
-/** Whether this browser draws in 3D. */
+/** Whether the space can open here: it needs 3D, and more room than a finger on a phone leaves it. */
 const deep = !!document.createElement('canvas').getContext('webgl2')
+const roomy = !matchMedia('(pointer: coarse)').matches
 
-/** @param {'map' | 'space'} name */
-async function choose(name) {
+/** Opens the space over the lists or in the empty view. */
+async function enter() {
   taken = undefined
-  const next = name === 'space' ? await import('./space/space.js').catch(() => null) : null
-  shape.close()
+  const script = await import('./space/space.js').catch(() => null)
+  if (!script) return enlist('The space did not load', again())
+  byId('shape').replaceChildren()
   try {
-    if (name === 'space' && !next) throw new Error('the space did not load')
-    shape = next ? next.space(byId('shape'), open, { sight, over: head, beside: [needs], put }, stand) : map(byId('shape'), open, [needs])
+    shape = script.space(byId('shape'), open, { sight, over: head, beside: [needs], put }, stand)
   } catch {
-    return flatten()
+    return enlist(NO_DEPTH)
   }
-  mark(!!next)
+  enlisted = false
+  drawView()
   shape.update(parts)
-  // The new shape has not heard of the card that stands.
+  // The space has not heard of the card that stands.
   stood = ''
   side?.again()
   void drawCard()
@@ -347,33 +350,22 @@ async function choose(name) {
 /** Puts a member on a task, as the form of the task's card does. @type {import('./space/carry.js').Put} */
 const put = (member, task) => says.reach((form) => form.put(task, member))
 
-/** Where 3D fails, the flat map stands in. */
-function flatten() {
+/** The lists stand in for the space, under one sentence. @param {string} why @param {...HTMLElement} way */
+function enlist(why, ...way) {
   shape.close()
-  shape = map(byId('shape'), open, [needs])
-  mark(false)
-  shape.update(parts)
+  shape = NOTHING
+  enlisted = true
+  byId('shape').replaceChildren(el('p', 'none', `${why}, so what waits on you and the tasks stand here as lists; a task’s card has its chat.`), ...way)
+  drawView()
 }
 
-/** The flat map stands in until the browser gives the space its 3D back. @param {HTMLCanvasElement} canvas */
+/** The lists stand in until the browser gives the space its 3D back. @param {HTMLCanvasElement} canvas */
 function stand(canvas) {
   taken = canvas
-  canvas.addEventListener('webglcontextrestored', () => { if (taken === canvas) void choose('space') }, { once: true })
-  flatten()
+  canvas.addEventListener('webglcontextrestored', () => { if (taken === canvas) void enter() }, { once: true })
+  enlist('The browser has taken the 3D away for a moment')
 }
 
-/** @param {boolean} deep whether the space stands */
-function mark(deep) {
-  solid.ariaPressed = `${deep}`
-  flat.ariaPressed = `${!deep}`
-  hang()
-}
-for (const [button, name] of /** @type {const} */ ([[solid, 'space'], [flat, 'map']]))
-  button.addEventListener('click', () => {
-    if (button.ariaPressed === 'true') return
-    localStorage.setItem(CHOICE, name)
-    void choose(name)
-  })
 /** Hangs the window under its button, which stands elsewhere over the space. */
 function hang() {
   const { right, bottom } = byId('eye').getBoundingClientRect()
@@ -447,8 +439,10 @@ function drawView() {
   const name = location.hash.slice(1).split('/')[0]
   if (name !== 'task') view = VIEWS.find(([place]) => place === name)?.[0] ?? 'shape'
   tuck()
+  /** @type {readonly string[]} */
+  const lists = enlisted && view === 'shape' ? LISTS : []
   for (const [place, link] of VIEWS) {
-    byId(place).hidden = place !== view
+    byId(place).hidden = place !== view && !lists.includes(place)
     const tab = byId(link)
     const opens = place === view && !tab.ariaCurrent
     tab.ariaCurrent = place === view ? 'page' : null
@@ -456,8 +450,9 @@ function drawView() {
     if (opens) tab.parentElement?.scrollTo({ left: tab.offsetLeft - tab.parentElement.offsetLeft - tab.parentElement.clientWidth / 3 })
   }
   void load(view)
-  byId('eye').hidden = view !== 'shape' || !deep
-  if (view !== 'shape') sight.hidePopover()
+  if (lists.length) for (const name of LISTS) void load(name)
+  byId('eye').hidden = view !== 'shape' || !shape.cover
+  if (byId('eye').hidden) sight.hidePopover()
   if (view !== 'shape') playing?.abort()
   if (view === 'missed' && parts.missed) readTo(parts.missed.next ?? parts.missed.until)
 }
@@ -896,7 +891,7 @@ async function readMissed() {
   }
 }
 
-/** Plays back on the map what the owner missed. */
+/** Plays back in the space what the owner missed. */
 async function playBack() {
   const { missed, tasks } = parts
   if (!missed) return
@@ -904,8 +899,6 @@ async function playBack() {
   playing?.abort()
   const { signal } = (playing = new AbortController())
   const { playback } = await styled(import('./playback.js'), 'playback.css')
-  // On a phone the flat map tells it.
-  if (deep && !shape.live && matchMedia('(pointer: fine)').matches) await choose('space')
   const names = new Map(tasks?.tasks.map((task) => [task.id, called(task)]))
   const name = (/** @type {string} */ task) => missed.titles[task] ?? names.get(task) ?? task
   await playback(byId('shape'), () => shape, missed, name, cardOf, cardClosed, signal)
@@ -1038,5 +1031,6 @@ function visible() {
 }
 document.addEventListener('visibilitychange', visible)
 draw()
-if (deep && localStorage.getItem(CHOICE) === 'space') void choose('space')
+if (deep && roomy) void enter()
+else enlist(deep ? 'The space does not open on a phone yet' : NO_DEPTH)
 visible()

@@ -3,29 +3,17 @@ import { expect, test } from './open.js'
 
 const garden = /^Garden shop/
 
-test('shows every task with its share, its people and what waits', async ({ company, page }, info) => {
+// Breaks: load the lists only by their own tabs; or offer the window of the space without one.
+test('without 3D the first view has what waits and every task as lists', async ({ company, page }, info) => {
   await company.open()
   await expect(page.locator('#count')).toHaveText('5things wait on you')
-  const tasks = page.locator('.map-planet')
-  await expect(tasks).toHaveCount(5)
-  await expect(tasks.nth(0)).toHaveAccessibleName(
-    'Garden shop, 72 percent done, on Now, on it: dev-1, dev-2, rev-1, 2 wait on you',
-  )
-  await expect(tasks.nth(4)).toHaveAccessibleName('Choir plan, no plan to count, not placed yet')
-  await expect(page.locator('.map-planet .sign:visible')).toHaveText(['2', '1'])
+  await expect(page.locator('#shape')).toHaveText('This browser draws no 3D, so what waits on you and the tasks stand here as lists; a task’s card has its chat.')
+  await expect(page.locator('#waits').getByText('Offer delivery on Sundays?').first()).toBeVisible()
+  await expect(page.locator('#priorities .name')).toHaveText(['Garden shop', 'Bus times', 'Recipe book', 'Old maps', 'Choir plan'])
+  await expect(page.locator('#eye')).toBeHidden()
   const wider = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
   expect(wider).toBe(false)
   await page.screenshot({ path: info.outputPath('tasks.png'), fullPage: true })
-})
-
-test('a member with a name of its own is told by it on the planet and to a voice', async ({ company, page }) => {
-  company.answers['page.look']!.names = { 'dev-1': 'Ada' }
-  await company.open()
-  const planet = page.locator('.map-planet').nth(0)
-  await expect(planet).toHaveAccessibleName(
-    'Garden shop, 72 percent done, on Now, on it: Ada, dev-2, rev-1, 2 wait on you',
-  )
-  await expect(planet.locator('.map-who').first()).toHaveText('Ada')
 })
 
 test('the card opens by a press, tells the task, and closes by "back"', async ({ company, page }, info) => {
@@ -96,7 +84,7 @@ test('nothing read before stays once what is hidden has changed', async ({ compa
   company.move('unnamed')
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(page.getByText('Garden shop')).toHaveCount(0)
-  await expect(page.locator('#shape').getByText('The tasks have no answer now.')).toBeVisible()
+  await expect(page.locator('#priorities').getByText('The tasks have no answer now.')).toBeVisible()
 })
 
 test('a part without an answer says so and leaves the others', async ({ company, page }) => {
@@ -107,11 +95,45 @@ test('a part without an answer says so and leaves the others', async ({ company,
   await expect(page.getByRole('button', { name: garden })).toBeVisible()
 })
 
-test('the page is small', async ({ company, page }) => {
-  await company.open()
-  await page.getByRole('button', { name: garden }).waitFor()
-  expect(company.bytes).toBeLessThan(MOST)
-  expect(company.bytes, 'the count without a browser').toBe(await opening())
+test.describe('before the space is there', () => {
+  test.use({ deep: true })
+
+  // Break: leave the first view empty where the space's script does not come.
+  test('a space that does not load leaves the lists and a way to load it again', async ({ company, page, isMobile }) => {
+    test.skip(isMobile, 'a phone asks for no space')
+    company.missing = { file: 'space/space.js', told: true }
+    await company.open()
+    await expect(page.locator('#shape')).toContainText('The space did not load')
+    await expect(page.locator('#priorities .name')).toHaveCount(5)
+    company.missing = null
+    await page.getByRole('button', { name: 'Load the page again' }).click()
+    await expect(page.locator('.space-sky canvas')).toBeVisible()
+    await expect(page.locator('#priorities')).toBeHidden()
+  })
+
+  test.describe('under a finger', () => {
+    test.use({ hasTouch: true, isMobile: true })
+
+    // Break: ask for 3D alone.
+    test('a phone that draws in 3D has the lists all the same, and loads no space', async ({ company, page }, { project }) => {
+      test.skip(project.name !== 'laptop', 'only this browser is told to draw in 3D and to be a phone')
+      const asked: string[] = []
+      page.on('request', (request) => asked.push(new URL(request.url()).pathname))
+      await company.open()
+      await expect(page.locator('#shape')).toContainText('The space does not open on a phone yet')
+      await expect(page.locator('#priorities .name')).toHaveCount(5)
+      expect(asked.filter((path) => path.startsWith('/space/'))).toEqual([])
+    })
+  })
+
+  test('the page is small', async ({ company, page, isMobile }) => {
+    test.skip(isMobile, 'a phone goes on with the lists at once')
+    company.missing = { file: 'space/space.js', told: false }
+    await company.open()
+    await expect(page.locator('#read')).toContainText('Read at')
+    expect(company.bytes).toBeLessThan(MOST)
+    expect(company.bytes, 'the count without a browser').toBe(await opening())
+  })
 })
 
 test('a view loads its script when it is opened', async ({ company, page }) => {
@@ -142,7 +164,8 @@ for (const [name, file] of [['ring', 'ring/ring.js'], ['notes', 'notes.js']])
 /** Break: draw the card without waiting for its buttons and forms. */
 for (const file of ['card.js', 'press.js', 'say/ways.js'])
   test(`a card whose ${file} does not load says so on a ground of its own, and the page can be loaded again`, async ({ company, page }, info) => {
-    await company.open()
+    // Its first view would load them for its own lists.
+    await company.open('/#versions')
     await expect(page.locator('#read')).toContainText('Read at')
     await page.route(`**/${file}`, (route) => route.abort())
     await page.evaluate(() => { location.hash = 'task/T-0001' })
@@ -321,18 +344,6 @@ test('a blocker stands on the card once, whoever it waits for', async ({ company
   await expect(card.locator('.page .pieces')).toHaveText('Not shown hereThe list of stopswaits for dev-2')
 })
 
-test('only a task that nobody and nothing moves stands still', async ({ company, page }) => {
-  const [garden, buses, , maps] = company.answers['page.tasks']!.tasks
-  for (const task of [garden, buses]) for (const row of task.rows) row.owners = []
-  garden.prs = []
-  await company.open()
-  const planet = (name: string) => page.locator('#shape').getByRole('button', { name })
-  // It waits on the owner; its pull request is read; nothing of either.
-  await expect(planet(garden.title!)).toHaveClass('map-planet work')
-  await expect(planet(buses.title!)).toHaveClass('map-planet review')
-  await expect(planet(maps.title!)).toHaveClass('map-planet stale map-quiet')
-})
-
 test('a page that is read further down stays there when an answer comes', async ({ company, page }) => {
   await page.setViewportSize({ width: 360, height: 320 })
   await company.open('/#task/T-0001')
@@ -407,8 +418,8 @@ for (const view of ['/', '/#waits', '/#roles']) {
     test.skip(!isMobile, 'a laptop has room for all of it')
     await company.open(view)
     await expect(page.locator('#count b')).toHaveText('5')
-    const middles = await page.locator(':is(header > .switch, #count, #eye, #more):visible').evaluateAll((all) => all.map((one) => one.getBoundingClientRect()).map(({ top, height }) => Math.round(top + height / 2)))
-    expect(middles).toHaveLength(view === '/' ? 4 : 3)
+    const middles = await page.locator(':is(header > .switch, #count, #more):visible').evaluateAll((all) => all.map((one) => one.getBoundingClientRect()).map(({ top, height }) => Math.round(top + height / 2)))
+    expect(middles).toHaveLength(3)
     expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(2)
     const stop = page.getByRole('button', { name: 'Stop all work' })
     await expect(stop).toBeHidden()
@@ -461,9 +472,9 @@ test('a card by its address says at once that it comes', async ({ company, page 
 })
 
 /** Break: leave the card of a task that is not there open. */
-test('an address of a task that is not there ends at the map', async ({ company, page }) => {
+test('an address of a task that is not there ends at the first view', async ({ company, page }) => {
   await company.open('/#task/T-9999')
-  await expect(page.locator('.map-planet').first()).toBeVisible()
+  await expect(page.locator('#priorities .name').first()).toBeVisible()
   await expect(page.getByRole('dialog')).toBeHidden()
 })
 
