@@ -54,6 +54,7 @@ test('all are chosen at once, stand there in full, and one press sends them', as
     /^ Order new paper.*Networkbackup/,
   ])
   await page.screenshot({ path: info.outputPath('choice.png'), fullPage: true })
+  await rest(page)
   await several(page).getByRole('button', { name: 'Run all 3' }).dblclick()
   await expect(several(page)).toContainText('0 of 3 done, it runs')
   expect(company.sent).toEqual([
