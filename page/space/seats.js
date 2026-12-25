@@ -142,6 +142,8 @@ const SLANTS = [0.44, 0.5, 0.56, 0.65, 0.8, 1, 1.35]
 const RESERVES = [16, 82, 112, 142]
 /** So many moments of a round are looked at to choose the view, and of the stretch ahead for the cards. */
 const MOMENTS = 90
+/** Every so many moments the count of a view's room asks whether it can still win. */
+const CHECK = 6
 const AHEAD = 7
 /** So far under its planet's middle a card may stand, px. */
 const DOWNS = [0, -7, 7, -14, 14, -20, 20, -27, 27, -34, 34, -41, 41, -48, 48]
@@ -194,8 +196,10 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
   /**
    * The least room each card has at these angles of the round.
    * @param {{ slant: number, far: number, x: number, z: number, edge: number }} view edge: where cards end at the right @param {number[]} turns
+   * @param {(room: number[]) => boolean} lost whether a view with this room, or less, cannot win: the count then stops
+   * @returns {number[] | undefined} nothing where it stopped
    */
-  function rooms(view, turns) {
+  function rooms(view, turns, lost) {
     const { far, edge } = view
     const room = spots.map(() => CARD.most)
     const px = spots.map(({ planet }) => (planet.radius * lens) / far)
@@ -206,7 +210,9 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
     const over = spots.map(({ planet }, n) => Math.max(HIGH / 2, px[n] + 2, planet.mark.hidden ? 0 : left[n]))
     const under = spots.map(({ planet }, n) => Math.max(HIGH / 2, px[n] + 2, planet.mail ? left[n] : 0))
     const highest = HIGH / 2 + Math.max(...over)
-    for (const turned of turns) {
+    for (const [t, turned] of turns.entries()) {
+      // A card's room only shrinks from one moment to the next, and so does its worth.
+      if (t % CHECK === CHECK - 1 && lost(room)) return undefined
       const now = spots.map(({ r, a, y }, n) => ({ n, ...seen(r, a + turned, y, view) })).sort((a, b) => a.y - b.y)
       for (const [i, one] of now.entries()) {
         room[one.n] = Math.min(room[one.n], edge - one.x - begins[one.n])
@@ -221,6 +227,11 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
     return room
   }
 
+  /**
+   * What the room of all cards is worth: a little more for a card that has little counts for more than the same for a wide
+   * one. @param {number[]} room
+   */
+  const worth = (room) => room.reduce((sum, one) => sum + (one < least ? -NONE : Math.sqrt(one - least)), 0)
   const round = Array.from({ length: MOMENTS }, (_, i) => (i / MOMENTS) * 2 * Math.PI)
   let best = { score: -Infinity, far: outer * 10, slant: SLANTS[0], edge: 0, x: 0, z: 0 }
   for (const slant of SLANTS) {
@@ -239,9 +250,10 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
         far, slant, edge: w / 2 - EDGE + (reserve - LEFT) / 2,
         x: (reserve - LEFT + end) / 2 / unit, z: ((up + down) / 2 - (top - foot) / 2) / unit / Math.sin(slant),
       }
-      // A little more for a card that has little counts for more than the same for a wide one. Where no name fits, as on a
-      // phone, the view with the most room for the planets wins.
-      const score = rooms(view, round).reduce((sum, one) => sum + (one < least ? -NONE : Math.sqrt(one - least)), 0) + (wide * (down - up)) / (w * free)
+      // Where no name fits, as on a phone, the view with the most room for the planets wins.
+      const filled = (wide * (down - up)) / (w * free)
+      const room = rooms(view, round, (some) => worth(some) + filled <= best.score)
+      const score = room ? worth(room) + filled : -Infinity
       if (score > best.score) best = { ...view, score }
     }
   }

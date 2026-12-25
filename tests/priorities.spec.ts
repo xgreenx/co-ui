@@ -22,7 +22,7 @@ test('another orbit moves the task at once, shows who switches, and can be undon
   await expect(orbit(page, 'Not placed yet').locator('.name')).toHaveText(['Choir plan'])
   await expect(orbit(page, 'Later')).toContainText('nobody on it')
 
-  const choice = page.getByRole('combobox', { name: 'Orbit of Garden shop' })
+  const choice = page.getByRole('combobox', { name: 'Priority of Garden shop' })
   await choice.focus()
   await choice.selectOption('Next')
   await expect(orbit(page, 'Next').locator('.name')).toHaveText(['Recipe book', 'Garden shop'])
@@ -53,7 +53,7 @@ test('another orbit moves the task at once, shows who switches, and can be undon
 test('a refused move goes back and says why, and one without an answer goes again as the same', async ({ company, page }) => {
   company.press = (sent) => (sent.send === 'ask' ? { refused: 'All work stands still.' } : undefined)
   await company.open('/#priorities')
-  const choice = page.getByRole('combobox', { name: 'Orbit of Garden shop' })
+  const choice = page.getByRole('combobox', { name: 'Priority of Garden shop' })
   await choice.selectOption('Next')
   const follows = page.locator('#priorities aside')
   await expect(follows).toContainText('Garden shop was not moved')
@@ -80,10 +80,10 @@ test('a move that failed is told, and leaves its task in place, also after anoth
   company.press = (sent) => (sent.send === 'ask' ? asked : undefined)
   await company.open('/#priorities')
   const follows = page.locator('#priorities aside')
-  await page.getByRole('combobox', { name: 'Orbit of Garden shop' }).selectOption('Next')
+  await page.getByRole('combobox', { name: 'Priority of Garden shop' }).selectOption('Next')
   await expect(follows).toContainText('No answer came.')
   company.press = writes
-  await page.getByRole('combobox', { name: 'Orbit of Old maps' }).selectOption('Now')
+  await page.getByRole('combobox', { name: 'Priority of Old maps' }).selectOption('Now')
   await expect(follows).toContainText('Moved.')
   await expect(orbit(page, 'Now').locator('.name')).toHaveText(['Garden shop', 'Bus times', 'Old maps'])
 
@@ -94,8 +94,8 @@ test('a move that failed is told, and leaves its task in place, also after anoth
       refuse = () => done({ refused: 'All work stands still.' })
     })
   }
-  await page.getByRole('combobox', { name: 'Orbit of Garden shop' }).selectOption('Later')
-  await page.getByRole('combobox', { name: 'Orbit of Recipe book' }).selectOption('Later')
+  await page.getByRole('combobox', { name: 'Priority of Garden shop' }).selectOption('Later')
+  await page.getByRole('combobox', { name: 'Priority of Recipe book' }).selectOption('Later')
   await expect(follows).toContainText('Recipe book to Later')
   refuse()
   await expect(follows).toContainText('All work stands still.')
@@ -146,7 +146,7 @@ test('a move is over once its word is written down and the tasks were read with 
 
 test('a task is unplaced only as long as nobody has placed it', async ({ company, page }) => {
   await company.open('/#priorities')
-  const choices = (task: string) => page.getByRole('combobox', { name: `Orbit of ${task}` }).locator('option')
+  const choices = (task: string) => page.getByRole('combobox', { name: `Priority of ${task}` }).locator('option')
   await expect(choices('Choir plan')).toHaveText(['Not placed yet', 'Now', 'Next', 'Later'])
   await expect(choices('Old maps')).toHaveText(['Now', 'Next', 'Later'])
 })
@@ -154,7 +154,7 @@ test('a task is unplaced only as long as nobody has placed it', async ({ company
 test('a move on its way stays when the tasks change, and goes with what may no longer be shown', async ({ company, page }) => {
   await company.open('/#priorities')
   await expect(page.locator('#read')).toContainText('Read at')
-  const choice = page.getByRole('combobox', { name: 'Orbit of Old maps' })
+  const choice = page.getByRole('combobox', { name: 'Priority of Old maps' })
   let answer = () => {}
   company.press = (sent) => (sent.send === 'ask' ? new Promise((done) => { answer = () => done(undefined) }) : undefined)
   await choice.selectOption('Now')
@@ -170,7 +170,7 @@ test('a move on its way stays when the tasks change, and goes with what may no l
   await expect(names).toHaveCount(0)
   await expect(follows).toBeHidden()
   answer()
-  await expect(page.locator('#priorities .none')).toHaveText('The tasks have no answer now.')
+  await expect(page.locator('#priorities .none')).toHaveText('The tasks can’t be read right now.')
 })
 
 test('a card opens over the priorities, and "back" returns to them', async ({ company, page }) => {

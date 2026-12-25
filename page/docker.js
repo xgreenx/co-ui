@@ -8,7 +8,7 @@ import { nameOf } from './named.js'
 /** @param {DockerMachine} machine */
 function head({ power, on_since }) {
   const since = on_since ? `, since ${moment(on_since)}` : ''
-  return { unknown: 'Nobody knows whether Docker is on', off: 'Docker is off', starting: 'Docker starts', on: `Docker is on${since}`, stopping: 'Docker goes off' }[power]
+  return { unknown: 'We can’t tell whether Docker is on', off: 'Docker is off', starting: 'Docker is starting', on: `Docker is on${since}`, stopping: 'Docker is turning off' }[power]
 }
 
 /** @param {DockerHold} hold */
@@ -58,18 +58,18 @@ export function docker(press, button, draw) {
     seen = machine
     const { power, holds, off_at, refused, cores, memory_gib, minutes } = machine
     const mine = holds.some(({ by }) => !by)
-    const words = mine ? `Hold it ${minutes} minutes from now` : power === 'off' ? `Start it for ${minutes} minutes` : `Hold it for ${minutes} minutes`
+    const words = mine ? `Keep it on for ${minutes} more minutes` : power === 'off' ? `Start it for ${minutes} minutes` : `Keep it on for ${minutes} minutes`
     return [
       el('h2', '', head(machine)),
-      el('p', 'quiet', `It runs in a machine of its own with ${cores} cores and ${memory_gib} GB of memory, and only while somebody holds it. Then its containers are stopped and it goes off; nothing in it is deleted.`),
+      el('p', 'quiet', `It runs in a machine of its own with ${cores} cores and ${memory_gib} GB of memory, and only while somebody needs it. After that it stops its containers and turns off. Nothing is deleted.`),
       ...(holds.length ? [el('ul', '', ...holds.map(holder))] : []),
-      ...(off_at ? [el('p', '', `Nobody holds it: it goes off at ${moment(off_at)}.`)] : []),
-      ...(refused ? [el('p', 'late', `Your last wish came to nothing: ${refused}`)] : []),
+      ...(off_at ? [el('p', '', `Nobody needs it: it turns off at ${moment(off_at)}.`)] : []),
+      ...(refused ? [el('p', 'late', `Your last press did nothing: ${refused}`)] : []),
       el(
         'p',
         'buttons',
         button('docker-hold', words, () => void send('hold'), busy || power === 'starting'),
-        ...(mine ? [button('docker-done', 'I need it no more', () => void send('done'), busy)] : []),
+        ...(mine ? [button('docker-done', 'I’m done with it', () => void send('done'), busy)] : []),
       ),
       ...(note ? [el('p', 'late', note)] : []),
     ]
