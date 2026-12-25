@@ -269,7 +269,7 @@ async function enter() {
   if (!script) return enlist('The space did not load', again())
   byId('shape').replaceChildren()
   try {
-    shape = script.space(byId('shape'), open, { sight, over: head, beside: [needs], put, move, went }, stand)
+    shape = script.space(byId('shape'), open, { sight, over: head, beside: [needs], put, move, went, returned }, stand)
   } catch {
     return enlist(NO_DEPTH)
   }
@@ -427,7 +427,7 @@ let turns = 0
 needs.addEventListener('click', () => {
   const [first] = waits()
   if (first === undefined) return nothing()
-  history.pushState({ card: true, round: true }, '', `#task/${first.at}`)
+  history.pushState({ ...over(), round: true }, '', `#task/${first.at}`)
   stage.inert = true
   void drawCard().then(() => {
     // The window gives it to its first open button, the arrow back.
@@ -588,7 +588,11 @@ async function drawCard() {
   showCard()
   if (stood === location.hash) return
   stood = location.hash
-  if (task) shape.card?.(task.id)
+  if (task) {
+    // The space flies to its planet. A link that opened the page has nothing under it to go back to.
+    if (history.state?.card) went()
+    shape.card?.(task.id)
+  }
   if (stood.endsWith('/needs')) shown?.needs()
 }
 
@@ -596,20 +600,47 @@ async function drawCard() {
 function open(task, page) {
   const address = `#task/${task}${page ? `/${page}` : ''}`
   // One card takes the place of another, so that one step back leaves both.
-  if (history.state?.card) history.replaceState({ card: true }, '', address)
-  else history.pushState({ card: true }, '', address)
+  if (history.state?.card) history.replaceState(over(), '', address)
+  else history.pushState(over(), '', address)
   stood = ''
   void drawCard()
 }
 
-/** Whether he went closer to something in the space, by a step that "back" undoes. */
-let inside = false
+/** A card's step; it says whether that of a way closer lies under it. */
+const over = () => (history.state?.inside ? { card: true, inside: true } : { card: true })
+
+/** Whether he is closer to something in the space, by a step that "back" undoes. */
+let inside = !!history.state?.inside
+/** Whether that step is being taken away. */
+let leaves = false
+/** Whether it lies undone under a card, to be passed over once the card is closed. */
+let undone = false
 /** Going closer in the space is a step, so that "back" shows the whole again and doesn't leave the page. */
 function went() {
-  // A card that stands beside the space keeps its own step.
-  if (history.state?.card) return
+  if (view !== 'shape') return
   inside = true
-  if (!history.state?.inside) history.pushState({ inside: true }, '')
+  undone = false
+  const { state } = history
+  // One that is being taken away comes back once it is gone.
+  if (state?.inside) return
+  const { hash, pathname } = location
+  if (!/^#task\//.test(hash)) return history.pushState({ inside: true }, '')
+  // A card closes first, so the step goes under it.
+  history.replaceState(state?.card ? { inside: true } : null, '', pathname)
+  if (!state?.card) history.pushState({ inside: true }, '')
+  history.pushState({ ...state, ...over() }, '', hash)
+}
+
+/** The whole is in sight again by another way, so "back" has nothing to undo. */
+function returned() {
+  if (!inside) return
+  inside = false
+  if (!history.state?.inside || leaves) return
+  if (history.state.card) undone = true
+  else {
+    leaves = true
+    history.back()
+  }
 }
 
 /** Closes the card as "back" does, or in place when the page was opened at it. */
@@ -658,6 +689,15 @@ addEventListener('popstate', ({ state }) => {
   showNamed()
   // A card lies over the step below it.
   if (state?.card) return
+  if (leaves) {
+    leaves = false
+    if (inside) history.pushState({ inside: true }, '')
+    return
+  }
+  if (undone && state?.inside) {
+    undone = false
+    return history.back()
+  }
   if (inside && !state?.inside && view === 'shape') shape.whole?.()
   inside = !!state?.inside
 })

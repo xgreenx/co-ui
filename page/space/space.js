@@ -91,7 +91,7 @@ const SLOW_PICTURE_MS = 20
  * It throws where the browser has no 3D.
  * @param {HTMLElement} place
  * @param {(task: string, page?: 'needs') => void} open
- * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, move?: Move, out?: () => boolean, went?: () => void }} head the window of what changes the view, what lies
+ * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], put?: Put, move?: Move, out?: () => boolean, went?: () => void, returned?: () => void }} head the window of what changes the view, what lies
  *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; put puts a member on a task, move a task on another orbit;
  *   out leads from the inside of a task back to the company, and says whether there was a way; went hears that he goes
  *   closer to something
@@ -99,7 +99,7 @@ const SLOW_PICTURE_MS = 20
  * @param {Look} [look]
  * @returns {Shape}
  */
-export function space(place, open, { sight, over, beside = [], put, move, out, went }, lost, look = plain) {
+export function space(place, open, { sight, over, beside = [], put, move, out, went, returned }, lost, look = plain) {
   const renderer = new WebGLRenderer({ powerPreference: 'low-power' })
   const off = new AbortController()
   const { signal } = off
@@ -215,6 +215,7 @@ export function space(place, open, { sight, over, beside = [], put, move, out, w
     const { far, slant, x, z } = flown
     V.fly(null, { far, slant, x, z, still: quick || still.matches })
     moved()
+    if (!quick) returned?.()
   }
   /** Whether a thing stands in the last picture with room for its words. @param {Thing} thing */
   function stands({ x, y, seen }) {

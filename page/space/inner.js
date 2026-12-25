@@ -96,6 +96,7 @@ export function systems({ show, read, open, went }) {
       return open(id)
     }
     rows = came
+    went?.()
     draw()
   }
   return {
@@ -117,7 +118,6 @@ export function systems({ show, read, open, went }) {
       if (piece) return open(piece.task)
       const task = company?.tasks?.tasks.find((one) => one.id === id)
       if (!task || !big(task) || page) return open(id, page)
-      went?.()
       await enter(id)
     },
     inside: () => inside !== undefined,

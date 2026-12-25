@@ -279,6 +279,104 @@ test('the words that the window of the view covered are back once it closes', as
   await expect(seen(page, 'T-0003')).toBeVisible()
 })
 
+const state = (page: Page) => page.evaluate(() => history.state as unknown)
+const sun = (page: Page) => page.locator('.space-sun:not(.space-unseen)')
+
+/** The space with planets alone, without motion, and the keyboard in it. */
+async function steps(company: Parameters<typeof plain>[0], page: Page, address?: string) {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  plain(company)
+  await company.open(address)
+  await page.evaluate(drawNothing)
+  await page.locator('.space-sky').focus()
+}
+
+// Break: leave `returned` out of what main.js gives the space.
+test('Z and Escape take the step of the way closer away', async ({ company, page }) => {
+  await steps(company, page)
+  await expect(sun(page)).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(sun(page)).toHaveCount(0)
+  expect(await state(page)).toEqual({ inside: true })
+  await page.keyboard.press('z')
+  await expect(sun(page)).toBeVisible()
+  await expect.poll(() => state(page)).toBeNull()
+  await page.keyboard.press('Tab')
+  await expect(sun(page)).toHaveCount(0)
+  // The first steps out of the planet, the last shows the whole.
+  await expect(async () => {
+    await page.keyboard.press('Escape')
+    expect(await state(page)).toBeNull()
+  }).toPass()
+  await expect(sun(page)).toBeVisible()
+})
+
+// Break: leave `went()` out of `drawCard`.
+test('"back" closes a card that was opened from the whole, and then shows the whole again', async ({ company, page }) => {
+  await steps(company, page)
+  await expect(sun(page)).toBeVisible()
+  await title(page, 'T-0003').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('dialog.card')).toBeVisible()
+  await expect(sun(page)).toHaveCount(0)
+  await page.goBack()
+  await expect(page.locator('dialog.card')).toBeHidden()
+  await expect(sun(page)).toHaveCount(0)
+  await page.goBack()
+  await expect(sun(page)).toBeVisible()
+})
+
+// Break: in systems.js, hand `returned` on as it is.
+test('the way into a big task is one step, which "back" and Escape each undo', async ({ company, page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const [task] = company.answers['page.tasks']!.tasks
+  task!.filled = { done: 0, all: 30 }
+  await company.open()
+  await page.evaluate(drawNothing)
+  for (const out of [() => page.goBack(), () => page.keyboard.press('Escape')]) {
+    await title(page, task!.id).press('Enter')
+    await expect(title(page, task!.id)).toBeHidden()
+    expect(await state(page)).toEqual({ inside: true })
+    await out()
+    await expect(title(page, task!.id)).toBeAttached()
+    await expect.poll(() => state(page)).toBeNull()
+  }
+})
+
+// The card stands beside the space only in a wide window.
+test.describe('beside a card', () => {
+  test.use({ viewport: { width: 1200, height: 700 } })
+
+  // Break: in `went`, push the step on top of the card.
+  test('a way closer beside a card that a link opened is undone after the card', async ({ company, page }) => {
+    await steps(company, page, '/#task/T-0003')
+    await expect(page.locator('dialog.card')).toBeVisible()
+    await page.locator('.space-sky').focus()
+    await page.keyboard.press('Tab')
+    await expect.poll(() => state(page)).toEqual({ card: true, inside: true })
+    await page.goBack()
+    await expect(page.locator('dialog.card')).toBeHidden()
+    await expect(sun(page)).toHaveCount(0)
+    await page.goBack()
+    await expect(sun(page)).toBeVisible()
+  })
+
+  // Break: leave `undone` out of `popstate`.
+  test('Z beside a card leaves no step under it', async ({ company, page }) => {
+    await steps(company, page)
+    await expect(sun(page)).toBeVisible()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('dialog.card')).toBeVisible()
+    await page.locator('.space-sky').focus()
+    await page.keyboard.press('z')
+    await expect(sun(page)).toBeVisible()
+    await page.goBack()
+    await expect(page.locator('dialog.card')).toBeHidden()
+    await expect.poll(() => state(page)).toBeNull()
+  })
+})
+
 // Breaks, each in turn, in keys.js: let Tab go to any task; leave `closest('button, a')` out of Enter; answer Tab with
 // nothing that waits; let Enter open the last one that Tab came to, marked or not. Or, in space.js, let `whole` keep the mark.
 test('Tab goes to the next one that waits, Enter opens it, and Z shows the whole again', async ({ company, page }) => {

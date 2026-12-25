@@ -16,7 +16,12 @@ export function space(place, open, head, lost, look) {
     went: head.went,
   })
   /** @type {Shape} */
-  const shape = drawn(place, (task, page) => void all.press(task, page), { ...head, out: all.out }, lost, look)
+  const shape = drawn(place, (task, page) => void all.press(task, page), {
+    ...head,
+    out: all.out,
+    // The whole of a task is not that of the company.
+    returned: () => void (all.inside() || head.returned?.()),
+  }, lost, look)
   return {
     ...shape,
     update: (parts) => void all.update(parts),
