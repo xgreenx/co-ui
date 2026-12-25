@@ -201,9 +201,10 @@ export function reader(page) {
    * @param {keyof Parts} part
    * @param {keyof Routes} route
    * @param {Record<string, string>} [fields] of its ask
+   * @returns {Promise<void>} settled once its answer is drawn, or none comes
    */
   function readBeside(part, route, fields) {
-    if (!running || (asked?.part === part && !asked.signal.aborted)) return
+    if (!running || (asked?.part === part && !asked.signal.aborted)) return Promise.resolve()
     asked?.stop.abort()
     const stop = new AbortController()
     const mine = { part, stop, signal: AbortSignal.any([stop.signal, running.signal]) }
@@ -211,7 +212,7 @@ export function reader(page) {
     asked = mine
     if (part === 'roles') staffAsked = told?.staff
     if (part === 'disk') diskAsked = told?.disk
-    take(part, route, mine.signal, fields)
+    return take(part, route, mine.signal, fields)
       .catch(() => true)
       .then((came) => {
         if (asked !== mine) return
@@ -332,11 +333,19 @@ export function reader(page) {
     while (!signal.aborted) {
       try {
         const next = await moves(signal)
-        const held = marks
+        const before = told
         told = next
         offline = false
         page.tell()
-        if (held && (held.started !== next.started || held.unnamed !== next.unnamed)) {
+        // Another server counts from its own start, so its marks say nothing beside those held: all is read anew, and what
+        // stands stays until each answer comes.
+        const starts = !!before && before.started !== next.started
+        if (starts) {
+          marks = settled = staffAsked = diskAsked = undefined
+          renamed = true
+          paced = -Infinity
+          if (parts.missed) void readMissed()
+        } else if (before && before.unnamed !== next.unnamed) {
           // What may be shown has changed: nothing read before stays, nor what is on its way.
           stop()
           reads.clear()
@@ -361,10 +370,10 @@ export function reader(page) {
         late = changed && left() > 0
         if (changed && !late) paced = performance.now()
         const now = PARTS.filter((one) => (changed && one[0] === 'tasks' ? !late : moved.includes(one)))
-        if (!parts.look) {
+        if (!parts.look || starts) {
           const first = Promise.withResolvers()
-          if (!reads.has('look')) naming = Promise.race([first.promise, new Promise((done) => setTimeout(done, NAMES_MS))]).then(() => {})
-          keep('look', false, (own) => sure(take('look', 'page.look', own)).finally(() => first.resolve(undefined)))
+          if (!parts.look && !reads.has('look')) naming = Promise.race([first.promise, new Promise((done) => setTimeout(done, NAMES_MS))]).then(() => {})
+          keep('look', starts, (own) => sure(take('look', 'page.look', own)).finally(() => first.resolve(undefined)))
         }
         readOpened()
         if (marks?.store !== next.store || marks?.mail !== next.mail) page.card()?.again()
@@ -403,10 +412,10 @@ export function reader(page) {
     void live(running.signal)
   }
 
-  /** Has the disk measured anew; its mark tells when that is done. */
+  /** Has the disk measured anew, until the daemon has said so; its mark tells when that is done. */
   function measure() {
     if (asked?.part === 'disk') asked.stop.abort()
-    readBeside('disk', 'disk.look', { again: 'true' })
+    return readBeside('disk', 'disk.look', { again: 'true' })
   }
 
   /** Looks at the disk again where its view is open, though its mark stands. */

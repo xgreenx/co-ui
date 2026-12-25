@@ -105,8 +105,9 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
     const folds = calm ? undefined : stage.animate(leaves, { duration: 220, easing: 'ease-in', fill: 'forwards' })
     // A window that closes meanwhile cancels it.
     await folds?.finished.catch(() => {})
+    if (mine === turns) await leave()
+    // Another press came meanwhile, and turns to where it leads.
     if (mine !== turns) return folds?.cancel()
-    await leave()
     if (inRound()) {
       if (stop === undefined) {
         close()

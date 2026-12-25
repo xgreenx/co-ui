@@ -58,7 +58,8 @@ test('a page left open loads the new one by itself, once, and stands where it st
 })
 
 // Breaks: leave `name` out of the toggle in waits.js, or out of its `hashchange`; use `pushState` in it; let
-// `back()` in fresh.js return where the page stood at its top.
+// `back()` in fresh.js return where the page stood at its top, end once the page
+// stands there, or go on in another view.
 test('the question he reads unfolded stands open again after the load, and "back" leaves the page as before', async ({ company, page }) => {
   await page.setViewportSize({ width: 393, height: 340 })
   await page.clock.install()
@@ -92,11 +93,27 @@ test('the question he reads unfolded stands open again after the load, and "back
   await page.evaluate(() => (location.hash = '#waits'))
   await expect(page).toHaveURL(/#waits\/1$/)
   await page.evaluate(() => scrollTo(0, 0))
+  // The browser tells of the new page's place before the list is read, which then brings the question into sight.
+  const read = Promise.withResolvers<void>()
+  company.held['page.waits'] = read.promise
   installs(company)
   await loads(page)
+  await expect(page.locator('#waits')).toContainText('Reading what waits for you')
+  await page.evaluate(() => new Promise((told) => {
+    addEventListener('scroll', told, { once: true })
+    dispatchEvent(new Event('scroll'))
+  }))
+  read.resolve()
   await expect(page).toHaveURL(/#waits\/1$/)
   await expect(line).toHaveAttribute('open')
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+  // Another view stands where he takes it.
+  await page.evaluate(() => (location.hash = '#priorities'))
+  await expect(page.locator('#priorities .orbits select').first()).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(150)
+  await page.evaluate(() => scrollTo(0, 150))
+  await page.waitForTimeout(300)
+  expect(await page.evaluate(() => scrollY)).toBe(150)
 })
 
 // Breaks: leave the open dialog out of `quiet`, `keeps` out of field.js, or it out of send.js or priorities.js.
@@ -294,6 +311,23 @@ test.describe('in the space', () => {
     while (tasks.length < 30) tasks.push({ ...structuredClone(tasks[tasks.length % 5]!), id: `T-1${tasks.length}` })
     company.move('store')
     await expect(page.locator('.space-title[data-task]')).toHaveCount(30)
+    await loads(page)
+  })
+
+  // Break: leave `keeps` out of keys.js.
+  test('names that he holds in sight with V keep the page', async ({ company, page }) => {
+    test.slow()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.clock.install()
+    await company.open()
+    await page.evaluate(drawNothing)
+    await expect(page.locator('.space-sun:not(.space-unseen)')).toBeVisible({ timeout: 30_000 })
+    await mark(page)
+    await page.keyboard.down('v')
+    installs(company)
+    await leaves(page, 3)
+    await expect(old(page)).toHaveCount(1)
+    await page.keyboard.up('v')
     await loads(page)
   })
 })

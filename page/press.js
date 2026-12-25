@@ -2,7 +2,7 @@
 
 import { el, onGitHub, once, short, stands, takes } from './dom.js'
 import { SENDING } from './say/words.js'
-import { facts, next, notes, parts, refusal, said, same } from './stands.js'
+import { became, facts, next, notes, parts, refusal, said, same } from './stands.js'
 
 /** @import { Item, Press, Ready, Refused, Shown, Stand } from './answers.js' */
 
@@ -61,9 +61,7 @@ export function buttons(sends, look, draw, sending) {
 
   /** @param {Item} item @param {Ready} ready @param {'list' | 'card' | 'line'} where @param {HTMLElement[]} beside what stands beside the button @param {Label} label */
   function ready(item, { shown, mark }, where, beside, label) {
-    const { n, stand, unread, recommend } = item
-    const last = pressed.get(n)
-    const unanswered = last?.answer === null && same(stand, last.at)
+    const { n, unread, recommend } = item
     const before = read.get(`${where} ${n}`)
     const changed = before && changes(before, { shown, mark, unread })
     stands(marks, n, mark)
@@ -79,9 +77,7 @@ export function buttons(sends, look, draw, sending) {
     return [
       ...(where === 'list' ? [el('h4', '', 'What the button does'), ...parts(shown, changed)] : notes(shown)),
       ...(changed ? [el('p', 'changed', `This changed while it was open${changed.size ? `: ${[...changed].join(', ')}` : ''}.`)] : []),
-      ...(unanswered && !last.back && !sending.has(n)
-        ? [el('p', 'changed', last.refused ? refusal(last.refused, what) : 'No answer came. It may still start: wait a moment before you press again.')]
-        : []),
+      ...missed(n),
       sending.has(n) ? sent() : el('div', 'buttons', ...beside, button),
     ]
   }
@@ -90,6 +86,13 @@ export function buttons(sends, look, draw, sending) {
   const what = (n) => items.get(n)?.what ?? 'this'
 
   const sent = () => el('p', 'quiet sent', SENDING)
+
+  /** Why the last press started nothing, until the list says more. @param {number} n */
+  function missed(n) {
+    const last = pressed.get(n)
+    if (!last || last.answer || last.back || sending.has(n) || !same(items.get(n)?.stand, last.at)) return []
+    return [el('p', 'changed', last.refused ? refusal(last.refused, what) : 'No answer came. It may still start: wait a moment before you press again.')]
+  }
 
   /** The button that ends a press that waits, and why the last one ended nothing. @param {number} n @param {Stand} stand */
   function back(n, stand) {
@@ -126,19 +129,25 @@ export function buttons(sends, look, draw, sending) {
       return now ? [el('section', 'act', el('h4', '', 'What the button does'), facts(now.shown))] : []
     },
     /**
-     * The button alone, for the line of an item: undefined where none ends it, null where something is to be read
-     * before a press: also what changed since the line first had its button, and each act that takes the passkey.
-     * @param {number} n
+     * What the line of an item shows of its act: undefined where none ends it. `press` is the button alone, null where
+     * something is to be read before a press: also what changed since the line first had its button, and each act that
+     * takes the passkey. `goes`: one is on its way. `told`: what became of the last one.
+     * @param {number} n @returns {Quick | undefined}
      */
     quick(n) {
       const item = items.get(n)
       const stand = standOf(n)
       if (!item || !stand) return undefined
-      if (stand.is !== 'ready' || sending.has(n) || item.unread || stand.shown.passkey || stand.shown.notes.length || pressed.get(n)?.answer === null) return null
+      if (sending.has(n)) return { press: null, goes: true, told: [sent()] }
+      const words = became(stand)
+      const told = [...(words ? [el('p', stand.is === 'failed' ? 'changed' : 'quiet', words.join('. '))] : []), ...missed(n)]
+      const goes = stand.is === 'pressed' || stand.is === 'listed'
+      const now = next(stand)
+      if (!now || item.unread || now.shown.passkey || now.shown.notes.length) return { press: null, goes, told }
       const before = read.get(`line ${n}`)
-      if (!before) read.set(`line ${n}`, stand)
-      else if (changes(before, stand)) return null
-      return ready(item, stand, 'line', [], (words) => [words]).at(-1)?.querySelector('button') ?? null
+      if (!before) read.set(`line ${n}`, now)
+      else if (changes(before, now)) return { press: null, goes, told }
+      return { press: ready(item, now, 'line', [], (words) => [words]).at(-1)?.querySelector('button') ?? null, goes, told }
     },
     /** @param {Item[]} all */
     update(all) {
@@ -175,6 +184,8 @@ export function buttons(sends, look, draw, sending) {
     },
   }
 }
+
+/** @typedef {{ press: HTMLElement | null, goes: boolean, told: HTMLElement[] }} Quick */
 
 /** What stands on a button that has these words. @typedef {(words: string) => (Node | string)[]} Label */
 
