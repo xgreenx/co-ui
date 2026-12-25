@@ -270,7 +270,9 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   let leaving = false
   /** Takes the step of the open page away, as "back" does; done once the page has heard of it. @returns {Promise<void>} */
   const leave = async () => {
-    await gone()
+    const wait = gone()
+    // Else it goes at once: a second quick "back" has to find it on its way.
+    if (wait) await wait
     await new Promise((/** @type {(value?: unknown) => void} */ done) => {
       if (!history.state?.page) return done()
       addEventListener('popstate', () => {

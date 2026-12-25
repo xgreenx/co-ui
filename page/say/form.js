@@ -133,8 +133,10 @@ export function form(send) {
       if ('refused' in answer) return stays(answer.refused)
       dialog.removeEventListener('close', leave)
       // Another form may stand there by now.
-      if (way.brief && head.isConnected) close()
-      if (way.brief) await gone()
+      if (way.brief && head.isConnected) {
+        close()
+        await gone()
+      }
       way.said?.()
       if (way.brief) return
       const end = button('Close', close)
