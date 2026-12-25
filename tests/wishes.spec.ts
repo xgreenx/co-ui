@@ -40,6 +40,26 @@ test('a press on a number shows those wishes alone, and a second one shows all',
   await expect(wishes).toHaveCount(7)
 })
 
+// Break, in WebKit: let the sheet in `style` of dom.js count while it is on its way.
+test('a button pressed as a style is on its way keeps the keyboard once the style is there', async ({ company, page }) => {
+  // It comes once he has pressed, with the browser still to lay out the page.
+  await page.addInitScript(() => {
+    new MutationObserver((_, watch) => {
+      const his = [...document.querySelectorAll<HTMLElement>('#wishes .kinds button')].find((one) => one.textContent === '1 waits for you')
+      if (!his || !document.querySelector('link[href$="ask.css"]')) return
+      watch.disconnect()
+      his.focus()
+      his.click()
+      Object.assign(window, { pressed: document.activeElement?.textContent })
+    }).observe(document, { childList: true, subtree: true })
+  })
+  await company.open('/#wishes')
+  // The forms' window comes once their styles are there.
+  await page.waitForFunction(() => document.querySelector('dialog.say'))
+  await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn, 100))))
+  expect(await page.evaluate(() => [(window as unknown as { pressed: string }).pressed, document.activeElement?.textContent])).toEqual(['1 waits for you', '1 waits for you'])
+})
+
 // Break: take `sentence` away, and the count runs on in the words before it.
 test('what a wish does ends before its count, right under its name however long its state is', async ({ company, page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
