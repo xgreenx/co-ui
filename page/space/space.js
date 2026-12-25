@@ -62,7 +62,7 @@ const SETTLES_MS = 150
 /** For so many seconds a card keeps its width. */
 const STRETCH = 12
 /** So far up or down the card of the one he points at goes, where a sign stands in its way, px. */
-const ASIDE = [0, -14, 14, -27, 27, -40, 40]
+const ASIDE = [0, ...Array.from({ length: 10 }, (_, i) => [-4 * (i + 1), 4 * (i + 1)]).flat()]
 /** From this one he travels with it: more than any planet has with the whole in sight. */
 const COMPANY = 60
 const STEP_OUT = 34
