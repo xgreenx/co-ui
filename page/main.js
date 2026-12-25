@@ -1,6 +1,6 @@
 // The page: it shows what the address names, from what `reading.js` has read.
 
-import { byId, called, clock, el } from './dom.js'
+import { byId, called, clock, el, swap } from './dom.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
 import { back, fresh, keeps } from './fresh.js'
@@ -91,14 +91,35 @@ function now() {
   return parts.waits ? { ...parts, waits: known(parts.waits, opens(hand?.acts, hand?.says)) } : parts
 }
 
+/** The most tasks that a line names. */
+const NAMED = 3
+
+/**
+ * The tasks that can't be read whole, by name where they are few. One on the list opens; of one whose log is broken
+ * only the id is known.
+ * @param {Parts['tasks']} tasks
+ */
+function unread(tasks) {
+  if (!tasks?.unread) return []
+  const { unread_in: ids = [] } = tasks
+  const names = (ids.length > NAMED ? [] : ids).map((id) => {
+    const task = tasks.tasks.find((one) => one.id === id)
+    if (!task) return id
+    const link = el('a', '', called(task))
+    link.href = `#task/${id}`
+    return link
+  })
+  const many = `${tasks.unread} ${tasks.unread === 1 ? 'task' : 'tasks'} can’t be read whole`
+  return names.length ? [`${many}: `, ...names.flatMap((name, i) => (i ? [', ', name] : [name]))] : [many]
+}
+
 function draw() {
   tell()
   hand?.acts.update(reading.parts().waits?.items ?? [])
   const parts = now()
   const { waits } = parts
   const many = all(waits)
-  const unread = parts.tasks?.unread ?? 0
-  byId('unread').textContent = unread ? `${unread} ${unread === 1 ? 'task' : 'tasks'} can’t be read whole` : ''
+  swap(byId('unread'), el('p', '', ...unread(parts.tasks)))
   byId('count').replaceChildren(
     ...(many
       ? [el('b', '', `${many}`), el('span', '', many === 1 ? 'thing waits for you' : 'things wait for you')]

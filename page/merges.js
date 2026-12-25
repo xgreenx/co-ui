@@ -3,6 +3,7 @@
 
 import { button, commitLink, el, linked, moment, prLink, swap } from './dom.js'
 import { nameOf } from './named.js'
+import { SENDING } from './say/words.js'
 
 /** @import { HeldRequest, MergedRequest, Merges, MergeTitles, Parts, Refused, Switching, Switched } from './answers.js' */
 
@@ -56,7 +57,7 @@ function ended({ pr, at, end, commit }) {
   if (end === 'started') return [`Started ${when}; its end isn’t known yet.`]
   if ('merged' in end) {
     const by = end.merged ? ` by ${end.merged}` : ''
-    return [`Merged ${when}${by}`, ...(commit ? [' as ', commitLink(pr, commit)] : []), '.']
+    return [`Merged ${when}${by}`, ...(commit ? [': ', commitLink(pr, commit)] : []), '.']
   }
   const [said, why] = 'not_merged' in end ? ['Didn’t merge', end.not_merged] : ['Nobody can tell whether it merged', end.untold]
   return [`${said}, ${when}: `, ...linked(`${why?.replace(/\.$/, '') ?? 'the reason is hidden on this page'}.`)]
@@ -128,7 +129,7 @@ export function merges(place, press, expect) {
     return [
       ...head(now),
       ...turning(now),
-      ...(note ? [el('p', 'late', note)] : []),
+      ...(busy ? [el('p', 'quiet', SENDING)] : note ? [el('p', 'late', note)] : []),
       el('h2', '', all ? `On hold: ${all}` : 'Nothing is on hold'),
       ...(holds.length ? [el('ul', '', ...holds.map((held) => line(held, titleOf(held.pr))))] : []),
       ...(hidden ? [el('p', 'quiet', `${hidden} of them hidden on this page; ask the ${nameOf('manager')}.`)] : []),
