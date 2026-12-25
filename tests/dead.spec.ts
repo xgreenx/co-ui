@@ -18,23 +18,15 @@ function big(company: Company, over: number) {
   company.answers['page.rows'] = { rows: [...Array.from({ length: over }, (_, i) => row(`Old ${i}`, 'done')), ...Array.from({ length: 4 }, (_, i) => row(`Piece ${i}`, 'waiting'))] }
 }
 
-/** Counts from before the page loads: the programs made, and the draws. */
+/** Counts from before the page loads: the programs made. */
 const counts = (page: Page) =>
   page.addInitScript(() => {
-    const kept = Object.assign(window, { made: 0, draws: 0 })
-    const { linkProgram, drawElements, drawElementsInstanced } = WebGL2RenderingContext.prototype
+    const kept = Object.assign(window, { made: 0 })
+    const { linkProgram } = WebGL2RenderingContext.prototype
     Object.assign(WebGL2RenderingContext.prototype, {
       linkProgram(this: WebGL2RenderingContext, ...all: Parameters<typeof linkProgram>) {
         kept.made++
         linkProgram.apply(this, all)
-      },
-      drawElements(this: WebGL2RenderingContext, ...all: Parameters<typeof drawElements>) {
-        kept.draws++
-        drawElements.apply(this, all)
-      },
-      drawElementsInstanced(this: WebGL2RenderingContext, ...all: Parameters<typeof drawElementsInstanced>) {
-        kept.draws++
-        drawElementsInstanced.apply(this, all)
       },
     })
   })
@@ -68,29 +60,21 @@ test('200 finished pieces make no program of their own', async ({ company, page 
   expect(await into(company, page, 204)).toBeLessThanOrEqual(MOST)
 })
 
-/** The most draws of ten pictures one after another. */
-const most = (page: Page) =>
-  page.evaluate(async () => {
-    const kept = window as unknown as { draws: number }
-    let most = 0
-    for (let i = 0; i < 10; i++) {
-      kept.draws = 0
-      await new Promise((next) => requestAnimationFrame(next))
-      most = Math.max(most, kept.draws)
-    }
-    return most
-  })
-
 // Break: in bodies.js keep a planet whatever becomes of its piece.
-test('a piece that ends becomes a dead world while he looks', async ({ company, page }) => {
-  big(company, 4)
-  await into(company, page, 8)
-  const before = await most(page)
-  for (const one of company.answers['page.rows']!.rows) one.state = 'done'
-  company.answers['page.tasks']!.tasks[0]!.filled = { done: 8, all: 8 }
-  company.move('store')
-  // Each of the 4 had a draw of its own.
-  await expect.poll(() => most(page), { timeout: 120_000 }).toBeLessThanOrEqual(before - 4)
+test('a piece that ends becomes a dead world, and a planet again when it goes on', async ({ company, page }) => {
+  await company.open()
+  const bodies = await page.evaluate(async (tasks) => {
+    const [{ space }, { plain }] = await Promise.all(['/space/space.js', '/space/look/plain.js'].map((file) => import(file)))
+    const given: string[] = []
+    const told = (kind: 'planet' | 'dead') => (of: { id: string }) => (given.push(`${of.id} ${kind}`), plain[kind](of))
+    const place = document.body.appendChild(document.createElement('div'))
+    const shape = space(place, () => {}, { sight: place, over: [] }, () => {}, { ...plain, planet: told('planet'), dead: told('dead'), system: undefined })
+    const [first] = tasks!.tasks
+    for (const step of ['execution', 'done', 'done', 'execution']) shape.update({ tasks: { tasks: [{ ...first, id: 'a', filled: undefined, step }], unread: 0 }, system: 'x' })
+    shape.close()
+    return given
+  }, company.answers['page.tasks'])
+  expect(bodies).toEqual(['a planet', 'a dead', 'a planet'])
 })
 
 /** The light of a ball left and right of its middle, and how far its three colours lie apart, 0 to 255. */
