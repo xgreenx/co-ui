@@ -77,13 +77,14 @@ export function chooser(place, whole, changed) {
   /** All of it, in its order. */
   const entries = [
     button('Whole space', whole),
-    table,
     button('Surprise me', () => surprise()),
     row('Sky', SKIES, (id) => `linear-gradient(135deg, ${[3, 2, 5].map((i) => css(SKIES[id].tones[i])).join(', ')})`, 'sky'),
     row('Sun', SUNS, (id) => `radial-gradient(#fff 10%, ${css(deep(SUNS[id].light))} 80%)`, 'sun'),
     button('Change by itself', () => choose({ self: !now.self }, QUICK), () => now.self),
     button('Decisions as stars', () => { choose({ decisions: !now.decisions }, QUICK); changed() }, () => now.decisions),
     button('Notes as crystals', () => { choose({ crystals: !now.crystals }, QUICK); changed() }, () => now.crystals),
+    // Last, in the place that the two columns leave free beside the notes.
+    table,
   ]
   mark()
   place.append(...entries)
