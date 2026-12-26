@@ -10,22 +10,19 @@ const old = (page: Page) => page.locator('html[data-old]')
 /** The line that offers the new page. */
 const offer = (page: Page) => page.locator('.newer')
 
-/**
- * Another tab covers the page for a moment, or for good where it `stays`; `bare`, with the page at its top and nothing
- * unfolded in it.
- */
-const covers = (page: Page, bare: boolean, stays = false) =>
-  page.evaluate(({ bare, stays }) => {
+/** Another tab covers the page for a moment, or as `hiddens` says; `bare`, with the page at its top and nothing unfolded in it. */
+const covers = (page: Page, bare: boolean, hiddens = [true, false]) =>
+  page.evaluate(({ bare, hiddens }) => {
     const unfolded = bare ? [...document.querySelectorAll<HTMLDetailsElement>('main details[open]')] : []
     for (const one of unfolded) one.open = false
     if (bare) scrollTo(0, 0)
-    for (const hidden of stays ? [false, true] : [true, false]) {
+    for (const hidden of hiddens) {
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
       document.dispatchEvent(new Event('visibilitychange'))
     }
     for (const one of unfolded) one.open = true
     // A load that began has the page gone by the next answer.
-  }, { bare, stays }).catch(() => {})
+  }, { bare, hiddens }).catch(() => {})
 
 /** The page holds the new one back, also behind another tab, and offers it: for more than what is unfolded or scrolled, where `bare`. */
 async function holds(page: Page, bare = true) {
@@ -42,8 +39,12 @@ async function loads(page: Page) {
   page.on('request', (request) => { begun ||= request.isNavigationRequest() })
   await expect(async () => {
     // Shown again while it leaves, under a clock the test set, WebKit's page crashes now and then on Linux.
-    await covers(page, true, true)
-    await expect.poll(() => begun, { timeout: 2_000 }).toBe(true)
+    await covers(page, true, [true])
+    await expect.poll(() => begun, { timeout: 2_000 }).toBe(true).catch(async (error: unknown) => {
+      // A covered page asks for no news.
+      await covers(page, true, [false])
+      throw error
+    })
   }).toPass({ timeout: 20_000 })
   // A slow machine takes its time to load the space, and another cover would begin the load anew.
   await expect(old(page)).toHaveCount(0, { timeout: 30_000 })
