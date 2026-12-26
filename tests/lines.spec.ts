@@ -41,10 +41,10 @@ test('"no" on the line is written down, and the line says so', async ({ company,
 // Breaks: cut the words of a line, by an ellipsis or after two lines; or stand a long task name beside them.
 for (const [where, width, height] of [['a phone', 390, 844], ['a laptop', 1440, 790]] as const) {
   test(`on ${where} the whole question stands where its yes and no stand`, async ({ company, page }, info) => {
-    const [first] = company.answers['page.waits']!.items
+    const [first] = company.answers.waits!.items
     first!.what = `${'Decide whether the ten shops get the new calendar on the same Sunday in June, '.repeat(3).slice(0, 192)} or not?`
     expect(first!.what).toHaveLength(200)
-    const task = company.answers['page.tasks']!.tasks.find(({ id }) => id === first!.details!.task)!
+    const task = company.answers.tasks!.tasks.find(({ id }) => id === first!.details!.task)!
     task.title = 'The garden shop takes orders for each day of the week, on the phone and by letter'
     await page.setViewportSize({ width, height })
     writes(company)
@@ -80,7 +80,7 @@ for (const [where, width, height] of [['a phone', 390, 844], ['a laptop', 1440, 
 
 // Breaks: keep in the page alone what he is about to change; or forget there that he keeps his answer.
 test('an answer that he began to change is open after a reload too, until he keeps it', async ({ company, page }) => {
-  const [first] = company.answers['page.waits']!.items
+  const [first] = company.answers.waits!.items
   first!.answered = { at: '2026-05-04T10:00:00Z', words: 'no' }
   await company.open('/#waits')
   await rest(page)
@@ -137,7 +137,7 @@ test('two quick taps on "no" leave the answer', async ({ company, page }) => {
 
 // Break: leave the line closed.
 test('an answer other than yes and no is changed where the others stand', async ({ company, page }) => {
-  const [first] = company.answers['page.waits']!.items
+  const [first] = company.answers.waits!.items
   first!.details!.choices.forEach((choice, i) => { choice.say = ['In June', 'In July'][i]! })
   first!.answered = { at: '2026-05-04T08:00:00Z', words: 'In June.' }
   await company.open('/#waits')
@@ -149,7 +149,7 @@ test('an answer other than yes and no is changed where the others stand', async 
 
 // Breaks: offer on the line an answer that ends a decision; or a button whose notes nobody has read.
 test('what has to be read first is not on the line', async ({ company, page }) => {
-  const [first, second] = company.answers['page.waits']!.items
+  const [first, second] = company.answers.waits!.items
   first!.details!.choices[0]!.ends = 'earlier'
   const stand = second!.stand
   if (stand?.is !== 'ready') throw new Error('it has a button')
@@ -164,7 +164,7 @@ test('what has to be read first is not on the line', async ({ company, page }) =
 
 // Breaks: keep the button of a line whose commit changed; or leave it out also once its item was unfolded.
 test('a commit that changed while the list stands open takes the button off its line until the item is unfolded', async ({ company, page }) => {
-  const { items } = company.answers['page.waits']!
+  const { items } = company.answers.waits!
   const second = items[1]!
   if (second.stand?.is !== 'ready') throw new Error('it has a button')
   await company.open('/#waits')
@@ -184,7 +184,7 @@ test('a commit that changed while the list stands open takes the button off its 
 test('a tap on a line that has just moved away sends nothing for the one that took its place', async ({ company, page }) => {
   writes(company)
   await page.clock.install({ time: '2026-05-04T08:15:00Z' })
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const [first] = waits.items
   waits.items = [first!, { ...structuredClone(first!), n: 7, mark: 'e7', what: 'Paint the door blue?' }]
   // The first answer loads its form, so what was sent by then says less than whether the tap got through.
@@ -216,7 +216,7 @@ test('a tap on a line that has just moved away sends nothing for the one that to
 
 // Break: draw each link to one address.
 test('one address has one link, the button before the words', async ({ company, page }) => {
-  const second = company.answers['page.waits']!.items[1]!
+  const second = company.answers.waits!.items[1]!
   second.stand = null
   await company.open('/#waits')
   await line(page, 'Merge the calendar').locator('summary').click()
@@ -227,7 +227,7 @@ test('one address has one link, the button before the words', async ({ company, 
 
 // Break: draw each link to one address on the card.
 test('on the card too, one address has one link', async ({ company, page }) => {
-  const second = company.answers['page.waits']!.items[1]!
+  const second = company.answers.waits!.items[1]!
   second.stand = null
   await company.open(`/#task/${second.details!.task}/needs`)
   const item = page.locator('#card section.ask').filter({ hasText: second.what })
@@ -277,7 +277,7 @@ for (const [where, size] of [['a Mac', { width: 1440, height: 790 }], ['an iPhon
     await expect(told).toContainText('It is on its way.')
     await expect(its.getByRole('button')).toHaveCount(0)
     await page.screenshot({ path: info.outputPath('merges.png') })
-    const second = company.answers['page.waits']!.items[1]!
+    const second = company.answers.waits!.items[1]!
     if (second.stand?.is !== 'ready') throw new Error('it had a button')
     second.stand = { is: 'failed', at: AT, why: 'GitHub says that a check is red.', link: null, next: second.stand }
     company.move('waits')

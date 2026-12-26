@@ -26,7 +26,7 @@ test('a ready answer goes out with one click, and a typed one with one press of 
   await expect(dialog(page)).toContainText(sentence)
   await expect(dialog(page).locator('.goes')).toBeVisible()
   await page.screenshot({ path: info.outputPath('written.png') })
-  const word = { says: 'answer' as const, item: 1, mark: sample()['page.waits']!.items[0]!.mark, text: 'yes' }
+  const word = { says: 'answer' as const, item: 1, mark: sample().waits!.items[0]!.mark, text: 'yes' }
   const form = expect.stringMatching(/^[0-9a-f]{32}$/)
   expect(company.sent).toEqual([{ send: 'ask', word }, { send: 'word', form, word, mark: 'c4' }])
   await press(page, 'Close')
@@ -44,7 +44,7 @@ test('a ready answer goes out with one click, and a typed one with one press of 
 // Break: offer "Change it" at each answer, and it is refused once the question is off the list.
 test('an answer that ends its question leaves nothing to change', async ({ company, page }) => {
   writes(company, 'Item 1: yes')
-  company.answers['page.waits']!.items[0]!.question = true
+  company.answers.waits!.items[0]!.question = true
   await company.open('/#task/T-0001')
   const tile = page.locator('#card .tile.needs')
   await tile.getByRole('button', { name: /^yes/ }).click()
@@ -78,7 +78,7 @@ async function openAnew(page: Page) {
 /** Break: leave the mark off the buttons of an answer. */
 test('an answer goes to the question that the card shows, though its buttons have the same words', async ({ company, page }) => {
   writes(company, 'Item 8: yes')
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const [first] = waits.items
   first.recommend = ''
   const second = { ...structuredClone(first), n: 8, mark: '8'.repeat(64), what: 'Sell bulbs too?' }
@@ -99,7 +99,7 @@ test('an answer goes to the question that the card shows, though its buttons hav
 
 /** Two tasks that the same words block, and nothing else that waits. */
 function twins(company: Company) {
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const [one] = waits.blockers
   waits.items = []
   waits.blockers = ['T-0001', 'T-0002'].map((task) => ({ ...structuredClone(one), what: 'Which day suits?', recommend: 'Monday', blocker: { ...one.blocker, task, id: 'B1' } }))
@@ -147,7 +147,7 @@ test('"Change it" opens the answer that it stands at', async ({ company, page })
 /** Break: don't call `another` in `page/card.js`, and leave the task's id off the buttons. */
 test('a switch of the card turns the task that is open', async ({ company, page }) => {
   writes(company, 'Show each request first.')
-  const [one, two] = company.answers['page.tasks']!.tasks
+  const [one, two] = company.answers.tasks!.tasks
   for (const task of [one, two]) Object.assign(task, { title: 'Garden shop', orbit: 'now', paused: null, merges_without_owner: true, rows: [] })
   await company.open('/#task/T-0001')
   const card = page.locator('#card')
@@ -177,7 +177,7 @@ test('typed words that are none of its answers stand under the item, which stays
   await expect(item).toContainText('You wrote: Is it due in June?')
   await expect(yes).toBeVisible()
 
-  company.answers['page.waits']!.items[0]!.wrote = { at: '2026-05-04T10:00:00Z', words: 'And in July?' }
+  company.answers.waits!.items[0]!.wrote = { at: '2026-05-04T10:00:00Z', words: 'And in July?' }
   await page.reload()
   await expect(item).toContainText('You wrote: And in July?')
   await expect(yes).toBeVisible()
@@ -308,7 +308,7 @@ test('a task is paused and let go on, and the card says how it stands', async ({
   await card.getByRole('button', { name: 'Pause it' }).click()
   await expect(dialog(page).getByRole('button', { name: 'Undo' })).toBeVisible()
   await press(page, 'Close')
-  const shop = company.answers['page.tasks']!.tasks[0]!
+  const shop = company.answers.tasks!.tasks[0]!
   shop.paused = '2026-05-04T09:50:00Z'
   shop.merges_without_owner = false
   company.move('store')
@@ -362,7 +362,7 @@ test('an answer carries the mark of the item as it is now, and the keyboard neve
   const item = page.locator('#waits details[open]')
   const later = item.getByRole('button', { name: 'Later' })
   await later.focus()
-  const first = company.answers['page.waits']!.items[0]!
+  const first = company.answers.waits!.items[0]!
   first.mark = 'a2'
   company.move('waits')
   await expect(item.locator('.says')).toHaveAttribute('data-mark', 'a2')
@@ -398,7 +398,7 @@ test('a form opens at its button, and says so when its files can’t load', asyn
 
 test('a small phone shows each answer whole', async ({ company, page }, info) => {
   await page.setViewportSize({ width: 360, height: 560 })
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const choices = ['yes, in every town from the first of June', 'yes, but in Berlin alone', 'no', 'ask me again in July']
   waits.items = waits.items.slice(0, 1).map((item) => ({ ...item, recommend: choices[1]!, details: { ...item.details!, choices: choices.map((say) => ({ say, then: 'It is done.' })) } }))
   await company.open('/#task/T-0001')
@@ -415,7 +415,7 @@ test('a small phone shows each answer whole', async ({ company, page }, info) =>
 test('the red tile takes one answer after the other, and asks none again', async ({ company, page }, info) => {
   await page.clock.install({ time: '2026-05-04T12:00:00Z' })
   writes(company, 'Item 1: yes')
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const [first] = waits.items
   const second = { ...structuredClone(first), n: 8, mark: '8'.repeat(64), what: 'Sell bulbs too?', recommend: 'no' }
   waits.items = [first, second]
@@ -471,7 +471,7 @@ for (const walks of [false, true])
   test(`a hand that rests where it answered answers nothing else${walks ? ', on the walk too' : ''}`, async ({ company, page }) => {
     await page.clock.install({ time: '2026-05-04T12:00:00Z' })
     writes(company, 'Item 1: yes')
-    const waits = company.answers['page.waits']!
+    const waits = company.answers.waits!
     const [first] = waits.items
     const second = { ...structuredClone(first), n: 8, mark: '8'.repeat(64), what: 'Sell bulbs too?' }
     if (!walks) waits.items = [first!, second]
@@ -502,9 +502,9 @@ for (const walks of [false, true])
 
 test('the last answer ends "Waits for you", also where nobody works', async ({ company, page }) => {
   writes(company, 'Item 1: yes')
-  company.answers['page.members']!.members.forEach((member) => { member.state = 'idle' })
+  company.answers.members!.members.forEach((member) => { member.state = 'idle' })
   company.answers['page.deploys']!.deploys = []
-  company.answers['page.waits']!.items = company.answers['page.waits']!.items.slice(0, 1)
+  company.answers.waits!.items = company.answers.waits!.items.slice(0, 1)
   await company.open('/#task/T-0001')
   const status = page.locator('#card .status')
   await expect(status).toContainText('Waits for you')
@@ -516,7 +516,7 @@ test('the last answer ends "Waits for you", also where nobody works', async ({ c
 test('a late answer leaves the form that was opened meanwhile', async ({ company, page }) => {
   let come = () => {}
   const late = new Promise<void>((done) => { come = done })
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const [first] = waits.items
   waits.items = [first, { ...structuredClone(first), n: 8, mark: '8'.repeat(64), what: 'Sell bulbs too?' }]
   writes(company, 'Item 1: yes')
@@ -544,7 +544,7 @@ test('a late answer leaves the form that was opened meanwhile', async ({ company
 
 test('what was answered before stands as answered on the card, and open once it is asked anew', async ({ company, page }, info) => {
   writes(company, 'Item 1: yes')
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const [first] = waits.items
   waits.items = [first]
   first.answered = { at: '2026-05-04T10:00:00Z', words: 'yes, from June' }
@@ -593,7 +593,7 @@ test('what blocks a task is answered on the card as advised, by a word about the
 test('the card says above the buttons which decision an answer ends', async ({ company, page }, info) => {
   await page.setViewportSize({ width: 360, height: 560 })
   const settles = 'No delivery on Sundays, in no town, until the second van is there and somebody drives it.'
-  company.answers['page.waits']!.items[0].details!.choices[0]!.ends = { decision: { id: 'P-0007', settles } }
+  company.answers.waits!.items[0].details!.choices[0]!.ends = { decision: { id: 'P-0007', settles } }
   await company.open('/#task/T-0001')
   const tile = page.locator('#card .tile.needs')
   const over = tile.getByText(`\u201cyes\u201d ends a decision of yours: ${settles} P-0007`, { exact: true })
@@ -608,7 +608,7 @@ test('the card says above the buttons which decision an answer ends', async ({ c
 test('the card says above the buttons what the owner no longer decides', async ({ company, page }, info) => {
   await page.setViewportSize({ width: 390, height: 664 })
   const decision = { id: 'P-0007', settles: 'No delivery on Sundays.', keeps: 'each new delivery day' }
-  company.answers['page.waits']!.items[0].details!.choices[0]!.ends = { decision }
+  company.answers.waits!.items[0].details!.choices[0]!.ends = { decision }
   await company.open('/#task/T-0001')
   const tile = page.locator('#card .tile.needs')
   const kept = tile.getByText('That decision then no longer keeps this for you: each new delivery day', { exact: true })
@@ -622,7 +622,7 @@ test('the card says above the buttons what the owner no longer decides', async (
 // Break: cut the advice after three lines.
 test('a long advice stands whole on the button that sends it', async ({ company, page }, info) => {
   await page.setViewportSize({ width: 390, height: 664 })
-  company.answers['page.waits']!.blockers[0]!.recommend = 'the one by the sea, since it is open all year and takes thirty people. '.repeat(5).trim()
+  company.answers.waits!.blockers[0]!.recommend = 'the one by the sea, since it is open all year and takes thirty people. '.repeat(5).trim()
   await company.open('/#task/T-0002')
   const all = page.locator('#card .needs').getByRole('button', { name: 'As advised' }).locator('span')
   await expect(all).toContainText('thirty people')
@@ -635,7 +635,7 @@ test('a long advice stands whole on the button that sends it', async ({ company,
 // Break: keep it open once the second one is sent.
 test('an answer can be changed, and the last one counts', async ({ company, page }) => {
   writes(company, 'Item 1: no')
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const [first] = waits.items
   waits.items = [first, { ...structuredClone(first), n: 8, mark: '8'.repeat(64), what: 'Sell bulbs too?' }]
   await company.open('/#task/T-0001')

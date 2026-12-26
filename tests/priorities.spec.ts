@@ -43,7 +43,7 @@ test('another orbit moves the task at once, shows who switches, and can be undon
   await expect(follows.getByRole('button')).toBeHidden()
   expect(words(company)[1]).toEqual({ says: 'undo', word: 'W-0001' })
 
-  company.answers['page.tasks']!.tasks[0]!.orbit = 'later'
+  company.answers.tasks!.tasks[0]!.orbit = 'later'
   company.move('store')
   await expect(orbit(page, 'Later').locator('.name')).toContainText(['Garden shop'])
 })
@@ -160,7 +160,7 @@ test('a move by the button of a task’s card shows in the list at once, until i
 // Breaks: wait for the next reading also where the last one has the task there; or let a move that is over end a later one.
 test('a move is over once its word is written down and the tasks were read with it, whichever comes first', () => {
   const on = (orbit: 'now' | 'next') => {
-    const all = sample()['page.tasks']!
+    const all = sample().tasks!
     all.tasks[0]!.orbit = orbit
     return all
   }
@@ -198,12 +198,12 @@ test('a move on its way stays when the tasks change, and goes with what may no l
   await choice.selectOption('Now')
   const follows = page.locator('#priorities aside')
   await expect(follows).toContainText('On its way')
-  company.answers['page.tasks']!.tasks.shift()
+  company.answers.tasks!.tasks.shift()
   company.move('store')
   const names = page.locator('#priorities .name')
   await expect(names).toHaveText(['Bus times', 'Old maps', 'Recipe book', 'Choir plan'])
   await expect(choice).toHaveValue('now')
-  delete company.answers['page.tasks']
+  delete company.answers.tasks
   company.move('unnamed')
   await expect(names).toHaveCount(0)
   await expect(follows).toBeHidden()
@@ -217,7 +217,7 @@ test('a card opens over the priorities, and "back" returns to them', async ({ co
   const card = page.getByRole('dialog', { name: 'Garden shop' })
   await expect(card).toBeVisible()
   await expect(page.locator('#read')).toContainText('Read at')
-  company.answers['page.tasks']!.tasks[0].filled = { done: 19, all: 25 }
+  company.answers.tasks!.tasks[0].filled = { done: 19, all: 25 }
   company.move('store')
   await expect(card).toContainText('19 of 25 pieces done')
   await expect(page.locator('#priorities')).toBeVisible()

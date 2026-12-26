@@ -121,7 +121,7 @@ test('what he types stays in sight above the buttons and the keyboard, and so do
     if (sent.send === 'ask') return { ask: { sentence, mark: 'c4' } }
     if (sent.send === 'word') return { said: { id: 'W-0001', sentence, undoable: true } }
   }
-  const [first] = company.answers['page.waits']!.items
+  const [first] = company.answers.waits!.items
   first!.what = `${'Decide whether the ten shops get the new calendar on the same Sunday in June, '.repeat(3).slice(0, 192)} or not?`
   await writing(company, page)
   const text = dialog(page).getByRole('textbox')
@@ -208,7 +208,7 @@ async function below(page: Page, item: Locator) {
 for (const slow of [false, true]) {
   test(`an item that is opened by its link stands below the head on a phone${slow ? ', also where the answer comes after the view' : ''}`, async ({ company, page }) => {
     const answer = Promise.withResolvers<void>()
-    if (slow) company.held['page.waits'] = answer.promise
+    if (slow) company.held.waits = answer.promise
     await page.setViewportSize(TYPING)
     await company.open('/#waits/3')
     if (slow) await expect(page.locator('#waits')).toContainText('Reading what waits for you')
@@ -221,7 +221,7 @@ for (const slow of [false, true]) {
 
 // Breaks: leave the words in the menu's row; leave out the room for their own.
 test('a role stands below the head on a phone while the count has no answer', async ({ company, page }) => {
-  delete company.answers['page.waits']
+  delete company.answers.waits
   // Lower than the role, whose begin is then what the page scrolls to.
   await page.setViewportSize({ width: 393, height: 240 })
   await company.open('/#roles')

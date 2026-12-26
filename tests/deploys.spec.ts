@@ -49,7 +49,7 @@ test('the card follows a deployment to its end', async ({ company, page }) => {
 // Breaks: call a step that was stopped or left out a failed one; or give a step the page's class `failed`, which is a box.
 test('a step that ended says how, and keeps the row whole', async ({ company, page }, info) => {
   await page.setViewportSize({ width: 390, height: 664 })
-  company.answers['page.waits']!.items = []
+  company.answers.waits!.items = []
   const deploy = deployment(company)
   const [first] = deploy.steps
   const ended = (how: string) => ({ ...structuredClone(first!), stands: { kind: 'ended' as const, how } })
@@ -87,7 +87,7 @@ for (const [width, height, line] of [[390, 844, '.road small'], [390, 664, '.aim
 // Break: leave the steps on the first screen beside many answers.
 test('many answers are all in reach on a phone while a deployment runs', async ({ company, page }, info) => {
   await page.setViewportSize({ width: 390, height: 664 })
-  const [item] = company.answers['page.waits']!.items
+  const [item] = company.answers.waits!.items
   item.details!.choices = ['yes, in every town from the first of June', 'yes, but in Berlin alone', 'no', 'ask me again in July'].map((say) => ({ say, then: 'It is done.' }))
   await company.open('/#task/T-0001')
   const tile = page.locator('#card .needs')

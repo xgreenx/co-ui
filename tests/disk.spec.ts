@@ -128,14 +128,14 @@ test('the disk is looked at with the page, and measured anew when it is asked', 
   await company.see('Disk')
   await expect(view(page).getByRole('heading').first()).toHaveText('61 GB free')
   company.reads()
-  const asked = company.queries['page.waits']
-  company.answers['page.waits']!.hidden = 7
+  const asked = company.queries.waits
+  company.answers.waits!.hidden = 7
   company.move('waits')
   const reads: string[] = []
-  await expect.poll(() => (reads.push(...company.reads()), reads)).toContain('page.waits')
+  await expect.poll(() => (reads.push(...company.reads()), reads)).toContain('waits')
   expect(reads).not.toContain('disk.look')
   // The next ask is there: it brings nothing of what is only measured by the press below.
-  await expect.poll(() => company.queries['page.waits']).not.toBe(asked)
+  await expect.poll(() => company.queries.waits).not.toBe(asked)
   company.press = () => ({ measuring: 'disk' })
   look(company).looking = true
   await button(page, 'Look again').click()

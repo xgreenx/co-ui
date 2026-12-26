@@ -83,7 +83,7 @@ test('a press during which the same answer comes counts', async ({ company, page
 
 // Break: draw the heading of the wishes with their lines.
 test('a name that comes later leaves the buttons over the wishes', async ({ company, page }) => {
-  const [task] = company.answers['page.tasks']!.tasks
+  const [task] = company.answers.tasks!.tasks
   await read(page, () => company.open('/#wishes'), 'page.wishes')
   const all = await drawn(page, '#wishes', '.kinds button')
   task.title = 'Garden shop by the sea'

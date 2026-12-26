@@ -1,4 +1,8 @@
-{
+// The open tasks that a test's company starts with: more than the stream's sample has, one in each state a test needs.
+
+import type { Tasks } from '../page/answers.js'
+
+export const tasks: Tasks = {
   "tasks": [
     {
       "id": "T-0001",

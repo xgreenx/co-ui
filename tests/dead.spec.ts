@@ -12,7 +12,7 @@ const row = (id: string, state: PlanRow['state']): PlanRow =>
 
 /** A task with 4 open pieces and `over` finished ones. */
 function big(company: Company, over: number) {
-  const [first, ...others] = company.answers['page.tasks']!.tasks
+  const [first, ...others] = company.answers.tasks!.tasks
   first!.filled = { done: over, all: over + 4 }
   for (const task of others) task.filled = null
   company.answers['page.rows'] = { rows: [...Array.from({ length: over }, (_, i) => row(`Old ${i}`, 'done')), ...Array.from({ length: 4 }, (_, i) => row(`Piece ${i}`, 'waiting'))] }
@@ -73,7 +73,7 @@ test('a piece that ends becomes a dead world, and a planet again when it goes on
     for (const step of ['execution', 'done', 'done', 'execution']) shape.update({ tasks: { tasks: [{ ...first, id: 'a', filled: undefined, step }], unread: 0 }, system: 'x' })
     shape.close()
     return given
-  }, company.answers['page.tasks'])
+  }, company.answers.tasks)
   expect(bodies).toEqual(['a planet', 'a dead', 'a planet'])
 })
 

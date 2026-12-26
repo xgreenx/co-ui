@@ -1,6 +1,6 @@
 // What the daemon's routes answer, field for field.
 
-/** `page.tasks`. What the page may not show is none. */
+/** The open tasks, as the page puts them together from the stream. What it may not show is none. */
 export interface Tasks {
   /** The open tasks by orbit, the longest placed first, those on none last. */
   tasks: Task[]
@@ -188,7 +188,7 @@ export interface Blocker {
   since: string
 }
 
-/** `page.waits`: what waits on the owner. */
+/** What waits on the owner. */
 export interface Waits {
   items: Item[]
   blockers: OwnersBlocker[]
@@ -491,7 +491,7 @@ export interface Image {
   releases: string[]
 }
 
-/** `page.members`: the standing members, by role then name. */
+/** The standing members, by role then name. */
 export interface Members {
   members: Member[]
 }
@@ -849,10 +849,6 @@ export interface Marks {
  * `crates/co-web/src/question.rs` names it too.
  */
 export interface Routes {
-  'page.tasks': Tasks
-  'page.waits': Waits
-  'page.members': Members
-  'page.mail': Mail
   'page.notes': Notes
   'page.gripes': Gripes
   'page.roles': Roles
@@ -915,7 +911,7 @@ export interface StreamEntries {
   }
   /** All open rows as work is offered. */
   order: (string | null)[]
-  /** `more` is what only a task of `page.tasks` has; none where the task came or went between co's two reads. */
+  /** `more` is what only the task's own page shows; none where the task came or went between co's two reads. */
   epic: Omit<TableEpic, 'place' | 'sum' | 'rows'> & {
     rows: (string | null)[]
     more: Pick<Task, 'goal' | 'orbit' | 'placed' | 'merges_without_owner' | 'filled' | 'spec' | 'blockers'> | null
@@ -924,7 +920,7 @@ export interface StreamEntries {
   row: Omit<TableRow, 'place' | 'global'> & { more: Pick<Row, 'says' | 'taken' | 'written' | 'on_hold' | 'state'> | null }
   /** When a task's log last grew: it does with each event. */
   last: { task: string; last: string }
-  /** What the owner decided on a task of `page.tasks`. */
+  /** What the owner decided on a task. */
   decided: { task: string; decisions: Task['decisions'] }
   /** Its open requests. */
   requests: { task: string; prs: Task['prs'] }

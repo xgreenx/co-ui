@@ -19,7 +19,7 @@ const ENDS = ['plots', 'repair', 'kitchen', 'stalls', 'cards', 'lights', 'oven',
  * subtasks and the others small systems of three to eight.
  */
 function tasks(company: Company, many: number) {
-  const answer = company.answers['page.tasks']!
+  const answer = company.answers.tasks!
   const [one] = answer.tasks
   const [row] = one!.rows
   const blockers = answer.tasks.find((task) => task.blockers.length)!.blockers
@@ -156,8 +156,8 @@ for (const [many, names] of [[40, false], [60, true]] as const)
    */
   test(`with ${many} tasks ${names ? 'and their names ' : ''}an open card hides no sign, over a whole round`, async ({ company, page }) => {
     tasks(company, many)
-    const { tasks: all } = company.answers['page.tasks']!
-    company.answers['page.mail']!.tasks = all.filter((_, i) => i % 5 === 2).map(({ id }) => ({ task: id, unread: 2 }))
+    const { tasks: all } = company.answers.tasks!
+    company.answers.mail!.tasks = all.filter((_, i) => i % 5 === 2).map(({ id }) => ({ task: id, unread: 2 }))
     await enter(page, company, many)
     if (names) await page.keyboard.down('v')
     await turn(page)
@@ -173,7 +173,7 @@ for (const [many, names] of [[40, false], [60, true]] as const)
 function pieces(company: Company) {
   const words = 'each member reads why a run waits and what comes after it when the server answers no more'.split(' ')
   const label = (i: number) => Array.from({ length: 6 }, (_, k) => words[(i * 7 + k * 5) % words.length]).join(' ')
-  const [task] = company.answers['page.tasks']!.tasks
+  const [task] = company.answers.tasks!.tasks
   task!.filled = { done: 194, all: 259 }
   company.answers['page.rows'] = {
     rows: Array.from({ length: 259 }, (_, i) => ({ id: `P${i}`, label: label(i), text: label(i), owners: [], taken: null, state: i < 194 ? 'done' : 'held', after: [], elsewhere: [], words: [] })),

@@ -54,7 +54,7 @@ const SEATS = 1e5
 // twice, or write what stands over it six times; in seats.js reckon a kept seat anew.
 for (const { many, search, steps } of MOST) {
   test(`with ${many} tasks a phone finds room for the cards, and draws a picture, with little work`, async ({ company, page }) => {
-    const { tasks } = company.answers['page.tasks']!
+    const { tasks } = company.answers.tasks!
     const few = tasks.length
     while (tasks.length < many) tasks.push({ ...structuredClone(tasks[tasks.length % few]!), id: `T-1${tasks.length}` })
     const cdp = await counted(page)

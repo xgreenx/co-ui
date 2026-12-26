@@ -98,7 +98,7 @@ test('wishes are read while their view is open, and a link keeps the focus', asy
   await wishes(page)
   const link = page.locator('#wishes').getByRole('link').first()
   await link.focus()
-  company.answers['page.waits']!.hidden = 7
+  company.answers.waits!.hidden = 7
   company.move('waits')
   await expect(page.locator('#count')).toContainText('11things wait for you')
   await expect(link).toBeFocused()

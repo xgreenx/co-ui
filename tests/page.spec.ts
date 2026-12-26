@@ -60,7 +60,7 @@ test('an address with a task opens its card, and closing it stays on the page', 
 
 test('markup in a text shows as text', async ({ company, page }) => {
   const title = '<img src=x onerror=alert(1)><b>Shop</b>'
-  company.answers['page.tasks']!.tasks[0].title = title
+  company.answers.tasks!.tasks[0].title = title
   await company.open('/#task/T-0001')
   await expect(page.getByRole('dialog').getByRole('heading', { level: 2 })).toHaveText(title)
   await expect(page.locator('img')).toHaveCount(0)
@@ -73,7 +73,7 @@ test('a change brings its part alone, and the open card and focus stay', async (
   await expect(page.locator('#read')).toContainText('Read at')
   company.reads()
   company.streamed = []
-  company.answers['page.tasks']!.tasks[0].filled = { done: 19, all: 25 }
+  company.answers.tasks!.tasks[0].filled = { done: 19, all: 25 }
   company.move('prs')
   await expect(page.getByRole('dialog')).toContainText('19 of 25 pieces done')
   await expect(close).toBeFocused()
@@ -92,7 +92,7 @@ test('nothing read before stays once what is hidden has changed', async ({ compa
 })
 
 test('a part without an answer says so and leaves the others', async ({ company, page }) => {
-  delete company.answers['page.waits']
+  delete company.answers.waits
   await company.open()
   await expect(page.locator('#needs')).toBeHidden()
   await expect(page.locator('#count')).toHaveText('What waits for you can’t be read right now')
@@ -170,7 +170,7 @@ for (const file of ['card.js', 'press.js', 'say/ways.js'])
 
 /** Break: let the steps in `page/card.css` take the press, and it opens nothing. */
 test('a press on a step opens its tile', async ({ company, page }) => {
-  const [task] = company.answers['page.tasks']!.tasks
+  const [task] = company.answers.tasks!.tasks
   Object.assign(task, { orbit: 'now', paused: null, rows: [] })
   await company.open('/#task/T-0001')
   const card = page.locator('#card')
@@ -183,7 +183,7 @@ test('a move on a pull request reaches the card', async ({ company, page }) => {
   const card = page.getByRole('dialog')
   await card.getByRole('button', { name: 'Open Status' }).click({ position: { x: 20, y: 12 } })
   await expect(card).toContainText('ready to merge')
-  company.answers['page.tasks']!.tasks[0].prs[0].move = 'author'
+  company.answers.tasks!.tasks[0].prs[0].move = 'author'
   company.move('prs')
   await expect(card).toContainText('its author works on it')
 })
@@ -191,7 +191,7 @@ test('a move on a pull request reaches the card', async ({ company, page }) => {
 test('a new blocker to the owner is counted, though his list stands', async ({ company, page }) => {
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
-  const { blockers } = company.answers['page.waits']!
+  const { blockers } = company.answers.waits!
   blockers.push({ ...blockers[0], blocker: { task: 'T-0002', id: 'B2' } })
   company.move('store')
   await expect(page.locator('#count b')).toHaveText('6')
@@ -207,7 +207,7 @@ test('the finished pieces are read once their line is opened, and again when one
   await expect(done.locator('li')).toHaveText(Array.from({ length: 18 }, (_, i) => `Part${i + 1}`))
   expect(company.queries['page.rows']).toBe('?task=T-0001')
 
-  company.answers['page.tasks']!.tasks.find((task) => task.id === 'T-0001')!.filled!.done = 19
+  company.answers.tasks!.tasks.find((task) => task.id === 'T-0001')!.filled!.done = 19
   company.answers['page.rows']!.rows[18].state = 'done'
   company.move('store')
   await expect(done.locator('summary')).toHaveText('19 done')
@@ -215,7 +215,7 @@ test('the finished pieces are read once their line is opened, and again when one
 })
 
 test('a task shows its open pieces, and its id where the title may not be shown', async ({ company, page }) => {
-  const [, , , maps] = company.answers['page.tasks']!.tasks
+  const [, , , maps] = company.answers.tasks!.tasks
   maps.title = null
   maps.rows.push({ id: null, label: null, says: null, owners: [], taken: null, written: null, free_for: null, on_hold: 'the museum' })
   await company.open('/#task/T-0004')
@@ -232,13 +232,13 @@ test('a task shows its open pieces, and its id where the title may not be shown'
 
 // Breaks: say only how many; name all of them.
 test('what can’t be read whole has its name, and opens where it is on the list', async ({ company, page, isMobile }) => {
-  Object.assign(company.answers['page.tasks']!, { unread: 2, unread_in: ['T-0077', 'T-0001'] })
+  Object.assign(company.answers.tasks!, { unread: 2, unread_in: ['T-0077', 'T-0001'] })
   await company.open('/#merges')
   await expect(page.locator('#unread')).toHaveText('2 tasks can’t be read whole: T-0077, Garden shop')
-  Object.assign(company.answers['page.tasks']!, { unread: 4, unread_in: ['T-0001', 'T-0002', 'T-0003', 'T-0004'] })
+  Object.assign(company.answers.tasks!, { unread: 4, unread_in: ['T-0001', 'T-0002', 'T-0003', 'T-0004'] })
   company.move('unnamed')
   await expect(page.locator('#unread')).toHaveText('4 tasks can’t be read whole')
-  Object.assign(company.answers['page.tasks']!, { unread: 1, unread_in: ['T-0001'] })
+  Object.assign(company.answers.tasks!, { unread: 1, unread_in: ['T-0001'] })
   company.move('unnamed')
   await expect(page.locator('#unread')).toHaveText('1 task can’t be read whole: Garden shop')
   if (isMobile) await page.getByRole('button', { name: 'More', exact: true }).click()
@@ -249,7 +249,7 @@ test('what can’t be read whole has its name, and opens where it is on the list
 
 // Breaks: show the plan's text beside the name; draw the pieces anew closed; or let the deck scroll (`overflow: hidden`).
 test('a piece shows its name and a sentence, and all that the plan says behind a press', async ({ company, page }, info) => {
-  const [shop] = company.answers['page.tasks']!.tasks
+  const [shop] = company.answers.tasks!.tasks
   Object.assign(shop!.rows[0]!, { label: 'The cart keeps its goods', says: 'It reads the list first.' })
   const all = 'D8 The cart keeps its goods (for a week). It reads the list first. Then the till counts them, one after the other.'
   company.answers['page.rows']!.rows.find((row) => row.id === shop!.rows[0]!.id)!.text = all
@@ -272,7 +272,7 @@ test('a piece shows its name and a sentence, and all that the plan says behind a
 
 // Break: open the status with the task's goal.
 test('the status opens with how far the task is and whom it waits for', async ({ company, page }, info) => {
-  const task = company.answers['page.tasks']!.tasks[3]!
+  const task = company.answers.tasks!.tasks[3]!
   company.answers['page.deploys']!.deploys = []
   Object.assign(task, { goal: 'discovery only.', step: 'discovery', last: new Date().toISOString() })
   task.blockers = [{ id: 'B1', by: 'dev-1', what: 'The list of maps', to: 'dev-2', since: '2026-05-04T10:35:00Z' }]
@@ -288,9 +288,9 @@ test('the status opens with how far the task is and whom it waits for', async ({
 test('the card of a task in which nothing happened for a day says since when', async ({ company, page }) => {
   // A Thursday.
   await page.clock.setFixedTime('2026-05-07T12:00:00Z')
-  const [task] = company.answers['page.tasks']!.tasks
+  const [task] = company.answers.tasks!.tasks
   company.answers['page.deploys']!.deploys = []
-  const { members } = company.answers['page.members']!
+  const { members } = company.answers.members!
   const says = async (last: string, paused: string | null = null, state: (typeof members)[number]['state'] = 'idle') => {
     Object.assign(task!, { last, paused })
     for (const member of members) member.state = state
@@ -309,7 +309,7 @@ test('the card of a task in which nothing happened for a day says since when', a
 })
 
 test('a blocker stands on the card once, whoever it waits for', async ({ company, page }) => {
-  const [, buses] = company.answers['page.tasks']!.tasks
+  const [, buses] = company.answers.tasks!.tasks
   buses.blockers.push({ id: null, by: null, what: null, to: null, since: '2026-05-04T10:35:00Z' })
   buses.blockers.push({ id: 'B2', by: 'rev-1', what: 'The list of stops', to: 'dev-2', since: '2026-05-04T10:40:00Z' })
   await company.open('/#task/T-0002')
@@ -327,7 +327,7 @@ test('a page that is read further down stays there when an answer comes', async 
   await card.getByRole('button', { name: 'Open Pieces' }).click({ position: { x: 20, y: 12 } })
   const inside = card.locator('.page .inside')
   await expect.poll(() => inside.evaluate((pieces) => { pieces.scrollTo(0, 100); return pieces.scrollTop })).toBe(100)
-  company.answers['page.tasks']!.tasks[0].filled = { done: 19, all: 25 }
+  company.answers.tasks!.tasks[0].filled = { done: 19, all: 25 }
   company.move('store')
   await expect(card).toContainText('19 of 25 pieces done')
   expect(await inside.evaluate((pieces) => pieces.scrollTop)).toBe(100)
@@ -415,15 +415,15 @@ test('two quick steps back close the page and the card', async ({ company, page 
 for (const [width, height] of [[390, 664], [360, 560], [1280, 800]]) {
   test(`the card is one screen at ${width} by ${height}, however long its texts are`, async ({ company, page }, info) => {
     await page.setViewportSize({ width, height })
-    const [task] = company.answers['page.tasks']!.tasks
+    const [task] = company.answers.tasks!.tasks
     const long = 'Seeds are sold by weight in every shop, and the bill names the day, the weight and the town they go to. '
     Object.assign(task, { title: long, goal: long })
     task.rows.forEach((row) => Object.assign(row, { label: long, owners: ['dev-1'] }))
     task.decisions = Array.from({ length: 9 }, (_, i) => ({ id: `P-000${i}`, day: '2026-05-04', text: long }))
     task.spec = { done: 100, building: 100, missing: 100 }
-    const { items } = company.answers['page.waits']!
+    const { items } = company.answers.waits!
     const [, merge] = items
-    company.answers['page.waits']!.items = [merge, ...items.filter((item) => item !== merge)]
+    company.answers.waits!.items = [merge, ...items.filter((item) => item !== merge)]
     merge.what = long
     if (merge.stand?.is === 'ready') Object.assign(merge.stand.shown, { notes: [long, long, long] })
     await company.open('/#task/T-0001')
@@ -468,7 +468,7 @@ for (const view of ['/', '/#waits', '/#roles']) {
 test('the pieces say that more comes, and none moves when it is there', async ({ company, page }) => {
   let come = () => {}
   company.held['page.rows'] = new Promise((done) => { come = done })
-  const task = company.answers['page.tasks']!.tasks[0]!
+  const task = company.answers.tasks!.tasks[0]!
   // One piece alone says more than its name.
   for (const row of company.answers['page.rows']!.rows) row.text = row.label
   company.answers['page.rows']!.rows.find((row) => row.id === task.rows[0]!.id)!.text = 'All that the plan says of this piece, which is far more than its name.'
@@ -500,7 +500,7 @@ test('the pieces say when nobody told what each one says', async ({ company, pag
 /** Break: open the card only once its task is there. */
 test('a card by its address says at once that it comes', async ({ company, page }) => {
   let come = () => {}
-  company.held['page.tasks'] = new Promise((done) => { come = done })
+  company.held.tasks = new Promise((done) => { come = done })
   await company.open('/#task/T-0001')
   await expect(page.getByRole('dialog')).toContainText('Reading the task…')
   come()
@@ -518,7 +518,7 @@ test('an address of a task that is not there ends at the first view', async ({ c
 /** Break: let the link stand as text in the red tile. */
 test('the link that ends a question is as high as a finger, with its words on one line', async ({ company, page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  const { items } = company.answers['page.waits']!
+  const { items } = company.answers.waits!
   items.splice(0, 1)
   // Nothing on the page does it, so the tile leads to GitHub.
   items[0]!.stand = null
@@ -538,7 +538,7 @@ test('after a reload the page of what waits stands again, however late the quest
   await card.getByRole('button', { name: 'Open Waits for you' }).click({ position: { x: 20, y: 12 } })
   await expect(card.getByRole('heading', { name: 'Waits for you' })).toBeVisible()
   let come = () => {}
-  company.held['page.waits'] = new Promise<void>((done) => (come = done))
+  company.held.waits = new Promise<void>((done) => (come = done))
   await page.reload()
   await expect(card.getByRole('heading', { name: 'Garden shop' })).toBeVisible()
   come()

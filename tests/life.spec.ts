@@ -12,7 +12,7 @@ const ask = (minute: number, from: string, to: string, more: Partial<OpenAsk> = 
 
 /** Break: let an open ask outrank work, take the first ask for the last, or let a parked one hold its member. */
 test('a member is at work, waits for the last it asked, or rests', () => {
-  const { tasks } = sample()['page.tasks']
+  const { tasks } = sample().tasks
   const [task] = tasks
   const row = { ...task.rows[0], owners: ['dev-1', 'dev-2', 'dev-3'] }
   const all = { tasks: [{ ...task, id: 'T-0004', rows: [row] }], unread: 0 }
@@ -36,7 +36,7 @@ test('a member is at work, waits for the last it asked, or rests', () => {
 /** Breaks, each in turn: take the last ask of one whom nothing holds; send who waits to its first task in place of the one
  * it waits with; send the look of one that waits to the owner where nobody is named; let one that waits or can't work meet another. */
 test('what holds a member is what the daemon says, not its last ask', () => {
-  const { tasks } = sample()['page.tasks']
+  const { tasks } = sample().tasks
   const [task] = tasks
   const all = { tasks: [{ ...task, id: 'T-0004', rows: [{ ...task.rows[0], owners: ['ana', 'bo', 'cy', 'di', 'eve'] }] }], unread: 0 }
   const waits = { is: 'waits' as const, for: 'run' as const, task: null, row: null, whom: [], since: at(0) }
@@ -61,7 +61,7 @@ test('what holds a member is what the daemon says, not its last ask', () => {
 /** Breaks, each in turn: let a review, a parked ask or one of the last minute bring two together; pair the newest ask
  * first; or let one be in two meetings. */
 test('who asks and who is asked meet at the task of the first', () => {
-  const { tasks } = sample()['page.tasks']
+  const { tasks } = sample().tasks
   const [task] = tasks
   const rows = [{ ...task.rows[0], owners: ['dev-1'] }, { ...task.rows[0], owners: ['dev-3', 'dev-4'] }]
   const all = { tasks: [{ ...task, id: 'T-0004', rows }], unread: 0 }

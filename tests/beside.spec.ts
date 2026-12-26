@@ -214,7 +214,7 @@ test.describe('on a phone', () => {
 
   /** Breaks: let `nextCard` end at the next question of the same card; move the whole window in place of the stage; let the glide back end by itself under the next finger; lead on only from a card that the number opened. */
   test('a swipe on a card that waits leads to the next one and back, and on the first one to the right it closes', async ({ company, page }) => {
-    const waits = company.answers['page.waits']!
+    const waits = company.answers.waits!
     const [first] = waits.items
     const third = { ...structuredClone(first!), n: 10, mark: 'e10' }
     third.details!.task = 'T-0002'
@@ -261,7 +261,7 @@ test.describe('on a phone', () => {
   /** Breaks: ask for the next card anew alone, not for the one it led to; or close where that one is gone. */
   for (const [ends, name] of [['T-0002', 'Bus times'], ['T-0001', 'Garden shop']] as const)
     test(`a swipe during which nothing waits on ${name} any more does not close the card`, async ({ company, page }) => {
-      const waits = company.answers['page.waits']!
+      const waits = company.answers.waits!
       const [first] = waits.items
       const other = { ...structuredClone(first!), n: 10, mark: 'e10' }
       other.details!.task = 'T-0002'
@@ -294,7 +294,7 @@ test.describe('on a phone', () => {
   test('a swipe over words that scroll leads to the other card', async ({ browserName, company, page }) => {
     test.skip(browserName !== 'chromium', 'only Chromium lets a test put a real finger down')
     const long = Array.from({ length: 60 }, (_, i) => `Line ${i} of a long question.`).join('\n\n')
-    const waits = company.answers['page.waits']!
+    const waits = company.answers.waits!
     const [first] = waits.items
     const item = (n: number, task: string | undefined, what: string) => ({ ...structuredClone(first!), n, mark: `e${n}`, what, task, details: { ...structuredClone(first!.details!), task, why: long } })
     waits.items = [item(9, 'T-0002', 'Offer delivery on Mondays?'), item(10, undefined, 'Paint the door blue?')]

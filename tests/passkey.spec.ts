@@ -4,7 +4,7 @@ import { sample } from './answers.js'
 import { type Company, expect, test } from './open.js'
 
 /** The mark of the merge on the list. */
-const MARK = (sample()['page.waits']!.items[1]!.stand as Ready).mark
+const MARK = (sample().waits!.items[1]!.stand as Ready).mark
 const pressed: Stand = { is: 'pressed', at: '2026-05-04T11:00:00Z', link: null }
 /** What the device below signs for the challenge `AQID`, as the page sends it. */
 const SIGNED = { number: 'CQ', told: { client: 'AQID', device: 'BQ' }, signature: '__4' }
@@ -24,7 +24,7 @@ async function device(page: Page, shows: boolean) {
 
 /** The merge on the list, which takes the passkey. */
 function merge(company: Company) {
-  const { stand } = company.answers['page.waits']!.items[1]
+  const { stand } = company.answers.waits!.items[1]
   const ready = stand as Ready
   ready.shown.passkey = true
   return ready
@@ -97,7 +97,7 @@ test('at home a click presses, without the passkey', async ({ company, page }) =
 // Break: ask for the passkey at each item, and the owner touches it once for every one.
 test('several at once take the passkey once, for all of them', async ({ company, page }) => {
   await device(page, true)
-  const { items } = company.answers['page.waits']!
+  const { items } = company.answers.waits!
   const ready = merge(company)
   for (const item of items) item.stand = { is: 'ready', ...structuredClone(ready), mark: `aa${item.n}` }
   company.challenge = () => 'AQID'
@@ -158,7 +158,7 @@ test('only what a button is there for is asked for again', async ({ company, pag
   await expect.poll(() => company.challenged.length).toBe(1)
   await page.clock.runFor(86_000)
   await expect.poll(() => company.challenged.length).toBe(2)
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   waits.items = waits.items.filter(({ n }) => n !== 2)
   company.move('waits')
   await expect(button(page)).toHaveCount(0)
@@ -192,7 +192,7 @@ test('an item that takes the passkey is asked for as it is opened by hand, and h
 
 // Break: ask again for what gave way to a newer one, and each draw asks for all that stand on the card.
 test('with many on a card, each is asked for once', async ({ company, page }) => {
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const ready = merge(company)
   const [first] = waits.items
   waits.items = Array.from({ length: 10 }, (_, at) => ({

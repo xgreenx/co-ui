@@ -94,7 +94,7 @@ test('a message hidden from now on goes, and a renamed member has one name', asy
   const sent = (id: string, from: string): Moved => ({ id, at: '2026-05-04T10:15:00Z', from, to: ['dev-2'], kind: 'answer', re: null, task: null })
   const traffic = company.answers['msg.traffic'] = { asks: [] as OpenAsk[], messages: [sent('M-10', 'ann'), sent('M-11', 'ann')], more: false }
   const ann = { name: 'ann', role: 'member', state: 'idle' as const, since: '2026-05-04T10:00:00Z' }
-  company.answers['page.members']!.members.push(ann)
+  company.answers.members!.members.push(ann)
   await company.open('/#ring')
   const legend = page.locator('#ring .legend')
   await expect(legend).toContainText('2 messages')
@@ -113,7 +113,7 @@ test('a message hidden from now on goes, and a renamed member has one name', asy
 test('the names of a big company never meet and never leave the page', async ({ company, page }, info) => {
   const names = Array.from({ length: 27 }, (_, i) => `${['developer', 'reviewer', 'lead'][i % 3]}-${i + 1}`)
   names[13] = 'the-developer-with-a-very-long-name-14'
-  company.answers['page.members'] = {
+  company.answers.members = {
     members: names.map((name, i) => ({ name, role: 'member', state: i % 4 ? 'working' : 'idle', since: '2026-05-04T10:00:00Z' })),
   }
   const at = '2026-05-04T10:20:00Z'
