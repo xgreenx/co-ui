@@ -841,7 +841,33 @@ export interface Routes {
   'page.runs': TestRuns
   'page.merge_titles': MergeTitles
   'page.deploys': Deploys
-  'page.table': Table
+  'page.stream': Changes
+}
+
+/** Which state of co's a page holds. */
+export interface Held {
+  /** When co started: another start counts anew. */
+  started: string
+  /** The number of the last change in it. */
+  change: number
+}
+
+/** `page.stream`: what to put into the state a page holds. */
+export interface Changes {
+  held: Held
+  /** Whether they are the whole state: whatever else the page holds goes. */
+  whole: boolean
+  set: { [K in keyof StreamEntries]: Pick<StreamEntries, K> }[keyof StreamEntries][]
+  gone: ('table' | 'order' | { epic: string } | { row: string })[]
+}
+
+/** Each kind of thing in the state. In an order, one the page never shows is null, so each stands at its place. */
+export interface StreamEntries {
+  table: Pick<Table, 'bases' | 'unread_in' | 'hidden'> & { epics: (string | null)[] }
+  /** All open rows as work is offered. */
+  order: (string | null)[]
+  epic: Omit<TableEpic, 'place' | 'sum' | 'rows'> & { rows: (string | null)[] }
+  row: Omit<TableRow, 'place' | 'global'>
 }
 
 /** Where a row stands: none while a request of it is not read yet. */
@@ -862,10 +888,6 @@ export interface Table {
   sum: TableSum
   /** The orders' versions, for a move. */
   bases: { board: number; global: number }
-  /** When GitHub was last read for the stages; none before the first read. */
-  stages_at: string | null
-  /** Why a row has no stage yet. */
-  stages_missing: string | null
   /** The tasks whose files can't be read, by id: they are missing from `epics`. */
   unread_in: string[]
   /** How many rows the page never shows. */
@@ -876,8 +898,8 @@ export interface TableEpic {
   id: string
   /** None where the page may not show it. */
   title: string | null
-  /** None for an epic outside the order. */
-  place: number | null
+  /** On the board, counted from 1. */
+  place: number
   new: boolean
   base: number
   step: string
@@ -905,8 +927,8 @@ export interface TableRow {
   id: string
   /** None where the page may not show it. */
   label: string | null
-  /** In its epic; none outside its order. */
-  place: number | null
+  /** In its epic, counted from 1. */
+  place: number
   new: boolean
   /** Among all pieces; none for a cancelled one. */
   global: number | null
