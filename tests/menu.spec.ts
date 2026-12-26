@@ -92,7 +92,10 @@ test('a choice made before the table gets it in front, once', async ({ company, 
   await press(page, 'Change the menu')
   await press(page, 'Take Table out')
   await page.keyboard.press('Escape')
+  await expect(panel(page)).toBeHidden()
   await shows(page, ['Test runs', 'Tasks'])
+  // Its step is on the way out, which breaks off a load that begins meanwhile.
+  await expect.poll(() => page.evaluate(() => history.state?.window)).toBeUndefined()
   await page.reload()
   await shows(page, ['Test runs', 'Tasks'])
 })
