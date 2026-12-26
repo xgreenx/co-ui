@@ -363,8 +363,11 @@ test.describe('in the space', () => {
     await page.locator('.space-sky').focus()
     await page.keyboard.press('Tab')
     await expect(page.locator('.space-title[data-task]:not(.space-unseen)')).toHaveCount(1)
+    // No key stands on the space any more, so what he looks at holds the page alone.
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur())
     installs(company)
     await holds(page)
+    await page.locator('.space-sky').focus()
     await page.keyboard.press('z')
     // More tasks make the whole wider, and the view stays: nothing is lost there.
     const { tasks } = company.answers['page.tasks']!
