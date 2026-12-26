@@ -75,8 +75,8 @@ export function touches(ask) {
       clicks.add(key)
       held.delete(key)
     } else if (challenge && kept && kept.at < entry.at) held.set(key, entry)
-    // One that failed is asked for again, at the next draw or the click.
-    else if (!challenge && kept === entry) held.delete(key)
+    // One that failed is asked for again, at the next draw or the click. So is one that grew too old for a click meanwhile.
+    else if (!challenge && kept && (kept === entry || Date.now() - kept.at >= LASTS_MS)) held.delete(key)
     clearTimeout(timers.get(key))
     if (held.has(key)) timers.set(key, setTimeout(renew, challenge ? RENEW_MS - (Date.now() - entry.at) : AGAIN_MS, key))
     else timers.delete(key)

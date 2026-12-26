@@ -125,6 +125,24 @@ test('a renewal that has no answer leaves what the passkey signs', async ({ comp
   await expect.poll(() => company.signed).toEqual([SIGNED])
 })
 
+// Break: ask again every few seconds for as long as the button stands.
+test('a renewal that never has an answer is given up', async ({ company, page }) => {
+  await device(page, true)
+  await page.clock.install()
+  merge(company)
+  let open = true
+  company.challenge = () => (open ? 'AQID' : undefined)
+  await company.open('/#waits/2')
+  await expect.poll(() => company.challenged.length).toBe(1)
+  open = false
+  for (let gone = 0; gone < 300; gone += 5) {
+    await page.clock.runFor(5_000)
+    await page.evaluate(() => fetch('/page.json'))
+  }
+  expect(company.challenged.length).toBeGreaterThan(1)
+  expect(company.challenged.length).toBeLessThan(10)
+})
+
 // Breaks: renew what no button is left for; or let one that stands grow too old for the click.
 test('only what a button is there for is asked for again', async ({ company, page }) => {
   await device(page, true)
