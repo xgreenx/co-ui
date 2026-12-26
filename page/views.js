@@ -27,6 +27,8 @@ export const VIEWS = /** @type {const} */ ([
 ])
 /** The tabs of the menu: the views, then the table, which is a page of its own. */
 const TABS = /** @type {const} */ ([...VIEWS, ['table', 'to-table']])
+/** Kept once the table stands in the owner's choice of the menu. */
+const TABLE_ADDED = 'menu-table'
 /** Those that stand in for the space. */
 const LISTS = /** @type {const} */ (['waits', 'priorities'])
 /** A script whose style comes beside it. @template T @param {Promise<T>} script @param {string} href */
@@ -171,13 +173,19 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
     if (key) opened.get('waits')?.show?.(key)
   }
 
-  /** The views in the menu until the owner chooses. @type {string[]} */
-  const FIRST = [...VIEWS.slice(0, 8), ...VIEWS.slice(-1)].map(([name]) => name)
+  /** The views in the menu until the owner chooses: the table first. @type {string[]} */
+  const FIRST = ['table', ...VIEWS.slice(0, 8).map(([name]) => name)]
   /** Those he chose, in his order. A view that a later version brings is none of them, so it stands under "More". */
   let chosen = FIRST
   try {
     // Only this browser keeps them.
     const kept = JSON.parse(localStorage.getItem('menu') ?? '[]').filter((/** @type {string} */ name) => TABS.some(([one]) => one === name))
+    // A choice made before the table came gets it in front, once: taken out later, it stays out.
+    if (kept.length && !kept.includes('table') && !localStorage.getItem(TABLE_ADDED)) {
+      kept.unshift('table')
+      localStorage.setItem('menu', JSON.stringify(kept))
+    }
+    localStorage.setItem(TABLE_ADDED, '1')
     if (kept.length) chosen = kept
   } catch {
     // What is no choice is none.

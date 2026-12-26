@@ -96,21 +96,15 @@ test('the table reads again when a mark moves, and says when it got no answer', 
   await expect(page.locator('.piece')).not.toHaveCount(0)
 })
 
-test('the table loads none of the space, and opens from "More" or from the row once chosen', async ({ company, page }) => {
+test('the table loads none of the space, and stands first in the row of views', async ({ company, page }) => {
   const asked: string[] = []
   page.on('request', (request) => asked.push(new URL(request.url()).pathname))
   await company.open('/table.html')
   await expect(page.locator('.epic')).toHaveCount(2)
   expect(asked.filter((path) => /space|planet|three|main\.js|\.webp/.test(path))).toEqual([])
-  // Under "More" until the owner chooses it for the row.
+  // First in the row of views.
   await page.goto('http://page.test/')
-  await expect(page.locator('#to-table')).toBeHidden()
-  await page.getByRole('button', { name: 'More', exact: true }).click()
-  await page.locator('#under').getByRole('link', { name: 'Table' }).click()
-  await expect(page).toHaveURL('http://page.test/table.html')
-  await page.evaluate(() => localStorage.setItem('menu', '["shape","table"]'))
-  await page.goto('http://page.test/')
-  await expect(page.locator('#to-table')).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Views' }).getByRole('link').first()).toHaveText('Table')
   await expect(page.locator('#to-table')).toHaveAttribute('href', '/table.html')
 })
 

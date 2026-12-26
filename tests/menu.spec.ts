@@ -6,8 +6,8 @@ const more = (page: Page) => page.getByRole('button', { name: 'More', exact: tru
 const panel = (page: Page) => page.locator('#under')
 const press = (page: Page, name: string) => panel(page).getByRole('button', { name, exact: true }).click()
 
-const FIRST = ['Tasks', 'Waits for you', 'Missed', 'Priorities', 'Merges', 'Test runs', 'Interactions', 'What you asked for', 'Disk']
-const ALL = [...FIRST.slice(0, -1), 'Versions', 'What we know', 'Roles', 'Disk', 'Table']
+const FIRST = ['Table', 'Tasks', 'Waits for you', 'Missed', 'Priorities', 'Merges', 'Test runs', 'Interactions', 'What you asked for']
+const ALL = [...FIRST, 'Versions', 'What we know', 'Roles', 'Disk']
 /** A view's name alone: the disk's has the room left behind it. */
 const names = (page: Page) => tabs(page).filter({ visible: true }).locator('span').evaluateAll((all) => all.map((one) => one.firstChild!.textContent))
 const shows = (page: Page, wanted: string[]) => expect.poll(() => names(page)).toEqual(wanted)
@@ -29,13 +29,13 @@ test('the owner chooses the views in the menu and their order, and gets the firs
   await press(page, 'Change the menu')
   await expect(panel(page).getByRole('button', { name: 'Put it back' })).toHaveCount(0)
   await press(page, 'Take Priorities out')
-  await press(page, 'Move Disk up')
-  await expect(panel(page).getByRole('button', { name: 'Move Disk up' })).toBeFocused()
+  await press(page, 'Move What you asked for up')
+  await expect(panel(page).getByRole('button', { name: 'Move What you asked for up' })).toBeFocused()
   await expect(panel(page).getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 })
   await page.screenshot({ path: info.outputPath('menu.png') })
   await page.keyboard.press('Escape')
   await expect(panel(page)).toBeHidden()
-  const mine = ['Tasks', 'Waits for you', 'Missed', 'Merges', 'Test runs', 'Interactions', 'Disk', 'What you asked for']
+  const mine = ['Table', 'Tasks', 'Waits for you', 'Missed', 'Merges', 'Test runs', 'What you asked for', 'Interactions']
   await shows(page, mine)
   await expect.poll(() => page.evaluate(() => history.state?.window)).toBeUndefined()
   await page.reload()
@@ -64,7 +64,7 @@ test('a view opened from "More" has its tab in sight', async ({ company, page })
 test('a view that a later version brings stands under "More", and one that is gone nowhere', async ({ company, page }) => {
   await page.addInitScript(() => localStorage.setItem('menu', '["runs","gone","shape"]'))
   await company.open()
-  await shows(page, ['Test runs', 'Tasks'])
+  await shows(page, ['Table', 'Test runs', 'Tasks'])
   await more(page).click()
   await expect(panel(page).getByRole('listitem')).toContainText(ALL)
 })
@@ -74,13 +74,27 @@ test('what is not in the menu opens by its link, and the number of what waits st
   await page.addInitScript(() => localStorage.setItem('menu', '["shape","runs"]'))
   await company.open('/#disk')
   await expect(page.getByRole('region', { name: 'Disk' })).toBeVisible()
-  await shows(page, ['Tasks', 'Test runs', 'Disk'])
+  await shows(page, ['Table', 'Tasks', 'Test runs', 'Disk'])
   await expect(page.locator('#count b').filter({ hasText: /^5$/, visible: true })).toHaveCount(1)
   await more(page).click()
   await panel(page).getByRole('link', { name: 'Waits for you' }).click()
   await expect(panel(page)).toBeHidden()
   await expect(page.getByRole('region', { name: 'Waits for you' })).toBeVisible()
-  await shows(page, ['Tasks', 'Test runs', 'Waits for you'])
+  await shows(page, ['Table', 'Tasks', 'Test runs', 'Waits for you'])
+})
+
+// Breaks: add no table to a choice made before it came; add it again once taken out.
+test('a choice made before the table gets it in front, once', async ({ company, page }) => {
+  await page.addInitScript(() => { if (!sessionStorage.getItem('begun')) { sessionStorage.setItem('begun', '1'); localStorage.setItem('menu', '["runs","shape"]') } })
+  await company.open()
+  await shows(page, ['Table', 'Test runs', 'Tasks'])
+  await more(page).click()
+  await press(page, 'Change the menu')
+  await press(page, 'Take Table out')
+  await page.keyboard.press('Escape')
+  await shows(page, ['Test runs', 'Tasks'])
+  await page.reload()
+  await shows(page, ['Test runs', 'Tasks'])
 })
 
 // Break: take a kept text for a choice that is none.
