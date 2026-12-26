@@ -327,8 +327,14 @@ function pieceOf(epic, row) {
   return piece
 }
 
-/** A text with the words between `**` bold and each address on GitHub a link. @param {string} text */
-const worded = (text) => text.split(/\*\*(.+?)\*\*/s).flatMap((part, i) => /** @type {(string | HTMLElement)[]} */ (i % 2 ? [el('strong', '', ...linked(part))] : linked(part)))
+/**
+ * A text with the words between `**` bold and each address on GitHub a link. Between backticks the stars are a path's,
+ * and bold ends with its line.
+ * @param {string} text @returns {(string | HTMLElement)[]}
+ */
+const worded = (text) =>
+  text.split(/(`[^`\n]*`)/).flatMap((piece, code) =>
+    code % 2 ? linked(piece) : piece.split(/\*\*([^\n]+?)\*\*/).flatMap((part, i) => /** @type {(string | HTMLElement)[]} */ (i % 2 ? [el('strong', '', ...linked(part))] : linked(part))))
 
 /** The row's comments with their answers, and the field for a new one. @param {TableEpic} epic @param {TableRow} row */
 function openOf(epic, row) {

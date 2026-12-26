@@ -98,6 +98,19 @@ test('the words of a comment between two stars stand bold', async ({ company, pa
   await expect(calendar.locator('.said a')).toHaveText('acme/site/pull/12')
 })
 
+// Break: let the stars of a path between backticks, or of another line, begin a bold word.
+test('stars between backticks, or across a line, stand as they came', async ({ company, page }) => {
+  const entries = talk()
+  Object.assign(entries[1]!, { text: 'Files under `gate/**` move.\n**Today** at noon, and ** tomorrow\nat ** two' })
+  company.answers['page.talk'] = { entries, next: null, hidden: 0 }
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  await expect(calendar.locator('.said strong')).toHaveText('Today')
+  await expect(calendar.locator('.said').last()).toContainText('`gate/**` move.')
+  await expect(calendar.locator('.said').last()).toContainText('** tomorrow')
+})
+
 // Break: leave a link drawn as a button with its words at the top, underlined.
 test('a link drawn as a button has its words in its middle, not underlined', async ({ company, page }) => {
   await company.open('/table.html')
