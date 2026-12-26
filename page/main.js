@@ -62,7 +62,7 @@ async function tools() {
   const [{ buttons }, { ways }, { press, takeBack, expectPress }] = await Promise.all([import('./press.js'), import('./say/ways.js'), sends()])
   if (hand) return hand
   const acts = buttons(
-    { press: (sent, passkey) => reading.answered(press(sent, passkey)), takeBack: (n) => reading.answered(takeBack(n)), expect: (sent) => expectPress({ send: 'press', ...sent }) },
+    { press: (sent, passkey) => reading.answered(press(sent, passkey)), takeBack: (n) => reading.answered(takeBack(n)), expect: (sent) => expectPress({ send: 'press', ...sent }, () => !!document.querySelector(`.press[data-item="${sent.item}"][data-mark="${sent.mark}"]`)) },
     reading.look,
     draw,
     sending,

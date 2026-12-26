@@ -119,10 +119,28 @@ test('a renewal that has no answer leaves what the passkey signs', async ({ comp
   await company.open('/#waits/2')
   await expect.poll(() => company.challenged.length).toBe(1)
   open = false
-  await page.clock.runFor(61_000)
+  await page.clock.runFor(86_000)
   await expect.poll(() => company.challenged.length).toBe(2)
   await button(page).click()
   await expect.poll(() => company.signed).toEqual([SIGNED])
+})
+
+// Breaks: renew what no button is left for; or let one that stands grow too old for the click.
+test('only what a button is there for is asked for again', async ({ company, page }) => {
+  await device(page, true)
+  await page.clock.install()
+  merge(company)
+  company.challenge = () => 'AQID'
+  await company.open('/#waits/2')
+  await expect.poll(() => company.challenged.length).toBe(1)
+  await page.clock.runFor(86_000)
+  await expect.poll(() => company.challenged.length).toBe(2)
+  const waits = company.answers['page.waits']!
+  waits.items = waits.items.filter(({ n }) => n !== 2)
+  company.move('waits')
+  await expect(button(page)).toHaveCount(0)
+  await page.clock.runFor(300_000)
+  expect(company.challenged.length).toBe(2)
 })
 
 // Break: ask again each minute where a click is enough.
@@ -131,7 +149,7 @@ test('at home the page asks once', async ({ company, page }) => {
   merge(company)
   await company.open('/#waits/2')
   await expect.poll(() => company.challenged.length).toBe(1)
-  await page.clock.runFor(181_000)
+  await page.clock.runFor(260_000)
   expect(company.challenged.length).toBe(1)
 })
 

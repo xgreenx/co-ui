@@ -13,7 +13,7 @@ const MOST = 32
 
 /**
  * @param {HTMLElement} place
- * @param {{ press: (sent: ListSent, passkey: boolean) => Promise<PressedList | Refused>, expect: (sent: Sent) => void }} sends
+ * @param {{ press: (sent: ListSent, passkey: boolean) => Promise<PressedList | Refused>, expect: (sent: Sent, there: () => boolean) => void }} sends
  * presses, and gets ready for a press that takes the passkey over the internet
  * @param {() => Promise<void>} look reads the items anew
  * @param {() => void} redraw draws the items and this again
@@ -114,7 +114,10 @@ export function together(place, sends, look, redraw, sending, standOf) {
     const choose = ({ n }, on) => (on ? chosen.set(n, /** @type {string} */ (markOf(n))) : chosen.delete(n))
     const many = chosen.size
     const press = act('press-chosen', many ? (many === 1 ? 'Do it' : `Do all ${many}`) : 'Choose some first', () => void go(all(), takesPasskey()), true)
-    if (many && takesPasskey() && !busy) sends.expect(all())
+    if (many && takesPasskey() && !busy) {
+      const sent = all()
+      sends.expect(sent, () => !!document.getElementById('press-chosen') && JSON.stringify(sent) === JSON.stringify(all()))
+    }
     press.disabled ||= !many || many > MOST || [...chosen.keys()].some((n) => sending.has(n))
     return [
       el('h2', '', 'Do several at once'),
@@ -162,13 +165,14 @@ export function together(place, sends, look, redraw, sending, standOf) {
   function ways(list, item, now) {
     /** @type {Extract<Sent, { send: 'go_on' }> | null} */
     const sent = now && { send: 'go_on', list, press: { item, mark: now.mark } }
-    if (sent && now?.shown.passkey && !busy) sends.expect(sent)
     // The id says what a button presses: the focus never passes to one for something else.
+    const id = now ? `go-on-${list}-${item}-${now.mark}` : ''
+    if (sent && now?.shown.passkey && !busy) sends.expect(sent, () => !!document.getElementById(id))
     const on = () =>
       sent &&
       now &&
       act(
-        `go-on-${list}-${item}-${now.mark}`,
+        id,
         'Try this one again',
         () => {
           if (takes(waits, list)) void go(sent, now.shown.passkey)
