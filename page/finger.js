@@ -35,3 +35,8 @@ export function finger() {
   // Not captured: whatever the click does is done by then.
   addEventListener('click', over)
 }
+
+/** The middle of two points. */
+export function middleOf(a, b) {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
