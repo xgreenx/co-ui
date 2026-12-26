@@ -73,3 +73,41 @@ export function still(places) {
     looked ||= spots.size > 0
   }
 }
+
+/** Where the hand was last. @type {{ x: number, y: number } | undefined} */
+let hand
+for (const heard of ['pointermove', 'pointerdown'])
+  addEventListener(heard, (event) => {
+    const { clientX: x, clientY: y } = /** @type {PointerEvent} */ (event)
+    hand = { x, y }
+  }, { capture: true, passive: true })
+
+/** The place keeps the height that it has now, so that nothing moves up from below it; or takes its own again. @param {HTMLElement} place @param {boolean} [on] */
+export function holds(place, on = true) {
+  if (!on) return void place.style.removeProperty('min-height')
+  const { height } = getComputedStyle(place)
+  if (height !== 'auto') place.style.minHeight = height
+}
+
+/**
+ * Draws a list, and scrolls by as much as this moved what lies under the hand: the button nearest to it in one of the
+ * `blocks`, else the block itself.
+ * @param {HTMLElement} list @param {string} blocks each stays the same element @param {() => void} draw
+ */
+export function steady(list, blocks, draw) {
+  const block = hand && document.elementFromPoint(hand.x, hand.y)?.closest(blocks)
+  if (!hand || !(block instanceof HTMLElement) || !list.contains(block)) return draw()
+  const { y } = hand
+  const buttons = () => /** @type {HTMLElement[]} */ ([...block.querySelectorAll('.button')]).filter((one) => one.offsetHeight)
+  const far = (/** @type {HTMLElement} */ one) => Math.abs(one.getBoundingClientRect().top + one.offsetHeight / 2 - y)
+  const near = buttons().toSorted((one, other) => far(one) - far(other))[0]
+  const [words, was, stood] = [near?.textContent, near?.getBoundingClientRect().top, block.getBoundingClientRect().top]
+  draw()
+  const same = buttons().find((one) => one.textContent === words)
+  const by = same && was !== undefined ? same.getBoundingClientRect().top - was : block.getBoundingClientRect().top - stood
+  if (Math.abs(by) < 1) return
+  /** @type {Element | null} */
+  let scrolls = list
+  while (scrolls && !(scrolls.scrollHeight > scrolls.clientHeight && /auto|scroll/.test(getComputedStyle(scrolls).overflowY))) scrolls = scrolls.parentElement
+  ;(scrolls ?? document.scrollingElement)?.scrollBy({ top: by, behavior: 'instant' })
+}

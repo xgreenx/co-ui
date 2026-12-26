@@ -2,6 +2,7 @@
 
 import { el, ending, fill, linked, swap } from '../dom.js'
 import { single } from '../links.js'
+import { holds, steady } from '../still.js'
 import { row, yes } from '../say/ways.js'
 import { answer, opens, whole } from '../waiting.js'
 import { fold } from './tile.js'
@@ -24,10 +25,13 @@ export function pressed(acts, wait, open) {
 /** One thing that waits on the owner. @param {ReturnType<typeof buttons>} acts @param {ReturnType<typeof ways>} says @param {HTMLElement} title gets the focus of a button that is gone */
 function ask(acts, says, title) {
   const what = el('h4', 'what')
+  const again = el('div', 'again')
   const why = el('p', '')
   const act = el('div', '')
   const all = fold()
-  const place = el('section', 'ask', what, why, act, all.place)
+  const place = el('section', 'ask', what, again, why, act, all.place)
+  // By his own hand it takes its own height again.
+  place.addEventListener('toggle', () => holds(place, false), true)
   let read = false
   return {
     place,
@@ -40,13 +44,36 @@ function ask(acts, says, title) {
       read = true
       const advice = recommend === null || button ? [] : [el('p', '', `We advise: ${recommend}`)]
       place.classList.toggle('landed', says.answered(wait))
+      place.classList.remove('over')
       const reason = el('p', '', ...linked(details?.why ?? ''))
       const does = el('div', '', ...answer(wait), ...(button ?? [...advice, ...(link ? ending(link) : [])]), ...says.wait(wait, 'card', !!button))
       const lines = [...(n === undefined ? [] : acts.facts(n)), ...whole(wait, parts, [])]
       single(el('div', '', reason, does, ...lines))
+      holds(place)
       swap(why, reason)
+      // Under the hand that answered nothing takes a press: what can still be done stands under the title.
+      const still = opens(acts, says)(wait) && !does.querySelector('.sent')
+      const after = still ? [] : [...does.querySelectorAll('.buttons')]
+      holds(act, !still)
+      for (const one of after) one.remove()
+      swap(again, el('div', '', ...after.filter((one) => !one.matches('.says'))), title)
       swap(act, does, title)
       all.fill('All about it', lines)
+    },
+    /** He left the page. */
+    left() {
+      holds(place, false)
+      holds(act, false)
+    },
+    /** It is off the list, and stays until he leaves the page. */
+    over() {
+      if (place.classList.contains('over')) return
+      holds(place)
+      holds(act)
+      again.replaceChildren()
+      for (const one of act.querySelectorAll('.buttons, .advise')) one.remove()
+      if (!place.classList.contains('landed')) act.prepend(el('p', 'given', 'It no longer waits for you.'))
+      place.classList.add('landed', 'over')
     },
   }
 }
@@ -59,7 +86,12 @@ export function questions(acts, says, title) {
     place,
     /** @param {Wait[]} own @param {Parts} parts */
     show(own, parts) {
-      fill(place, each.show(own, parts).map((one) => one.place))
+      steady(place, '.ask', () => fill(place, each.show(own, parts).map((one) => one.place)))
+    },
+    /** He left the page. */
+    left() {
+      each.left()
+      fill(place, each.places())
     },
     /** Leads to one of them. @param {string | undefined} key */
     to: (key) => key !== undefined && each.place(key)?.scrollIntoView({ block: 'start' }),
@@ -72,23 +104,40 @@ export function questions(acts, says, title) {
 
 /** What waits on the owner, each with a place of its own that stays while it is drawn anew. @param {ReturnType<typeof buttons>} acts @param {ReturnType<typeof ways>} says @param {HTMLElement} title gets the focus of a button that is gone */
 export function asks(acts, says, title) {
-  /** Each that waits, by its key. @type {Map<string, ReturnType<typeof ask>>} */
-  let all = new Map()
+  /** Each that waits, by its key. @type {Map<string, ReturnType<typeof ask> & { since: string }>} */
+  const all = new Map()
+  /** Those that are off the list. @type {Set<string>} */
+  const gone = new Set()
   const open = opens(acts, says)
   return {
     /** @param {Wait[]} own @param {Parts} parts */
     show(own, parts) {
-      all = new Map(own.map((wait) => [wait.key, all.get(wait.key) ?? ask(acts, says, title)]))
-      return own.map((wait) => {
-        const one = /** @type {ReturnType<typeof ask>} */ (all.get(wait.key))
-        one.fill(wait, parts)
-        return { key: wait.key, place: one.place, since: wait.since, open: open(wait) }
+      const now = new Map(own.map((wait) => [wait.key, wait]))
+      // Each keeps its place, one that is off the list too, and a new one comes last.
+      for (const wait of own) if (!all.has(wait.key)) all.set(wait.key, { ...ask(acts, says, title), since: wait.since })
+      return [...all].map(([key, one]) => {
+        const wait = now.get(key)
+        if (wait) one.fill(wait, parts)
+        else {
+          one.over()
+          gone.add(key)
+        }
+        if (wait) gone.delete(key)
+        return { key, place: one.place, since: one.since, open: !!wait && open(wait) }
       })
     },
+    /** He left the page: those that are off the list go, and each takes its own height. */
+    left() {
+      for (const key of gone) all.delete(key)
+      gone.clear()
+      for (const one of all.values()) one.left()
+    },
+    places: () => [...all.values()].map(({ place }) => place),
     /** Where one of them stands. @param {string} key */
     place: (key) => all.get(key)?.place,
     clear() {
-      all = new Map()
+      all.clear()
+      gone.clear()
     },
   }
 }
