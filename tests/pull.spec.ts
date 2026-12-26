@@ -2,6 +2,7 @@
 
 import type { Page } from '@playwright/test'
 import { meant, pull, reached } from '../page/space/pull.js'
+import { DOWNS } from '../page/space/seats.js'
 import { sample } from './answers.js'
 import { drawNothing, expect as soon, names, rest, test, type Company } from './open.js'
 
@@ -205,19 +206,30 @@ test.describe('in the space', () => {
       await expect(cards).toHaveCount(5 + more)
       const ids = await cards.evaluateAll((all) => all.map((card) => (card as HTMLElement).dataset.task!))
       const said: string[] = []
+      const missed: string[] = []
       for (const id of ids) {
-        const box = (await page.locator(`.space-title[data-task="${id}"]`).boundingBox())!
-        const at = { x: box.x - 12, y: box.y + box.height / 2 }
-        await page.mouse.move(at.x, at.y)
-        await page.mouse.down()
-        for (const [x, y] of [[14, 0], [-14, 0], [0, 14], [0, -14]] as const) {
-          await page.mouse.move(at.x + x, at.y + y)
-          if (await line(page).isVisible()) said.push((await line(page).textContent())!)
+        const own = tasks.find((task) => task.id === id)!.title
+        // In a crowd a card stands a little over or under its planet: each height is tried until the hand has this one.
+        let has = false
+        for (const down of DOWNS) {
+          const box = (await page.locator(`.space-title[data-task="${id}"]`).boundingBox())!
+          const at = { x: box.x - 12, y: box.y + box.height / 2 - down }
+          await page.mouse.move(at.x, at.y)
+          await page.mouse.down()
+          const words: string[] = []
+          for (const [x, y] of [[14, 0], [-14, 0], [0, 14], [0, -14]] as const) {
+            await page.mouse.move(at.x + x, at.y + y)
+            if (await line(page).isVisible()) words.push((await line(page).textContent())!)
+          }
+          await page.keyboard.press('Escape')
+          await page.mouse.up()
+          said.push(...words)
+          has = words.length === 4 && words.every((one) => one.endsWith(` ${own}`))
+          if (has) break
         }
-        await page.keyboard.press('Escape')
-        await page.mouse.up()
+        if (!has) missed.push(id)
       }
-      expect(said.length).toBeGreaterThan(2 * (5 + more))
+      expect(missed).toEqual([])
       expect(said.filter((words) => words.startsWith('To '))).toEqual([])
     })
   }

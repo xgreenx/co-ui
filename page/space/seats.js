@@ -167,7 +167,7 @@ const MOMENTS = 90
 const CHECK = 6
 const AHEAD = 7
 /** So far under its planet's middle a card may stand, px. */
-const DOWNS = [0, -7, 7, -14, 14, -20, 20, -27, 27, -34, 34, -41, 41, -48, 48]
+export const DOWNS = [0, -7, 7, -14, 14, -20, 20, -27, 27, -34, 34, -41, 41, -48, 48]
 /** From this height between two planets on their cards never meet, px. */
 const MEET = 2 * Math.max(...DOWNS) + TALL
 
