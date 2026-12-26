@@ -245,15 +245,19 @@ function epicOf(epic, rows) {
     el('span', 'quiet', stages(epic.sum)))
   at.head.ariaExpanded = `${!closed}`
   const words = find.value.toLowerCase().trim()
-  const gones = closed || !gone.checked ? [] : epic.cancelled.filter((row) => !struck.has(row.key) && showsGone(epic, row, words)).map((row) => goneOf(epic, row))
+  const seen = closed ? [] : gonesOf(epic, words)
+  const gones = seen.filter((row) => !struck.has(row.key)).map((row) => goneOf(epic, row))
   const drawn = closed ? [] : rows.map((row) => pieceOf(epic, row))
-  const here = closed ? [] : epic.cancelled.filter((row) => struck.has(row.key) && showsGone(epic, row, words))
+  const here = seen.filter((row) => struck.has(row.key))
   for (const row of here.sort((one, other) => (struck.get(one.key) ?? 0) - (struck.get(other.key) ?? 0))) {
     drawn.splice(Math.min(struck.get(row.key) ?? 0, drawn.length), 0, goneOf(epic, row))
   }
   settle(at.section, [at.section.firstElementChild ?? at.head, ...drawn, ...gones])
   return at.section
 }
+
+/** The cancelled rows of an epic that are drawn: those cancelled here, and all once he asks, with his words. @param {TableEpic} epic @param {string} words */
+const gonesOf = (epic, words) => epic.cancelled.filter((row) => (gone.checked || struck.has(row.key)) && showsGone(epic, row, words))
 
 /** A cancelled row, which a press takes back. @param {TableEpic} epic @param {TableCancelled} row */
 function goneOf(epic, row) {
@@ -305,9 +309,13 @@ function pieceOf(epic, row) {
   cancel.type = 'button'
   cancel.ariaLabel = `Cancel ${name}`
   cancel.dataset.name = `Cancel ${row.key}`
+  // Noted as the press goes, since the table that lists it cancelled may come before the answer; a refusal takes it back.
+  // Its place is among what is drawn, the pieces struck before it counted.
   cancel.addEventListener('click', async () => {
-    const place = epicNow(epic.id)?.rows.findIndex((one) => one.id === row.id) ?? -1
-    if (!(await press({ says: 'cancel', task: epic.id, row: row.id }, `Cancelling ${row.id}`)) && place >= 0) struck.set(row.key, place)
+    const piece = cancel.closest('.piece')
+    const place = piece?.parentElement ? [...piece.parentElement.querySelectorAll(':scope > .piece')].indexOf(piece) : -1
+    if (place >= 0) struck.set(row.key, place)
+    if (await press({ says: 'cancel', task: epic.id, row: row.id }, `Cancelling ${row.id}`)) struck.delete(row.key)
   })
   const who = el('div', 'who', row.owners.join(', ') || (row.free_for ? `free for a ${row.free_for}` : 'nobody'),
     el('div', 'quiet', row.points === null ? 'no points' : counted(row.points, 'point')), cancel)
@@ -323,19 +331,21 @@ function pieceOf(epic, row) {
   global.min = '1'
   global.value = row.global === null ? '' : `${row.global}`
   global.ariaLabel = `Place of ${name} among all pieces${row.set ? ', set by hand' : ''}`
-  const stands = row.global === null ? '' : `${row.global}`
+  // The place that holds, which a send that went through moves: the field keeps its node while it has the keyboard.
+  let stands = row.global === null ? '' : `${row.global}`
   // What was sent last: the arrows step the number one at a time, and only Enter or leaving the field sends it, once.
   let asked = stands
   const put = async () => {
     const at = Number(global.value)
     if (global.value === asked) return
-    if (!table || !Number.isInteger(at) || at < 1 || at === row.global) {
+    if (!table || !Number.isInteger(at) || at < 1 || global.value === stands) {
       global.value = asked = stands
       return
     }
-    asked = global.value
+    const sending = (asked = global.value)
     // A place that co refused does not hold: the field says the one that does.
     if (await press({ says: 'set_row', task: epic.id, row: row.id, at, base: table.bases.global }, `Moving ${row.id}`)) global.value = asked = stands
+    else stands = sending
   }
   global.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') void put()
@@ -489,7 +499,7 @@ function draw() {
   const words = find.value.toLowerCase().trim()
   const epics = table.epics
     .map((epic) => /** @type {const} */ ([epic, epic.rows.filter((row) => shows(epic, row, words))]))
-    .filter(([epic, rows]) => rows.length || (!words && !epic.rows.length))
+    .filter(([epic, rows]) => rows.length || gonesOf(epic, words).length || (!words && !epic.rows.length))
   settle(list, epics.length ? epics.map(([epic, rows]) => epicOf(epic, rows)) : [el('p', 'quiet', words ? 'Nothing has these words.' : 'No open epic.')])
   const { sum } = table
   const gones = table.epics.reduce((all, epic) => all + epic.cancelled.length, 0)

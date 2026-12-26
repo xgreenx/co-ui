@@ -1,4 +1,4 @@
-import type { Said, Sent } from '../page/answers.js'
+import type { Said, Sent, Table } from '../page/answers.js'
 import { SETTLES } from '../page/dom.js'
 import { expect, test } from './open.js'
 
@@ -478,6 +478,79 @@ test('a second press where Cancel stood takes nothing until what stands there no
   await basket.getByRole('button', { name: 'Take back' }).click()
   await expect(page.locator('#read')).toHaveText('Taking Basket back: done')
   expect(words(company)).toEqual([{ says: 'cancel', task: 'T-0001', row: 'Basket' }, { says: 'undo', word: 'W-0010' }])
+})
+
+// Break: compare a place among all with the one drawn last, which waits while the field has the keyboard.
+test('a place among all set back to where it stood before is sent', async ({ company, page }) => {
+  company.press = takes
+  await company.open('/table.html')
+  const place = page.getByRole('spinbutton', { name: /^Place of Receipt among all pieces/ })
+  await place.fill('1')
+  await place.press('Enter')
+  await expect(page.locator('#read')).toHaveText('Moving Receipt: done')
+  company.answers['page.table']!.epics[0]!.rows.find(({ id }) => id === 'Receipt')!.global = 1
+  company.move('store')
+  await expect(page.locator('#read')).toHaveText(/^Read/)
+  await place.fill('3')
+  await place.press('Enter')
+  await expect(page.locator('#read')).toHaveText('Moving Receipt: done')
+  expect(words(company)).toEqual([
+    { says: 'set_row', task: 'T-0001', row: 'Receipt', at: 1, base: 1 },
+    { says: 'set_row', task: 'T-0001', row: 'Receipt', at: 3, base: 1 },
+  ])
+})
+
+/** Moves a row of the first epic to its cancelled ones, as co does once it took the cancel. */
+function cancelled(company: { answers: { 'page.table'?: Table } }, id: string, word: string) {
+  const [epic] = company.answers['page.table']!.epics
+  const [row] = epic!.rows.splice(epic!.rows.findIndex((one) => one.id === id), 1)
+  epic!.cancelled.unshift({ key: row!.key, id: row!.id, label: row!.label, points: row!.points, plain: row!.plain, at: '2026-12-26T05:00:00Z', word })
+}
+
+// Breaks: count a cancelled piece's place among the open ones alone, or note it only once the answer came.
+test('cancelled pieces stay where they stood, also where the table comes before the answer', async ({ company, page }) => {
+  /** Lets the cancel's answer come. */
+  let answer = () => {}
+  company.press = (sent) => (sent.send === 'word' ? new Promise((done) => (answer = () => done(takes(sent)))) : takes(sent))
+  await page.clock.install()
+  await company.open('/table.html')
+  const all = page.locator('.epic').first().locator('.piece')
+  const keys = () => all.evaluateAll((these) => these.map((one) => one.getAttribute('data-key')))
+  await expect(all).toHaveCount(4)
+  const before = await keys()
+  for (const [id, word] of [['Calendar', 'W-0010'], ['Receipt', 'W-0011']] as const) {
+    await page.clock.runFor(SETTLES)
+    await page.locator(`.piece[data-key="T-0001/${id}"] .cancel`).click()
+    await expect(page.locator('#read')).toHaveText(`Cancelling ${id}…`)
+    cancelled(company, id, word)
+    company.move('store')
+    await expect(page.locator(`.piece[data-key="T-0001/${id}"] .tag`)).toHaveText('cancelled')
+    expect(await keys()).toEqual(before)
+    answer()
+    await expect(page.locator('#read')).toHaveText(`Cancelling ${id}: done`)
+  }
+  expect(await keys()).toEqual(before)
+})
+
+// Breaks: draw an epic only for its open pieces with the words, or leave the cancelled ones out of the filter.
+test('the filter keeps an epic for the cancelled pieces it draws', async ({ company, page }) => {
+  company.press = takes
+  await page.clock.install()
+  await company.open('/table.html')
+  await page.getByLabel('Filter').fill('voucher')
+  await expect(page.locator('#epics')).toHaveText('Nothing has these words.')
+  await page.getByLabel('Cancelled ones').check()
+  await expect(page.locator('.piece')).toHaveCount(1)
+  await expect(page.locator('.piece[data-key="T-0001/Voucher"] .tag')).toHaveText('cancelled')
+  await page.getByLabel('Cancelled ones').uncheck()
+  await page.getByLabel('Filter').fill('grams of a seed')
+  // The filter moved Cancel: it takes a press once it stood still.
+  await page.clock.runFor(SETTLES)
+  await page.getByRole('button', { name: 'Cancel Seeds by weight' }).click()
+  await expect(page.locator('#read')).toHaveText('Cancelling Basket: done')
+  cancelled(company, 'Basket', 'W-0010')
+  company.move('store')
+  await expect(page.locator('.piece[data-key="T-0001/Basket"] .tag')).toHaveText('cancelled')
 })
 
 // Break: show a name or a place that co leaves out as it comes.
