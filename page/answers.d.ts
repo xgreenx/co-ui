@@ -302,7 +302,7 @@ export type Word =
   | { says: 'task'; text: string }
   | { says: 'line'; to: string; text: string }
   /** Something about a task: its team lead gets it, and the manager a copy. */
-  | { says: 'about'; task: string; text: string }
+  | { says: 'about'; task: string; row?: string; text: string }
   | { says: 'staff'; role: string; more: boolean }
   | { says: 'assign'; member: string; task: string }
   | { says: 'orbit'; task: string; to: Orbit }
@@ -792,6 +792,74 @@ export interface Routes {
   'page.runs': TestRuns
   'page.merge_titles': MergeTitles
   'page.deploys': Deploys
+  'page.table': Table
+}
+
+/** Where a row stands: none while a request of it is not read yet. */
+export type TableStage =
+  | 'stopped' | 'waiting' | 'not_started' | 'working' | 'in_review' | 'ready_to_merge' | 'unreleased' | 'merged' | 'live'
+
+/** What the rows of one place count; cancelled ones count only in `cancelled`. */
+export interface TableSum {
+  rows: number
+  points: number
+  without_points: number
+  cancelled?: number
+  stages: Partial<Record<TableStage, number>>
+}
+
+/** Every open epic in the owner's order, each with its pieces in theirs. */
+export interface Table {
+  epics: TableEpic[]
+  sum: TableSum
+  /** The orders' versions, for a move. */
+  bases: { board: number; global: number }
+  /** When GitHub was last read for the stages; none before the first read. */
+  stages_at: string | null
+  /** Why a row has no stage yet. */
+  stages_missing: string | null
+  /** The tasks whose files can't be read, by id: they are missing from `epics`. */
+  unread_in: string[]
+}
+
+export interface TableEpic {
+  id: string
+  title: string
+  place: number
+  new: boolean
+  base: number
+  step: string
+  paused: string | null
+  sum: TableSum
+  rows: TableRow[]
+}
+
+export interface TableRow {
+  key: string
+  id: string
+  label: string
+  /** In its epic. */
+  place: number
+  new: boolean
+  /** Among all pieces; none for a cancelled one. */
+  global: number | null
+  /** Whether the global place was set by hand. */
+  set: boolean
+  points: number | null
+  owners: string[]
+  free_for: string | null
+  after: string[]
+  stage: TableStage | null
+  next: string | null
+  steps: { done: number; all: number } | null
+  moved: string | null
+  requests: (Pick<TaskPr, 'owner' | 'repo' | 'number'> & { state: 'draft' | 'open' | 'merged' })[]
+  plain: { what: string; why: string; gives: string } | null
+  /** None from a co that cancels no row. */
+  cancelled?: { at: string; word: string } | null
+  /** The owner's words at the row, and the answers to them that he has not seen; none from a co that counts neither. */
+  comments?: number
+  unseen?: number
 }
 
 /** The open tasks with something in their talk that the owner has not read, and how much. */
@@ -1003,7 +1071,7 @@ export interface Talk {
 /** One thing said. `place` is its key in the order; `at` is none where only the day was written down. */
 export type Said = { place: string; day: string; at: string | null } & (
   /** A sentence or a press of the owner's on the page. */
-  | { kind: 'word'; id: string; text: string; files?: Attached[]; task: string | null; readers: WordReader[]; stands?: Stands; settled: Settled[] }
+  | { kind: 'word'; id: string; text: string; files?: Attached[]; task: string | null; row?: string | null; readers: WordReader[]; stands?: Stands; settled: Settled[] }
   /** What the owner said elsewhere. */
   | { kind: 'said'; text: string; settled: Settled[] }
   /** An answer to a word. */

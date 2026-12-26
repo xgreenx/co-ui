@@ -1332,6 +1332,405 @@ export const samples: Routes & Record<string, unknown> = {
     "since": null
   }
 },
+'page.table': {
+    "epics": [
+        {
+            "id": "T-0001",
+            "title": "Garden shop",
+            "place": 1,
+            "new": false,
+            "base": 4,
+            "step": "execution",
+            "paused": null,
+            "sum": {
+                "rows": 4,
+                "points": 10,
+                "without_points": 1,
+                "cancelled": 1,
+                "stages": {
+                    "in_review": 1,
+                    "working": 1,
+                    "ready_to_merge": 1,
+                    "not_started": 1
+                }
+            },
+            "rows": [
+                {
+                    "key": "T-0001/Calendar",
+                    "id": "Calendar",
+                    "label": "Days without delivery",
+                    "place": 1,
+                    "new": false,
+                    "global": 2,
+                    "set": false,
+                    "points": 5,
+                    "owners": [
+                        "dev-1"
+                    ],
+                    "free_for": null,
+                    "after": [],
+                    "stage": "in_review",
+                    "next": "approves by architect",
+                    "steps": {
+                        "done": 3,
+                        "all": 5
+                    },
+                    "moved": "2026-05-04T09:40:00+00:00",
+                    "requests": [
+                        {
+                            "owner": "acme",
+                            "repo": "site",
+                            "number": 12,
+                            "state": "open"
+                        },
+                        {
+                            "owner": "acme",
+                            "repo": "site",
+                            "number": 9,
+                            "state": "merged"
+                        }
+                    ],
+                    "plain": {
+                        "what": "Customers see which days have no delivery and cannot choose them.",
+                        "why": "Three orders came for a holiday, and nobody could bring them.",
+                        "gives": "No more calls about a delivery that never comes."
+                    },
+                    "cancelled": null,
+                    "comments": 2,
+                    "unseen": 1
+                },
+                {
+                    "key": "T-0001/Basket",
+                    "id": "Basket",
+                    "label": "Seeds by weight",
+                    "place": 2,
+                    "new": false,
+                    "global": 1,
+                    "set": true,
+                    "points": 3,
+                    "owners": [
+                        "dev-2",
+                        "rev-1"
+                    ],
+                    "free_for": null,
+                    "after": [],
+                    "stage": "working",
+                    "next": "its member opens a request",
+                    "steps": null,
+                    "moved": "2026-05-04T09:10:00+00:00",
+                    "requests": [],
+                    "plain": {
+                        "what": "A customer types how many grams of a seed they want.",
+                        "why": "Until now they could only buy whole bags.",
+                        "gives": "Small gardens buy too."
+                    },
+                    "cancelled": null,
+                    "comments": 1,
+                    "unseen": 0
+                },
+                {
+                    "key": "T-0001/Receipt",
+                    "id": "Receipt",
+                    "label": "Receipt",
+                    "place": 3,
+                    "new": false,
+                    "global": 3,
+                    "set": false,
+                    "points": 2,
+                    "owners": [
+                        "dev-1"
+                    ],
+                    "free_for": null,
+                    "after": [],
+                    "stage": "ready_to_merge",
+                    "next": "it is merged",
+                    "steps": null,
+                    "moved": "2026-05-04T08:55:00+00:00",
+                    "requests": [
+                        {
+                            "owner": "acme",
+                            "repo": "site",
+                            "number": 14,
+                            "state": "open"
+                        }
+                    ],
+                    "plain": null,
+                    "cancelled": null,
+                    "comments": 0,
+                    "unseen": 0
+                },
+                {
+                    "key": "T-0001/Search",
+                    "id": "Search",
+                    "label": "Search",
+                    "place": 4,
+                    "new": false,
+                    "global": 4,
+                    "set": false,
+                    "points": null,
+                    "owners": [],
+                    "free_for": "developer",
+                    "after": [],
+                    "stage": "not_started",
+                    "next": "a developer takes it",
+                    "steps": null,
+                    "moved": null,
+                    "requests": [],
+                    "plain": null,
+                    "cancelled": null,
+                    "comments": 0,
+                    "unseen": 0
+                },
+                {
+                    "key": "T-0001/Labels",
+                    "id": "Labels",
+                    "label": "Labels",
+                    "place": 5,
+                    "new": false,
+                    "global": null,
+                    "set": false,
+                    "points": 1,
+                    "owners": [],
+                    "free_for": "developer",
+                    "after": [],
+                    "stage": "not_started",
+                    "next": "a developer takes it",
+                    "steps": null,
+                    "moved": null,
+                    "requests": [],
+                    "plain": {
+                        "what": "Each bag gets a printed label.",
+                        "why": "The names were written by hand.",
+                        "gives": "Nobody mixes two seeds up."
+                    },
+                    "cancelled": {
+                        "at": "2026-05-04T09:20:00+00:00",
+                        "word": "W-0007"
+                    },
+                    "comments": 0,
+                    "unseen": 0
+                }
+            ]
+        },
+        {
+            "id": "T-0002",
+            "title": "Bus times",
+            "place": 2,
+            "new": false,
+            "base": 4,
+            "step": "execution",
+            "paused": null,
+            "sum": {
+                "rows": 5,
+                "points": 18,
+                "without_points": 1,
+                "cancelled": 0,
+                "stages": {
+                    "live": 1,
+                    "unreleased": 1,
+                    "waiting": 1,
+                    "stopped": 1
+                }
+            },
+            "rows": [
+                {
+                    "key": "T-0002/Stops",
+                    "id": "Stops",
+                    "label": "The next three buses",
+                    "place": 1,
+                    "new": false,
+                    "global": 5,
+                    "set": false,
+                    "points": 8,
+                    "owners": [
+                        "rev-1"
+                    ],
+                    "free_for": null,
+                    "after": [],
+                    "stage": "live",
+                    "next": "its member looks at it live and ends it",
+                    "steps": {
+                        "done": 4,
+                        "all": 5
+                    },
+                    "moved": "2026-05-03T16:00:00+00:00",
+                    "requests": [
+                        {
+                            "owner": "acme",
+                            "repo": "times",
+                            "number": 3,
+                            "state": "merged"
+                        }
+                    ],
+                    "plain": {
+                        "what": "Each stop shows when the next three buses come.",
+                        "why": "People waited without knowing how long.",
+                        "gives": "A passenger can walk instead of waiting."
+                    },
+                    "cancelled": null,
+                    "comments": 0,
+                    "unseen": 0
+                },
+                {
+                    "key": "T-0002/Routes",
+                    "id": "Routes",
+                    "label": "Routes",
+                    "place": 2,
+                    "new": false,
+                    "global": 6,
+                    "set": false,
+                    "points": 5,
+                    "owners": [
+                        "dev-2"
+                    ],
+                    "free_for": null,
+                    "after": [],
+                    "stage": "unreleased",
+                    "next": "a version that holds it serves",
+                    "steps": null,
+                    "moved": "2026-05-04T07:30:00+00:00",
+                    "requests": [
+                        {
+                            "owner": "acme",
+                            "repo": "times",
+                            "number": 5,
+                            "state": "merged"
+                        },
+                        {
+                            "owner": "acme",
+                            "repo": "times",
+                            "number": 6,
+                            "state": "draft"
+                        }
+                    ],
+                    "plain": null,
+                    "cancelled": null,
+                    "comments": 0,
+                    "unseen": 0
+                },
+                {
+                    "key": "T-0002/Delays",
+                    "id": "Delays",
+                    "label": "Delays",
+                    "place": 3,
+                    "new": false,
+                    "global": 7,
+                    "set": false,
+                    "points": 3,
+                    "owners": [],
+                    "free_for": null,
+                    "after": [
+                        "Routes"
+                    ],
+                    "stage": "waiting",
+                    "next": "T-0002/Routes is done",
+                    "steps": null,
+                    "moved": null,
+                    "requests": [],
+                    "plain": null,
+                    "cancelled": null,
+                    "comments": 0,
+                    "unseen": 0
+                },
+                {
+                    "key": "T-0002/Fares",
+                    "id": "Fares",
+                    "label": "Fares",
+                    "place": 4,
+                    "new": true,
+                    "global": 8,
+                    "set": false,
+                    "points": null,
+                    "owners": [
+                        "dev-3"
+                    ],
+                    "free_for": null,
+                    "after": [],
+                    "stage": "stopped",
+                    "next": "the owner lifts the stop; it stood at: working",
+                    "steps": null,
+                    "moved": null,
+                    "requests": [],
+                    "plain": null,
+                    "cancelled": null,
+                    "comments": 0,
+                    "unseen": 0
+                },
+                {
+                    "key": "T-0002/Maps",
+                    "id": "Maps",
+                    "label": "Maps",
+                    "place": 5,
+                    "new": false,
+                    "global": 9,
+                    "set": false,
+                    "points": 2,
+                    "owners": [
+                        "dev-3"
+                    ],
+                    "free_for": null,
+                    "after": [],
+                    "stage": null,
+                    "next": null,
+                    "steps": null,
+                    "moved": null,
+                    "requests": [
+                        {
+                            "owner": "acme",
+                            "repo": "times",
+                            "number": 8,
+                            "state": "open"
+                        }
+                    ],
+                    "plain": null,
+                    "cancelled": null,
+                    "comments": 0,
+                    "unseen": 0
+                }
+            ]
+        },
+        {
+            "id": "T-0004",
+            "title": "Library cards",
+            "place": 3,
+            "new": false,
+            "base": 4,
+            "step": "planning",
+            "paused": null,
+            "sum": {
+                "rows": 0,
+                "points": 0,
+                "without_points": 0,
+                "cancelled": 0,
+                "stages": {}
+            },
+            "rows": []
+        }
+    ],
+    "sum": {
+        "rows": 9,
+        "points": 28,
+        "without_points": 2,
+        "cancelled": 1,
+        "stages": {
+            "in_review": 1,
+            "working": 1,
+            "ready_to_merge": 1,
+            "not_started": 1,
+            "live": 1,
+            "unreleased": 1,
+            "waiting": 1,
+            "stopped": 1
+        }
+    },
+    "bases": {
+        "board": 3,
+        "global": 1
+    },
+    "stages_at": "2026-05-04T09:41:00+00:00",
+    "stages_missing": "acme/times#8 is not read yet",
+    "unread_in": []
+},
 'page.talk': {
   "entries": [
     {

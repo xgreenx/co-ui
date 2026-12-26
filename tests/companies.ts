@@ -34,6 +34,7 @@ export const bakery = (): Answers => ({
   'page.roles': { roles: [], unread: 0 },
   'page.rows': { rows: [] },
   'page.talk': { entries: [], next: null, hidden: 0 },
+  'page.table': { epics: [], sum: { rows: 0, points: 0, without_points: 0, cancelled: 0, stages: {} }, bases: { board: 0, global: 0 }, stages_at: null, stages_missing: null, unread_in: [] },
   'page.history': { entries: [], next: null, hidden: 0 },
   'page.decisions': { decisions: [], next: null, unread: 0 },
   'page.switches': { stopped: null, quiet: null },

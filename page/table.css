@@ -1,0 +1,52 @@
+/* The table of epics and their pieces: its own page, on the page's colours and type. */
+.table-page { background: var(--ground); font: var(--t-body) / 1.45 var(--font); margin: 0; padding: 0 max(0.875rem, env(safe-area-inset-left)) 40vh; }
+.table-head {
+  position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center;
+  padding: 0.75rem 0; background: var(--ground); border-bottom: 1px solid var(--line);
+}
+.table-head h1 { font-size: var(--t-title); margin: 0; }
+.table-head input[type="search"] { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--rim); border-radius: 0.5rem; padding: 0.4rem 0.6rem; width: min(18rem, 100%); }
+#lost:empty { display: none; }
+#lost { color: var(--you); font-weight: 600; }
+
+.epic { margin: 1rem 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-ask); overflow: hidden; }
+.epic > h2 { margin: 0; font-size: var(--t-ask); }
+.epic-head {
+  display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: baseline; width: 100%; min-height: var(--touch);
+  padding: 0.6rem 1rem; font: inherit; font-weight: 600; color: inherit; text-align: left; background: var(--soft); border: 0; cursor: pointer;
+}
+.epic-head .quiet { font-weight: 400; font-size: var(--t-small); }
+
+.piece { display: grid; grid-template-columns: 3rem 1fr 13rem 7rem; gap: 0.5rem 1rem; padding: 0.75rem 1rem; border-top: 1px solid var(--line); }
+.piece.off .what { text-decoration: line-through; opacity: 0.55; }
+.place { font-variant-numeric: tabular-nums; color: var(--quiet); }
+.place b { color: var(--ink); }
+.what { font: inherit; font-weight: 600; color: inherit; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; }
+.why { margin: 0.2rem 0 0; color: var(--quiet); font-size: var(--t-small); }
+.why b { color: var(--ink); font-weight: 600; }
+.stage { font-size: var(--t-small); }
+.tag { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 1rem; background: var(--soft); white-space: nowrap; }
+.tag.working { color: var(--work); }
+.tag.in_review, .tag.ready_to_merge { color: var(--review); }
+.tag.unreleased, .tag.merged, .tag.live { color: var(--done); }
+.tag.stopped, .tag.waiting { color: var(--you); }
+.next { margin-top: 0.2rem; overflow-wrap: anywhere; color: var(--quiet); }
+.who { font-size: var(--t-small); overflow-wrap: anywhere; }
+.talked { display: inline-block; margin-top: 0.3rem; color: var(--quiet); }
+.talked .new { color: var(--you); font-weight: 600; }
+
+.open { grid-column: 2 / -1; }
+.full { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0.5rem 0; padding: 0.6rem 0.8rem; background: var(--soft); border-radius: 0.6rem; }
+.said { margin: 0.4rem 0; padding: 0.4rem 0.7rem; border-left: 3px solid var(--rim); white-space: pre-wrap; overflow-wrap: anywhere; }
+.said.answer { margin-left: 1.25rem; border-left-color: var(--work); }
+.said .quiet { display: block; font-size: var(--t-small); }
+.open textarea { display: block; width: 100%; max-width: 44rem; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--rim); border-radius: 0.5rem; padding: 0.5rem; }
+.open .button { margin-top: 0.4rem; }
+.told { color: var(--quiet); font-size: var(--t-small); }
+.told.bad { color: var(--you); font-weight: 600; }
+
+@media (max-width: 44rem) {
+  .piece { grid-template-columns: 2.25rem 1fr; }
+  .stage, .who { grid-column: 2; }
+  .open { grid-column: 1 / -1; }
+}
