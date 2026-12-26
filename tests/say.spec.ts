@@ -60,8 +60,11 @@ test('an answer that ends its question leaves nothing to change', async ({ compa
 test('an answer given on the card stands in the list that is opened after it', async ({ company, page }) => {
   writes(company, 'Item 1: yes')
   await company.open('/#task/T-0001')
-  await page.locator('#card .tile.needs').getByRole('button', { name: /^yes/ }).click()
-  await expect.poll(() => words(company)).toHaveLength(1)
+  const tile = page.locator('#card .tile.needs')
+  await tile.getByRole('button', { name: /^yes/ }).click()
+  // The tile says so once the window's step is gone: an address set before that goes with the step.
+  await expect(tile).toContainText('You answered: yes')
+  expect(words(company)).toHaveLength(1)
   await page.evaluate(() => { location.hash = 'waits/1' })
   await expect(page.locator('#waits details[open]')).toContainText('You answered: yes')
 })
