@@ -208,8 +208,9 @@ test('an open view is read again once something of its own changed', async ({ co
   await expect(page.locator('#notes li').first()).toBeVisible()
   await expect(page.locator('#read')).toContainText('Read at')
   company.reads()
+  const waits = page.waitForResponse('**/answers/page.waits')
   company.move('waits', 'staff', 'runs')
-  await expect.poll(() => company.reads()).toContain('page.waits')
+  await waits
   company.answers['page.notes']!.notes.splice(1)
   company.move('store')
   await expect(page.locator('#notes li')).toHaveCount(1)
