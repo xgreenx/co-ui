@@ -22,16 +22,21 @@ export function after(tasks, moves) {
 
 /** @typedef {{ id: string, to: Orbit | null }} Moving a task on its way to another orbit */
 
-/** The tasks on their way to another orbit, the same for all that show them. Each has one move, the latest. */
-export function underWay() {
+/**
+ * The tasks on their way to another orbit, the same for all that show them. Each has one move, the latest.
+ * @param {() => string | undefined} [newest] the mark of the newest write that the page knows of
+ */
+export function underWay(newest = () => undefined) {
   /** By task, the latest last. @type {Map<string, Moving>} */
   const moves = new Map()
-  /** Those that were written down, or may have been, since the tasks were last read. @type {Set<Moving>} */
-  const written = new Set()
+  /** Those that were written down, or may have been, each with the newest write known then. @type {Map<Moving, string | undefined>} */
+  const written = new Map()
   /** @type {Set<() => void>} */
   const follows = new Set()
   /** @type {Tasks | null | undefined} */
   let read
+  /** The mark of the write that they were told with. @type {string | undefined} */
+  let readAt
   const tell = () => { for (const hears of follows) hears() }
 
   /** The task is where the answers have it. A later move of the same task stands. @param {Moving} move */
@@ -56,16 +61,27 @@ export function underWay() {
     },
     /** Tasks read after this say themselves where it stands; those that came before may have it already. @param {Moving} move */
     written(move) {
-      written.add(move)
+      written.set(move, newest())
       if (read?.tasks.find(({ id }) => id === move.id)?.orbit === move.to) drop(move)
     },
     drop,
-    /** Hears what was read, before any that shows it. @param {Tasks | null | undefined} tasks none when they may no longer be shown */
-    read(tasks) {
+    /**
+     * Hears what was read, before any that shows it. A task on another orbit than before says where it is. So does one that stands,
+     * once the page is told of a write after the move: it is told late, and maybe first of one before.
+     * @param {Tasks | null | undefined} tasks none when they may no longer be shown
+     * @param {string} [stored] the mark of the last write
+     */
+    read(tasks, stored) {
       if (!tasks) moves.clear()
-      else if (tasks !== read) for (const move of written) if (moves.get(move.id) === move) moves.delete(move.id)
-      if (tasks !== read) written.clear()
+      const orbit = (/** @type {Tasks | null | undefined} */ all, /** @type {string} */ of) => all?.tasks.find(({ id }) => id === of)?.orbit
+      for (const [move, mark] of written) {
+        const current = moves.get(move.id) === move
+        if (current && orbit(tasks, move.id) === orbit(read, move.id) && (stored === readAt || stored === mark)) continue
+        if (current) moves.delete(move.id)
+        written.delete(move)
+      }
       read = tasks
+      readAt = stored
     },
     /** @param {() => void} hears of each move that begins or is dropped @param {AbortSignal} [until] */
     follow(hears, until) {

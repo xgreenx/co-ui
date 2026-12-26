@@ -9,6 +9,12 @@ export const samples: Routes & Record<string, unknown> = {
   "looking": false,
   "failed": null,
   "free": 61203283968,
+  "docker_off": false,
+  "by_settings": false,
+  "freeing": null,
+  "run": null,
+  "run_failed": null,
+  "docker": null,
   "kinds": [
     {
       "kind": "builds",
@@ -78,13 +84,7 @@ export const samples: Routes & Record<string, unknown> = {
       "goes": [],
       "stays": []
     }
-  ],
-  "docker_off": false,
-  "by_settings": false,
-  "freeing": null,
-  "run": null,
-  "run_failed": null,
-  "docker": null
+  ]
 },
 'msg.traffic': {
   "asks": [
@@ -1235,7 +1235,6 @@ export const samples: Routes & Record<string, unknown> = {
       "title": "Show three buses at each stop",
       "owner": "dev-1",
       "task": "T-0002",
-      "read": "2026-05-04T10:18:00+00:00",
       "through": false,
       "checks": [
         {
@@ -1256,7 +1255,8 @@ export const samples: Routes & Record<string, unknown> = {
           "since": "2026-05-04T10:14:00+00:00",
           "ended": null
         }
-      ]
+      ],
+      "read": "2026-05-04T10:18:00+00:00"
     },
     {
       "pr": {
@@ -1267,7 +1267,6 @@ export const samples: Routes & Record<string, unknown> = {
       "title": "Seeds by weight",
       "owner": null,
       "task": null,
-      "read": "2026-05-04T10:16:00+00:00",
       "through": true,
       "checks": [
         {
@@ -1288,7 +1287,8 @@ export const samples: Routes & Record<string, unknown> = {
           "since": "2026-05-04T10:01:00+00:00",
           "ended": null
         }
-      ]
+      ],
+      "read": "2026-05-04T10:16:00+00:00"
     },
     {
       "pr": {
@@ -1299,7 +1299,6 @@ export const samples: Routes & Record<string, unknown> = {
       "title": "A calendar without the days nobody delivers",
       "owner": null,
       "task": null,
-      "read": "2026-05-04T09:52:00+00:00",
       "through": false,
       "checks": [
         {
@@ -1320,7 +1319,8 @@ export const samples: Routes & Record<string, unknown> = {
           "since": "2026-05-04T09:45:00+00:00",
           "ended": "2026-05-04T09:48:00+00:00"
         }
-      ]
+      ],
+      "read": "2026-05-04T09:52:00+00:00"
     }
   ],
   "here": [
@@ -1505,10 +1505,15 @@ export const samples: Routes & Record<string, unknown> = {
 'page.stream': {
   "held": {
     "started": "2026-05-04T08:00:00+00:00",
-    "change": 2,
+    "change": 7,
     "topics": [
       "table",
-      "staff"
+      "staff",
+      "runs",
+      "merges",
+      "mail",
+      "waits",
+      "disk"
     ]
   },
   "whole": true,
@@ -1524,7 +1529,10 @@ export const samples: Routes & Record<string, unknown> = {
           "board": 1,
           "global": 1
         },
-        "unread_in": []
+        "unread_in": [],
+        "partly_in": [
+          "T-0006"
+        ]
       }
     },
     {
@@ -1562,6 +1570,41 @@ export const samples: Routes & Record<string, unknown> = {
             "word": "W-0009"
           }
         ],
+        "more": {
+          "goal": "Customers can order seeds for a day they choose.",
+          "orbit": "now",
+          "placed": "2026-05-01T08:00:00+00:00",
+          "merges_without_owner": true,
+          "filled": {
+            "done": 18,
+            "all": 25
+          },
+          "spec": null,
+          "prs": [
+            {
+              "owner": "acme",
+              "repo": "site",
+              "number": 12,
+              "registered_by": "dev-1",
+              "move": "merge",
+              "since": "2026-05-04T09:40:00+00:00",
+              "rows": []
+            }
+          ],
+          "decisions": [
+            {
+              "id": "P-0002",
+              "day": "2026-05-04",
+              "text": "Seeds are sold by weight."
+            },
+            {
+              "id": "P-0001",
+              "day": "2026-05-02",
+              "text": "The shop opens in one country first."
+            }
+          ],
+          "blockers": []
+        },
         "rows": [
           "T-0001/Calendar",
           "T-0001/Basket",
@@ -1579,6 +1622,38 @@ export const samples: Routes & Record<string, unknown> = {
         "step": "execution",
         "paused": null,
         "cancelled": [],
+        "more": {
+          "goal": "Each stop shows the next three buses.",
+          "orbit": "now",
+          "placed": "2026-05-02T08:00:00+00:00",
+          "merges_without_owner": true,
+          "filled": {
+            "done": 9,
+            "all": 20
+          },
+          "spec": null,
+          "prs": [
+            {
+              "owner": "acme",
+              "repo": "app",
+              "number": 7,
+              "registered_by": "dev-1",
+              "move": "reviewers",
+              "since": "2026-05-04T09:30:00+00:00",
+              "rows": []
+            }
+          ],
+          "decisions": [],
+          "blockers": [
+            {
+              "id": "B1",
+              "by": "dev-2",
+              "what": "Which town comes second?",
+              "to": "owner",
+              "since": "2026-05-04T10:30:00+00:00"
+            }
+          ]
+        },
         "rows": [
           "T-0002/Stops",
           "T-0002/Routes",
@@ -1602,6 +1677,7 @@ export const samples: Routes & Record<string, unknown> = {
         "free_for": null,
         "after": [],
         "stage": "working",
+        "last_known": false,
         "next": "is being written",
         "waits": null,
         "steps": null,
@@ -1613,7 +1689,14 @@ export const samples: Routes & Record<string, unknown> = {
           "gives": "Small gardens buy too."
         },
         "comments": 0,
-        "unseen": 0
+        "unseen": 0,
+        "more": {
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
+          "state": "open"
+        }
       }
     },
     {
@@ -1630,6 +1713,7 @@ export const samples: Routes & Record<string, unknown> = {
         "free_for": null,
         "after": [],
         "stage": "in_review",
+        "last_known": false,
         "next": "waits for the approval of architect",
         "waits": null,
         "steps": {
@@ -1651,7 +1735,14 @@ export const samples: Routes & Record<string, unknown> = {
           "gives": "No more calls about a delivery that never comes."
         },
         "comments": 2,
-        "unseen": 1
+        "unseen": 1,
+        "more": {
+          "says": null,
+          "taken": "2026-05-04T09:35:00+00:00",
+          "written": null,
+          "on_hold": null,
+          "state": "taken"
+        }
       }
     },
     {
@@ -1668,6 +1759,7 @@ export const samples: Routes & Record<string, unknown> = {
         "free_for": null,
         "after": [],
         "stage": "working",
+        "last_known": false,
         "next": "is a draft that its member finishes",
         "waits": null,
         "steps": null,
@@ -1682,7 +1774,14 @@ export const samples: Routes & Record<string, unknown> = {
         ],
         "plain": null,
         "comments": 0,
-        "unseen": 0
+        "unseen": 0,
+        "more": {
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
+          "state": "open"
+        }
       }
     },
     {
@@ -1697,6 +1796,7 @@ export const samples: Routes & Record<string, unknown> = {
         "free_for": "developer",
         "after": [],
         "stage": "not_started",
+        "last_known": false,
         "next": "any free developer may begin it",
         "waits": null,
         "steps": null,
@@ -1704,7 +1804,14 @@ export const samples: Routes & Record<string, unknown> = {
         "requests": [],
         "plain": null,
         "comments": 0,
-        "unseen": 0
+        "unseen": 0,
+        "more": {
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
+          "state": "open"
+        }
       }
     },
     {
@@ -1721,6 +1828,7 @@ export const samples: Routes & Record<string, unknown> = {
           "Routes"
         ],
         "stage": "waiting",
+        "last_known": false,
         "next": "waits for",
         "waits": [
           {
@@ -1735,7 +1843,14 @@ export const samples: Routes & Record<string, unknown> = {
         "requests": [],
         "plain": null,
         "comments": 0,
-        "unseen": 0
+        "unseen": 0,
+        "more": {
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
+          "state": "open"
+        }
       }
     },
     {
@@ -1752,6 +1867,7 @@ export const samples: Routes & Record<string, unknown> = {
         "free_for": null,
         "after": [],
         "stage": null,
+        "last_known": false,
         "next": null,
         "waits": null,
         "steps": null,
@@ -1759,7 +1875,8 @@ export const samples: Routes & Record<string, unknown> = {
         "requests": [],
         "plain": null,
         "comments": 0,
-        "unseen": 0
+        "unseen": 0,
+        "more": null
       }
     },
     {
@@ -1776,6 +1893,7 @@ export const samples: Routes & Record<string, unknown> = {
         "free_for": null,
         "after": [],
         "stage": "stopped",
+        "last_known": false,
         "next": "goes on once the owner lifts the stop; it stood at: working: is being written",
         "waits": null,
         "steps": null,
@@ -1783,7 +1901,14 @@ export const samples: Routes & Record<string, unknown> = {
         "requests": [],
         "plain": null,
         "comments": 0,
-        "unseen": 0
+        "unseen": 0,
+        "more": {
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
+          "state": "open"
+        }
       }
     },
     {
@@ -1800,6 +1925,7 @@ export const samples: Routes & Record<string, unknown> = {
         "free_for": null,
         "after": [],
         "stage": "ready_to_merge",
+        "last_known": false,
         "next": "is approved, is merged next",
         "waits": null,
         "steps": null,
@@ -1818,7 +1944,26 @@ export const samples: Routes & Record<string, unknown> = {
           "gives": null
         },
         "comments": 0,
-        "unseen": 0
+        "unseen": 0,
+        "more": {
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
+          "state": "open"
+        }
+      }
+    },
+    {
+      "last": {
+        "task": "T-0001",
+        "last": "2026-05-04T09:40:00+00:00"
+      }
+    },
+    {
+      "last": {
+        "task": "T-0002",
+        "last": "2026-05-04T10:30:00+00:00"
       }
     },
     {
@@ -1873,6 +2018,633 @@ export const samples: Routes & Record<string, unknown> = {
           "whom": [],
           "since": "2026-05-04T10:08:00+00:00"
         }
+      }
+    },
+    {
+      "runs": {
+        "hours": 3,
+        "queue": true
+      }
+    },
+    {
+      "tests_read": [
+        {
+          "pr": {
+            "owner": "acme",
+            "repo": "app",
+            "number": 7
+          },
+          "read": "2026-05-04T10:18:00+00:00"
+        },
+        {
+          "pr": {
+            "owner": "acme",
+            "repo": "site",
+            "number": 34
+          },
+          "read": "2026-05-04T10:16:00+00:00"
+        },
+        {
+          "pr": {
+            "owner": "acme",
+            "repo": "site",
+            "number": 36
+          },
+          "read": "2026-05-04T09:52:00+00:00"
+        }
+      ]
+    },
+    {
+      "tested": {
+        "pr": {
+          "owner": "acme",
+          "repo": "app",
+          "number": 7
+        },
+        "title": "Show three buses at each stop",
+        "owner": "dev-1",
+        "task": "T-0002",
+        "through": false,
+        "checks": [
+          {
+            "name": "Lints",
+            "stands": "passed",
+            "since": "2026-05-04T10:14:00+00:00",
+            "ended": "2026-05-04T10:15:00+00:00"
+          },
+          {
+            "name": "Tests on Linux",
+            "stands": "runs",
+            "since": "2026-05-04T10:14:00+00:00",
+            "ended": null
+          },
+          {
+            "name": "The shop's pages",
+            "stands": "waits",
+            "since": "2026-05-04T10:14:00+00:00",
+            "ended": null
+          }
+        ]
+      }
+    },
+    {
+      "tested": {
+        "pr": {
+          "owner": "acme",
+          "repo": "site",
+          "number": 34
+        },
+        "title": "Seeds by weight",
+        "owner": null,
+        "task": null,
+        "through": true,
+        "checks": [
+          {
+            "name": "Lints",
+            "stands": "passed",
+            "since": "2026-05-04T10:01:00+00:00",
+            "ended": "2026-05-04T10:02:00+00:00"
+          },
+          {
+            "name": "Tests on Linux",
+            "stands": "passed",
+            "since": "2026-05-04T10:01:00+00:00",
+            "ended": "2026-05-04T10:06:00+00:00"
+          },
+          {
+            "name": "Tests on a Mac",
+            "stands": "waits",
+            "since": "2026-05-04T10:01:00+00:00",
+            "ended": null
+          }
+        ]
+      }
+    },
+    {
+      "tested": {
+        "pr": {
+          "owner": "acme",
+          "repo": "site",
+          "number": 36
+        },
+        "title": "A calendar without the days nobody delivers",
+        "owner": null,
+        "task": null,
+        "through": false,
+        "checks": [
+          {
+            "name": "Lints",
+            "stands": "passed",
+            "since": "2026-05-04T09:45:00+00:00",
+            "ended": "2026-05-04T09:46:00+00:00"
+          },
+          {
+            "name": "Tests on Linux",
+            "stands": "failed",
+            "since": "2026-05-04T09:45:00+00:00",
+            "ended": "2026-05-04T09:51:00+00:00"
+          },
+          {
+            "name": "The shop's pages",
+            "stands": "passed",
+            "since": "2026-05-04T09:45:00+00:00",
+            "ended": "2026-05-04T09:48:00+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "run": {
+        "id": 40,
+        "owner": "dev-1",
+        "what": {
+          "task": "T-0001",
+          "repo": "site",
+          "holds": false,
+          "command": "npm test",
+          "front": null
+        },
+        "added": "2026-05-04T08:50:00+00:00",
+        "started": "2026-05-04T08:51:00+00:00",
+        "ended": {
+          "at": "2026-05-04T08:58:00+00:00",
+          "how": "passed"
+        }
+      }
+    },
+    {
+      "run": {
+        "id": 41,
+        "owner": "rev-1",
+        "what": {
+          "task": "T-0002",
+          "repo": "site",
+          "holds": false,
+          "command": "npm test",
+          "front": null
+        },
+        "added": "2026-05-04T08:55:00+00:00",
+        "started": null,
+        "ended": {
+          "at": "2026-05-04T08:58:00+00:00",
+          "how": "answered"
+        }
+      }
+    },
+    {
+      "run": {
+        "id": 42,
+        "owner": "dev-1",
+        "what": {
+          "task": "T-0001",
+          "repo": "site",
+          "holds": false,
+          "command": "npm run lint",
+          "front": null
+        },
+        "added": "2026-05-04T09:10:00+00:00",
+        "started": "2026-05-04T09:10:00+00:00",
+        "ended": {
+          "at": "2026-05-04T09:12:00+00:00",
+          "how": "passed"
+        }
+      }
+    },
+    {
+      "run": {
+        "id": 43,
+        "owner": "rev-1",
+        "what": {
+          "task": "T-0002",
+          "repo": "site",
+          "holds": false,
+          "command": "npm run pages",
+          "front": null
+        },
+        "added": "2026-05-04T09:15:00+00:00",
+        "started": null,
+        "ended": {
+          "at": "2026-05-04T09:20:00+00:00",
+          "how": "not_run"
+        }
+      }
+    },
+    {
+      "run": {
+        "id": 44,
+        "owner": "dev-1",
+        "what": {
+          "task": "T-0001",
+          "repo": "site",
+          "holds": false,
+          "command": "npm test basket",
+          "front": null
+        },
+        "added": "2026-05-04T09:30:00+00:00",
+        "started": "2026-05-04T09:31:00+00:00",
+        "ended": {
+          "at": "2026-05-04T09:36:00+00:00",
+          "how": "failed"
+        }
+      }
+    },
+    {
+      "run": {
+        "id": 45,
+        "owner": "rev-1",
+        "what": {
+          "task": "T-0002",
+          "repo": "site",
+          "holds": false,
+          "command": "npm test menu",
+          "front": null
+        },
+        "added": "2026-05-04T09:40:00+00:00",
+        "started": "2026-05-04T09:41:00+00:00",
+        "ended": {
+          "at": "2026-05-04T09:44:00+00:00",
+          "how": "passed"
+        }
+      }
+    },
+    {
+      "run": {
+        "id": 46,
+        "owner": "dev-1",
+        "what": {
+          "task": "T-0001",
+          "repo": "site",
+          "holds": false,
+          "command": "npm test",
+          "front": null
+        },
+        "added": "2026-05-04T10:02:00+00:00",
+        "started": "2026-05-04T10:05:00+00:00",
+        "ended": null
+      }
+    },
+    {
+      "run": {
+        "id": 47,
+        "owner": "rev-1",
+        "what": {
+          "task": "T-0002",
+          "repo": "site",
+          "holds": false,
+          "command": "npm run pages",
+          "front": null
+        },
+        "added": "2026-05-04T10:08:00+00:00",
+        "started": null,
+        "ended": null
+      }
+    },
+    {
+      "run": {
+        "id": 48,
+        "owner": "dev-1",
+        "what": {
+          "task": "T-0001",
+          "repo": "site",
+          "holds": false,
+          "command": "npm test basket",
+          "front": "The shop is down without it."
+        },
+        "added": "2026-05-04T10:12:00+00:00",
+        "started": null,
+        "ended": null
+      }
+    },
+    {
+      "merges": {
+        "switched": {
+          "to": "on",
+          "by": {
+            "member": "lead-1"
+          },
+          "at": "2026-05-04T08:40:00+00:00"
+        },
+        "repos": [
+          "site"
+        ],
+        "hidden": 0,
+        "merged_days": 7,
+        "merged_more": 0,
+        "merged_hidden": 0
+      }
+    },
+    {
+      "hold": {
+        "pr": {
+          "owner": "acme",
+          "repo": "site",
+          "number": 31
+        },
+        "by": "dev-1",
+        "since": "2026-05-04T09:12:00+00:00",
+        "reason": "The menu shows last year's prices."
+      }
+    },
+    {
+      "hold": {
+        "pr": {
+          "owner": "acme",
+          "repo": "site",
+          "number": 34
+        },
+        "by": "rev-1",
+        "since": "2026-05-04T09:41:00+00:00",
+        "reason": "It waits for https://github.com/acme/site/pull/33."
+      }
+    },
+    {
+      "merged": {
+        "pr": {
+          "owner": "acme",
+          "repo": "site",
+          "number": 28
+        },
+        "at": "2026-05-04T08:50:20+00:00",
+        "end": {
+          "merged": "acme-merger"
+        },
+        "commit": "5555555555555555555555555555555555555555",
+        "approved": [
+          "rev-1",
+          "lead-1"
+        ]
+      }
+    },
+    {
+      "merged": {
+        "pr": {
+          "owner": "acme",
+          "repo": "site",
+          "number": 29
+        },
+        "at": "2026-05-04T09:30:20+00:00",
+        "end": {
+          "not_merged": "GitHub asks for one more approval"
+        },
+        "commit": null,
+        "approved": [
+          "rev-1",
+          "lead-1"
+        ]
+      }
+    },
+    {
+      "mail": {
+        "task": "T-0001",
+        "unread": 4
+      }
+    },
+    {
+      "waits": {
+        "items": [
+          1,
+          2,
+          3
+        ],
+        "blockers": [
+          {
+            "task": "T-0002",
+            "id": "B1"
+          }
+        ],
+        "lists": [],
+        "hidden": 1,
+        "later": [],
+        "later_hidden": 0,
+        "unread": 0
+      }
+    },
+    {
+      "item": {
+        "n": 1,
+        "by": "lead-1",
+        "what": "Offer delivery on Sundays?",
+        "recommend": "yes",
+        "since": "2026-05-04T09:30:00+00:00",
+        "details": {
+          "task": "T-0001",
+          "step": "The calendar is built; Sunday is its last open day.",
+          "why": "One in five orders asks for a Sunday.",
+          "act": [
+            "Say yes or no to the manager"
+          ],
+          "because": "It costs one more driver and brings more than that.",
+          "choices": [
+            {
+              "say": "yes",
+              "then": "The calendar opens Sundays from June."
+            },
+            {
+              "say": "no",
+              "then": "Sunday stays grey in the calendar."
+            }
+          ],
+          "takes": "one answer",
+          "by": "before June",
+          "undo": "Close Sundays again; orders already placed are still driven.",
+          "holds": [
+            {
+              "row": {
+                "task": "T-0001",
+                "row": "Calendar"
+              }
+            },
+            {
+              "member": "dev-1"
+            }
+          ]
+        },
+        "mark": "469bf0306979da4c3b22d6148c2a2313923323f313daea3b8c4000f7da106159",
+        "stand": null
+      }
+    },
+    {
+      "item": {
+        "n": 2,
+        "by": "lead-1",
+        "what": "Merge the calendar",
+        "recommend": "yes",
+        "link": "https://github.com/acme/site/pull/12",
+        "since": "2026-05-04T10:00:00+00:00",
+        "details": {
+          "task": "T-0001",
+          "step": "Written and reviewed.",
+          "why": "Customers choose a day in it.",
+          "act": [
+            "Open https://github.com/acme/site/pull/12 and press \"Merge\""
+          ],
+          "because": "Every check has passed and rev-1 has approved it.",
+          "choices": [
+            {
+              "say": "yes",
+              "then": "The shop shows it within the hour."
+            },
+            {
+              "say": "no",
+              "then": "dev-1 changes what you name."
+            }
+          ],
+          "takes": "two presses",
+          "undo": "Merge the change that takes it out again."
+        },
+        "mark": "7d1feb32c3a6108d8dac5e501202c230aa6bc4b98d9a0049fb52d5f8a1282608",
+        "stand": {
+          "is": "ready",
+          "shown": {
+            "words": "Merge",
+            "facts": [
+              {
+                "name": "Pull request",
+                "text": "https://github.com/acme/site/pull/12"
+              },
+              {
+                "name": "Commit",
+                "text": "0123456789abcdef0123456789abcdef01234567"
+              },
+              {
+                "name": "Goes into",
+                "text": "main"
+              },
+              {
+                "name": "Merged",
+                "text": "squash"
+              },
+              {
+                "name": "Your approval",
+                "text": "this press gives it, then merges"
+              },
+              {
+                "name": "Title",
+                "text": "A calendar of the days without delivery"
+              },
+              {
+                "name": "What it does",
+                "text": "The site's next release has this change."
+              }
+            ],
+            "notes": [],
+            "passkey": false
+          },
+          "mark": "75f2fd322b68442f2805ee417d364ca65c29da2b71f0683cdc03ffff4d3e8ddf"
+        }
+      }
+    },
+    {
+      "item": {
+        "n": 3,
+        "by": null,
+        "what": "Order new paper",
+        "recommend": "yes",
+        "since": "2026-05-03T10:00:00+00:00",
+        "mark": "5e5048250b927feac11c477a8eef858c1de348223e2d8ac38ad253610acfb7f6",
+        "stand": null
+      }
+    },
+    {
+      "blocker": {
+        "blocker": {
+          "task": "T-0002",
+          "id": "B1"
+        },
+        "by": "dev-1",
+        "what": "Which town comes second?",
+        "recommend": "the one by the sea",
+        "since": "2026-05-04T10:30:00+00:00"
+      }
+    },
+    {
+      "disk": {
+        "looked_at": "2026-05-04T10:20:00+00:00",
+        "looking": false,
+        "failed": null,
+        "free": 61203283968,
+        "docker_off": false,
+        "by_settings": false,
+        "freeing": null,
+        "run": null,
+        "run_failed": null,
+        "docker": null
+      }
+    },
+    {
+      "disk_kind": {
+        "kind": "builds",
+        "name": "Build folders",
+        "ticked": true,
+        "up_to": false,
+        "bytes": 52000000000,
+        "things": 2,
+        "mark": "54e688a95e47d1c9f9db9b93ae8828c16a3e7831f514197293dd4cfa3657973e",
+        "goes": [
+          {
+            "name": "work/site/target",
+            "bytes": 40000000000
+          },
+          {
+            "name": "work/timetable/target",
+            "bytes": 12000000000
+          }
+        ],
+        "stays": [
+          {
+            "name": "work/calendar/target",
+            "why": "a build runs in it"
+          }
+        ]
+      }
+    },
+    {
+      "disk_kind": {
+        "kind": "caches",
+        "name": "Downloaded packages",
+        "ticked": true,
+        "up_to": false,
+        "bytes": 4300000000,
+        "things": 1,
+        "mark": "91ec3b7fa67517977833040e99d28886f3f2ae0d900edc448814d22200ef3e03",
+        "goes": [
+          {
+            "name": "downloads/npm",
+            "bytes": 4300000000
+          }
+        ],
+        "stays": []
+      }
+    },
+    {
+      "disk_kind": {
+        "kind": "packages",
+        "name": "Installed packages",
+        "ticked": true,
+        "up_to": true,
+        "bytes": 12400000000,
+        "things": 1,
+        "mark": "d66c4b74658a3875899d803620d72de25e8844fc3debeadc2ff6fdc531fe5e84",
+        "goes": [
+          {
+            "name": "work/site/node_modules",
+            "bytes": 12400000000
+          }
+        ],
+        "stays": []
+      }
+    },
+    {
+      "disk_kind": {
+        "kind": "images",
+        "name": "Docker images",
+        "ticked": false,
+        "up_to": true,
+        "bytes": 0,
+        "things": 0,
+        "mark": "6155c6f758c1b7d1463bc824c821f4e0a5f3a17944efaa2c3a104d72298dd71d",
+        "goes": [],
+        "stays": []
       }
     }
   ],
@@ -1933,6 +2705,7 @@ export const samples: Routes & Record<string, unknown> = {
           "free_for": null,
           "after": [],
           "stage": "in_review",
+          "last_known": false,
           "next": "waits for the approval of architect",
           "waits": null,
           "steps": {
@@ -1972,6 +2745,7 @@ export const samples: Routes & Record<string, unknown> = {
           "free_for": null,
           "after": [],
           "stage": "working",
+          "last_known": false,
           "next": "is being written",
           "waits": null,
           "steps": null,
@@ -2000,6 +2774,7 @@ export const samples: Routes & Record<string, unknown> = {
           "free_for": null,
           "after": [],
           "stage": "working",
+          "last_known": false,
           "next": "is a draft that its member finishes",
           "waits": null,
           "steps": null,
@@ -2029,6 +2804,7 @@ export const samples: Routes & Record<string, unknown> = {
           "free_for": "developer",
           "after": [],
           "stage": "not_started",
+          "last_known": false,
           "next": "any free developer may begin it",
           "waits": null,
           "steps": null,
@@ -2075,6 +2851,7 @@ export const samples: Routes & Record<string, unknown> = {
           "free_for": null,
           "after": [],
           "stage": "ready_to_merge",
+          "last_known": false,
           "next": "is approved, is merged next",
           "waits": null,
           "steps": null,
@@ -2110,6 +2887,7 @@ export const samples: Routes & Record<string, unknown> = {
           "free_for": null,
           "after": [],
           "stage": "stopped",
+          "last_known": false,
           "next": "goes on once the owner lifts the stop; it stood at: working: is being written",
           "waits": null,
           "steps": null,
@@ -2134,6 +2912,7 @@ export const samples: Routes & Record<string, unknown> = {
             "Routes"
           ],
           "stage": "waiting",
+          "last_known": false,
           "next": "waits for",
           "waits": [
             {
@@ -2165,6 +2944,7 @@ export const samples: Routes & Record<string, unknown> = {
           "free_for": null,
           "after": [],
           "stage": null,
+          "last_known": false,
           "next": null,
           "waits": null,
           "steps": null,
@@ -2335,150 +3115,151 @@ export const samples: Routes & Record<string, unknown> = {
     {
       "id": "T-0001",
       "title": "Garden shop",
-      "goal": "Customers can order seeds for a day they choose.",
       "step": "execution",
       "place": 1,
       "new": false,
       "base": 0,
-      "orbit": "now",
-      "placed": "2026-05-01T08:00:00+00:00",
       "paused": null,
-      "merges_without_owner": true,
       "rows": [
         {
           "id": "Calendar",
           "label": "Days without delivery",
-          "says": null,
           "owners": [
             "dev-1"
           ],
-          "taken": "2026-05-04T09:35:00+00:00",
-          "written": null,
           "free_for": null,
-          "on_hold": null,
           "key": "T-0001/Calendar",
           "place": 1,
           "new": false,
           "global": 1,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": "2026-05-04T09:35:00+00:00",
+          "written": null,
+          "on_hold": null,
           "state": "taken"
         },
         {
           "id": "Basket",
           "label": "Seeds by weight",
-          "says": null,
           "owners": [
             "dev-2",
             "rev-1"
           ],
-          "taken": null,
-          "written": null,
           "free_for": null,
-          "on_hold": null,
           "key": "T-0001/Basket",
           "place": 2,
           "new": false,
           "global": 2,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         },
         {
           "id": "Receipt",
           "label": "Receipt",
-          "says": null,
           "owners": [],
-          "taken": null,
-          "written": null,
           "free_for": "developer",
-          "on_hold": null,
           "key": "T-0001/Receipt",
           "place": 3,
           "new": false,
           "global": 3,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         },
         {
           "id": "Search",
           "label": "Search",
-          "says": null,
           "owners": [],
-          "taken": null,
-          "written": null,
           "free_for": "developer",
-          "on_hold": null,
           "key": "T-0001/Search",
           "place": 4,
           "new": false,
           "global": 4,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         },
         {
           "id": "Labels",
           "label": "Labels",
-          "says": null,
           "owners": [],
-          "taken": null,
-          "written": null,
           "free_for": "developer",
-          "on_hold": null,
           "key": "T-0001/Labels",
           "place": 5,
           "new": false,
           "global": 5,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         },
         {
           "id": "Opening",
           "label": "Opening",
-          "says": null,
           "owners": [],
-          "taken": null,
-          "written": null,
           "free_for": "developer",
-          "on_hold": null,
           "key": "T-0001/Opening",
           "place": 6,
           "new": false,
           "global": 6,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         },
         {
           "id": "Stock",
           "label": "Stock",
-          "says": null,
           "owners": [],
-          "taken": null,
-          "written": null,
           "free_for": "developer",
-          "on_hold": null,
           "key": "T-0001/Stock",
           "place": 7,
           "new": false,
           "global": 7,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         }
       ],
-      "filled": {
-        "done": 18,
-        "all": 25
-      },
       "points": {
         "open": 0,
         "done": 36,
         "open_without": 7,
         "done_without": 0
+      },
+      "last": "2026-05-04T09:40:00+00:00",
+      "goal": "Customers can order seeds for a day they choose.",
+      "orbit": "now",
+      "placed": "2026-05-01T08:00:00+00:00",
+      "merges_without_owner": true,
+      "filled": {
+        "done": 18,
+        "all": 25
       },
       "spec": null,
       "prs": [
@@ -2504,221 +3285,221 @@ export const samples: Routes & Record<string, unknown> = {
           "text": "The shop opens in one country first."
         }
       ],
-      "blockers": [],
-      "last": "2026-05-04T09:40:00+00:00"
+      "blockers": []
     },
     {
       "id": "T-0002",
       "title": "Bus times",
-      "goal": "Each stop shows the next three buses.",
       "step": "execution",
       "place": 2,
       "new": false,
       "base": 0,
-      "orbit": "now",
-      "placed": "2026-05-02T08:00:00+00:00",
       "paused": null,
-      "merges_without_owner": true,
       "rows": [
         {
           "id": "Stops",
           "label": "The next three buses",
-          "says": null,
           "owners": [
             "rev-1"
           ],
-          "taken": null,
-          "written": null,
           "free_for": null,
-          "on_hold": null,
           "key": "T-0002/Stops",
           "place": 1,
           "new": false,
           "global": 8,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         },
         {
           "id": "Routes",
           "label": "Routes",
-          "says": null,
           "owners": [],
-          "taken": null,
-          "written": null,
           "free_for": "developer",
-          "on_hold": null,
           "key": "T-0002/Routes",
           "place": 2,
           "new": false,
           "global": 9,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         },
         {
           "id": "Delays",
           "label": "Delays",
-          "says": null,
           "owners": [],
-          "taken": null,
-          "written": null,
           "free_for": "developer",
-          "on_hold": null,
           "key": "T-0002/Delays",
           "place": 3,
           "new": false,
           "global": 10,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         },
         {
           "id": "Holidays",
           "label": "Holidays",
-          "says": null,
           "owners": [],
-          "taken": null,
-          "written": null,
           "free_for": "developer",
-          "on_hold": null,
           "key": "T-0002/Holidays",
           "place": 4,
           "new": false,
           "global": 11,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         },
         {
           "id": "Night",
           "label": "Night",
-          "says": null,
           "owners": [],
-          "taken": null,
-          "written": null,
           "free_for": "developer",
-          "on_hold": null,
           "key": "T-0002/Night",
           "place": 5,
           "new": false,
           "global": 12,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         },
         {
           "id": "Map",
           "label": "Map",
-          "says": null,
           "owners": [],
-          "taken": null,
-          "written": null,
           "free_for": "developer",
-          "on_hold": null,
           "key": "T-0002/Map",
           "place": 6,
           "new": false,
           "global": 13,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         },
         {
           "id": "Screen",
           "label": "Screen",
-          "says": null,
           "owners": [],
-          "taken": null,
-          "written": null,
           "free_for": "developer",
-          "on_hold": null,
           "key": "T-0002/Screen",
           "place": 7,
           "new": false,
           "global": 14,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         },
         {
           "id": "Sound",
           "label": "Sound",
-          "says": null,
           "owners": [],
-          "taken": null,
-          "written": null,
           "free_for": "developer",
-          "on_hold": null,
           "key": "T-0002/Sound",
           "place": 8,
           "new": false,
           "global": 15,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         },
         {
           "id": "Tickets",
           "label": "Tickets",
-          "says": null,
           "owners": [],
-          "taken": null,
-          "written": null,
           "free_for": "developer",
-          "on_hold": null,
           "key": "T-0002/Tickets",
           "place": 9,
           "new": false,
           "global": 16,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         },
         {
           "id": "Colours",
           "label": "Colours",
-          "says": null,
           "owners": [],
-          "taken": null,
-          "written": null,
           "free_for": "developer",
-          "on_hold": null,
           "key": "T-0002/Colours",
           "place": 10,
           "new": false,
           "global": 17,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         },
         {
           "id": "Print",
           "label": "Print",
-          "says": null,
           "owners": [],
-          "taken": null,
-          "written": null,
           "free_for": "developer",
-          "on_hold": null,
           "key": "T-0002/Print",
           "place": 11,
           "new": false,
           "global": 18,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         }
       ],
-      "filled": {
-        "done": 9,
-        "all": 20
-      },
       "points": {
         "open": 0,
         "done": 18,
         "open_without": 11,
         "done_without": 0
+      },
+      "last": "2026-05-04T10:30:00+00:00",
+      "goal": "Each stop shows the next three buses.",
+      "orbit": "now",
+      "placed": "2026-05-02T08:00:00+00:00",
+      "merges_without_owner": true,
+      "filled": {
+        "done": 9,
+        "all": 20
       },
       "spec": null,
       "prs": [
@@ -2741,144 +3522,143 @@ export const samples: Routes & Record<string, unknown> = {
           "to": "owner",
           "since": "2026-05-04T10:30:00+00:00"
         }
-      ],
-      "last": "2026-05-04T10:30:00+00:00"
+      ]
     },
     {
       "id": "T-0003",
       "title": "Recipe book",
-      "goal": "Families keep their recipes in one place.",
       "step": "execution",
       "place": 3,
       "new": false,
       "base": 0,
-      "orbit": "next",
-      "placed": "2026-05-03T08:00:00+00:00",
       "paused": null,
-      "merges_without_owner": true,
       "rows": [],
-      "filled": {
-        "done": 8,
-        "all": 8
-      },
       "points": {
         "open": 0,
         "done": 16,
         "open_without": 0,
         "done_without": 0
       },
+      "last": "2026-05-03T08:00:00+00:00",
+      "goal": "Families keep their recipes in one place.",
+      "orbit": "next",
+      "placed": "2026-05-03T08:00:00+00:00",
+      "merges_without_owner": true,
+      "filled": {
+        "done": 8,
+        "all": 8
+      },
       "spec": null,
       "prs": [],
       "decisions": [],
-      "blockers": [],
-      "last": "2026-05-03T08:00:00+00:00"
+      "blockers": []
     },
     {
       "id": "T-0004",
       "title": "Old maps",
-      "goal": "The town's old maps can be seen online.",
       "step": "execution",
       "place": 4,
       "new": false,
       "base": 0,
-      "orbit": "later",
-      "placed": "2026-05-04T08:00:00+00:00",
       "paused": null,
-      "merges_without_owner": true,
       "rows": [
         {
           "id": "Scans",
           "label": "Sorted by year",
-          "says": null,
           "owners": [],
-          "taken": null,
-          "written": null,
           "free_for": "developer",
-          "on_hold": null,
           "key": "T-0004/Scans",
           "place": 1,
           "new": false,
           "global": 19,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         },
         {
           "id": "Names",
           "label": "Names",
-          "says": null,
           "owners": [],
-          "taken": null,
-          "written": null,
           "free_for": "developer",
-          "on_hold": null,
           "key": "T-0004/Names",
           "place": 2,
           "new": false,
           "global": 20,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         },
         {
           "id": "Paper",
           "label": "Paper",
-          "says": null,
           "owners": [],
-          "taken": null,
-          "written": null,
           "free_for": "developer",
-          "on_hold": null,
           "key": "T-0004/Paper",
           "place": 3,
           "new": false,
           "global": 21,
           "set": false,
           "points": null,
+          "says": null,
+          "taken": null,
+          "written": null,
+          "on_hold": null,
           "state": "open"
         }
       ],
-      "filled": {
-        "done": 3,
-        "all": 6
-      },
       "points": {
         "open": 0,
         "done": 6,
         "open_without": 3,
         "done_without": 0
       },
+      "last": "2026-05-04T08:00:00+00:00",
+      "goal": "The town's old maps can be seen online.",
+      "orbit": "later",
+      "placed": "2026-05-04T08:00:00+00:00",
+      "merges_without_owner": true,
+      "filled": {
+        "done": 3,
+        "all": 6
+      },
       "spec": null,
       "prs": [],
       "decisions": [],
-      "blockers": [],
-      "last": "2026-05-04T08:00:00+00:00"
+      "blockers": []
     },
     {
       "id": "T-0005",
       "title": "Choir plan",
-      "goal": null,
       "step": "discovery",
       "place": 5,
       "new": false,
       "base": 0,
-      "orbit": null,
-      "placed": null,
       "paused": null,
-      "merges_without_owner": true,
       "rows": [],
-      "filled": null,
       "points": {
         "open": 0,
         "done": 0,
         "open_without": 0,
         "done_without": 0
       },
+      "last": "2026-05-01T07:00:00+00:00",
+      "goal": null,
+      "orbit": null,
+      "placed": null,
+      "merges_without_owner": true,
+      "filled": null,
       "spec": null,
       "prs": [],
       "decisions": [],
-      "blockers": [],
-      "last": "2026-05-01T07:00:00+00:00"
+      "blockers": []
     }
   ],
   "bases": {

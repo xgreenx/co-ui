@@ -1006,17 +1006,19 @@ test('what happened to the tasks and what was decided is read in 3D alone, and o
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
   const before = company.reads()
-  for (const read of ['page.day', 'page.decisions', 'page.mail', 'page.notes']) expect(before).not.toContain(read)
+  for (const read of ['page.day', 'page.decisions', 'page.notes']) expect(before).not.toContain(read)
+  expect(company.queries['page.stream']).toMatch(/topics=table%2Cstaff&/)
   company.missing = null
   await page.reload()
   await enter(page)
   const all: string[] = []
   const past = () => (all.push(...company.reads()), [...new Set(all)].filter((read) => !before.includes(read)).toSorted())
-  await expect.poll(past).toEqual(['page.day', 'page.decisions', 'page.mail', 'page.notes'])
+  await expect.poll(past).toEqual(['page.day', 'page.decisions', 'page.notes'])
+  await expect.poll(() => new URLSearchParams(company.queries['page.stream']).get('topics')).toBe('table,staff,mail')
   // The only form of a moment that the server reads.
   expect(company.queries['page.day']).toMatch(/^\?since=\d{4}-\d\d-\d\dT\d\d%3A\d\d%3A\d\d%2B00%3A00$/)
   company.move('mail')
-  await expect.poll(() => company.reads().toSorted()).toEqual(['msg.traffic', 'page.mail'])
+  await expect.poll(() => company.reads().toSorted()).toEqual(['msg.traffic'])
 })
 
 // Break: put the name at a share of `MEMBER`.

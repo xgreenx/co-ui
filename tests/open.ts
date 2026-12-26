@@ -5,7 +5,8 @@ import { extname } from 'node:path'
 import { test as base, type Page } from '@playwright/test'
 import type { AskedWord, AtDoor, Changes, DockerAsked, Freeing, Moves, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, StreamTopic, Stumbles, Switched, Table } from '../page/answers.js'
 import list from '../page/page.json' with { type: 'json' }
-import { type Answers, crew, keyOf, marks, sample, table, told } from './answers.js'
+import { keyOf } from '../page/stream.js'
+import { type Answers, marks, said, sample, table, told } from './answers.js'
 
 const TYPES: Record<string, string> = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp' }
 
@@ -26,6 +27,8 @@ export class Company {
   table: Table | undefined = table()
   /** What the page was told of each set of topics, by its keys, and by how many changes. */
   told = new Map<string, { change: number; entries: Map<string, string> }>()
+  /** What co last said of each topic: it stays while the topic can't be read. */
+  private said = new Map<StreamTopic, Changes['set']>()
   /** The keys that each answer of `page.stream` set. */
   streamed: string[][] = []
   marks = { ...marks }
@@ -130,8 +133,11 @@ export class Company {
             await this.moved.promise
             changes = this.changes(url.searchParams) ?? this.nothing(url.searchParams)
           }
-          if (changes.held.topics.includes('staff')) await this.held['page.members']
-          const answer = this.table || !changes.held.topics.includes('table') ? { json: changes, headers: this.headers() } : { status: 503 }
+          if (changes.held.topics.includes('staff')) {
+            await this.held['page.tasks']
+            await this.held['page.members']
+          }
+          const answer = this.table || changes.held.topics.includes('staff') ? { json: changes, headers: this.headers() } : { status: 503 }
           return route.fulfill(answer).catch(() => {})
         }
         const json = structuredClone(this.answers[name as keyof Answers])
@@ -200,25 +206,27 @@ export class Company {
     }
   }
 
-  /** What co says of `topic` now. */
-  private entries(topic: StreamTopic): Changes['set'] {
-    if (topic === 'table') return this.table ? told(this.table) : []
-    const members = this.answers['page.members']
-    return members ? crew(members) : [{ unread: topic }]
+  /** What co says of `topic` now; `alone` for the table's own page, which asks for nothing else. */
+  private entries(topic: keyof typeof said, alone: boolean): Changes['set'] {
+    if (alone && topic === 'table') return this.table ? told(this.table) : []
+    const now = said[topic](this.answers)
+    if (!now) return [...(this.said.get(topic) ?? []), { unread: topic }]
+    this.said.set(topic, structuredClone(now))
+    return now
   }
 
   /** What the page that asked with `known` lacks of its topics; none where it lacks nothing. */
   changes(known: URLSearchParams): Changes | undefined {
     const asked = known.get('topics')!
-    const topics = asked.split(',') as StreamTopic[]
+    const topics = asked.split(',') as (keyof typeof said)[]
     const last = this.told.get(asked) ?? { change: 0, entries: new Map<string, string>() }
-    const now = topics.flatMap((topic) => this.entries(topic))
+    const now = topics.flatMap((topic) => this.entries(topic, topics.length === 1))
     const whole = known.get('started') !== this.marks.started || known.get('change') !== `${last.change}` || known.get('of') !== asked
     const before = whole ? new Map<string, string>() : last.entries
     const entries = new Map(now.map((entry) => [JSON.stringify(keyOf(entry)), JSON.stringify(entry)]))
     const set = now.filter((entry) => before.get(JSON.stringify(keyOf(entry))) !== JSON.stringify(entry))
     const gone = [...before.keys()].filter((key) => !entries.has(key)).map((key) => JSON.parse(key) as Changes['gone'][number])
-    if ((this.table || !topics.includes('table')) && !whole && !set.length && !gone.length) return
+    if ((this.table || topics.length > 1) && !whole && !set.length && !gone.length) return
     const change = last.change + 1
     this.told.set(asked, { change, entries })
     this.streamed.push(set.map((entry) => JSON.stringify(keyOf(entry))))
@@ -234,6 +242,7 @@ export class Company {
   /** Moves marks as a write in the company does. */
   move(...parts: Exclude<keyof typeof marks, 'started'>[]) {
     for (const part of parts) this.marks[part]++
+    if (parts.includes('unnamed')) this.said.clear()
     this.moved.resolve()
     this.moved = Promise.withResolvers()
   }

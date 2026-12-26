@@ -241,7 +241,7 @@ test('a card reads its chat once the chat opens', async ({ company, page }) => {
   await expect(chat).toBeVisible()
   const reads = company.reads()
   company.move('store')
-  await expect.poll(() => (reads.push(...company.reads()), reads.filter((name) => name === 'page.tasks').length)).toBeGreaterThan(1)
+  await expect.poll(() => (reads.push(...company.reads()), reads.filter((name) => name === 'page.waits').length)).toBeGreaterThan(1)
   expect(reads).not.toContain('page.talk')
   await chat.click()
   await expect(page.locator('#card .talk')).toContainText('Print the day')
