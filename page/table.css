@@ -15,6 +15,8 @@
   display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: baseline; width: 100%; min-height: var(--touch);
   padding: 0.6rem 1rem; font: inherit; font-weight: 600; color: inherit; text-align: left; background: var(--soft); border: 0; cursor: pointer;
 }
+.epic-head::before { content: '▾ '; }
+.epic-head[aria-expanded=false]::before { content: '▸ '; }
 .epic-head .quiet { font-weight: 400; font-size: var(--t-small); }
 
 .piece { display: grid; grid-template-columns: 3rem 1fr 13rem 7rem; gap: 0.5rem 1rem; padding: 0.75rem 1rem; border-top: 1px solid var(--line); }
@@ -36,7 +38,6 @@
 .talked .new { color: var(--you); font-weight: 600; }
 
 .open { grid-column: 2 / -1; }
-.full { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0.5rem 0; padding: 0.6rem 0.8rem; background: var(--soft); border-radius: 0.6rem; }
 .said { margin: 0.4rem 0; padding: 0.4rem 0.7rem; border-left: 3px solid var(--rim); white-space: pre-wrap; overflow-wrap: anywhere; }
 .said.answer { margin-left: 1.25rem; border-left-color: var(--work); }
 .said .quiet { display: block; font-size: var(--t-small); }

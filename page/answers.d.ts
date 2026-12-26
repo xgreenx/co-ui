@@ -857,8 +857,10 @@ export interface Table {
 
 export interface TableEpic {
   id: string
-  title: string
-  place: number
+  /** None where the page may not show it. */
+  title: string | null
+  /** None for an epic outside the order. */
+  place: number | null
   new: boolean
   base: number
   step: string
@@ -870,9 +872,10 @@ export interface TableEpic {
 export interface TableRow {
   key: string
   id: string
-  label: string
-  /** In its epic. */
-  place: number
+  /** None where the page may not show it. */
+  label: string | null
+  /** In its epic; none outside its order. */
+  place: number | null
   new: boolean
   /** Among all pieces; none for a cancelled one. */
   global: number | null
