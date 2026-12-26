@@ -27,7 +27,7 @@ test('a member that changed comes alone, and the seat in focus keeps it', async 
   expect(company.reads()).not.toContain('page.members')
 })
 
-// Break: keep a member that went.
+// Break: show all members ever told, and one that went stays.
 test('a member who left goes from the ring', async ({ company, page }) => {
   await company.open('/#ring')
   await expect(seat(page, 'dev-3')).toBeVisible()

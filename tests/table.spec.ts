@@ -1284,6 +1284,21 @@ test('on a phone what stays in sight takes at most 120 px', async ({ company, pa
   await page.screenshot({ path: info.outputPath('phone.png') })
 })
 
+// Break: draw what co could not read as if it were new.
+test('a table that co can’t read says so and stays', async ({ company, page }) => {
+  await company.open('/table.html')
+  await expect(page.locator('.piece')).toHaveCount(8)
+  const changes = company.changes.bind(company)
+  company.changes = (known) => {
+    const now = changes(known)
+    return now && { ...now, whole: false, set: [{ unread: 'table' }], gone: [] }
+  }
+  company.table!.epics[0]!.rows[0]!.stage = 'ready_to_merge'
+  company.move('store')
+  await expect(page.locator('#lost')).toHaveText('The table did not load; it tries again by itself')
+  await expect(page.locator('.piece')).toHaveCount(8)
+})
+
 // Break: say that the table is read at a change alone.
 test('a table that did not load says it is read once co answers, though nothing changed', async ({ company, page }) => {
   await page.clock.install()
