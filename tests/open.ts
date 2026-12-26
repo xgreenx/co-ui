@@ -119,7 +119,8 @@ export class Company {
       if (url.pathname.startsWith('/answers/')) {
         const name = url.pathname.slice('/answers/'.length)
         this.asked.push(name)
-        this.queries[name] = url.search
+        // What is the owner's alone is asked for by itself.
+        this.queries[url.searchParams.get('topics')?.startsWith('waits') ? 'page.waits' : name] = url.search
         if (!this.inside) return route.fulfill({ status: 403 })
         if (name === 'page.follow') {
           // The server answers at once when the caller holds other marks, else when one moves.
@@ -128,7 +129,8 @@ export class Company {
           return route.fulfill({ json: this.marks, headers: this.headers() }).catch(() => {})
         }
         if (name === 'page.stream') {
-          let changes = this.changes(url.searchParams)
+          const anew = url.searchParams.has('anew')
+          let changes = this.changes(url.searchParams) ?? (anew ? this.nothing(url.searchParams) : undefined)
           if (!changes) {
             await this.moved.promise
             changes = this.changes(url.searchParams) ?? this.nothing(url.searchParams)
@@ -137,7 +139,13 @@ export class Company {
             await this.held['page.tasks']
             await this.held['page.members']
           }
-          const answer = this.table || changes.held.topics.includes('staff') ? { json: changes, headers: this.headers() } : { status: 503 }
+          // A test speaks of each by the route that has it whole.
+          if (changes.held.topics.includes('waits')) {
+            if (changes.set.length || anew) this.asked.push('page.waits')
+            await this.held['page.waits']
+          }
+          if (changes.held.topics.includes('disk')) await this.held['disk.look']
+          const answer = this.table || !changes.held.topics.includes('table') || changes.held.topics.length > 1 ? { json: changes, headers: this.headers() } : { status: 503 }
           return route.fulfill(answer).catch(() => {})
         }
         const json = structuredClone(this.answers[name as keyof Answers])
@@ -226,7 +234,7 @@ export class Company {
     const entries = new Map(now.map((entry) => [JSON.stringify(keyOf(entry)), JSON.stringify(entry)]))
     const set = now.filter((entry) => before.get(JSON.stringify(keyOf(entry))) !== JSON.stringify(entry))
     const gone = [...before.keys()].filter((key) => !entries.has(key)).map((key) => JSON.parse(key) as Changes['gone'][number])
-    if ((this.table || topics.length > 1) && !whole && !set.length && !gone.length) return
+    if ((this.table || asked !== 'table') && !whole && !set.length && !gone.length) return
     const change = last.change + 1
     this.told.set(asked, { change, entries })
     this.streamed.push(set.map((entry) => JSON.stringify(keyOf(entry))))

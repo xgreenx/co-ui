@@ -2,6 +2,7 @@
 
 import { docker } from './docker.js'
 import { button, el, moment, style } from './dom.js'
+import { read } from './source.js'
 
 /** @import { DiskKind, DiskLook, DiskRun, DockerAsked, DockerWish, Freeing, Parts, Refused } from './answers.js' */
 
@@ -51,11 +52,11 @@ function ran({ began, ended, free_before, free_after, went, stays, docker }, kin
 
 /**
  * @param {HTMLElement} place
- * @param {() => Promise<void>} look has the disk measured anew
+ * @param {Pick<ReturnType<typeof import('./reading.js').reader>, 'answered' | 'look'>} reading
  * @param {(marks: string[]) => Promise<Freeing | Refused>} press
  * @param {(wish: DockerWish['wish']) => Promise<DockerAsked | Refused>} wish
  */
-export function disk(place, look, press, wish) {
+export function disk(place, reading, press, wish) {
   /** The answer that is drawn. @type {DiskLook | null | undefined} */
   let now
   /** What the owner ticked or unticked; every other kind stands as the answer has it. @type {Map<string, boolean>} */
@@ -103,14 +104,18 @@ export function disk(place, look, press, wish) {
     } catch {
       note = 'No answer came. It may be running already. Press “Look again” first.'
     }
+    // The run may be further than its answer, or have begun without one.
+    await reading.look()
     busy = false
     draw()
   }
 
+  /** Has the disk measured anew, until the daemon has said so; the stream tells when that is done. */
   async function measure() {
     asks = true
     draw()
-    await look()
+    await reading.answered(read('disk.look', new AbortController().signal, { again: 'true' })).catch(() => {})
+    await reading.look()
     asks = false
     draw()
   }

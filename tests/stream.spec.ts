@@ -133,6 +133,24 @@ for (const [view, shown] of [['ring', 'dev-2'], ['priorities', 'Garden shop']] a
   })
 }
 
+// Breaks: ask for the disk whatever stands open; or keep to what the view he left showed.
+test('the disk comes while its view is open, in the answer of what waits for him', async ({ company, page }) => {
+  const topics = () => new URLSearchParams(company.queries['page.waits']).get('topics')
+  await company.open()
+  await expect(page.locator('#read')).toContainText('Read at')
+  expect(topics()).toBe('waits')
+  await company.see('Disk')
+  await expect(page.locator('#disk').getByRole('heading').first()).toHaveText('61 GB free')
+  await expect.poll(topics).toBe('waits,disk')
+  company.streamed = []
+  company.answers['disk.look']!.kinds[0]!.name = 'Folders of builds'
+  company.move('disk')
+  await expect(page.locator('#disk')).toContainText('Folders of builds')
+  expect(company.streamed).toEqual([[`{"disk_kind":"${company.answers['disk.look']!.kinds[0]!.kind}"}`]])
+  await page.evaluate(() => { location.hash = '' })
+  await expect.poll(topics).toBe('waits')
+})
+
 // Breaks: draw for each event of a task; or lose when its log last grew.
 test('when a task’s log last grew waits for the next change that shows', () => {
   const things = new Things()

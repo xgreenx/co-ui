@@ -3,7 +3,7 @@
 
 import { stream } from './source.js'
 
-/** @import { Changes, Held, Mail, Members, Merges, StreamEntries, StreamTopic, Table, TableRow, TableSum, Task, Tasks, TestRuns } from './answers.js' */
+/** @import { Changes, DiskLook, Held, Mail, Members, Merges, StreamEntries, StreamTopic, Table, TableRow, TableSum, Task, Tasks, TestRuns, Waits } from './answers.js' */
 
 /** How much work `rows` are. @param {TableRow[]} rows @returns {TableSum} */
 function sumOf(rows) {
@@ -34,6 +34,10 @@ const NAMED = {
   hold: (/** @type {StreamEntries['hold']} */ { pr, since, by }) => [pr, since, by],
   merged: (/** @type {StreamEntries['merged']} */ { pr, at }) => [pr, at],
   mail: (/** @type {StreamEntries['mail']} */ { task }) => task,
+  item: (/** @type {StreamEntries['item']} */ { n }) => n,
+  blocker: (/** @type {StreamEntries['blocker']} */ { blocker }) => blocker,
+  pressed: (/** @type {StreamEntries['pressed']} */ { list }) => list,
+  disk_kind: (/** @type {StreamEntries['disk_kind']} */ { kind }) => kind,
   unread: (/** @type {StreamTopic} */ topic) => topic,
 }
 
@@ -57,10 +61,11 @@ export class Things {
    * @param {StreamTopic[]} topics
    * @param {AbortSignal} signal
    * @param {Promise<void>} [first] what has to come before they can be shown: one ended meanwhile brings them again
+   * @param {boolean} [anew] whether co works them out after this ask, and answers at once
    */
-  async next(topics, signal, first) {
+  async next(topics, signal, first, anew = false) {
     try {
-      const changes = await stream(topics, this.#held, signal)
+      const changes = await stream(topics, this.#held, signal, anew)
       await first
       signal.throwIfAborted()
       return this.put(changes)
@@ -83,7 +88,7 @@ export class Things {
    * The one thing of a kind, or that of this name.
    * @template {keyof StreamEntries} K
    * @param {K} kind
-   * @param {string} [name]
+   * @param {unknown} [name]
    * @returns {StreamEntries[K] | undefined}
    */
   #one(kind, name) {
@@ -102,7 +107,7 @@ export class Things {
   }
 
   /** The standing members; none before co told them. @returns {Members | undefined} */
-  staff() {
+  members() {
     const staff = this.#one('staff')
     return staff && { members: staff.flatMap((name) => this.#one('member', name) ?? []) }
   }
@@ -137,6 +142,26 @@ export class Things {
   /** What he has not read in each task. @returns {Mail} */
   mail() {
     return { tasks: this.#each('mail') }
+  }
+
+  /** What waits for him; none before co told it. @returns {Waits | undefined} */
+  waits() {
+    const head = this.#one('waits')
+    if (!head) return
+    const item = (/** @type {number} */ n) => this.#one('item', n) ?? []
+    return {
+      ...head,
+      items: head.items.flatMap(item),
+      blockers: head.blockers.flatMap((name) => this.#one('blocker', name) ?? []),
+      lists: head.lists.flatMap((n) => this.#one('pressed', n) ?? []),
+      later: head.later.flatMap(({ item: n, until }) => [item(n)].flat().map((one) => ({ ...one, until }))),
+    }
+  }
+
+  /** The disk as the last look found it; none before co told it. @returns {DiskLook | undefined} */
+  disk() {
+    const facts = this.#one('disk')
+    return facts && { ...facts, kinds: this.#each('disk_kind') }
   }
 
   /**

@@ -152,7 +152,7 @@ test('a press sends the newest mark, though all that he reads stays the same', a
   await company.open('/#waits/2')
   await expect(button(page)).toHaveText('Merge')
   await page.clock.pauseAt(new Date('2026-05-04T11:01:00Z'))
-  const told = page.waitForResponse((response) => response.url().includes('/answers/page.waits'))
+  const told = page.waitForResponse((response) => response.url().includes('topics=waits'))
   stand(company, { is: 'ready', ...structuredClone(ready(company)), mark: 'a902' })
   await (await told).finished()
   await expect(button(page)).toHaveAttribute('data-mark', 'a902')
@@ -292,6 +292,7 @@ test('a list from before a press says nothing about it, however late it comes', 
   const before = Promise.withResolvers<void>()
   company.held['page.waits'] = before.promise
   company.reads()
+  company.answers['page.waits']!.hidden = 7
   company.move('waits')
   await expect.poll(() => company.reads()).toContain('page.waits')
   delete company.held['page.waits']
@@ -301,9 +302,10 @@ test('a list from before a press says nothing about it, however late it comes', 
   }
   await button(page).click()
   await expect(open(page)).toContainText('It is on its way.')
-  company.reads()
   before.resolve()
-  await expect.poll(() => company.reads()).toContain('page.waits')
+  company.answers['page.waits']!.hidden = 8
+  company.move('waits')
+  await expect.poll(() => company.reads().length).toBeGreaterThan(0)
   await expect(open(page)).toContainText('It is on its way.')
   await expect(button(page)).toHaveCount(0)
 })

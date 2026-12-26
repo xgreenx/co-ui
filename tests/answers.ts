@@ -31,6 +31,22 @@ export const said = {
     return [{ merges: head }, ...holds.map((hold) => ({ hold })), ...merged.map((merged) => ({ merged }))]
   },
   mail: ({ 'page.mail': mail }) => mail?.tasks.map((mail) => ({ mail })),
+  waits({ 'page.waits': waits }) {
+    if (!waits) return
+    const { items, blockers, lists, later, ...head } = waits
+    const off = later.map(({ until: _, ...item }) => item)
+    return [
+      { waits: { ...head, items: items.map(({ n }) => n), blockers: blockers.map(({ blocker }) => blocker), lists: lists.map(({ list }) => list), later: later.map(({ n, until }) => ({ item: n, until })) } },
+      ...[...items, ...off].map((item) => ({ item })),
+      ...blockers.map((blocker) => ({ blocker })),
+      ...lists.map((pressed) => ({ pressed })),
+    ]
+  },
+  disk({ 'disk.look': disk }) {
+    if (!disk) return
+    const { kinds, ...facts } = disk
+    return [{ disk: facts }, ...kinds.map((kind) => ({ disk_kind: kind }))]
+  },
   table({ 'page.tasks': all }) {
     if (!all) return
     // The orders name a row by its task and its first word. A test's row without such a name, or with that of the row it
@@ -61,7 +77,7 @@ export const said = {
         ({ row: { ...row, more: { says, taken, written, on_hold, state } } as unknown as StreamEntries['row'] }))),
     ]
   },
-} satisfies Record<Exclude<StreamTopic, 'waits' | 'disk'>, (answers: Partial<Answers>) => Changes['set'] | undefined>
+} satisfies Record<StreamTopic, (answers: Partial<Answers>) => Changes['set'] | undefined>
 
 /** What co says at first of a company with this table. */
 export function told({ epics, sum: _, ...head }: Table): Changes['set'] {

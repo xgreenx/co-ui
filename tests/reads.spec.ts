@@ -71,6 +71,7 @@ test('a change does not begin a read on its way anew, and is read after it', asy
   company.move('quiet')
   await expect.poll(switches).toBe(1)
   for (const waits of [1, 2]) {
+    company.answers['page.waits']!.hidden = 10 + waits
     company.move('quiet', 'waits')
     await expect.poll(() => (switches(), asked.filter((name) => name === 'page.waits').length)).toBe(waits)
   }
@@ -109,6 +110,7 @@ test('a read that a hidden page broke off is made when it is back', async ({ com
   await expect(page.locator('#read')).toContainText('Read at')
   company.held['page.waits'] = never
   company.reads()
+  company.answers['page.waits']!.hidden = 7
   company.move('waits')
   await expect.poll(() => company.reads()).toContain('page.waits')
   await hide(page, true)
@@ -130,9 +132,9 @@ test('the page says when it has no connection', async ({ company, page }) => {
   await expect(lost(page)).toBeEmpty({ timeout: 10_000 })
 })
 
-// The reading by itself, on a page without its script. Break: leave `old = began` out of `answered` in reading.js, and
-// what stood before the press is drawn once more.
-test('a read that began before a press was answered is made again, not drawn', async ({ company, page }) => {
+// The reading by itself, on a page without its script. Break: leave the ask under way as a press is answered,
+// and what stood before the press is drawn once more.
+test('what co told before a press was answered is not drawn after it', async ({ company, page }) => {
   company.missing = { file: 'main.js', told: true }
   await company.open()
   const waits = company.answers['page.waits']
@@ -209,7 +211,8 @@ test('an open view is read again once something of its own changed', async ({ co
   await expect(page.locator('#notes li').first()).toBeVisible()
   await expect(page.locator('#read')).toContainText('Read at')
   company.reads()
-  const waits = page.waitForResponse('**/answers/page.waits')
+  const waits = page.waitForResponse((response) => response.url().includes('topics=waits'))
+  company.answers['page.waits']!.hidden = 7
   company.move('waits', 'staff', 'runs')
   await waits
   company.answers['page.notes']!.notes.splice(1)
