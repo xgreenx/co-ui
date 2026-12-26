@@ -338,7 +338,7 @@ test('a chat that is read anew stands at the same question, on the bar too', asy
 /** Break: forget the question where the tasks are read before what waits. */
 test('a chat stands at the same question where what waits is read last', async ({ company, page }) => {
   alike(company)
-  company.answers['page.tasks']!.unread = 2
+  Object.assign(company.answers['page.tasks']!, { unread: 2, unread_in: [] })
   await company.open()
   await edge(page).click()
   await next(page).click()

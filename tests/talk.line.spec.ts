@@ -21,7 +21,7 @@ test('an entry of a kind that the page does not know is left out, and all others
   entries.splice(1, 0, later('2026-05-04T08:30:00/one'))
   entries.unshift(later('2026-05-04T23:00:00/two'))
   const talk = await opened(company, page)
-  await expect(talk.locator('li:is(.yours, .theirs)')).toHaveCount(6)
+  await expect(talk.locator('li:is(.yours, .theirs)')).toHaveCount(7)
   await expect(talk).toContainText('Print the day on the bill too.')
 })
 

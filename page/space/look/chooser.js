@@ -1,4 +1,4 @@
-// What the window of the view holds for the space: the way back to the whole of it, the colours of the sky and the sun, one
+// What the window of the view holds for the space: the way back to the whole of it, the way to the table, the colours of the sky and the sun, one
 // press for a surprise, a change by itself, and the decisions as stars.
 
 import { el } from '../../dom.js'
@@ -72,6 +72,8 @@ export function chooser(place, whole, changed) {
     return group
   }
 
+  const table = el('a', 'button', 'Table')
+  table.href = '/table.html'
   /** All of it, in its order. */
   const entries = [
     button('Whole space', whole),
@@ -81,6 +83,8 @@ export function chooser(place, whole, changed) {
     button('Change by itself', () => choose({ self: !now.self }, QUICK), () => now.self),
     button('Decisions as stars', () => { choose({ decisions: !now.decisions }, QUICK); changed() }, () => now.decisions),
     button('Notes as crystals', () => { choose({ crystals: !now.crystals }, QUICK); changed() }, () => now.crystals),
+    // Last, in the place that the two columns leave free beside the notes.
+    table,
   ]
   mark()
   place.append(...entries)

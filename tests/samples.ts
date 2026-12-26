@@ -364,7 +364,7 @@ export const samples: Routes & Record<string, unknown> = {
   "tasks": [
     {
       "task": "T-0001",
-      "unread": 3
+      "unread": 4
     }
   ]
 },
@@ -374,25 +374,39 @@ export const samples: Routes & Record<string, unknown> = {
       "name": "dev-1",
       "role": "developer",
       "state": "working",
-      "since": "2026-05-04T10:00:00+00:00"
+      "since": "2026-05-04T10:00:00+00:00",
+      "stands": null
     },
     {
       "name": "dev-2",
       "role": "developer",
       "state": "idle",
-      "since": "2026-05-02T09:00:00+00:00"
+      "since": "2026-05-02T09:00:00+00:00",
+      "stands": null
     },
     {
       "name": "dev-3",
       "role": null,
       "state": "off",
-      "since": null
+      "since": null,
+      "stands": {
+        "is": "unable",
+        "why": "off"
+      }
     },
     {
       "name": "rev-1",
       "role": "reviewer",
       "state": "headless",
-      "since": null
+      "since": null,
+      "stands": {
+        "is": "waits",
+        "for": "run",
+        "task": "T-0002",
+        "row": null,
+        "whom": [],
+        "since": "2026-05-04T10:08:00+00:00"
+      }
     }
   ]
 },
@@ -738,6 +752,9 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "points": 2,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -751,6 +768,9 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "points": 2,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -764,6 +784,9 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "points": 2,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -777,6 +800,9 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "points": 2,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -790,6 +816,9 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "points": 2,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -803,6 +832,9 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "points": 2,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -816,6 +848,9 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "points": 2,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -829,6 +864,9 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "points": 2,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -842,6 +880,9 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "points": 2,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -855,6 +896,9 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "points": 2,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -868,6 +912,9 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "points": 2,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -881,6 +928,9 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "points": 2,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -894,6 +944,9 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "points": 2,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -907,6 +960,9 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "points": 2,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -920,6 +976,9 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "points": 2,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -933,6 +992,9 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "points": 2,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -946,6 +1008,9 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "points": 2,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -959,33 +1024,42 @@ export const samples: Routes & Record<string, unknown> = {
       ],
       "taken": null,
       "state": "done",
+      "points": 2,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
     },
     {
       "id": "Calendar",
-      "label": "Calendar: days without delivery",
+      "label": "Days without delivery",
       "text": "Calendar: days without delivery",
       "owners": [
         "dev-1"
       ],
       "taken": "2026-05-04T09:35:00+00:00",
       "state": "held",
+      "points": null,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
     },
     {
       "id": "Basket",
-      "label": "Basket: seeds by weight",
+      "label": "Seeds by weight",
       "text": "Basket: seeds by weight",
       "owners": [
         "dev-2",
         "rev-1"
       ],
       "taken": null,
-      "state": "held",
+      "state": "waiting",
+      "points": null,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -997,6 +1071,9 @@ export const samples: Routes & Record<string, unknown> = {
       "owners": [],
       "taken": null,
       "state": "waiting",
+      "points": null,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -1008,6 +1085,9 @@ export const samples: Routes & Record<string, unknown> = {
       "owners": [],
       "taken": null,
       "state": "waiting",
+      "points": null,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -1019,6 +1099,9 @@ export const samples: Routes & Record<string, unknown> = {
       "owners": [],
       "taken": null,
       "state": "waiting",
+      "points": null,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -1030,6 +1113,9 @@ export const samples: Routes & Record<string, unknown> = {
       "owners": [],
       "taken": null,
       "state": "waiting",
+      "points": null,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
@@ -1041,11 +1127,15 @@ export const samples: Routes & Record<string, unknown> = {
       "owners": [],
       "taken": null,
       "state": "waiting",
+      "points": null,
+      "features": [],
+      "orbit": null,
       "after": [],
       "elsewhere": [],
       "words": []
     }
-  ]
+  ],
+  "spec": null
 },
 'page.runs': {
   "since": "2026-05-04T07:20:00+00:00",
@@ -1332,6 +1422,276 @@ export const samples: Routes & Record<string, unknown> = {
     "since": null
   }
 },
+'page.table': {
+  "epics": [
+    {
+      "id": "T-0001",
+      "title": "Garden shop",
+      "place": 1,
+      "new": false,
+      "base": 0,
+      "step": "execution",
+      "paused": null,
+      "sum": {
+        "rows": 4,
+        "points": 10,
+        "without_points": 1,
+        "stages": {
+          "not_started": 1,
+          "working": 2,
+          "in_review": 1
+        }
+      },
+      "rows": [
+        {
+          "key": "T-0001/Calendar",
+          "id": "Calendar",
+          "label": "Days without delivery",
+          "place": 1,
+          "new": false,
+          "global": 2,
+          "set": false,
+          "points": 5,
+          "owners": [
+            "dev-1"
+          ],
+          "free_for": null,
+          "after": [],
+          "stage": "in_review",
+          "next": "approves by architect",
+          "steps": {
+            "done": 3,
+            "all": 5
+          },
+          "moved": "2026-05-04T09:40:00+00:00",
+          "requests": [
+            {
+              "owner": "acme",
+              "repo": "site",
+              "number": 12,
+              "state": "open"
+            }
+          ],
+          "plain": {
+            "what": "Customers see which days have no delivery and cannot choose them.",
+            "why": "Three orders came for a holiday, and nobody could bring them.",
+            "gives": "No more calls about a delivery that never comes."
+          }
+        },
+        {
+          "key": "T-0001/Basket",
+          "id": "Basket",
+          "label": "Seeds by weight",
+          "place": 2,
+          "new": false,
+          "global": 1,
+          "set": true,
+          "points": 3,
+          "owners": [
+            "dev-2",
+            "rev-1"
+          ],
+          "free_for": null,
+          "after": [],
+          "stage": "working",
+          "next": "dev-2 opens a request",
+          "steps": null,
+          "moved": "2026-05-04T09:10:00+00:00",
+          "requests": [],
+          "plain": {
+            "what": "A customer types how many grams of a seed they want.",
+            "why": "Until now they could only buy whole bags.",
+            "gives": "Small gardens buy too."
+          }
+        },
+        {
+          "key": "T-0001/Receipt",
+          "id": "Receipt",
+          "label": "Receipt",
+          "place": 3,
+          "new": false,
+          "global": 3,
+          "set": false,
+          "points": 2,
+          "owners": [
+            "dev-1"
+          ],
+          "free_for": null,
+          "after": [],
+          "stage": "working",
+          "next": "dev-1 makes the draft ready",
+          "steps": null,
+          "moved": "2026-05-04T08:55:00+00:00",
+          "requests": [
+            {
+              "owner": "acme",
+              "repo": "site",
+              "number": 14,
+              "state": "draft"
+            }
+          ],
+          "plain": null
+        },
+        {
+          "key": "T-0001/Search",
+          "id": "Search",
+          "label": "Search",
+          "place": 4,
+          "new": false,
+          "global": 4,
+          "set": false,
+          "points": null,
+          "owners": [],
+          "free_for": "developer",
+          "after": [],
+          "stage": "not_started",
+          "next": "free (developer)",
+          "steps": null,
+          "moved": null,
+          "requests": [],
+          "plain": null
+        }
+      ]
+    },
+    {
+      "id": "T-0002",
+      "title": "Bus times",
+      "place": 2,
+      "new": false,
+      "base": 1,
+      "step": "execution",
+      "paused": null,
+      "sum": {
+        "rows": 4,
+        "points": 17,
+        "without_points": 0,
+        "stages": {
+          "stopped": 1,
+          "waiting": 1,
+          "ready_to_merge": 1
+        }
+      },
+      "rows": [
+        {
+          "key": "T-0002/Stops",
+          "id": "Stops",
+          "label": "The next three buses",
+          "place": 1,
+          "new": false,
+          "global": 5,
+          "set": false,
+          "points": 8,
+          "owners": [
+            "rev-1"
+          ],
+          "free_for": null,
+          "after": [],
+          "stage": "ready_to_merge",
+          "next": "it is merged",
+          "steps": null,
+          "moved": "2026-05-03T16:00:00+00:00",
+          "requests": [
+            {
+              "owner": "acme",
+              "repo": "app",
+              "number": 3,
+              "state": "open"
+            }
+          ],
+          "plain": {
+            "what": "Each stop shows when the next three buses come.",
+            "why": "People waited without knowing how long.",
+            "gives": null
+          }
+        },
+        {
+          "key": "T-0002/Routes",
+          "id": "Routes",
+          "label": "Routes",
+          "place": 2,
+          "new": false,
+          "global": 6,
+          "set": false,
+          "points": 5,
+          "owners": [
+            "dev-2"
+          ],
+          "free_for": null,
+          "after": [],
+          "stage": "stopped",
+          "next": "the owner lifts the stop; it stood at: working",
+          "steps": null,
+          "moved": null,
+          "requests": [],
+          "plain": null
+        },
+        {
+          "key": "T-0002/Delays",
+          "id": "Delays",
+          "label": "Delays",
+          "place": 3,
+          "new": false,
+          "global": 7,
+          "set": false,
+          "points": 3,
+          "owners": [],
+          "free_for": "developer",
+          "after": [
+            "Routes"
+          ],
+          "stage": "waiting",
+          "next": "Routes is done",
+          "steps": null,
+          "moved": null,
+          "requests": [],
+          "plain": null
+        },
+        {
+          "key": "T-0002/Fares",
+          "id": "Fares",
+          "label": "Fares",
+          "place": 4,
+          "new": true,
+          "global": 8,
+          "set": false,
+          "points": 1,
+          "owners": [
+            "dev-2"
+          ],
+          "free_for": null,
+          "after": [],
+          "stage": null,
+          "next": null,
+          "steps": null,
+          "moved": null,
+          "requests": [],
+          "plain": null
+        }
+      ]
+    }
+  ],
+  "sum": {
+    "rows": 8,
+    "points": 27,
+    "without_points": 1,
+    "stages": {
+      "stopped": 1,
+      "waiting": 1,
+      "not_started": 1,
+      "working": 2,
+      "in_review": 1,
+      "ready_to_merge": 1
+    }
+  },
+  "hidden": 0,
+  "bases": {
+    "board": 1,
+    "global": 1
+  },
+  "stages_at": "2026-05-04T09:41:00+00:00",
+  "stages_missing": "https://github.com/acme/app/pull/8 is not read yet",
+  "unread_in": []
+},
 'page.talk': {
   "entries": [
     {
@@ -1406,6 +1766,22 @@ export const samples: Routes & Record<string, unknown> = {
       "settled": []
     },
     {
+      "place": "2026-05-04T08:40:00/note-10",
+      "day": "2026-05-04",
+      "at": "2026-05-04T08:40:00+00:00",
+      "kind": "note",
+      "by": "lead-1",
+      "text": "The calendar shows each open day. The shop's hours come from one list now.",
+      "files": [
+        {
+          "sum": "0707070707070707070707070707070707070707070707070707070707070707",
+          "name": "calendar.png",
+          "kind": "png",
+          "size": 48200
+        }
+      ]
+    },
+    {
       "place": "2026-05-04T08:30:00/https://github.com/acme/site/pull/12",
       "day": "2026-05-04",
       "at": "2026-05-04T08:30:00+00:00",
@@ -1452,6 +1828,9 @@ export const samples: Routes & Record<string, unknown> = {
       "title": "Garden shop",
       "goal": "Customers can order seeds for a day they choose.",
       "step": "execution",
+      "place": 1,
+      "new": false,
+      "base": 0,
       "orbit": "now",
       "placed": "2026-05-01T08:00:00+00:00",
       "paused": null,
@@ -1459,7 +1838,7 @@ export const samples: Routes & Record<string, unknown> = {
       "rows": [
         {
           "id": "Calendar",
-          "label": "Calendar: days without delivery",
+          "label": "Days without delivery",
           "says": null,
           "owners": [
             "dev-1"
@@ -1467,11 +1846,18 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": "2026-05-04T09:35:00+00:00",
           "written": null,
           "free_for": null,
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0001/Calendar",
+          "place": 1,
+          "new": false,
+          "global": 1,
+          "set": false,
+          "points": null,
+          "state": "taken"
         },
         {
           "id": "Basket",
-          "label": "Basket: seeds by weight",
+          "label": "Seeds by weight",
           "says": null,
           "owners": [
             "dev-2",
@@ -1480,7 +1866,14 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": null,
           "written": null,
           "free_for": null,
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0001/Basket",
+          "place": 2,
+          "new": false,
+          "global": 2,
+          "set": false,
+          "points": null,
+          "state": "open"
         },
         {
           "id": "Receipt",
@@ -1490,7 +1883,14 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": null,
           "written": null,
           "free_for": "developer",
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0001/Receipt",
+          "place": 3,
+          "new": false,
+          "global": 3,
+          "set": false,
+          "points": null,
+          "state": "open"
         },
         {
           "id": "Search",
@@ -1500,7 +1900,14 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": null,
           "written": null,
           "free_for": "developer",
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0001/Search",
+          "place": 4,
+          "new": false,
+          "global": 4,
+          "set": false,
+          "points": null,
+          "state": "open"
         },
         {
           "id": "Labels",
@@ -1510,7 +1917,14 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": null,
           "written": null,
           "free_for": "developer",
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0001/Labels",
+          "place": 5,
+          "new": false,
+          "global": 5,
+          "set": false,
+          "points": null,
+          "state": "open"
         },
         {
           "id": "Opening",
@@ -1520,7 +1934,14 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": null,
           "written": null,
           "free_for": "developer",
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0001/Opening",
+          "place": 6,
+          "new": false,
+          "global": 6,
+          "set": false,
+          "points": null,
+          "state": "open"
         },
         {
           "id": "Stock",
@@ -1530,13 +1951,27 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": null,
           "written": null,
           "free_for": "developer",
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0001/Stock",
+          "place": 7,
+          "new": false,
+          "global": 7,
+          "set": false,
+          "points": null,
+          "state": "open"
         }
       ],
       "filled": {
         "done": 18,
         "all": 25
       },
+      "points": {
+        "open": 0,
+        "done": 36,
+        "open_without": 7,
+        "done_without": 0
+      },
+      "spec": null,
       "prs": [
         {
           "owner": "acme",
@@ -1544,7 +1979,8 @@ export const samples: Routes & Record<string, unknown> = {
           "number": 12,
           "registered_by": "dev-1",
           "move": "merge",
-          "since": "2026-05-04T09:40:00+00:00"
+          "since": "2026-05-04T09:40:00+00:00",
+          "rows": []
         }
       ],
       "decisions": [
@@ -1567,6 +2003,9 @@ export const samples: Routes & Record<string, unknown> = {
       "title": "Bus times",
       "goal": "Each stop shows the next three buses.",
       "step": "execution",
+      "place": 2,
+      "new": false,
+      "base": 0,
       "orbit": "now",
       "placed": "2026-05-02T08:00:00+00:00",
       "paused": null,
@@ -1574,7 +2013,7 @@ export const samples: Routes & Record<string, unknown> = {
       "rows": [
         {
           "id": "Stops",
-          "label": "Stops: the next three buses",
+          "label": "The next three buses",
           "says": null,
           "owners": [
             "rev-1"
@@ -1582,7 +2021,14 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": null,
           "written": null,
           "free_for": null,
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0002/Stops",
+          "place": 1,
+          "new": false,
+          "global": 8,
+          "set": false,
+          "points": null,
+          "state": "open"
         },
         {
           "id": "Routes",
@@ -1592,7 +2038,14 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": null,
           "written": null,
           "free_for": "developer",
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0002/Routes",
+          "place": 2,
+          "new": false,
+          "global": 9,
+          "set": false,
+          "points": null,
+          "state": "open"
         },
         {
           "id": "Delays",
@@ -1602,7 +2055,14 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": null,
           "written": null,
           "free_for": "developer",
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0002/Delays",
+          "place": 3,
+          "new": false,
+          "global": 10,
+          "set": false,
+          "points": null,
+          "state": "open"
         },
         {
           "id": "Holidays",
@@ -1612,7 +2072,14 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": null,
           "written": null,
           "free_for": "developer",
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0002/Holidays",
+          "place": 4,
+          "new": false,
+          "global": 11,
+          "set": false,
+          "points": null,
+          "state": "open"
         },
         {
           "id": "Night",
@@ -1622,7 +2089,14 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": null,
           "written": null,
           "free_for": "developer",
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0002/Night",
+          "place": 5,
+          "new": false,
+          "global": 12,
+          "set": false,
+          "points": null,
+          "state": "open"
         },
         {
           "id": "Map",
@@ -1632,7 +2106,14 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": null,
           "written": null,
           "free_for": "developer",
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0002/Map",
+          "place": 6,
+          "new": false,
+          "global": 13,
+          "set": false,
+          "points": null,
+          "state": "open"
         },
         {
           "id": "Screen",
@@ -1642,7 +2123,14 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": null,
           "written": null,
           "free_for": "developer",
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0002/Screen",
+          "place": 7,
+          "new": false,
+          "global": 14,
+          "set": false,
+          "points": null,
+          "state": "open"
         },
         {
           "id": "Sound",
@@ -1652,7 +2140,14 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": null,
           "written": null,
           "free_for": "developer",
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0002/Sound",
+          "place": 8,
+          "new": false,
+          "global": 15,
+          "set": false,
+          "points": null,
+          "state": "open"
         },
         {
           "id": "Tickets",
@@ -1662,7 +2157,14 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": null,
           "written": null,
           "free_for": "developer",
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0002/Tickets",
+          "place": 9,
+          "new": false,
+          "global": 16,
+          "set": false,
+          "points": null,
+          "state": "open"
         },
         {
           "id": "Colours",
@@ -1672,7 +2174,14 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": null,
           "written": null,
           "free_for": "developer",
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0002/Colours",
+          "place": 10,
+          "new": false,
+          "global": 17,
+          "set": false,
+          "points": null,
+          "state": "open"
         },
         {
           "id": "Print",
@@ -1682,13 +2191,27 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": null,
           "written": null,
           "free_for": "developer",
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0002/Print",
+          "place": 11,
+          "new": false,
+          "global": 18,
+          "set": false,
+          "points": null,
+          "state": "open"
         }
       ],
       "filled": {
         "done": 9,
         "all": 20
       },
+      "points": {
+        "open": 0,
+        "done": 18,
+        "open_without": 11,
+        "done_without": 0
+      },
+      "spec": null,
       "prs": [
         {
           "owner": "acme",
@@ -1696,7 +2219,8 @@ export const samples: Routes & Record<string, unknown> = {
           "number": 7,
           "registered_by": "dev-1",
           "move": "reviewers",
-          "since": "2026-05-04T09:30:00+00:00"
+          "since": "2026-05-04T09:30:00+00:00",
+          "rows": []
         }
       ],
       "decisions": [],
@@ -1716,6 +2240,9 @@ export const samples: Routes & Record<string, unknown> = {
       "title": "Recipe book",
       "goal": "Families keep their recipes in one place.",
       "step": "execution",
+      "place": 3,
+      "new": false,
+      "base": 0,
       "orbit": "next",
       "placed": "2026-05-03T08:00:00+00:00",
       "paused": null,
@@ -1725,6 +2252,13 @@ export const samples: Routes & Record<string, unknown> = {
         "done": 8,
         "all": 8
       },
+      "points": {
+        "open": 0,
+        "done": 16,
+        "open_without": 0,
+        "done_without": 0
+      },
+      "spec": null,
       "prs": [],
       "decisions": [],
       "blockers": [],
@@ -1735,6 +2269,9 @@ export const samples: Routes & Record<string, unknown> = {
       "title": "Old maps",
       "goal": "The town's old maps can be seen online.",
       "step": "execution",
+      "place": 4,
+      "new": false,
+      "base": 0,
       "orbit": "later",
       "placed": "2026-05-04T08:00:00+00:00",
       "paused": null,
@@ -1742,13 +2279,20 @@ export const samples: Routes & Record<string, unknown> = {
       "rows": [
         {
           "id": "Scans",
-          "label": "Scans: sorted by year",
+          "label": "Sorted by year",
           "says": null,
           "owners": [],
           "taken": null,
           "written": null,
           "free_for": "developer",
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0004/Scans",
+          "place": 1,
+          "new": false,
+          "global": 19,
+          "set": false,
+          "points": null,
+          "state": "open"
         },
         {
           "id": "Names",
@@ -1758,7 +2302,14 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": null,
           "written": null,
           "free_for": "developer",
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0004/Names",
+          "place": 2,
+          "new": false,
+          "global": 20,
+          "set": false,
+          "points": null,
+          "state": "open"
         },
         {
           "id": "Paper",
@@ -1768,13 +2319,27 @@ export const samples: Routes & Record<string, unknown> = {
           "taken": null,
           "written": null,
           "free_for": "developer",
-          "on_hold": null
+          "on_hold": null,
+          "key": "T-0004/Paper",
+          "place": 3,
+          "new": false,
+          "global": 21,
+          "set": false,
+          "points": null,
+          "state": "open"
         }
       ],
       "filled": {
         "done": 3,
         "all": 6
       },
+      "points": {
+        "open": 0,
+        "done": 6,
+        "open_without": 3,
+        "done_without": 0
+      },
+      "spec": null,
       "prs": [],
       "decisions": [],
       "blockers": [],
@@ -1785,19 +2350,36 @@ export const samples: Routes & Record<string, unknown> = {
       "title": "Choir plan",
       "goal": null,
       "step": "discovery",
+      "place": 5,
+      "new": false,
+      "base": 0,
       "orbit": null,
       "placed": null,
       "paused": null,
       "merges_without_owner": true,
       "rows": [],
       "filled": null,
+      "points": {
+        "open": 0,
+        "done": 0,
+        "open_without": 0,
+        "done_without": 0
+      },
+      "spec": null,
       "prs": [],
       "decisions": [],
       "blockers": [],
       "last": "2026-05-01T07:00:00+00:00"
     }
   ],
-  "unread": 1
+  "bases": {
+    "board": 0,
+    "global": 0
+  },
+  "unread": 1,
+  "unread_in": [
+    "T-0006"
+  ]
 },
 'page.waits': {
   "items": [
@@ -1894,8 +2476,8 @@ export const samples: Routes & Record<string, unknown> = {
               "text": "squash"
             },
             {
-              "name": "Approval",
-              "text": "yours, given first"
+              "name": "Your approval",
+              "text": "this press gives it, then merges"
             },
             {
               "name": "Title",

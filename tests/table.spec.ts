@@ -1,0 +1,282 @@
+import type { Said, Sent } from '../page/answers.js'
+import { expect, test } from './open.js'
+
+/** The talk co answers for the calendar row: its word and the answer to it. */
+const talk = (): Said[] => [
+  { place: '1', day: '2026-05-04', at: '2026-05-04T09:00:00+00:00', kind: 'word', id: 'W-0002', text: 'When can I see the calendar?', task: 'T-0001', row: 'Calendar', readers: [], settled: [] },
+  { place: '2', day: '2026-05-04', at: '2026-05-04T09:30:00+00:00', kind: 'answer', to: 'W-0002', by: 'manager', text: 'Today at noon.', files: [] },
+]
+
+test('the table shows each epic with its pieces in order, their stage, next step, worker and why', async ({ company, page }, info) => {
+  const table = company.answers['page.table']!
+  const [shop, bus] = table.epics
+  Object.assign(shop!.rows[0]!, { comments: 2, unseen: 1 })
+  // A cancelled piece, as co sends one, and the count of it.
+  shop!.rows.push({ ...shop!.rows[3]!, key: 'T-0001/Labels', id: 'Labels', label: 'Labels', place: 5, global: null, cancelled: { at: '2026-05-04T09:00:00+00:00', word: 'W-0009' } })
+  table.sum.cancelled = 1
+  await company.open('/table.html')
+  const epics = page.locator('.epic')
+  await expect(epics.locator('.epic-head')).toHaveText([/^1\. Garden shop4 pieces, 10 points/, /^2\. Bus times4 pieces, 17 points/])
+  const pieces = epics.first().locator('.piece')
+  // The cancelled one stays out until asked for.
+  await expect(pieces.locator('.what')).toHaveText([
+    'Customers see which days have no delivery and cannot choose them.', 'A customer types how many grams of a seed they want.', 'Receipt', 'Search',
+  ])
+  const calendar = pieces.first()
+  await expect(calendar.locator('.stage .tag')).toHaveText('in review')
+  await expect(calendar.locator('.next').first()).toHaveText('approves by architect')
+  await expect(calendar.locator('.who')).toContainText('dev-1')
+  await expect(calendar.locator('.why')).toHaveText([/^Why: Three orders came/, /^Gives us: No more calls/])
+  await expect(calendar.locator('.talked')).toHaveText('2 comments, 1 new answer')
+  // A plain line nobody wrote stays out.
+  await expect(page.locator('.piece', { hasText: 'next three buses' }).locator('.why')).toHaveText([/^Why: People waited/])
+  await expect(pieces.nth(3).locator('.who')).toContainText('free for a developer')
+  await expect(page.locator('.piece', { hasText: 'Fares' }).locator('.tag')).toHaveText('not read yet')
+  await expect(page.locator('#sum')).toHaveText('2 epics, 8 pieces, 27 points, 1 cancelled')
+  expect(bus!.rows).toHaveLength(4)
+  const wider = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
+  expect(wider).toBe(false)
+  await page.screenshot({ path: info.outputPath('table.png'), fullPage: true })
+
+  await page.getByLabel('Cancelled ones').check()
+  await expect(pieces).toHaveCount(5)
+  await expect(pieces.last().locator('.tag')).toHaveText('cancelled')
+  await page.getByLabel('Filter').fill('dev-2')
+  await expect(page.locator('.piece .what')).toHaveText(['A customer types how many grams of a seed they want.', 'Routes', 'Fares'])
+})
+
+test('an epic closes, and stays closed when the page is loaded again', async ({ company, page }) => {
+  await company.open('/table.html')
+  await page.getByRole('button', { name: /Bus times/ }).click()
+  await expect(page.locator('.epic').nth(1).locator('.piece')).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('.epic').first().locator('.piece')).toHaveCount(4)
+  await expect(page.locator('.epic').nth(1).locator('.piece')).toHaveCount(0)
+})
+
+test('a row opens to its comments with their answers, and a new comment goes as a word about that row', async ({ company, page }) => {
+  company.answers['page.talk'] = { entries: talk(), next: null, hidden: 0 }
+  company.press = (sent: Sent) =>
+    sent.send === 'ask' ? { ask: { sentence: 'About Calendar: Sundays too?', mark: 'm1' } } : { said: { id: 'W-0004', sentence: 'x', undoable: false } }
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  await expect(calendar.locator('.said')).toHaveText([/^You, .*When can I see the calendar\?$/, /^manager, .*Today at noon\.$/])
+  expect(company.queries['page.talk']).toBe('?task=T-0001&row=Calendar')
+  await calendar.getByRole('textbox').fill('Sundays too?')
+  await calendar.getByRole('button', { name: 'Send comment' }).click()
+  await expect(calendar.locator('.told')).toHaveText('Sent')
+  expect(company.sent.map(({ send }) => send)).toEqual(['ask', 'word'])
+  expect(company.sent[0]).toMatchObject({ send: 'ask', word: { says: 'about', task: 'T-0001', row: 'Calendar', text: 'Sundays too?' } })
+  expect(company.sent[1]).toMatchObject({ send: 'word', mark: 'm1', word: { says: 'about', row: 'Calendar' } })
+})
+
+test('a refused comment says so and keeps its text', async ({ company, page }) => {
+  company.press = () => ({ refused: 'The manager is away.' })
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  await calendar.getByRole('textbox').fill('Sundays too?')
+  await calendar.getByRole('button', { name: 'Send comment' }).click()
+  await expect(calendar.locator('.told')).toHaveText('NOT sent: The manager is away.')
+  await expect(calendar.getByRole('textbox')).toHaveValue('Sundays too?')
+})
+
+// Break: read the closed epics without a guard: a kept text that is no list stops the page.
+test('a kept text of closed epics that is no list closes none', async ({ company, page }) => {
+  await page.addInitScript(() => localStorage.setItem('table-shut', '{'))
+  await company.open('/table.html')
+  await expect(page.locator('.epic-head').first()).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('.piece')).not.toHaveCount(0)
+})
+
+// Break: take talk that did not load for talk without comments.
+test('comments that did not load say so at the row, not that there are none', async ({ company, page }) => {
+  delete company.answers['page.talk']
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  await expect(calendar.locator('.open > .quiet')).toHaveText('The comments did not load; they are read again with the table.')
+})
+
+// Break: read the first part of a row's talk alone.
+test("a row's comments come in every part co sends", async ({ company, page }) => {
+  await company.open('/table.html')
+  const [word, answer] = talk()
+  await page.route('**/answers/page.talk?**', (route) => {
+    const before = new URL(route.request().url()).searchParams.get('before')
+    return route.fulfill({ json: before === '2' ? { entries: [word], next: null, hidden: 0 } : { entries: [answer], next: '2', hidden: 0 } })
+  })
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  await expect(calendar.locator('.said')).toHaveText([/When can I see the calendar\?$/, /Today at noon\.$/])
+})
+
+// Break: draw a new read at once when the field loses the focus to a press.
+test('a press on Send that takes the focus from a moved table still sends', async ({ company, page }) => {
+  company.press = (sent: Sent) =>
+    sent.send === 'ask' ? { ask: { sentence: 'About Calendar: Sundays too?', mark: 'm1' } } : { said: { id: 'W-0004', sentence: 'x', undoable: false } }
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  await calendar.getByRole('textbox').fill('Sundays too?')
+  company.answers['page.table']!.epics[0]!.rows[1]!.stage = 'ready_to_merge'
+  const read = page.waitForResponse(/answers\/page\.table/)
+  company.move('store')
+  await read
+  await calendar.getByRole('button', { name: 'Send comment' }).hover()
+  await page.mouse.down()
+  await page.waitForTimeout(80)
+  await page.mouse.up()
+  await expect(calendar.locator('.told')).toHaveText('Sent')
+})
+
+// Break: drop the draft once the comment went, whatever it holds by then.
+test('what he writes while a comment goes stays in the field', async ({ company, page }) => {
+  const answered = Promise.withResolvers<void>()
+  company.press = async (sent: Sent) => {
+    if (sent.send === 'ask') return { ask: { sentence: 'About Calendar: Sundays too?', mark: 'm1' } }
+    await answered.promise
+    return { said: { id: 'W-0004', sentence: 'x', undoable: false } }
+  }
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  const field = calendar.getByRole('textbox')
+  await field.fill('Sundays too?')
+  await calendar.getByRole('button', { name: 'Send comment' }).click()
+  await field.fill('And holidays?')
+  answered.resolve()
+  // Nothing is drawn while he writes; leaving the field shows it.
+  await field.blur()
+  await expect(calendar.locator('.told')).toHaveText('Sent')
+  await expect(calendar.getByRole('textbox')).toHaveValue('And holidays?')
+})
+
+// Break: draw a new read with replaceChildren, which drops the keyboard.
+test('a new read keeps the keyboard where it was', async ({ company, page }) => {
+  await company.open('/table.html')
+  const head = page.locator('.epic-head').first()
+  await head.focus()
+  await page.keyboard.press('Enter')
+  await expect(head).toHaveAttribute('aria-expanded', 'false')
+  await expect(head).toBeFocused()
+  company.answers['page.table']!.epics[0]!.rows[1]!.stage = 'ready_to_merge'
+  const read = page.waitForResponse(/answers\/page\.table/)
+  company.move('store')
+  await read
+  await expect(page.locator('#read')).toHaveText(/^Read /)
+  await expect(page.locator('.epic-head').first()).toBeFocused()
+})
+
+// Break: build every piece anew and keep the scroll's pixels alone.
+test('a piece that comes above the view leaves the one in view where it stands', async ({ company, page }) => {
+  await page.setViewportSize({ width: 900, height: 400 })
+  await company.open('/table.html')
+  const [shop, bus] = company.answers['page.table']!.epics
+  const watched = page.locator(`.piece[data-key="${bus!.rows[0]!.key}"]`)
+  await watched.evaluate((piece) => scrollBy(0, piece.getBoundingClientRect().top - 100))
+  const before = (await watched.boundingBox())!.y
+  shop!.rows.unshift({ ...shop!.rows[0]!, key: 'T-0001/Coupons', id: 'Coupons', label: 'Coupons', plain: null })
+  const read = page.waitForResponse(/answers\/page\.table/)
+  company.move('store')
+  await read
+  await expect(page.locator('.piece[data-key="T-0001/Coupons"]')).toHaveCount(1)
+  // Safari scrolls by whole pixels.
+  expect(Math.abs((await watched.boundingBox())!.y - before)).toBeLessThanOrEqual(1)
+})
+
+// Break: replace a piece whose answer is the same.
+test('a marked text outlives a new read', async ({ company, page }) => {
+  await company.open('/table.html')
+  const what = page.locator('.piece .what').first()
+  await what.evaluate((button) => getSelection()!.selectAllChildren(button))
+  const marked = await page.evaluate(() => getSelection()!.toString())
+  expect(marked).not.toBe('')
+  company.answers['page.table']!.epics[1]!.rows[0]!.stage = 'ready_to_merge'
+  const read = page.waitForResponse(/answers\/page\.table/)
+  company.move('store')
+  await read
+  await expect(page.locator('.piece .tag').filter({ hasText: 'ready to merge' })).not.toHaveCount(0)
+  expect(await page.evaluate(() => getSelection()!.toString())).toBe(marked)
+})
+
+// Break: build an opened piece anew without giving its button the keyboard back.
+test('a row opened with the keyboard keeps it', async ({ company, page }) => {
+  await company.open('/table.html')
+  const what = page.locator('.piece .what').first()
+  await what.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.piece').first().locator('.open')).toHaveCount(1)
+  await expect(page.locator('.piece .what').first()).toBeFocused()
+})
+
+// Break: set each node in by its place, so that the ones after a piece that left are moved.
+test('a piece that leaves takes the keyboard from none after it', async ({ company, page }) => {
+  await company.open('/table.html')
+  const [shop] = company.answers['page.table']!.epics
+  const second = page.locator(`.piece[data-key="${shop!.rows[1]!.key}"] .what`)
+  await second.focus()
+  shop!.rows.shift()
+  const read = page.waitForResponse(/answers\/page\.table/)
+  company.move('store')
+  await read
+  await expect(page.locator(`.piece[data-key="${company.answers['page.table']!.epics[0]!.rows[0]!.key}"]`)).toHaveCount(1)
+  await expect(page.locator('.piece')).toHaveCount(7)
+  await expect(second).toBeFocused()
+})
+
+// Break: show a name or a place that co leaves out as it comes.
+test('a name or place co leaves out stands as the id, or as no number', async ({ company, page }) => {
+  const [epic] = company.answers['page.table']!.epics
+  epic!.title = null
+  epic!.place = null
+  epic!.rows[0]!.label = null
+  epic!.rows[0]!.plain = null
+  epic!.rows[0]!.place = null
+  await company.open('/table.html')
+  await expect(page.locator('.epic-head').first()).toHaveText(new RegExp(`^${epic!.id}`))
+  const piece = page.locator('.piece').first()
+  await expect(piece.locator('.what')).toHaveText(epic!.rows[0]!.id)
+  await expect(piece.locator('.place b')).toHaveText('')
+  await expect(page.locator('body')).not.toContainText('null')
+})
+
+test('the table reads again when a mark moves, and says when it got no answer', async ({ company, page }) => {
+  await company.open('/table.html')
+  await expect(page.locator('.piece .what').first()).toHaveText(/^Customers see/)
+  const table = company.answers['page.table']!
+  table.epics[0]!.rows[0]!.stage = 'ready_to_merge'
+  company.move('store')
+  await expect(page.locator('.piece .tag').first()).toHaveText('ready to merge')
+  delete company.answers['page.table']
+  company.move('prs')
+  await expect(page.locator('#lost')).toHaveText('The table did not load; it tries again by itself')
+  // What was read stays.
+  await expect(page.locator('.piece')).not.toHaveCount(0)
+})
+
+test('the table loads none of the space, and stands first in the row of views', async ({ company, page }) => {
+  const asked: string[] = []
+  page.on('request', (request) => asked.push(new URL(request.url()).pathname))
+  await company.open('/table.html')
+  await expect(page.locator('.epic')).toHaveCount(2)
+  expect(asked.filter((path) => /space|planet|three|main\.js|\.webp/.test(path))).toEqual([])
+  // First in the row of views.
+  await page.goto('http://page.test/')
+  await expect(page.getByRole('navigation', { name: 'Views' }).getByRole('link').first()).toHaveText('Table')
+  await expect(page.locator('#to-table')).toHaveAttribute('href', '/table.html')
+})
+
+test.describe('in the space', () => {
+  test.use({ deep: true, viewport: { width: 900, height: 600 } })
+
+  test('the window of the view leads to the table', async ({ company, page, isMobile }) => {
+    test.skip(isMobile, 'the phone draws no space here, as in space.spec.ts')
+    await company.open()
+    await page.getByRole('button', { name: 'View', exact: true }).click()
+    await page.locator('#sight').getByRole('link', { name: 'Table' }).click()
+    await expect(page).toHaveURL('http://page.test/table.html')
+    await expect(page.locator('.epic')).toHaveCount(2)
+  })
+})

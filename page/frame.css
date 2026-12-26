@@ -36,6 +36,8 @@ header svg { flex: none; width: 1.4rem; height: 1.4rem; fill: none; stroke: curr
 .switch [aria-current] b { display: none; }
 /* Its name stands beside the open one; the others show theirs under a pointer or with the keyboard. */
 .icon span, .switch a:not([aria-current]) span { position: absolute; z-index: 5; top: calc(100% + 0.4rem); left: 0; padding: 0.3rem 0.7rem; border-radius: 0.7rem; background: var(--press); color: var(--on-press); font-size: var(--t-body); white-space: nowrap; opacity: 0; pointer-events: none; }
+/* The last tab in the row opens its name to the left, so that it runs over no edge of the window. */
+.switch a:not([hidden]):not(:has(~ a:not([hidden]))) span { left: auto; right: 0; }
 :is(.icon, .switch a):focus-visible span { opacity: 1; }
 @media (hover: hover) { :is(.icon, .switch a):hover:not(:has(+ :popover-open)) span { opacity: 1; } }
 #waits { max-width: 44rem; margin: 0 auto; }
