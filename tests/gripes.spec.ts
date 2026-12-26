@@ -36,13 +36,13 @@ test('a press on the task opens its card, and what he opened stays open', async 
 })
 
 // Break: draw an empty list where the answer did not come, and he reads that nothing holds the members up.
-test('a list without an entry says so, and one that did not come says that', async ({ company, page }) => {
-  company.answers.gripes = { gripes: [] }
+test('a list that did not come says so, and one without an entry says that', async ({ company, page }) => {
+  delete company.answers.gripes
   await company.open('/#gripes')
   const view = page.locator('#gripes')
-  await expect(view.getByText('Nothing holds them up.')).toBeVisible()
-  delete company.answers.gripes
-  await page.reload()
   await expect(view.getByRole('heading')).toHaveText('What cost time can’t be read right now.')
   await expect(view.getByText('Nothing holds them up.')).toBeHidden()
+  company.answers.gripes = { gripes: [] }
+  company.move('store')
+  await expect(view.getByText('Nothing holds them up.')).toBeVisible()
 })

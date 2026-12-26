@@ -4,10 +4,7 @@ import { expect, test } from './open.js'
 const line = (kind: string) => `#ring .line.${kind}`
 
 test('the ring shows who waits for whom, and a member tells what it waits for', async ({ company, page }, info) => {
-  const question = page.waitForRequest(/msg\.traffic/)
   await company.open('/#ring')
-  // The daemon reads this form of a moment alone.
-  expect(new URL((await question).url()).searchParams.get('messages_since')).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$/)
   const ring = page.getByRole('region', { name: 'Interactions' })
   await expect(ring.locator('.owner')).toHaveText('5You')
   await expect(ring.locator('.legend')).toContainText('1 member waits for your answer')

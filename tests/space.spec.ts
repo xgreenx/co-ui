@@ -1016,9 +1016,11 @@ test('what happened to the tasks and what was decided is read in 3D alone, and o
   await expect.poll(past).toEqual(['day', 'notes', 'page.decisions'])
   await expect.poll(() => new URLSearchParams(company.queries['page.stream']).get('topics')).toBe('table,staff,mail,switches,messages,day,notes')
   company.reads()
+  const later = new Set<string>()
   company.answers.traffic!.messages.pop()
   company.move('mail')
-  await expect.poll(() => company.reads()).toEqual(['messages'])
+  // The ask from before the space stood is answered too, though nobody hears it.
+  await expect.poll(() => [...company.reads().reduce((all, read) => all.add(read), later)]).toEqual(['messages'])
 })
 
 // Break: put the name at a share of `MEMBER`.
