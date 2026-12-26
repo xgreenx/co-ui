@@ -69,6 +69,12 @@ export function form(send) {
       dialog.close()
       closed(shut)
     }
+    /** A button that closes the form and sends nothing: it takes each press. @param {string} words */
+    const leaves = (words) => {
+      const made = button(words, close)
+      made.dataset.opens = ''
+      return made
+    }
 
     /** Shows one step. The owner may have closed the form, or opened another, before an answer. @param {...HTMLElement} step */
     function show(...step) {
@@ -95,7 +101,7 @@ export function form(send) {
       inputs.disabled = false
       check()
       if (why) told.textContent = why
-      show(inputs, typed, told, el('div', tools ? 'buttons line' : 'buttons', ...(tools ? [tools] : []), button('Not now', close), ...senders))
+      show(inputs, typed, told, el('div', tools ? 'buttons line' : 'buttons', ...(tools ? [tools] : []), leaves('Not now'), ...senders))
       inputs.querySelector('textarea')?.focus()
       clear()
     }
@@ -108,7 +114,7 @@ export function form(send) {
     }
 
     /** Says why nothing went out. @param {string} why */
-    const stays = (why) => (fields.length ? edit(why) : tell(why, button('Close', close), button('Try again', () => void go(first), true)))
+    const stays = (why) => (fields.length ? edit(why) : tell(why, leaves('Close'), button('Try again', () => void go(first), true)))
 
     /** @param {Pick<Form, 'make' | 'said' | 'brief'>} way */
     async function go(way) {
@@ -128,7 +134,7 @@ export function form(send) {
           tell(SENDING)
           void answer.again().then((next) => went(next, way))
         }, true)
-        return tell(LOST, button('Close', close), again)
+        return tell(LOST, leaves('Close'), again)
       }
       if ('refused' in answer) return stays(answer.refused)
       dialog.removeEventListener('close', leave)
@@ -139,7 +145,7 @@ export function form(send) {
       }
       way.said?.()
       if (way.brief) return
-      const end = button('Close', close)
+      const end = leaves('Close')
       const { id: word, sentence, undoable } = answer.said
       const undo = () => open({ title: 'Undo', make: () => ({ says: 'undo', word }) })
       const undone = undoable ? [button('Undo', undo)] : []
