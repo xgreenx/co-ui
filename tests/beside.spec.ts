@@ -101,13 +101,13 @@ test.describe('on a laptop', () => {
     plain(company)
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
-    await page.addInitScript(() => {
+    await company.open('/#task/T-0001')
+    await soon(edge(page)).toHaveAttribute('aria-valuenow', '50')
+    await page.evaluate(() => {
       Storage.prototype.setItem = () => {
         throw new DOMException('The store is full', 'QuotaExceededError')
       }
     })
-    await company.open('/#task/T-0001')
-    await soon(edge(page)).toHaveAttribute('aria-valuenow', '50')
     await page.getByRole('button', { name: 'To the other side' }).click()
     await soon.poll(async () => (await box(page, '#card')).x).toBeLessThan(20)
     soon(errors).toEqual([])
