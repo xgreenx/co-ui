@@ -6,20 +6,22 @@ const more = (page: Page) => page.getByRole('button', { name: 'More', exact: tru
 const panel = (page: Page) => page.locator('#under')
 const press = (page: Page, name: string) => panel(page).getByRole('button', { name, exact: true }).click()
 
-const FIRST = ['Table', 'Tasks', 'Waits for you', 'Missed', 'Priorities', 'Merges', 'Test runs', 'Interactions', 'What you asked for']
-const ALL = [...FIRST, 'Versions', 'What we know', 'Roles', 'Disk']
+const FIRST = ['Table', 'Tasks', 'Waits for you', 'Missed', 'Priorities', 'Merges', 'Test runs', 'Interactions', 'Disk']
+const ALL = [...FIRST.slice(0, -1), 'What you asked for', 'Versions', 'What we know', 'Roles', 'Disk']
 /** A view's name alone: the disk's has the room left behind it. */
 const names = (page: Page) => tabs(page).filter({ visible: true }).locator('span').evaluateAll((all) => all.map((one) => one.firstChild!.textContent))
 const shows = (page: Page, wanted: string[]) => expect.poll(() => names(page)).toEqual(wanted)
 
-// Breaks: keep no choice, or not its order; let a change wait for "Done"; or run over the window's edge.
+// Breaks: keep no choice, or not its order; let a change wait for "Done"; run over the window's edge; or leave the room left out of the first ones.
 test('the owner chooses the views in the menu and their order, and gets the first ones back', async ({ company, page }, info) => {
   await company.open()
   await shows(page, FIRST)
   if (info.project.name !== 'android') {
     const { width, height } = page.viewportSize()!
-    for (const narrow of [620, width]) {
+    // From the narrowest window that has the row.
+    for (const narrow of [601, width]) {
       await page.setViewportSize({ width: narrow, height })
+      await expect(page.locator('#room')).toHaveText(/^\d+ GB$/)
       for (const tab of await tabs(page).filter({ visible: true }).all()) await expect(tab).toBeInViewport({ ratio: 1 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(narrow)
     }
@@ -29,13 +31,13 @@ test('the owner chooses the views in the menu and their order, and gets the firs
   await press(page, 'Change the menu')
   await expect(panel(page).getByRole('button', { name: 'Put it back' })).toHaveCount(0)
   await press(page, 'Take Priorities out')
-  await press(page, 'Move What you asked for up')
-  await expect(panel(page).getByRole('button', { name: 'Move What you asked for up' })).toBeFocused()
+  await press(page, 'Move Disk up')
+  await expect(panel(page).getByRole('button', { name: 'Move Disk up' })).toBeFocused()
   await expect(panel(page).getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 })
   await page.screenshot({ path: info.outputPath('menu.png') })
   await page.keyboard.press('Escape')
   await expect(panel(page)).toBeHidden()
-  const mine = ['Table', 'Tasks', 'Waits for you', 'Missed', 'Merges', 'Test runs', 'What you asked for', 'Interactions']
+  const mine = ['Table', 'Tasks', 'Waits for you', 'Missed', 'Merges', 'Test runs', 'Disk', 'Interactions']
   await shows(page, mine)
   await expect.poll(() => page.evaluate(() => history.state?.window)).toBeUndefined()
   await page.reload()

@@ -173,8 +173,8 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
     if (key) opened.get('waits')?.show?.(key)
   }
 
-  /** The views in the menu until the owner chooses: the table first. @type {string[]} */
-  const FIRST = TABS.slice(0, 9).map(([name]) => name)
+  /** The views in the menu until the owner chooses, as many as the row holds: the table first, the disk with the room left last. @type {string[]} */
+  const FIRST = [...TABS.slice(0, 8), ...TABS.slice(-1)].map(([name]) => name)
   /** Those he chose, in his order. A view that a later version brings is none of them, so it stands under "More". */
   let chosen = FIRST
   try {

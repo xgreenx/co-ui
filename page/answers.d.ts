@@ -323,7 +323,7 @@ export type ListSent =
   /** Start no more of a list. */
   | { send: 'end'; list: number }
   /** The owner was shown the talk of a task down to the entry at `place`. */
-  | { send: 'seen'; task: string; place: string }
+  | { send: 'seen'; task: string; row?: string; place: string }
 
 /** What the owner says with a form. */
 export type Word =
@@ -348,6 +348,16 @@ export type Word =
   | { says: 'quiet'; on: boolean }
   /** Sets back what stood there before the named word. */
   | { says: 'undo'; word: string }
+  /** Drops a row of a task's plan; one with an open request is refused. */
+  | { says: 'cancel'; task: string; row: string }
+  /** Puts a task at a place among the open ones, the first being 1, as the order `base` stood when it was read. */
+  | { says: 'place_task'; task: string; at: number; base: number }
+  /** Puts a row at a place among its task's open ones, as the task's order `base` stood. */
+  | { says: 'place_row'; task: string; row: string; at: number; base: number }
+  /** Gives a row a place of its own among all tasks' rows, as the global list `base` stood. */
+  | { says: 'set_row'; task: string; row: string; at: number; base: number }
+  /** Takes a row's place of its own back, so that its task's place counts again. */
+  | { says: 'unset_row'; task: string; row: string; base: number }
 
 /** A file that went with a word or with the answer to one. */
 export interface Attached extends Stored {
@@ -843,7 +853,6 @@ export interface TableSum {
   rows: number
   points: number
   without_points: number
-  cancelled?: number
   stages: Partial<Record<TableStage, number>>
 }
 
@@ -875,6 +884,20 @@ export interface TableEpic {
   paused: string | null
   sum: TableSum
   rows: TableRow[]
+  /** The rows the owner cancelled and can take back, the last one first; they count in no sum. */
+  cancelled: TableCancelled[]
+}
+
+/** A row the owner cancelled. */
+export interface TableCancelled {
+  key: string
+  id: string
+  label: string | null
+  points: number | null
+  plain: TableRow['plain']
+  at: string
+  /** The word that cancelled it, which an undo names. */
+  word: string
 }
 
 export interface TableRow {
@@ -899,11 +922,9 @@ export interface TableRow {
   moved: string | null
   requests: (Pick<TaskPr, 'owner' | 'repo' | 'number'> & { state: 'draft' | 'open' | 'merged' })[]
   plain: { what: string | null; why: string | null; gives: string | null } | null
-  /** None from a co that cancels no row. */
-  cancelled?: { at: string; word: string } | null
-  /** The owner's words at the row, and the answers to them that he has not seen; none from a co that counts neither. */
-  comments?: number
-  unseen?: number
+  /** The owner's words at the row, and the answers to them that he has not seen. */
+  comments: number
+  unseen: number
 }
 
 /** The open tasks with something in their talk that the owner has not read, and how much. */
