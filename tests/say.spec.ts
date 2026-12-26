@@ -1,5 +1,6 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import type { Sent } from '../page/answers.js'
+import { SETTLES } from '../page/dom.js'
 import { sample } from './answers.js'
 import { type Company, expect, rest, test } from './open.js'
 
@@ -452,6 +453,17 @@ test('the red tile takes one answer after the other, and asks none again', async
   await expect(tile).toContainText('Waits for you')
 })
 
+/**
+ * Where `button` stands once it has stopped moving, and the page's clock has passed the time in which a button that moved
+ * takes no tap. The card moves in real time, which the page's clock does not hold.
+ */
+async function settled(page: Page, button: Locator) {
+  let last = ''
+  await expect.poll(async () => last === (last = JSON.stringify(await button.boundingBox()))).toBe(true)
+  await page.clock.runFor(SETTLES)
+  return (await button.boundingBox())!
+}
+
 /** Breaks: turn to the next question after a time, or where the answered one left the list; leave "Change it" where the answers stood; or let a press there open the page of all questions. */
 for (const walks of [false, true])
   test(`a hand that rests where it answered answers nothing else${walks ? ', on the walk too' : ''}`, async ({ company, page }) => {
@@ -466,7 +478,7 @@ for (const walks of [false, true])
     const tile = page.locator('#card .needs')
     await expect(tile).toContainText('Offer delivery on Sundays?')
     await page.clock.runFor(1_000)
-    const box = (await tile.locator('.advise').boundingBox())!
+    const box = await settled(page, tile.locator('.advise'))
     const again = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     await again()
     await expect(tile).toContainText('You answered: yes')
