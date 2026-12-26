@@ -601,7 +601,8 @@ test('arrow presses add up across an answer that comes between them', async ({ c
   const grip = page.getByRole('button', { name: /^Move Days without delivery:/ })
   await grip.focus()
   await page.keyboard.press('ArrowDown')
-  const read = page.waitForResponse(/answers\/page\.table/)
+  const read = page.waitForResponse(/answers\/page\.stream/)
+  company.table!.epics[0]!.rows[1]!.stage = 'ready_to_merge'
   company.move('store')
   await read
   await page.evaluate(() => new Promise(requestAnimationFrame))
