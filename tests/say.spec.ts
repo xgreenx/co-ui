@@ -210,7 +210,7 @@ test('a question back goes to who asked, and the item still waits', async ({ com
 
 test('two quick clicks let all work go on once', async ({ company, page }) => {
   writes(company, 'All work goes on.')
-  company.answers['page.switches'] = { stopped: '2026-05-04T09:50:00Z', quiet: null }
+  company.answers.switches = { stopped: '2026-05-04T09:50:00Z', quiet: null }
   await company.open()
   await company.unfold()
   await page.getByRole('button', { name: 'Let all work go on' }).dblclick()
@@ -334,7 +334,7 @@ test('the machine is made quiet where it can be, and a stop shows since when', a
   await machine.getByRole('button', { name: 'Build slowly, keep the computer free' }).click()
   await press(page, 'Close')
   expect(words(company)[0]?.word).toEqual({ says: 'quiet', on: true })
-  company.answers['page.switches'] = { stopped: '2026-05-04T09:50:00Z', quiet: { since: '2026-05-04T09:51:00Z' } }
+  company.answers.switches = { stopped: '2026-05-04T09:50:00Z', quiet: { since: '2026-05-04T09:51:00Z' } }
   company.move('quiet')
   await expect(machine.getByRole('button')).toHaveText(['Build at full speed'])
   await expect(page.locator('#say')).toContainText('All work stands still since')
@@ -348,7 +348,7 @@ test('the machine is made quiet where it can be, and a stop shows since when', a
   await goOn.click()
   await press(page, 'Close')
   expect(words(company)[1]?.word).toEqual({ says: 'go_on' })
-  company.answers['page.switches'] = { stopped: null, quiet: null }
+  company.answers.switches = { stopped: null, quiet: null }
   company.move('quiet')
   await expect(page.locator('#say')).not.toContainText('stands still')
   await expect(page.locator('#more')).toHaveAttribute('aria-label', 'More')

@@ -24,7 +24,7 @@ const heard = (page: Page) => page.locator('.space-sky [role="status"]')
 async function enter(company: Company, page: Page, stars: number, notes: number) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   company.answers['page.decisions'] = { decisions: Array.from({ length: stars }, (_, i) => said(i + 1)), next: null, unread: 0 }
-  company.answers['page.notes'] = { ...company.answers['page.notes']!, notes: Array.from({ length: notes }, (_, i) => note(i + 1)) }
+  company.answers.notes = { ...company.answers.notes!, notes: Array.from({ length: notes }, (_, i) => note(i + 1)) }
   await company.open()
   await page.evaluate(drawNothing)
   await names(page)

@@ -91,12 +91,12 @@ test('a role reads as the company calls it, and what is sent keeps its key', asy
   Object.assign(answers['page.look']!, { names: { developer: 'cook', manager: 'chef' }, sigils: { developer: 'code', manager: 'crown' } })
   const look = Promise.withResolvers<void>()
   company.held['page.look'] = look.promise
-  const roles = page.waitForResponse(/page\.roles/)
+  const roles = page.waitForResponse(/page\.stream\?.*roles/)
   await page.clock.install()
   await company.open('/#roles/developer')
   await roles
   // After one more answer the page has drawn what it draws of the first.
-  await page.evaluate(() => fetch('/answers/page.roles').then((answer) => answer.text()))
+  await page.evaluate(() => fetch('/answers/page.decisions').then((answer) => answer.text()))
   const title = page.locator('#roles article h2').first()
   await expect(title).toHaveCount(0, { timeout: 1 })
   await page.clock.runFor(2_000)

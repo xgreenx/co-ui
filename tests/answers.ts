@@ -1,6 +1,6 @@
 // The sample company's answers, as each test starts with them.
 
-import type { Mail, Members, Merges, OpenAsk, Routes, StreamEntries, StreamTopic, Table, Tasks, TestRuns, TopicChange, Waits } from '../page/answers.js'
+import type { Gripes, Mail, Members, Merges, Moves, Notes, OpenAsk, Roles, Routes, StreamEntries, StreamTopic, Switches, Table, Tasks, TestRuns, TopicChange, Waits, Wishes } from '../page/answers.js'
 import { Things } from '../page/stream.js'
 import { summed } from '../page/summed.js'
 import { samples } from './samples.js'
@@ -8,7 +8,8 @@ import { tasks } from './tasks.js'
 
 /** The routes that answer with a sample, and the topics that no other route has; the test speaks for the others. */
 export type Answers = Omit<Routes, 'page.follow' | 'page.stream' | 'page.stream.by_topic'>
-  & { tasks: Tasks; members: Members; mail: Mail; waits: Waits; runs: TestRuns; merges: Merges; asks: OpenAsk[] }
+  & { tasks: Tasks; members: Members; mail: Mail; waits: Waits; runs: TestRuns; merges: Merges; asks: OpenAsk[]
+    switches: Switches; notes: Notes; gripes: Gripes; wishes: Wishes; roles: Roles; traffic: Omit<Moves, 'since'> }
 
 /** All that the sample company's stream says. */
 function things() {
@@ -25,6 +26,7 @@ export function sample(): Answers {
     ...samples,
     tasks, members: all.members()!, mail: all.mail(), waits: all.waits()!,
     runs: { ...all.runs()!, here }, merges: all.merges()!, asks: all.asks(),
+    switches: all.switches()!, notes: all.notes()!, gripes: all.gripes()!, wishes: all.wishes()!, roles: all.roles()!, traffic: all.traffic()!,
   })
 }
 
@@ -56,6 +58,26 @@ export const said = {
       ...blockers.map((blocker) => ({ blocker })),
       ...lists.map((pressed) => ({ pressed })),
     ]
+  },
+  switches: ({ switches }) => switches && [{ switches }],
+  notes: ({ notes: all }) => all && [{ notes: { ...all, notes: all.notes.map(({ id }) => id) } }, ...all.notes.map((note) => ({ note }))],
+  gripes: ({ gripes: all }) => all && [{ gripes: all.gripes.map(({ id }) => id) }, ...all.gripes.map((gripe) => ({ gripe }))],
+  wishes: ({ wishes: all }) => all && [
+    { wishes: { ...all, wishes: all.wishes.map(({ section, number, wish }) => ({ section, number, wish })) } },
+    ...all.wishes.map((wish) => ({ wish })),
+  ],
+  roles: ({ roles: all }) => all && [{ roles: { ...all, roles: all.roles.map(({ id }) => id) } }, ...all.roles.map((role) => ({ role }))],
+  messages: ({ traffic }) => traffic && [{ messages: { more: traffic.more } }, ...traffic.messages.map((message) => ({ message }))],
+  day({ 'page.day': day }) {
+    if (!day) return
+    const { events, titles, next, unread } = day
+    const same = new Map<string, number>()
+    return [{ day: { titles, more: !!next, unread } }, ...events.map((event) => {
+      const at = `${event.task} ${event.at}`
+      const n = same.get(at) ?? 0
+      same.set(at, n + 1)
+      return { happened: { ...event, n } }
+    })]
   },
   disk({ 'disk.look': disk }) {
     if (!disk) return

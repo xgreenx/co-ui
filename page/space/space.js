@@ -152,6 +152,8 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
   scene.add(decided.object, learned.object)
   /** The mark of the store with which the decisions were asked last. @type {string | undefined} */
   let askedWith
+  /** The notes that the crystals show. @type {Parts['notes']} */
+  let notes
   /** What is shown. @type {Parts | undefined} */
   let laid
   moves.follow(() => {
@@ -321,11 +323,12 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
         askedWith = parts.stored
         if (parts.stored) {
           decided.ask()
-          learned.ask()
-        } else {
-          decided.clear()
-          learned.clear()
-        }
+        } else decided.clear()
+      }
+      if (parts.notes !== notes) {
+        notes = parts.notes
+        if (notes) learned.lay(notes.notes)
+        else if (notes === undefined) learned.clear()
       }
       ask()
     },

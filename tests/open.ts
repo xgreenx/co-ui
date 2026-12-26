@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { test as base, type Page } from '@playwright/test'
-import type { AskedWord, AtDoor, Changes, DockerAsked, Freeing, Measuring, Moves, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, StreamTopic, Stumbles, Switched, Table, TopicChange } from '../page/answers.js'
+import type { AskedWord, AtDoor, Changes, DockerAsked, Freeing, Measuring, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, StreamTopic, Stumbles, Switched, Table, TopicChange } from '../page/answers.js'
 import list from '../page/page.json' with { type: 'json' }
 import { keyOf } from '../page/stream.js'
 import { sent } from '../size.js'
@@ -14,10 +14,8 @@ const TYPES: Record<string, string> = { '.html': 'text/html', '.css': 'text/css'
 /** What a press is answered. */
 type Answer = Stand | PressedList | Freeing | Measuring | DockerAsked | Switched | Refused | AskedWord | SaidWord | undefined
 
-/** What the server leaves of `moves` for a page that holds the messages up to `last`. */
-function follows(moves: Moves, last: string) {
-  moves.messages = moves.messages.slice(moves.messages.findIndex(({ id }) => id === last) + 1)
-}
+/** The topics that a test speaks of as reads, each by the answer that it gives them. */
+const READS = { switches: 'switches', notes: 'notes', gripes: 'gripes', wishes: 'wishes', roles: 'roles', messages: 'traffic', day: 'page.day' } as const
 
 export class Company {
   answers: Partial<Answers> = sample()
@@ -147,13 +145,16 @@ export class Company {
             if (changes.topics.waits || anew) this.asked.push('waits')
             await this.held.waits
           }
+          for (const [topic, answer] of Object.entries(READS) as [keyof typeof READS, keyof Answers][])
+            if (changes.topics[topic]) {
+              this.asked.push(topic)
+              await this.held[answer]
+            }
           if (changes.held.topics.includes('disk')) await this.held['disk.look']
           const answer = this.table || !changes.held.topics.includes('table') || changes.held.topics.length > 1 ? { json: changes, headers: this.headers() } : { status: 503 }
           return route.fulfill(answer).catch(() => {})
         }
         const json = structuredClone(this.answers[name as keyof Answers])
-        const after = url.searchParams.get('messages_after')
-        if (name === 'msg.traffic' && json && after) follows(json as Moves, after)
         await this.held[name as keyof Answers]
         return (json ? route.fulfill({ json, headers: this.headers() }) : route.fulfill({ status: 503 })).catch(() => {})
       }

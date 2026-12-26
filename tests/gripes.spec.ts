@@ -28,7 +28,7 @@ test('a press on the task opens its card, and what he opened stays open', async 
   await company.open('/#gripes')
   const view = page.locator('#gripes')
   await view.getByText('3 things that are over').click()
-  company.answers['page.gripes']!.gripes[4]!.stands = { is: 'no', reason: 'A new till came.' }
+  company.answers.gripes!.gripes[4]!.stands = { is: 'no', reason: 'A new till came.' }
   company.move('store')
   await expect(view.getByText('A new till came.')).toBeVisible()
   await view.getByRole('link', { name: 'Garden shop' }).first().click()
@@ -37,11 +37,11 @@ test('a press on the task opens its card, and what he opened stays open', async 
 
 // Break: draw an empty list where the answer did not come, and he reads that nothing holds the members up.
 test('a list without an entry says so, and one that did not come says that', async ({ company, page }) => {
-  company.answers['page.gripes'] = { gripes: [] }
+  company.answers.gripes = { gripes: [] }
   await company.open('/#gripes')
   const view = page.locator('#gripes')
   await expect(view.getByText('Nothing holds them up.')).toBeVisible()
-  delete company.answers['page.gripes']
+  delete company.answers.gripes
   await page.reload()
   await expect(view.getByRole('heading')).toHaveText('What cost time can’t be read right now.')
   await expect(view.getByText('Nothing holds them up.')).toBeHidden()

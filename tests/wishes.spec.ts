@@ -37,7 +37,7 @@ test('a press on a number shows those wishes alone, and a second one shows all',
   await expect(his).toHaveAttribute('aria-pressed', 'true')
   await expect(his).toBeFocused()
   // The list goes on without that state: all of it stands again.
-  company.answers['page.wishes']!.wishes[3].state = 'planned'
+  company.answers.wishes!.wishes[3].state = 'planned'
   company.move('store')
   await expect(wishes).toHaveCount(7)
   const works = page.getByRole('button', { name: '2 in work' })
@@ -70,7 +70,7 @@ test('a button pressed as a style is on its way keeps the keyboard once the styl
 // Break: take `sentence` away, and the count runs on in the words before it.
 test('what a wish does ends before its count, right under its name however long its state is', async ({ company, page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
-  const wish = company.answers['page.wishes']!.wishes[1]
+  const wish = company.answers.wishes!.wishes[1]
   wish.what = 'The calendar shows it grey'
   wish.state = 'in work: the shop waits for the new printer, which comes from the harbour with the ferry on Monday'
   await company.open('/#wishes')
@@ -94,7 +94,7 @@ for (const width of [390, 768]) test(`the tabs stay on one row inside a window $
 test('wishes are read while their view is open, and a link keeps the focus', async ({ company, page }) => {
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
-  expect(company.reads()).not.toContain('page.wishes')
+  expect(company.reads()).not.toContain('wishes')
   await wishes(page)
   const link = page.locator('#wishes').getByRole('link').first()
   await link.focus()
@@ -102,16 +102,16 @@ test('wishes are read while their view is open, and a link keeps the focus', asy
   company.move('waits')
   await expect(page.locator('#count')).toContainText('11things wait for you')
   await expect(link).toBeFocused()
-  company.answers['page.wishes']!.unread = 1
+  company.answers.wishes!.unread = 1
   company.move('store')
   await expect(page.locator('#wishes')).toContainText('1 plan can’t be read: what stands in it is shown as last written.')
 })
 
 test('an empty list and one without an answer say so', async ({ company, page }) => {
-  company.answers['page.wishes'] = { wishes: [], unread: 0 }
+  company.answers.wishes = { wishes: [], unread: 0 }
   await company.open('/#wishes')
   await expect(page.locator('#wishes')).toHaveText('Nothing is on the list.')
-  delete company.answers['page.wishes']
+  delete company.answers.wishes
   await page.reload()
   await expect(page.locator('#wishes')).toHaveText('What you asked for can’t be read right now.')
 })

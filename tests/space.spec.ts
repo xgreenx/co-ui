@@ -1006,19 +1006,19 @@ test('what happened to the tasks and what was decided is read in 3D alone, and o
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
   const before = company.reads()
-  for (const read of ['page.day', 'page.decisions', 'page.notes']) expect(before).not.toContain(read)
-  expect(company.queries['page.stream']).toMatch(/topics=table%2Cstaff%2Cmail&/)
+  for (const read of ['day', 'page.decisions', 'notes']) expect(before).not.toContain(read)
+  expect(company.queries['page.stream']).toMatch(/topics=table%2Cstaff%2Cmail%2Cswitches%2Cmessages&/)
   company.missing = null
   await page.reload()
   await enter(page)
   const all: string[] = []
   const past = () => (all.push(...company.reads()), [...new Set(all)].filter((read) => !before.includes(read)).toSorted())
-  await expect.poll(past).toEqual(['page.day', 'page.decisions', 'page.notes'])
-  await expect.poll(() => new URLSearchParams(company.queries['page.stream']).get('topics')).toBe('table,staff,mail')
-  // The only form of a moment that the server reads.
-  expect(company.queries['page.day']).toMatch(/^\?since=\d{4}-\d\d-\d\dT\d\d%3A\d\d%3A\d\d%2B00%3A00$/)
+  await expect.poll(past).toEqual(['day', 'notes', 'page.decisions'])
+  await expect.poll(() => new URLSearchParams(company.queries['page.stream']).get('topics')).toBe('table,staff,mail,switches,messages,day,notes')
+  company.reads()
+  company.answers.traffic!.messages.pop()
   company.move('mail')
-  await expect.poll(() => company.reads().toSorted()).toEqual(['msg.traffic'])
+  await expect.poll(() => company.reads()).toEqual(['messages'])
 })
 
 // Break: put the name at a share of `MEMBER`.
@@ -1599,7 +1599,7 @@ test('the bar stays one row, with wider letters too', async ({ company, page }) 
 // of them takes no second row; or cut the unread tasks as the time is.
 for (const [state, stopped] of [['goes on', null], ['stands still', '2026-05-04T09:50:00Z']] as const)
   test(`while all work ${state}, every button of the bar can be pressed`, async ({ company, page }) => {
-    company.answers['page.switches'] = { stopped, quiet: null }
+    company.answers.switches = { stopped, quiet: null }
     await page.addInitScript(() => localStorage.setItem('beside', JSON.stringify({ side: 'right', share: 0.7 })))
     plain(company)
     await company.open()

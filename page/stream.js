@@ -1,9 +1,12 @@
 // What co says of the page's things: whole at first, then only what changed. The page holds it here and puts each change
 // in.
 
-import { stream } from './source.js'
+import { moment, stream } from './source.js'
 
-/** @import { Changes, DiskLook, Held, Mail, Members, Merges, StreamEntries, StreamTopic, OpenAsk, Task, Tasks, TestRuns, TopicChange, Waits } from './answers.js' */
+/** @import { Changes, DiskLook, Gripes, Held, Mail, Members, Merges, Moves, Notes, RecentDay, Roles, StreamEntries, StreamTopic, Switches, OpenAsk, Task, Tasks, TestRuns, TopicChange, Waits, Wishes } from './answers.js' */
+
+/** How far back co tells of the messages between members. */
+const LATELY_MS = 30 * 60_000
 
 /**
  * The place of each key in an order, counted from 1; one that the page never shows leaves its place empty.
@@ -29,6 +32,13 @@ const NAMED = {
   blocker: (/** @type {StreamEntries['blocker']} */ { blocker }) => blocker,
   pressed: (/** @type {StreamEntries['pressed']} */ { list }) => list,
   disk_kind: (/** @type {StreamEntries['disk_kind']} */ { kind }) => kind,
+  note: (/** @type {StreamEntries['note']} */ { id }) => id,
+  gripe: (/** @type {StreamEntries['gripe']} */ { id }) => id,
+  // In the order in which co names its parts.
+  wish: (/** @type {StreamEntries['wish']} */ { section, number, wish }) => ({ section, number, wish }),
+  role: (/** @type {StreamEntries['role']} */ { id }) => id,
+  message: (/** @type {StreamEntries['message']} */ { id }) => id,
+  happened: (/** @type {StreamEntries['happened']} */ { task, at, n }) => [task, at, n],
   unread: (/** @type {StreamTopic} */ topic) => topic,
 }
 
@@ -45,6 +55,8 @@ export class Things {
   #all = new Map()
   /** @type {Held | undefined} */
   #held
+  /** Since when the messages are counted that it holds: all of the half hour before co last told of them. */
+  #since = ''
 
   /**
    * Waits for the next changes of `topics` and puts them in; whether there were any before co's wait ended. A topic not
@@ -76,6 +88,7 @@ export class Things {
       this.#all.set(topic, own)
       for (const key of gone) own.delete(JSON.stringify(key))
       for (const entry of set) own.set(JSON.stringify(keyOf(entry)), entry)
+      if (topic === 'messages') this.#since = moment(Date.now() - LATELY_MS)
       shows ||= whole || !!gone.length || set.some((entry) => !('last' in entry))
     }
     return shows
@@ -145,6 +158,49 @@ export class Things {
   /** The open asks between members. @returns {OpenAsk[]} */
   asks() {
     return this.#each('ask')
+  }
+
+  /** Whether all work is stopped, and how this machine builds; none before co told it. @returns {Switches | undefined} */
+  switches() {
+    return this.#one('switches')
+  }
+
+  /** The notes in force; none before co told them. @returns {Notes | undefined} */
+  notes() {
+    const head = this.#one('notes')
+    return head && { ...head, notes: head.notes.flatMap((id) => this.#one('note', id) ?? []) }
+  }
+
+  /** What cost the members time; none before co told it. @returns {Gripes | undefined} */
+  gripes() {
+    const order = this.#one('gripes')
+    return order && { gripes: order.flatMap((id) => this.#one('gripe', id) ?? []) }
+  }
+
+  /** What he wished for; none before co told it. @returns {Wishes | undefined} */
+  wishes() {
+    const head = this.#one('wishes')
+    return head && { ...head, wishes: head.wishes.flatMap((name) => this.#one('wish', name) ?? []) }
+  }
+
+  /** How the roles are set up; none before co told it. @returns {Roles | undefined} */
+  roles() {
+    const head = this.#one('roles')
+    return head && { ...head, roles: head.roles.flatMap((id) => this.#one('role', id) ?? []) }
+  }
+
+  /** The messages between members of the last half hour, the oldest first; none before co told them. @returns {Moves | undefined} */
+  traffic() {
+    const head = this.#one('messages')
+    return head && { ...head, messages: this.#each('message').sort((a, b) => Date.parse(a.at) - Date.parse(b.at)), since: this.#since }
+  }
+
+  /** What happened to the tasks in the last minute, the oldest first; none before co told it. @returns {RecentDay | undefined} */
+  day() {
+    const head = this.#one('day')
+    if (!head) return
+    const events = this.#each('happened').sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.n - b.n)
+    return { titles: head.titles, unread: head.unread, events: events.map(({ n: _, ...event }) => event) }
   }
 
   /** What waits for him; none before co told it. @returns {Waits | undefined} */

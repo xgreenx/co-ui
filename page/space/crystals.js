@@ -3,7 +3,6 @@
 
 import { gentle } from '../gentle.js'
 import { within } from '../map/camera.js'
-import { read, reading } from '../source.js'
 import {
   BufferAttribute,
   BufferGeometry,
@@ -255,8 +254,6 @@ void main() {
     moved()
   }
 
-  const asked = reading((signal) => read('page.notes', signal), ({ notes }) => lay(notes))
-
   /** Whether a modal dialog or open popover owns the next press. */
   const covered = () => !!document.querySelector('dialog:modal, :popover-open')
 
@@ -359,11 +356,9 @@ void main() {
     belt(far) {
       uniforms.ring.value = far > 0 ? Math.max(far, MIN_RING) : DEFAULT_RING
     },
-    /** Notes may have been written or used since. */
-    ask: () => asked.again(),
+    lay,
     /** Clears all crystals immediately, e.g. when what may be shown changes. */
     clear() {
-      asked.stop()
       list = []
       first = true
       over = -1
@@ -405,7 +400,6 @@ void main() {
     },
     close() {
       off.abort()
-      asked.stop()
       down = undefined
       cancel()
       pointers.clear()
