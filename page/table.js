@@ -781,12 +781,14 @@ function draw() {
 
 /** Draws the table, then again with each change that co tells. */
 async function run() {
-  const things = new Things()
+  const things = new Things(['table'])
   /** Whether the page says that it did not load. */
   let failed = false
   for (;;) {
     try {
-      if (!await things.next(new AbortController().signal) && !failed) continue
+      const news = await things.next(new AbortController().signal)
+      if (things.unread('table')) throw new Error('co can’t read the table')
+      if (!news && !failed) continue
       failed = false
       table = things.table()
       tellRead(`Read ${clock(new Date())}`)

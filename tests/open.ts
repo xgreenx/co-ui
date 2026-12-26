@@ -3,9 +3,9 @@
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { test as base, type Page } from '@playwright/test'
-import type { AskedWord, AtDoor, Changes, DockerAsked, Freeing, Moves, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, Stumbles, Switched, Table } from '../page/answers.js'
+import type { AskedWord, AtDoor, Changes, DockerAsked, Freeing, Moves, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, StreamTopic, Stumbles, Switched, Table } from '../page/answers.js'
 import list from '../page/page.json' with { type: 'json' }
-import { type Answers, keyOf, marks, sample, table, told } from './answers.js'
+import { type Answers, crew, keyOf, marks, sample, table, told } from './answers.js'
 
 const TYPES: Record<string, string> = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp' }
 
@@ -24,8 +24,8 @@ export class Company {
   answers: Partial<Answers> = sample()
   /** The table that `page.stream` tells; without one it has no answer. */
   table: Table | undefined = table()
-  /** What the page was told of it, by its keys, and by how many changes. */
-  told = { change: 0, entries: new Map<string, string>() }
+  /** What the page was told of each set of topics, by its keys, and by how many changes. */
+  told = new Map<string, { change: number; entries: Map<string, string> }>()
   /** The keys that each answer of `page.stream` set. */
   streamed: string[][] = []
   marks = { ...marks }
@@ -125,9 +125,13 @@ export class Company {
           return route.fulfill({ json: this.marks, headers: this.headers() }).catch(() => {})
         }
         if (name === 'page.stream') {
-          let changes
-          while (!(changes = this.changes(url.searchParams))) await this.moved.promise
-          const answer = this.table ? { json: changes, headers: this.headers() } : { status: 503 }
+          let changes = this.changes(url.searchParams)
+          if (!changes) {
+            await this.moved.promise
+            changes = this.changes(url.searchParams) ?? this.nothing(url.searchParams)
+          }
+          if (changes.held.topics.includes('staff')) await this.held['page.members']
+          const answer = this.table || !changes.held.topics.includes('table') ? { json: changes, headers: this.headers() } : { status: 503 }
           return route.fulfill(answer).catch(() => {})
         }
         const json = structuredClone(this.answers[name as keyof Answers])
@@ -196,18 +200,35 @@ export class Company {
     }
   }
 
-  /** What the page that holds the state `known` lacks of the table; none where it lacks nothing. */
+  /** What co says of `topic` now. */
+  private entries(topic: StreamTopic): Changes['set'] {
+    if (topic === 'table') return this.table ? told(this.table) : []
+    const members = this.answers['page.members']
+    return members ? crew(members) : [{ unread: topic }]
+  }
+
+  /** What the page that asked with `known` lacks of its topics; none where it lacks nothing. */
   changes(known: URLSearchParams): Changes | undefined {
-    const now = this.table ? told(this.table) : []
-    const whole = known.get('started') !== this.marks.started || known.get('change') !== `${this.told.change}`
-    const before = whole ? new Map<string, string>() : this.told.entries
+    const asked = known.get('topics')!
+    const topics = asked.split(',') as StreamTopic[]
+    const last = this.told.get(asked) ?? { change: 0, entries: new Map<string, string>() }
+    const now = topics.flatMap((topic) => this.entries(topic))
+    const whole = known.get('started') !== this.marks.started || known.get('change') !== `${last.change}` || known.get('of') !== asked
+    const before = whole ? new Map<string, string>() : last.entries
     const entries = new Map(now.map((entry) => [JSON.stringify(keyOf(entry)), JSON.stringify(entry)]))
     const set = now.filter((entry) => before.get(JSON.stringify(keyOf(entry))) !== JSON.stringify(entry))
     const gone = [...before.keys()].filter((key) => !entries.has(key)).map((key) => JSON.parse(key) as Changes['gone'][number])
-    if (this.table && !whole && !set.length && !gone.length) return
-    this.told = { change: this.told.change + 1, entries }
+    if ((this.table || !topics.includes('table')) && !whole && !set.length && !gone.length) return
+    const change = last.change + 1
+    this.told.set(asked, { change, entries })
     this.streamed.push(set.map((entry) => JSON.stringify(keyOf(entry))))
-    return { held: { started: this.marks.started, change: this.told.change }, whole, set, gone }
+    return { held: { started: this.marks.started, change, topics }, whole, set, gone }
+  }
+
+  /** The answer once the server's wait ends without a change. */
+  private nothing(known: URLSearchParams): Changes {
+    const held = { started: known.get('started')!, change: Number(known.get('change')), topics: known.get('of')!.split(',') as StreamTopic[] }
+    return { held, whole: false, set: [], gone: [] }
   }
 
   /** Moves marks as a write in the company does. */

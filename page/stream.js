@@ -3,7 +3,7 @@
 
 import { stream } from './source.js'
 
-/** @import { Changes, Held, StreamEntries, Table, TableRow, TableSum } from './answers.js' */
+/** @import { Changes, Held, Members, StreamEntries, StreamTopic, Table, TableRow, TableSum } from './answers.js' */
 
 /** How much work `rows` are. @param {TableRow[]} rows @returns {TableSum} */
 function sumOf(rows) {
@@ -25,38 +25,71 @@ const places = (order) => new Map(order.flatMap((key, at) => (key === null ? [] 
 
 /** The things of the page as co last told them. */
 export class Things {
+  #topics
   /** @type {Partial<StreamEntries>} */
   #one = {}
-  /** @type {Map<string, StreamEntries['epic']>} */
-  #epics = new Map()
-  /** @type {Map<string, StreamEntries['row']>} */
-  #rows = new Map()
+  /** @type {{ [K in 'epic' | 'row' | 'member']: Map<string, StreamEntries[K]> }} */
+  #each = { epic: new Map(), row: new Map(), member: new Map() }
+  /** The topics that co could not read: what is held of them is old. @type {Set<StreamTopic>} */
+  #unread = new Set()
   /** @type {Held | undefined} */
   #held
 
-  /** Waits for the next changes and puts them in; whether there were any before co's wait ended. @param {AbortSignal} signal */
+  /** @param {StreamTopic[]} topics what they are about */
+  constructor(topics) {
+    this.#topics = topics
+  }
+
+  /**
+   * Waits for the next changes and puts them in; whether there were any before co's wait ended. After an ask without an
+   * answer the next one brings the whole at once.
+   * @param {AbortSignal} signal
+   */
   async next(signal) {
-    return this.put(await stream(this.#held, signal))
+    try {
+      const changes = await stream(this.#topics, this.#held, signal)
+      signal.throwIfAborted()
+      return this.put(changes)
+    } catch (error) {
+      if (!signal.aborted) this.#held = undefined
+      throw error
+    }
   }
 
   /** Puts changes in; whether there are any. @param {Changes} changes */
   put({ held, whole, set, gone }) {
+    const { epic, row, member } = this.#each
     if (whole) {
-      this.#epics.clear()
-      this.#rows.clear()
+      this.#one = {}
+      for (const each of [epic, row, member, this.#unread]) each.clear()
     }
     for (const key of gone) {
-      if (key === 'table' || key === 'order') continue
-      if ('epic' in key) this.#epics.delete(key.epic)
-      else this.#rows.delete(key.row)
+      if (typeof key === 'string') delete this.#one[key]
+      else if ('epic' in key) epic.delete(key.epic)
+      else if ('row' in key) row.delete(key.row)
+      else if ('member' in key) member.delete(key.member)
+      else this.#unread.delete(key.unread)
     }
     for (const entry of set) {
-      if ('epic' in entry) this.#epics.set(entry.epic.id, entry.epic)
-      else if ('row' in entry) this.#rows.set(entry.row.key, entry.row)
+      if ('epic' in entry) epic.set(entry.epic.id, entry.epic)
+      else if ('row' in entry) row.set(entry.row.key, entry.row)
+      else if ('member' in entry) member.set(entry.member.name, entry.member)
+      else if ('unread' in entry) this.#unread.add(entry.unread)
       else Object.assign(this.#one, entry)
     }
     this.#held = held
     return whole || !!set.length || !!gone.length
+  }
+
+  /** Whether co could not read a topic: what is held of it is old, or missing. @param {StreamTopic} topic */
+  unread(topic) {
+    return this.#unread.has(topic)
+  }
+
+  /** The standing members; none before co told them. @returns {Members | undefined} */
+  staff() {
+    const { staff } = this.#one
+    return staff && { members: staff.flatMap((name) => this.#each.member.get(name) ?? []) }
   }
 
   /** The table of all unfinished work; none before co told it. @returns {Table | undefined} */
@@ -65,10 +98,10 @@ export class Things {
     if (!table || !order) return
     const global = places(order)
     const epics = [...places(table.epics)].flatMap(([id, place]) => {
-      const epic = this.#epics.get(id)
+      const epic = this.#each.epic.get(id)
       if (!epic) return []
       const rows = [...places(epic.rows)].flatMap(([key, place]) => {
-        const row = this.#rows.get(key)
+        const row = this.#each.row.get(key)
         return row ? [{ ...row, place, global: global.get(key) ?? null }] : []
       })
       return [{ ...epic, place, rows, sum: sumOf(rows) }]

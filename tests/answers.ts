@@ -1,6 +1,6 @@
 // The sample company's answers, as each test starts with them.
 
-import type { Changes, Routes, StreamEntries, Table } from '../page/answers.js'
+import type { Changes, Members, Routes, StreamEntries, Table } from '../page/answers.js'
 import { Things } from '../page/stream.js'
 import { samples } from './samples.js'
 
@@ -11,10 +11,13 @@ export const sample = (): Answers => structuredClone(samples)
 
 /** The table of the sample company. */
 export function table(): Table {
-  const things = new Things()
+  const things = new Things(['table'])
   things.put(structuredClone(samples['page.stream']))
   return things.table()!
 }
+
+/** What co says at first of these members. */
+export const crew = ({ members }: Members): Changes['set'] => [{ staff: members.map(({ name }) => name) }, ...members.map((member) => ({ member }))]
 
 /** What co says at first of a company with this table. */
 export function told({ epics, sum: _, ...head }: Table): Changes['set'] {
@@ -37,7 +40,9 @@ export function told({ epics, sum: _, ...head }: Table): Changes['set'] {
 export function keyOf(entry: Changes['set'][number]): Changes['gone'][number] {
   if ('epic' in entry) return { epic: entry.epic.id }
   if ('row' in entry) return { row: entry.row.key }
-  return 'table' in entry ? 'table' : 'order'
+  if ('member' in entry) return { member: entry.member.name }
+  if ('unread' in entry) return entry
+  return 'table' in entry ? 'table' : 'order' in entry ? 'order' : 'staff'
 }
 
 export const marks = samples['page.follow']
