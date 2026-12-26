@@ -34,7 +34,9 @@ test('the places stand under the names that the report gives them', async ({ com
   await expect(view).not.toContainText(/testnet|mainnet/i)
 })
 
-test('versions are read when their view opens, and again while it is open', async ({ company, page }) => {
+// Break: leave them out of what each minute asks for.
+test('versions are read when their view opens, and each minute while it is open', async ({ company, page }) => {
+  await page.clock.install({ time: '2026-05-04T10:20:00Z' })
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
   expect(company.reads()).not.toContain('versions.read')
@@ -42,7 +44,7 @@ test('versions are read when their view opens, and again while it is open', asyn
   await expect(page.locator('#versions table')).toBeVisible()
   expect(company.reads()).toEqual(['versions.read'])
   company.answers['versions.read']!.failed = { why: '/usr/bin/gh run list: no such run' }
-  company.move('store')
+  await page.clock.runFor(60_000)
   await expect(page.locator('#versions')).toContainText('The versions can’t be read right now. These are from 4 May, ')
   await expect(page.locator('#versions')).not.toContainText('gh run')
   await expect(page.locator('#versions table')).toBeVisible()
