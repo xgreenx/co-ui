@@ -8,7 +8,7 @@ import { sending } from './say/sending.js'
 import { askWord, say } from './send.js'
 import { AGAIN_MS, follow, read } from './source.js'
 
-/** @import { Marks, Said, Table, TableEpic, TableRow, TableStage, Word } from './answers.js' */
+/** @import { Marks, Said, Table, TableEpic, TableRow, TableStage, Talk, Word } from './answers.js' */
 
 /** What each stage is called for the reader, in their order. @type {Record<TableStage, string>} */
 const STAGES = {
@@ -223,6 +223,7 @@ async function talkOf(key) {
     /** @type {string | null} */
     let before = null
     do {
+      /** @type {Talk} */
       const part = await read('page.talk', new AbortController().signal, { task: at.task, row: at.row, ...(before && { before }) })
       all.push(...part.entries)
       before = part.next
