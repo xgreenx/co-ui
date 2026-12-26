@@ -14,6 +14,8 @@ import { again, styled, viewed, VIEWS } from './views.js'
 import { all, asked, known, opens } from './waiting.js'
 import { closed, gone, opened, turned } from './window.js'
 
+/** The page soon writes over its address, so `#pace` is read before anything runs. */
+const PACE = location.hash === '#pace'
 heed()
 
 /** @import { Parts, Shape } from './answers.js' */
@@ -392,3 +394,6 @@ draw()
 if (deep) void enter()
 else enlist(NO_DEPTH)
 reading.visible()
+// How the pictures come on this screen, for a while: a button at `#pace`.
+const paced = (asked = location.hash === '#pace') => asked && import('./measure.js').then(({ measure }) => measure(() => reading.parts().tasks?.tasks ?? []))
+if (!paced(PACE)) addEventListener('hashchange', function once() { if (paced()) removeEventListener('hashchange', once) })
