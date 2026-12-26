@@ -25,7 +25,7 @@ test('a member is at work, waits for the last it asked, or rests', () => {
     ask(1, 'dev-2', 'dev-1'),
     ask(1, 'dev-3', 'rev-1', { state: 'parked' }),
   ]
-  expect(standings({ members }, all, { asks, messages: [], more: false }, Date.parse(at(1)))).toEqual([
+  expect(standings({ members }, all, asks, Date.parse(at(1)))).toEqual([
     { name: 'dev-1', role: 'developer', state: 'work', task: 'T-0004', to: null, meets: null },
     { name: 'dev-2', role: 'developer', state: 'wait', task: 'T-0001', to: 'rev-1', meets: null },
     { name: 'dev-3', role: 'developer', state: 'rest', task: 'T-0004', to: null, meets: null },
@@ -48,7 +48,7 @@ test('what holds a member is what the daemon says, not its last ask', () => {
     eve: { is: 'unable' as const, why: 'limit' as const },
   }).map(([name, stands]): Member => ({ name, role: null, state: 'idle', since: at(0), stands }))
   const asks = ['ana', 'eve'].flatMap((from) => [ask(1, from, 'bo'), ask(2, 'di', from)])
-  const now = standings({ members }, all, { asks, messages: [], more: false }, Date.parse(at(9)))
+  const now = standings({ members }, all, asks, Date.parse(at(9)))
   expect(now.map(({ name, state, task, to, stays, meets }) => [name, state, task, to, !!stays, meets?.whom])).toEqual([
     ['ana', 'rest', 'T-0004', undefined, false, 'di'],
     ['bo', 'wait', 'T-0004', undefined, true, undefined],
@@ -69,7 +69,7 @@ test('who asks and who is asked meet at the task of the first', () => {
     .map((name): Member => ({ name, role: 'developer', state: 'working', since: at(0) }))
   /** Who meets whom after some minutes; a star marks who asked. */
   const met = (asks: OpenAsk[], minute = 4) =>
-    standings({ members }, all, { asks, messages: [], more: false }, Date.parse(at(minute)))
+    standings({ members }, all, asks, Date.parse(at(minute)))
       .flatMap(({ name, meets }) => (meets ? [`${name}${meets.hosts ? '*' : ''} ${meets.whom}`] : []))
   const first = ask(1, 'dev-1', 'dev-2')
   expect(met([first])).toEqual(['dev-1* dev-2', 'dev-2 dev-1'])

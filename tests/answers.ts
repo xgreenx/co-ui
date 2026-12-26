@@ -1,12 +1,12 @@
 // The sample company's answers, as each test starts with them.
 
-import type { Merges, Routes, StreamEntries, StreamTopic, Table, TestRuns, TopicChange } from '../page/answers.js'
+import type { Merges, OpenAsk, Routes, StreamEntries, StreamTopic, Table, TestRuns, TopicChange } from '../page/answers.js'
 import { Things } from '../page/stream.js'
 import { summed } from '../page/summed.js'
 import { samples } from './samples.js'
 
 /** The routes that answer with a sample, and the topics that no other route has; the test speaks for the others. */
-export type Answers = Omit<Routes, 'page.follow' | 'page.stream' | 'page.stream.by_topic'> & { runs: TestRuns; merges: Merges }
+export type Answers = Omit<Routes, 'page.follow' | 'page.stream' | 'page.stream.by_topic'> & { runs: TestRuns; merges: Merges; asks: OpenAsk[] }
 
 /** All that the sample company's stream says. */
 function things() {
@@ -19,7 +19,7 @@ export function sample(): Answers {
   const all = things()
   // The page leaves out what ended hours ago, by a clock that only a test's page has.
   const here = samples['page.stream.by_topic'].topics.runs!.set.flatMap((entry) => ('run' in entry ? [entry.run] : []))
-  return structuredClone({ ...samples, runs: { ...all.runs()!, here }, merges: all.merges()! })
+  return structuredClone({ ...samples, runs: { ...all.runs()!, here }, merges: all.merges()!, asks: all.asks() })
 }
 
 /** The table of the sample company. */
@@ -39,7 +39,7 @@ export const said = {
     const { holds, merged, ...head } = merges
     return [{ merges: head }, ...holds.map((hold) => ({ hold })), ...merged.map((merged) => ({ merged }))]
   },
-  mail: ({ 'page.mail': mail }) => mail?.tasks.map((mail) => ({ mail })),
+  mail: ({ 'page.mail': mail, asks = [] }) => mail && [...mail.tasks.map((mail) => ({ mail })), ...asks.map((ask) => ({ ask }))],
   waits({ 'page.waits': waits }) {
     if (!waits) return
     const { items, blockers, lists, later, ...head } = waits

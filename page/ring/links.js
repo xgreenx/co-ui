@@ -39,7 +39,8 @@ function onOwner({ waits, tasks }) {
 export function links(parts) {
   const { members, traffic, waits } = parts
   if (!members || !traffic) return null
-  const asks = traffic.asks.filter(({ state }) => state === 'waiting')
+  const open = parts.asks ?? []
+  const asks = open.filter(({ state }) => state === 'waiting')
   /** @type {Map<string, Pair>} */
   const pairs = new Map()
   for (const { from, to } of traffic.messages) {
@@ -59,7 +60,7 @@ export function links(parts) {
   return {
     members: [...known.values()],
     asks,
-    resting: traffic.asks.length - asks.length + (traffic.older ?? 0),
+    resting: open.length - asks.length,
     pairs: [...pairs.values()],
     written: traffic.messages.length,
     more: traffic.more,

@@ -1007,7 +1007,7 @@ test('what happened to the tasks and what was decided is read in 3D alone, and o
   await expect(page.locator('#read')).toContainText('Read at')
   const before = company.reads()
   for (const read of ['page.day', 'page.decisions', 'page.notes']) expect(before).not.toContain(read)
-  expect(company.queries['page.stream']).toMatch(/topics=table%2Cstaff&/)
+  expect(company.queries['page.stream']).toMatch(/topics=table%2Cstaff%2Cmail&/)
   company.missing = null
   await page.reload()
   await enter(page)

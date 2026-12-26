@@ -16,9 +16,6 @@ type Answer = Stand | PressedList | Freeing | DockerAsked | Switched | Refused |
 
 /** What the server leaves of `moves` for a page that holds the messages up to `last`. */
 function follows(moves: Moves, last: string) {
-  const known = moves.asks.filter(({ state }) => state !== 'old')
-  moves.older = moves.asks.length - known.length
-  moves.asks = known
   moves.messages = moves.messages.slice(moves.messages.findIndex(({ id }) => id === last) + 1)
 }
 
@@ -155,7 +152,7 @@ export class Company {
           return route.fulfill(answer).catch(() => {})
         }
         const json = structuredClone(this.answers[name as keyof Answers])
-        const after = url.searchParams.get('after')
+        const after = url.searchParams.get('messages_after')
         if (name === 'msg.traffic' && json && after) follows(json as Moves, after)
         await this.held[name as keyof Answers]
         return (json ? route.fulfill({ json, headers: this.headers() }) : route.fulfill({ status: 503 })).catch(() => {})

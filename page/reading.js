@@ -13,7 +13,7 @@ const PARTS = /** @type {const} */ ([
   ['switches', 'page.switches', ['store', 'quiet']],
 ])
 /** Each part that co tells by itself, and its topic. */
-const STREAMED = /** @type {const} */ ([['tasks', 'table'], ['members', 'staff'], ['runs', 'runs'], ['merges', 'merges'], ['mail', 'mail']])
+const STREAMED = /** @type {const} */ ([['tasks', 'table'], ['members', 'staff'], ['runs', 'runs'], ['merges', 'merges'], ['mail', 'mail'], ['asks', 'mail']])
 /** The same of what is the owner's alone, which co tells in an answer of its own. */
 const OWNERS = /** @type {const} */ ([['waits', 'waits'], ['disk', 'disk']])
 /** Those that every view shows. */
@@ -133,7 +133,7 @@ export function reader(page) {
     /** @type {PromiseWithResolvers<void>} */
     let waited = Promise.withResolvers()
     let wake = () => {}
-    const wanted = () => all.map(([, topic]) => topic).filter(shown)
+    const wanted = () => [...new Set(all.map(([, topic]) => topic))].filter(shown)
 
     return {
       /** Lets go of all it holds. */
@@ -198,9 +198,8 @@ export function reader(page) {
       },
     }
   }
-  /** The tasks and the members always, the mail in the space, the runs and the merges in their views. */
-  const work = hearer(STREAMED, (topic) =>
-    topic === 'mail' ? !!page.shape().live : topic === 'table' || topic === 'staff' || page.view() === topic)
+  /** The tasks, the members and the mail always, the runs and the merges in their views. */
+  const work = hearer(STREAMED, (topic) => topic === 'table' || topic === 'staff' || topic === 'mail' || page.view() === topic)
   const owners = hearer(OWNERS, (topic) => topic === 'waits' || page.view() === 'disk')
 
   function turn() {

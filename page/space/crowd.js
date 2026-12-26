@@ -62,7 +62,7 @@ export function crowd(flock, pods, spot) {
     if (system !== where) lines.clear()
     where = system
     // Without the tasks nobody has a place yet, and all would start at the sun.
-    all.stand(staff && tasks ? standings(staff, tasks, life.moves ?? { asks: [], messages: [], more: false }, Date.now()) : [], system)
+    all.stand(staff && tasks ? standings(staff, tasks, parts.asks ?? [], Date.now()) : [], system)
   }
 
   /** Sends a pod for each request that is merged. @param {Act[]} done */
