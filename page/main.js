@@ -93,8 +93,8 @@ function tell() {
     : names.length ? `${those.charAt(0).toUpperCase()}${those.slice(1)} can’t be updated right now. You see the last state.` : ''
 }
 
-/** The buttons that answer or press something that waits. */
-const SENDS = ':is(.ask, .quick, .several, .tile.needs) button.button:not([data-opens], .read)'
+/** The buttons that answer or press what waits: none of a calm form. */
+const SENDS = ':is(.ask:not(.calm), .quick, .several, .tile.needs) button.button:not([data-opens], .read)'
 /** Whether the list of what waits is an old one, since its last read got no answer: it may show what is done by now. */
 const unsure = () => !!reading.parts().waits && reading.lost().includes('waits')
 document.addEventListener('click', (event) => {

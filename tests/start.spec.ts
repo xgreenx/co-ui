@@ -2,7 +2,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 import { type Company, drawNothing, expect as soon, names, rest, test } from './open.js'
-import { said } from './talk.js'
+import { answering, said } from './talk.js'
 
 test.use({ viewport: { width: 900, height: 600 } })
 const expect = soon.configure({ timeout: 15_000 })
@@ -114,4 +114,23 @@ test('a list whose read got no answer stands as it stood, and takes no press unt
   await rest(page)
   await yes.click()
   await expect.poll(() => company.sent.length).toBeGreaterThan(0)
+})
+
+// Break: leave `:not(.calm)` out of `SENDS`.
+test('a new task goes out while the list of what waits is an old one', async ({ company, page }) => {
+  answering(company)
+  await company.open('/#waits')
+  await expect(page.locator('.waits-line').first()).toBeVisible()
+  delete company.answers['page.waits']
+  company.move('waits')
+  await expect(page.locator('#lost')).toHaveText('What waits for you can’t be updated right now. You see the last state.')
+  await company.unfold()
+  await page.getByRole('button', { name: 'New task' }).click()
+  const form = page.locator('dialog.say')
+  await form.getByRole('textbox').fill('Seeds on the train')
+  const send = form.getByRole('button', { name: 'Send', exact: true })
+  await expect(send).toHaveCSS('opacity', '1')
+  await send.click()
+  await expect(form.locator('.goes')).toBeVisible()
+  expect(company.sent.filter((sent) => sent.send === 'word')).toHaveLength(1)
 })
