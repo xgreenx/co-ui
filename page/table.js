@@ -25,8 +25,15 @@ const gone = /** @type {HTMLInputElement} */ (byId('gone'))
 
 /** @type {Table | undefined} */
 let table
-/** The epics he closed. */
-const shut = new Set(/** @type {string[]} */ (JSON.parse(localStorage.getItem(SHUT) ?? '[]')))
+/** The epics he closed. @type {Set<string>} */
+const shut = new Set()
+try {
+  // Only this browser keeps them; a kept text that is no list of names closes none.
+  const kept = JSON.parse(localStorage.getItem(SHUT) ?? '[]')
+  if (Array.isArray(kept)) for (const id of kept) if (typeof id === 'string') shut.add(id)
+} catch {
+  // What is no list is none.
+}
 /** The rows he opened, and what he has written in each but not sent. */
 const opened = new Set()
 /** @type {Map<string, string>} */
@@ -35,7 +42,7 @@ const drafts = new Map()
 const told = new Map()
 /** The rows whose comment is on its way. */
 const going = new Set()
-/** The talk of each opened row's epic, as last read. @type {Map<string, Said[]>} */
+/** The talk of each opened row's epic, as last read; null where it did not load. @type {Map<string, Said[] | null>} */
 const talks = new Map()
 /** Whether an answer came while he was writing: it is drawn once he leaves the field, so nothing jumps under him. */
 let waiting = false
@@ -116,7 +123,8 @@ function pieceOf(epic, row) {
 function openOf(epic, row) {
   const box = el('div', 'open')
   const talk = talks.get(epic.id)
-  if (!talk) box.append(el('p', 'quiet', 'The comments are being read…'))
+  if (talk === undefined) box.append(el('p', 'quiet', 'The comments are being read…'))
+  else if (talk === null) box.append(el('p', 'quiet', 'The comments did not load; they are read again with the table.'))
   else {
     const words = talk.filter((said) => said.kind === 'word' && said.row === row.id)
     if (!words.length) box.append(el('p', 'quiet', 'No comment yet.'))
@@ -172,8 +180,7 @@ async function talkOf(task) {
     const talk = await read('page.talk', new AbortController().signal, { task })
     talks.set(task, talk.entries)
   } catch {
-    talks.set(task, [])
-    tell('The comments did not load', true)
+    talks.set(task, null)
   }
   draw()
 }

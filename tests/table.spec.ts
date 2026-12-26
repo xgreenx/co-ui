@@ -82,6 +82,23 @@ test('a refused comment says so and keeps its text', async ({ company, page }) =
   await expect(calendar.getByRole('textbox')).toHaveValue('Sundays too?')
 })
 
+// Break: read the closed epics without a guard: a kept text that is no list stops the page.
+test('a kept text of closed epics that is no list closes none', async ({ company, page }) => {
+  await page.addInitScript(() => localStorage.setItem('table-shut', '{'))
+  await company.open('/table.html')
+  await expect(page.locator('.epic-head').first()).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('.piece')).not.toHaveCount(0)
+})
+
+// Break: take talk that did not load for talk without comments.
+test('comments that did not load say so at the row, not that there are none', async ({ company, page }) => {
+  delete company.answers['page.talk']
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  await expect(calendar.locator('.open > .quiet')).toHaveText('The comments did not load; they are read again with the table.')
+})
+
 test('the table reads again when a mark moves, and says when it got no answer', async ({ company, page }) => {
   await company.open('/table.html')
   await expect(page.locator('.piece .what').first()).toHaveText(/^Customers see/)
