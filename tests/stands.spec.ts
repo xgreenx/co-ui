@@ -53,9 +53,12 @@ async function gone(all: ElementHandle<Node>[]) {
 
 // Break: compare the holder too in `swap`, or draw an equal answer of the disk anew.
 for (const [view, route] of Object.entries(VIEWS)) test(`the same answer leaves all that stands in ${view}`, async ({ company, page }) => {
+  if (view === 'versions') await page.clock.install({ time: '2026-05-04T12:00:00Z' })
   await read(page, () => company.open(`/#${view}`), route)
   const all = await drawn(page, `#${view}`)
-  await again(company, page, route)
+  // No mark tells of new versions: each minute asks.
+  if (view === 'versions') await read(page, () => page.clock.runFor(60_000), route)
+  else await again(company, page, route)
   expect(await gone(all)).toEqual([])
 })
 
