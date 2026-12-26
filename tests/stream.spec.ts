@@ -118,6 +118,21 @@ test('the holds stand by their age, however they came, and one that ended goes',
   await expect(holds.nth(1)).toContainText('The newest.')
 })
 
+// Break: take in what can't be drawn yet, and a page hidden meanwhile shows none of it until something changes.
+for (const [view, shown] of [['ring', 'dev-2'], ['priorities', 'Garden shop']] as const) {
+  test(`what came before the names of the roles is in the ${view} once the page is back`, async ({ company, page }) => {
+    await page.clock.install()
+    company.held['page.look'] = new Promise(() => {})
+    const came = page.waitForResponse('**/answers/page.stream*')
+    await company.open(`/#${view}`)
+    await (await came).finished()
+    await hide(page, true)
+    await page.clock.runFor(3_000)
+    await hide(page, false)
+    await expect(page.locator(`#${view}`).getByText(shown).first()).toBeVisible()
+  })
+}
+
 // Breaks: draw for each event of a task; or lose when its log last grew.
 test('when a task’s log last grew waits for the next change that shows', () => {
   const things = new Things()

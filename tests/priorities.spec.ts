@@ -95,6 +95,22 @@ test('a write from before a move, told after it, leaves the task where he put it
   await expect(orbit(page, 'Now').locator('.name')).toHaveText(['Garden shop', 'Bus times'])
 })
 
+// Break: begin the wait anew at each write, and a busy company never tells the page.
+test('writes in a row put off no longer than ten seconds where a task stands', async ({ company, page }) => {
+  await page.clock.install()
+  company.press = writes
+  await company.open('/#priorities')
+  await page.getByRole('combobox', { name: 'Priority of Garden shop' }).selectOption('Next')
+  await expect(page.locator('#priorities aside')).toContainText('Moved.')
+  for (let gone = 0; gone < 12_000; gone += 500) {
+    const heard = page.waitForRequest('**/answers/page.follow*')
+    company.move('store')
+    await heard
+    await page.clock.runFor(500)
+  }
+  await expect(orbit(page, 'Now').locator('.name')).toHaveText(['Garden shop', 'Bus times'])
+})
+
 // Breaks: keep an unanswered task on its new orbit after another move; or tell of the latest move alone.
 test('a move that failed is told, and leaves its task in place, also after another move', async ({ company, page }) => {
   const asked = { ask: { sentence: 'Garden shop to Next', mark: 'c4' } }

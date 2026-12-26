@@ -56,10 +56,12 @@ export class Things {
    * than before bring the whole of those, and so does the ask after one without an answer.
    * @param {StreamTopic[]} topics
    * @param {AbortSignal} signal
+   * @param {Promise<void>} [first] what has to come before they can be shown: one ended meanwhile brings them again
    */
-  async next(topics, signal) {
+  async next(topics, signal, first) {
     try {
       const changes = await stream(topics, this.#held, signal)
+      await first
       signal.throwIfAborted()
       return this.put(changes)
     } catch (error) {

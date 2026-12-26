@@ -176,8 +176,7 @@ export function reader(page) {
   async function takeStream(signal, drawn) {
     while (!signal.aborted) {
       const mine = (hears = { topics: wanted(), stop: new AbortController() })
-      const news = await things.next(mine.topics, AbortSignal.any([mine.stop.signal, signal])).catch(() => null)
-      await naming
+      const news = await things.next(mine.topics, AbortSignal.any([mine.stop.signal, signal]), naming).catch(() => null)
       if (signal.aborted) return
       if (news === false || mine.stop.signal.aborted) continue
       const before = parts
@@ -299,17 +298,22 @@ export function reader(page) {
   let toldAt = -Infinity
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let tells
+  /** When the first move came that it was not told of yet. */
+  let movedAt = Infinity
   /** The mark of the newest write that the page knows of. */
   const stored = () => told && `${told.started} ${told.store}`
 
-  /** Has what is read beside the parts read: at once as the page begins, soon for a first move of the store, together for what follows. */
+  /** Has what is read beside the parts read: at once as the page begins, soon for a first move of the store, together for what follows and never later than that. */
   function tellStored() {
     clearTimeout(tells)
+    const now = performance.now()
+    movedAt = Math.min(movedAt, now)
     tells = setTimeout(() => {
       toldAt = performance.now()
+      movedAt = Infinity
       parts = { ...parts, stored: stored() }
       page.draw()
-    }, Math.max(parts.stored ? SETTLES_MS : 0, toldAt + PACE_MS - performance.now()))
+    }, Math.min(Math.max(parts.stored ? SETTLES_MS : 0, toldAt + PACE_MS - now), movedAt + PACE_MS - now))
   }
 
   /** The reading of what the owner missed that is on its way. @type {AbortController | undefined} */
@@ -423,6 +427,7 @@ export function reader(page) {
           old = began
           clearTimeout(tells)
           toldAt = -Infinity
+          movedAt = Infinity
           parts = {}
           marks = settled = undefined
           day = undefined
