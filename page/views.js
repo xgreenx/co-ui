@@ -233,6 +233,22 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
   arrange()
 
   /** Shows the view that the address names; a card opens over the view that stands. */
+  /** In a narrow window the row of tabs is wider than the window: the open one stands a third into it, and whole. @param {HTMLElement} tab */
+  function inSight(tab) {
+    const row = tab.parentElement
+    if (!row) return
+    // By the boxes, not the whole pixels of offsets: the tab's last part of a pixel counts.
+    const [box, its] = [row.getBoundingClientRect(), tab.getBoundingClientRect()]
+    const at = its.left - box.left + row.scrollLeft
+    row.scrollTo({ left: Math.max(at - row.clientWidth / 3, Math.ceil(at + its.width - row.clientWidth)) })
+  }
+  // A tab that grows, as the disk's once the room left is read, moves those after it: the open one stays in sight.
+  const grows = new ResizeObserver(() => {
+    const tab = document.querySelector('.switch [aria-current]')
+    if (tab instanceof HTMLElement) inSight(tab)
+  })
+  for (const [, link] of TABS) grows.observe(byId(link))
+
   function drawView() {
     const name = location.hash.slice(1).split('/')[0]
     if (name !== 'task') view = VIEWS.find(([place]) => place === name)?.[0] ?? 'shape'
@@ -244,8 +260,7 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
       const tab = byId(link)
       const opens = place === view && !tab.ariaCurrent
       tab.ariaCurrent = place === view ? 'page' : null
-      // In a narrow window the row of tabs is wider than the window.
-      if (opens) tab.parentElement?.scrollTo({ left: tab.offsetLeft - tab.parentElement.offsetLeft - tab.parentElement.clientWidth / 3 })
+      if (opens) inSight(tab)
     }
     void load(view)
     if (lists.length) for (const name of LISTS) void load(name)
