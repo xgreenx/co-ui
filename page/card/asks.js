@@ -1,7 +1,8 @@
 // What waits on the owner in full, on a page of the card and in its talk.
 
-import { el, ending, fill, linked, swap } from '../dom.js'
+import { el, fill, linked, swap } from '../dom.js'
 import { single } from '../links.js'
+import { ends } from '../request.js'
 import { row, yes } from '../say/ways.js'
 import { answer, opens, whole } from '../waiting.js'
 import { fold } from './tile.js'
@@ -33,7 +34,7 @@ function ask(acts, says, title) {
     place,
     /** @param {Wait} wait @param {Parts} parts */
     fill(wait, parts) {
-      const { n, details, link, recommend } = wait
+      const { n, details, recommend } = wait
       what.textContent = wait.what
       why.hidden = !details
       const button = pressed(acts, wait, read)
@@ -41,7 +42,7 @@ function ask(acts, says, title) {
       const advice = recommend === null || button ? [] : [el('p', '', `We advise: ${recommend}`)]
       place.classList.toggle('landed', says.answered(wait))
       const reason = el('p', '', ...linked(details?.why ?? ''))
-      const does = el('div', '', ...answer(wait), ...(button ?? [...advice, ...(link ? ending(link) : [])]), ...says.wait(wait, 'card', !!button))
+      const does = el('div', '', ...answer(wait), ...(button ?? [...advice, ...ends(wait)]), ...says.wait(wait, 'card', !!button))
       const lines = [...(n === undefined ? [] : acts.facts(n)), ...whole(wait, parts, [])]
       single(el('div', '', reason, does, ...lines))
       swap(why, reason)

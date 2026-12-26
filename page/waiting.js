@@ -1,13 +1,14 @@
 // What waits on the owner: his list and the blockers to him, as one list.
 
-import { called, day, el, ending, linked, moment } from './dom.js'
+import { called, day, el, linked, moment } from './dom.js'
 import { nameOf } from './named.js'
+import { ends } from './request.js'
 
 /** @import { Asked, Details, Ended, Hold, Item, Owned, Parts, Stand, Task, Waits } from './answers.js' */
 /** @import { buttons } from './press.js' */
 /** @import { ways } from './say/ways.js' */
 
-/** @typedef {{ key: string, n?: number, by: string | null, what: string, recommend: string | null, since: string, task?: string, link?: string, mark?: string | null, details?: Details, stand?: Stand | null, answered?: Item['answered'], wrote?: Item['wrote'], question?: boolean }} Wait */
+/** @typedef {{ key: string, n?: number, by: string | null, what: string, recommend: string | null, since: string, task?: string, link?: string, requests?: Item['requests'], mark?: string | null, details?: Details, stand?: Stand | null, answered?: Item['answered'], wrote?: Item['wrote'], question?: boolean }} Wait */
 
 /** Whether nothing is left to do for the owner. @param {Stand | null | undefined} stand */
 const settled = (stand) => !!stand && ['listed', 'pressed', 'done'].includes(stand.is)
@@ -124,13 +125,14 @@ export function owned(his) {
  * All that is known about one, in full: nothing the owner decides on is shortened.
  * @param {Wait} wait
  * @param {Parts} parts
- * @param {HTMLElement[]} [ends] what ends it here; without it, the way to GitHub
+ * @param {HTMLElement[]} [ending] what ends it here; without it, the way to GitHub
  */
-export function whole({ by: asker, recommend, link, since, details }, { tasks, waits }, ends = link ? ending(link) : []) {
+export function whole(wait, { tasks, waits }, ending = ends(wait)) {
+  const { by: asker, recommend, since, details } = wait
   const advice = recommend === null ? 'We have no advice here' : `We advise: ${recommend}`
   const asked = `Asked ${asker ? `by ${nameOf(asker)} ` : ''}on ${day(since)}`
   if (!details) {
-    return [part(advice), ...ends, el('p', 'quiet', `${asked}, without more details.`)]
+    return [part(advice), ...ending, el('p', 'quiet', `${asked}, without more details.`)]
   }
   const { step, why, act, because, choices, takes, by, undo, holds, his } = details
   return [
@@ -138,7 +140,7 @@ export function whole({ by: asker, recommend, link, since, details }, { tasks, w
     ...(his ? [part('Why you', el('p', '', ...owned(his)))] : []),
     part('What happened', line(why)),
     part(`What to do: ${takes}`, el('ol', '', ...act.map((one) => el('li', '', ...linked(one))))),
-    ...ends,
+    ...ending,
     part(advice, line(because)),
     ...choices.map(({ say, then, ends }) => part(`If you answer \u201c${say}\u201d`, line(then), ...(ends ? over(ends, 'This ends').map((said) => el('p', '', ...said)) : []))),
     ...(holds?.length ? [part('What waits for your answer', line(`${[...new Set(holds.map((hold) => held(hold, tasks?.tasks ?? [], waits?.items ?? [])))].join(', ')}.`))] : []),

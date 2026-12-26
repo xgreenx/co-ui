@@ -1,6 +1,7 @@
 // The buttons of what waits on the owner: all that one does, and what became of a press.
 
 import { el, onGitHub, once, short, stands, takes } from './dom.js'
+import { page, request } from './request.js'
 import { SENDING } from './say/words.js'
 import { became, facts, next, notes, parts, refusal, said, same } from './stands.js'
 
@@ -177,10 +178,11 @@ export function buttons(sends, look, draw, sending) {
       const card = where === 'card'
       // On the card the button stands before him from the first draw.
       if (open || card) opened(n)
-      const way = item.link ? onGitHub(item.link, card ? short(item.link) : undefined) : []
+      const requests = item.requests ?? []
+      const way = item.link && !requests.some((one) => page(one) === item.link) ? onGitHub(item.link, card ? short(item.link) : undefined) : []
       const beside = card && now && !sending.has(n) ? way : []
       const drawn = [...(stand.is === 'ready' ? [] : said(stand)), ...back(n, stand), ...(now ? ready(item, now, where, beside, label) : [])]
-      return [el('section', 'act', ...drawn), ...(beside.length ? [] : way)]
+      return [...requests.map(request), el('section', 'act', ...drawn), ...(beside.length ? [] : way)]
     },
   }
 }

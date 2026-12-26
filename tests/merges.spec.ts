@@ -10,6 +10,7 @@ const at = '2026-05-04T09:00:00Z'
 
 test('it says how merging by itself stands and what is on hold', async ({ company, page }, info) => {
   says(company, { hidden: 1 })
+  company.answers['page.merges']!.holds[0]!.pr.size = { files: 4, added: 23, removed: 1 }
   await company.open('/#merges')
   await expect(view(page).getByRole('heading').first()).toHaveText('Finished pull requests merge by themselves')
   await expect(view(page)).toContainText('Checks passed, every review in, nothing on hold.')
@@ -17,9 +18,11 @@ test('it says how merging by itself stands and what is on hold', async ({ compan
   await expect(view(page)).toContainText('lead-1 turned it on, ')
   await expect(view(page).getByRole('heading', { name: 'On hold: 3' })).toBeVisible()
   const held = view(page).getByRole('listitem').first()
-  await expect(held.getByRole('link', { name: 'Print the menu for summer' })).toHaveAttribute('href', 'https://github.com/acme/site/pull/31')
+  await expect(held.locator('strong')).toHaveText('Print the menu for summer')
+  await expect(held.locator('.request')).toHaveText('https://github.com/acme/site/pull/314 files, +23 −1')
+  await expect(held.locator('.request a')).toHaveAttribute('href', 'https://github.com/acme/site/pull/31')
   await expect(held).toContainText('The menu shows last year\'s prices.')
-  await expect(held).toContainText('31 of site, put on hold by dev-1, ')
+  await expect(held).toContainText('Put on hold by dev-1, ')
   await expect(view(page)).toContainText('1 of them hidden on this page')
   await expect(view(page).getByRole('heading', { name: 'Merges by itself, last 7 days' })).toBeVisible()
   const merged = view(page).getByRole('listitem').filter({ hasText: 'Merged ' })
@@ -27,7 +30,7 @@ test('it says how merging by itself stands and what is on hold', async ({ compan
   const commit = merged.getByRole('link', { name: 'the commit' })
   await expect(commit).toHaveAttribute('href', `https://github.com/acme/site/commit/${'5'.repeat(40)}`)
   await expect(commit).toHaveAttribute('title', '5'.repeat(40))
-  await expect(merged).toContainText('28 of site, approved by rev-1 and lead-1')
+  await expect(merged).toContainText('Approved by rev-1 and lead-1')
   await expect(view(page)).toContainText('Didn’t merge, ')
   await expect(view(page)).toContainText('GitHub asks for one more approval.')
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
@@ -41,12 +44,12 @@ test('the list never waits for the titles, and keeps them when a read fails', as
   company.held['page.merge_titles'] = told.promise
   await company.open('/#merges')
   const held = view(page).getByRole('listitem').first()
-  await expect(held.getByRole('link', { name: 'Pull request 31 of site' })).toBeVisible()
+  await expect(held.getByRole('link', { name: 'site/pull/31' })).toBeVisible()
   await expect(held).toContainText('Put on hold by dev-1, ')
   told.resolve()
-  const titled = view(page).getByRole('link', { name: 'Print the menu for summer' })
+  const titled = view(page).getByText('Print the menu for summer')
   await expect(titled).toBeVisible()
-  await expect(view(page).getByRole('link', { name: 'Pull request 34 of site' })).toBeVisible()
+  await expect(view(page).getByRole('link', { name: 'site/pull/34' })).toBeVisible()
   delete company.answers['page.merge_titles']
   says(company, { hidden: 1 })
   const failed = page.waitForResponse('**/answers/page.merge_titles')
@@ -59,11 +62,11 @@ test('the list never waits for the titles, and keeps them when a read fails', as
 // Break: keep the titles whatever the page forgets.
 test('a title goes once what may be shown has changed', async ({ company, page }) => {
   await company.open('/#merges')
-  const titled = view(page).getByRole('link', { name: 'Print the menu for summer' })
+  const titled = view(page).getByText('Print the menu for summer')
   await expect(titled).toBeVisible()
   delete company.answers['page.merge_titles']
   company.move('unnamed')
-  await expect(view(page).getByRole('link', { name: 'Pull request 31 of site' })).toBeVisible()
+  await expect(view(page).getByRole('link', { name: 'site/pull/31' })).toBeVisible()
   await expect(titled).toHaveCount(0)
 })
 

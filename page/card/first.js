@@ -1,6 +1,7 @@
 // The tile that waits on the owner: one question at a time, answered where it stands.
 
-import { SETTLES, el, ending, plainButton, swap } from '../dom.js'
+import { SETTLES, el, plainButton, swap } from '../dom.js'
+import { ends } from '../request.js'
 import { still } from '../still.js'
 import { opens } from '../waiting.js'
 import { pressed } from './asks.js'
@@ -57,7 +58,7 @@ export function urgent(one, home, acts, says, turned) {
   function draw() {
     const wait = stood
     if (!wait) return
-    const { link, recommend } = wait
+    const { recommend } = wait
     const over = !own.includes(wait)
     const drawn = over ? undefined : pressed(acts, wait, true)
     what.textContent = wait.what
@@ -69,7 +70,7 @@ export function urgent(one, home, acts, says, turned) {
     const advice = recommend === null || marked || said || over ? [] : [el('p', 'advice', `We advise: ${recommend}`)]
     // One whose press is on its way or over takes no answer.
     const still = !over && open(wait) && !drawn?.some((part) => part.querySelector('.sent'))
-    const all = el('div', '', ...(drawn ?? [...advice, ...(link && !over ? ending(link) : [])]), ...(still || said || over ? ways : []))
+    const all = el('div', '', ...(drawn ?? [...advice, ...(over ? [] : ends(wait))]), ...(still || said || over ? ways : []))
     // Under the hand that answered, a press would open it again and the next one answer it anew: nothing stands there.
     const change = said ? [...all.querySelectorAll('.given ~ .buttons')] : []
     for (const one of change) one.remove()

@@ -2,6 +2,7 @@
 
 import { called, el, moment, once, style, swap } from './dom.js'
 import { single } from './links.js'
+import { request } from './request.js'
 import { still } from './still.js'
 import { answer, listed, missing, waiting, whole } from './waiting.js'
 
@@ -19,7 +20,7 @@ await style('ask.css')
  */
 export function waits(view, acts, above, says) {
   const place = el('div', '')
-  /** @type {Map<string, { item: HTMLDetailsElement, line: HTMLElement, quick: HTMLElement, told: HTMLElement, what: HTMLElement, task: HTMLElement, body: HTMLElement, n: number | undefined }>} */
+  /** @type {Map<string, { item: HTMLDetailsElement, line: HTMLElement, quick: HTMLElement, requests: HTMLElement, told: HTMLElement, what: HTMLElement, task: HTMLElement, body: HTMLElement, n: number | undefined }>} */
   const drawn = new Map()
   const note = el('p', 'none quiet')
   place.append(note)
@@ -58,10 +59,11 @@ export function waits(view, acts, above, says) {
     const quick = el('div', 'quick')
     const told = el('div', 'became')
     told.setAttribute('role', 'status')
-    const line = el('div', 'waits-line', item, quick, told)
+    const requests = el('div', 'requests')
+    const line = el('div', 'waits-line', item, quick, requests, told)
     item.id = `waits-${key}`
     line.id = `line-${key}`
-    const made = { item, line, quick, told, what, task, body, n: /** @type {number | undefined} */ (undefined) }
+    const made = { item, line, quick, requests, told, what, task, body, n: /** @type {number | undefined} */ (undefined) }
     item.addEventListener('toggle', () => {
       name()
       if (item.open && made.n !== undefined) acts.opened(made.n)
@@ -102,7 +104,7 @@ export function waits(view, acts, above, says) {
       }
       all.forEach((wait, i) => {
         const made = drawn.get(wait.key) ?? make(wait.key)
-        const { item, line, quick, told, what, task, body } = made
+        const { item, line, quick, requests, told, what, task, body } = made
         made.n = wait.n
         what.textContent = says.said(wait) + wait.what
         const its = parts.tasks?.tasks.find((one) => one.id === wait.task)
@@ -110,6 +112,7 @@ export function waits(view, acts, above, says) {
         item.classList.toggle('answered', says.answered(wait))
         const act = wait.n === undefined ? undefined : acts.quick(wait.n)
         swap(told, el('div', '', ...(act?.told ?? [])))
+        swap(requests, el('div', '', ...(wait.requests ?? []).map(request)))
         swap(quick, el('div', '', ...says.quick(wait, act, () => { item.open = true })), item.querySelector('summary'))
         const fresh = single(el('div', '', ...answer(wait), ...whole(wait, parts, wait.n === undefined ? undefined : acts.of(wait.n, item.open)), ...says.wait(wait)))
         swap(body, fresh, item.querySelector('summary'))
