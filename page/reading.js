@@ -213,7 +213,7 @@ export function reader(page) {
 
   /** The newest marks, whose parts may still be on their way. @type {Marks | undefined} */
   let told
-  /** The marks of each part beside the others when it was last asked for. @type {Map<keyof Parts, string>} */
+  /** The marks of each part beside the others when it was last asked for; none where no answer came. @type {Map<keyof Parts, string>} */
   const askedAt = new Map()
   /** @param {readonly (keyof Marks)[]} on */
   const at = (on) => on.map((mark) => told?.[mark]).join()
@@ -243,14 +243,13 @@ export function reader(page) {
     asked = mine
     askedAt.set(part, at(BESIDE[part][1]))
     return take(part, route, mine.signal, fields)
-      .catch(() => true)
+      .catch(() => null)
       .then((came) => {
         if (asked !== mine) return
         asked = undefined
-        if (!came) {
-          askedAt.delete(part)
-          return besideAgain()
-        }
+        if (!came) askedAt.delete(part)
+        // One that was ended, as when the page is hidden, goes again once the page is back.
+        if (came === false) return besideAgain()
         // What a mark told of while the answer was on its way may not be in it.
         if (told !== then) readOpened()
       })
@@ -263,9 +262,11 @@ export function reader(page) {
   function takeTitles() {
     if (!running) return
     titling?.abort()
-    titling = new AbortController()
+    const mine = (titling = new AbortController())
     askedAt.set('titles', at(['store', 'prs']))
-    take('titles', 'page.merge_titles', AbortSignal.any([titling.signal, running.signal])).catch(() => {})
+    take('titles', 'page.merge_titles', AbortSignal.any([mine.signal, running.signal]))
+      .catch(() => false)
+      .then((came) => { if (!came && titling === mine) askedAt.delete('titles') })
   }
 
   /** When the tasks were last read for a change, and whether they changed since. */

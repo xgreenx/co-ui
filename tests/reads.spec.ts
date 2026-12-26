@@ -10,6 +10,11 @@ import { expect, hurry, test } from './open.js'
 const garden = /^Garden shop/
 const lost = (page: Page) => page.locator('#lost')
 const never = new Promise<void>(() => {})
+const hide = (page: Page, hidden: boolean) =>
+  page.evaluate((hidden) => {
+    Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
 
 // Break: give a read no end, and the page says "Reading the tasks…" for good; or let it not ask again, and it stays without them.
 test('a read that hangs ends, says so, and is made again by itself', async ({ company, page }) => {
@@ -101,18 +106,13 @@ test('the history on a card ends its read and makes it again', async ({ company,
 test('a read that a hidden page broke off is made when it is back', async ({ company, page }) => {
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
-  const hide = (hidden: boolean) =>
-    page.evaluate((hidden) => {
-      Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })
-      document.dispatchEvent(new Event('visibilitychange'))
-    }, hidden)
   company.held['page.waits'] = never
   company.reads()
   company.move('waits')
   await expect.poll(() => company.reads()).toContain('page.waits')
-  await hide(true)
+  await hide(page, true)
   delete company.held['page.waits']
-  await hide(false)
+  await hide(page, false)
   await expect.poll(() => company.reads()).toContain('page.waits')
 })
 
@@ -216,3 +216,21 @@ test('an open view is read again once something of its own changed', async ({ co
   await expect(page.locator('#notes li')).toHaveCount(1)
   expect(company.reads().filter((name) => name === 'page.notes')).toEqual(['page.notes'])
 })
+
+// Breaks: take a read that the hidden page broke off for one that was answered, in the views; or in the titles of the merges.
+for (const [view, part, mark] of [['notes', 'page.notes', 'store'], ['merges', 'page.merge_titles', 'prs']] as const) {
+  test(`what an open view of the ${view} missed while the page was hidden is read when it is back`, async ({ company, page }) => {
+    await company.open(`/#${view}`)
+    await expect(page.locator('#read')).toContainText('Read at')
+    await expect(view === 'notes' ? page.locator('#notes li').first() : page.getByRole('link', { name: 'Print the menu for summer' })).toBeVisible()
+    company.held[part] = never
+    const asked = page.waitForRequest(`**/answers/${part}`)
+    company.move(mark)
+    await asked
+    await hide(page, true)
+    delete company.held[part]
+    company.reads()
+    await hide(page, false)
+    await expect.poll(() => company.reads()).toContain(part)
+  })
+}
