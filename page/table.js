@@ -89,7 +89,7 @@ function pieceOf(epic, row) {
     if (opened.has(row.key)) void talkOf(epic.id)
   })
   const body = el('div', '', what)
-  if (row.plain) for (const [heading, text] of [['Why: ', row.plain.why], ['Gives us: ', row.plain.gives]]) body.append(el('p', 'why', el('b', '', heading), text))
+  if (row.plain) for (const [heading, text] of /** @type {const} */ ([['Why: ', row.plain.why], ['Gives us: ', row.plain.gives]])) if (text) body.append(el('p', 'why', el('b', '', heading), text))
   if (row.comments) {
     body.append(el('span', 'talked', counted(row.comments, 'comment'), ...(row.unseen ? [', ', el('span', 'new', `${counted(row.unseen, 'new answer')}`)] : [])))
   }
@@ -196,6 +196,7 @@ function draw() {
   const { sum } = table
   byId('sum').textContent = `${counted(table.epics.length, 'epic')}, ${counted(sum.rows, 'piece')}, ${counted(sum.points, 'point')}` +
     (sum.cancelled ? `, ${sum.cancelled} cancelled` : '') +
+    (table.hidden ? `, ${table.hidden} not shown` : '') +
     (table.unread_in.length ? `. Not read: ${table.unread_in.join(', ')}` : '')
   scrollTo(0, y)
 }

@@ -8,6 +8,8 @@ export interface Tasks {
   unread: number
   /** Those tasks, by id, where the daemon names them. */
   unread_in?: string[]
+  /** How many times each order over all tasks was written: the board's of the tasks, and the rows set to a place of their own. None from an older co. */
+  bases?: { board: number; global: number }
 }
 
 export interface Task {
@@ -22,6 +24,12 @@ export interface Task {
   paused: string | null
   /** Whether its pull requests merge without the owner. */
   merges_without_owner: boolean
+  /** Its place on the board, counted from 1 over every open task, those the page leaves out too. */
+  place?: number | null
+  /** Whether it came after the board's order was written, and so stands behind all it names. */
+  new?: boolean
+  /** Which order of its rows their places are of. */
+  base?: number
   /** Its priority; none until somebody has placed it. */
   orbit: Orbit | null
   /** Since when it is on that orbit. */
@@ -29,6 +37,8 @@ export interface Task {
   rows: Row[]
   /** How many rows of its plan are done; none for a plan without rows. */
   filled: { done: number; all: number } | null
+  /** How much work its plan is: the open and the done rows' points, and how many of each say none. */
+  points?: { open: number; done: number; open_without: number; done_without: number }
   prs: TaskPr[]
   /** The task's own that hold, the newest first. */
   decisions: Decision[]
@@ -71,6 +81,19 @@ export interface Row {
   free_for: string | null
   /** What it waits for. */
   on_hold: string | null
+  /** How the orders name it, `T-0001/Menu`; none for a second open row of the same first word. */
+  key?: string | null
+  /** Its place in its task, counted from 1. */
+  place?: number | null
+  /** Whether it came after the order of its task was written. */
+  new?: boolean
+  /** Its place among the open rows of all tasks, counted from 1: work is offered in this order. */
+  global?: number | null
+  /** Whether it was set to that place, whatever the place of its task. */
+  set?: boolean
+  /** How much work it is; none where its plan says not. */
+  points?: number | null
+  state?: 'open' | 'taken' | 'waits' | 'held' | 'in_review' | 'other'
 }
 
 /** `page.rows`: the rows of a task's plan, in its order. */
@@ -90,6 +113,12 @@ export interface PlanRow {
   /** Since when the member that took it holds it; none where the plan names its owner itself. */
   taken: string | null
   state: 'waiting' | 'held' | 'done' | 'dropped'
+  /** How much work it is; none where its plan says not. */
+  points?: number | null
+  /** The features it serves, by their names, `T-0002/Talk` for one of another task; none from an older co. */
+  features?: string[]
+  /** The orbit it was placed on; none where it stands as the plan has it, and none once it is closed. */
+  orbit?: Orbit | null
   /** The ids of the rows of this plan that come first. */
   after: string[]
   /** The rows of other tasks that come first. */
@@ -109,6 +138,8 @@ export interface TaskPr {
   move: 'author' | 'reviewers' | 'merge'
   /** Since when. */
   since: string
+  /** The plan rows it is for, by their ids, in the order named; none from an older co. */
+  rows?: string[]
 }
 
 /** A feature of a task, in its final form; a text that the page does not show is null. */
@@ -820,6 +851,8 @@ export interface Table {
   stages_missing: string | null
   /** The tasks whose files can't be read, by id: they are missing from `epics`. */
   unread_in: string[]
+  /** How many rows the page never shows. */
+  hidden: number
 }
 
 export interface TableEpic {
@@ -854,7 +887,7 @@ export interface TableRow {
   steps: { done: number; all: number } | null
   moved: string | null
   requests: (Pick<TaskPr, 'owner' | 'repo' | 'number'> & { state: 'draft' | 'open' | 'merged' })[]
-  plain: { what: string; why: string; gives: string } | null
+  plain: { what: string | null; why: string | null; gives: string | null } | null
   /** None from a co that cancels no row. */
   cancelled?: { at: string; word: string } | null
   /** The owner's words at the row, and the answers to them that he has not seen; none from a co that counts neither. */
