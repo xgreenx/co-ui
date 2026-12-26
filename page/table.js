@@ -147,18 +147,70 @@ function beside(what, by, after) {
   return at === what.place ? undefined : at
 }
 
+/**
+ * What stands still on the screen at the next drawing, in place of the first piece in sight: after a move the one it
+ * went beside, or the one the arrows moved, so that the moved one comes in sight where he put it.
+ * @type {{ node: () => Element | undefined, top: number } | undefined}
+ */
+let anchor
+/** Keeps a piece, by its key, or an epic, by its id, where it stands now at the next drawing. @param {string} key */
+function hold(key) {
+  const node = () => pieces.get(key)?.node ?? sections.get(key)?.section
+  const top = node()?.getBoundingClientRect().top
+  anchor = top === undefined ? undefined : { node, top }
+}
+
 /** Puts a piece of an epic right before or after another of it. @param {string} task @param {string} row @param {string | undefined} by @param {boolean} after */
 function placeRow(task, row, by, after) {
   const epic = epicNow(task)
   const [what, other] = [row, by].map((id) => epic?.rows.find((one) => one.id === id))
   const at = what && other && other !== what ? beside(what, other, after) : undefined
-  if (epic && at) void press({ says: 'place_row', task, row, at, base: epic.base }, `Moving ${row}`)
+  if (!epic || !other || !at) return
+  hold(other.key)
+  void press({ says: 'place_row', task, row, at, base: epic.base }, `Moving ${row}`)
 }
 /** Puts an epic right before or after another. @param {string} task @param {string | undefined} by @param {boolean} after */
 function placeTask(task, by, after) {
   const [what, other] = [task, by].map((id) => id === undefined ? undefined : epicNow(id))
   const at = what && other && other !== what ? beside(what, other, after) : undefined
-  if (table && at) void press({ says: 'place_task', task, at, base: table.bases.board }, `Moving ${task}`)
+  if (!table || !other || !at) return
+  hold(other.id)
+  void press({ says: 'place_task', task, at, base: table.bases.board }, `Moving ${task}`)
+}
+
+/** How long after his last arrow press the place goes: each press counts, and one place is sent. */
+const STEPS_MS = 600
+/** The arrow presses on one handle that are not sent yet; they moved it on the page at once. @type {{ what: { epic: string, row?: string }, node: Element, steps: number, timer: ReturnType<typeof setTimeout> | undefined } | undefined} */
+let stepping
+
+/**
+ * Moves a piece or an epic a place on the page by an arrow. The one beside it moves around it, so the keyboard stays on
+ * its handle; none past the ends.
+ * @param {{ epic: string, row?: string }} what @param {Element} node its piece or epic @param {1 | -1} by
+ */
+function step(what, node, by) {
+  if (stepping && stepping.node !== node) sendSteps()
+  const other = by > 0 ? node.nextElementSibling : node.previousElementSibling
+  if (!other?.matches(what.row === undefined ? '.epic' : '.piece:not(.off)')) return
+  if (by > 0) node.before(other)
+  else node.after(other)
+  stepping ??= { what, node, steps: 0, timer: undefined }
+  stepping.steps += by
+  clearTimeout(stepping.timer)
+  stepping.timer = setTimeout(sendSteps, STEPS_MS)
+}
+/** Sends where the arrows put it: right after the one before it now, or right before the one after it. */
+function sendSteps() {
+  const was = stepping
+  stepping = undefined
+  if (!was?.steps) return
+  clearTimeout(was.timer)
+  const { what, node, steps } = was
+  const other = steps > 0 ? node.previousElementSibling : node.nextElementSibling
+  if (!(other instanceof HTMLElement)) return
+  if (what.row === undefined) placeTask(what.epic, other.dataset.epic, steps > 0)
+  else placeRow(what.epic, what.row, other.dataset.key?.slice(what.epic.length + 1), steps > 0)
+  hold(what.row === undefined ? what.epic : `${what.epic}/${what.row}`)
 }
 
 /** What a dragged thing would land on under the pointer: a piece of its own epic, or another epic. @param {{ epic: string, row?: string }} what @param {{ clientX: number, clientY: number }} at */
@@ -178,9 +230,9 @@ function land(what, node, after) {
 
 /**
  * A handle that drags a piece or an epic, with a mouse or a finger alike, and moves it a place with the arrow keys.
- * @param {string} name @param {{ epic: string, row?: string }} what @param {(by: number) => void} step
+ * @param {string} name @param {{ epic: string, row?: string }} what
  */
-function grip(name, what, step) {
+function grip(name, what) {
   const handle = el('button', 'grip', '⠿')
   handle.type = 'button'
   handle.ariaLabel = `Move ${name}: drag it, or press the up and down arrows`
@@ -207,7 +259,12 @@ function grip(name, what, step) {
     const by = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
     if (!by) return
     event.preventDefault()
-    step(by)
+    const node = handle.closest(what.row === undefined ? '.epic' : '.piece')
+    if (node) step(what, node, by)
+  })
+  // He leaves the handle: what the arrows did goes at once.
+  handle.addEventListener('blur', () => {
+    if (stepping?.node.contains(handle)) sendSteps()
   })
   return handle
 }
@@ -229,11 +286,7 @@ function epicOf(epic, rows) {
       draw()
     })
     const name = epic.title ?? epic.id
-    const handle = grip(name, { epic: epic.id }, (by) => {
-      const all = table?.epics ?? []
-      const now = all.findIndex((one) => one.id === epic.id)
-      if (now >= 0) placeTask(epic.id, all[now + by]?.id, by > 0)
-    })
+    const handle = grip(name, { epic: epic.id })
     const section = el('section', 'epic', el('h2', '', handle, head))
     section.dataset.epic = epic.id
     at = { section, head }
@@ -268,9 +321,10 @@ function goneOf(epic, row) {
   back.type = 'button'
   back.dataset.name = `Take ${row.key} back`
   back.addEventListener('click', () => void press({ says: 'undo', word: row.word }, `Taking ${row.id} back`))
-  const piece = el('article', 'piece off', el('div', 'place'), el('div', '', el('span', 'what', row.plain?.what ?? row.label ?? row.id)),
+  // Take back stands under the name, not where Cancel stood: a second press there undoes nothing.
+  const piece = el('article', 'piece off', el('div', 'place'), el('div', 'taken', el('span', 'what', row.plain?.what ?? row.label ?? row.id), back),
     el('div', 'stage', el('span', 'tag', 'cancelled'), el('div', 'next', moment(row.at))),
-    el('div', 'who', el('div', 'quiet', row.points === null ? 'no points' : counted(row.points, 'point')), back))
+    el('div', 'who', el('div', 'quiet', row.points === null ? 'no points' : counted(row.points, 'point'))))
   piece.dataset.key = row.key
   pieces.set(row.key, { from, node: piece })
   return piece
@@ -320,11 +374,7 @@ function pieceOf(epic, row) {
   const who = el('div', 'who', row.owners.join(', ') || (row.free_for ? `free for a ${row.free_for}` : 'nobody'),
     el('div', 'quiet', row.points === null ? 'no points' : counted(row.points, 'point')), cancel)
 
-  const handle = grip(name, { epic: epic.id, row: row.id }, (by) => {
-    const all = epicNow(epic.id)?.rows ?? []
-    const now = all.findIndex((one) => one.id === row.id)
-    if (now >= 0) placeRow(epic.id, row.id, all[now + by]?.id, by > 0)
-  })
+  const handle = grip(name, { epic: epic.id, row: row.id })
   // Its place among all pieces: a number of its own, or the one its epic gives it.
   const global = el('input', 'global')
   global.type = 'number'
@@ -491,10 +541,12 @@ function draw() {
     return
   }
   waiting = false
-  // The first piece in sight stays where it stands on the screen, whatever comes or grows above it.
+  // The first piece in sight stays where it stands on the screen, whatever comes or grows above it; after a move, the one held.
   const seen = [...list.querySelectorAll('.piece')].find((piece) => piece.getBoundingClientRect().bottom > 0)
   const key = seen instanceof HTMLElement ? seen.dataset.key : undefined
   const top = seen?.getBoundingClientRect().top
+  const keep = anchor ?? (key && top !== undefined ? { node: () => pieces.get(key)?.node, top } : undefined)
+  anchor = undefined
   const keyboard = held()
   const words = find.value.toLowerCase().trim()
   const epics = table.epics
@@ -511,8 +563,8 @@ function draw() {
   const back = keyboard && !list.contains(document.activeElement) ? pieces.get(keyboard.key)?.node : undefined
   const control = back?.isConnected ? back.querySelectorAll(keyboard?.like ?? '')[keyboard?.nth ?? 0] : undefined
   if (control instanceof HTMLElement) control.focus({ preventScroll: true })
-  const now = key && pieces.get(key)?.node
-  if (now && now.isConnected && top !== undefined) scrollBy(0, now.getBoundingClientRect().top - top)
+  const now = keep?.node()
+  if (keep && now?.isConnected) scrollBy(0, now.getBoundingClientRect().top - keep.top)
   steady()
 }
 
