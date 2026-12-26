@@ -294,7 +294,7 @@ export interface Place { file: string; line: number; column: number }
 export type Stumble =
   | { kind: 'error'; name?: string; at?: Place; times: number }
   /** A promise nobody caught. */
-  | { kind: 'promise'; times: number }
+  | { kind: 'promise'; name?: string; at?: Place; times: number }
   /** The space's picture was lost. */
   | { kind: 'picture'; times: number }
   /** A press answered after more than a second; `ms` is the longest wait. */
