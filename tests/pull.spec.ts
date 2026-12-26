@@ -326,6 +326,44 @@ test.describe('in the space', () => {
     expect(Math.hypot(x - first.x, y - first.y)).toBeLessThan(1)
   })
 
+  // Breaks: ask for pictures while another view hides the space, in pace.js; or lay a planet that changes its orbit
+  // meanwhile on its way there, in space.js.
+  test('behind another view the space draws nothing, and comes back as the tasks are by then', async ({ company, page }) => {
+    await company.open()
+    await enter(page)
+    const card = page.locator('.space-title[data-task="T-0001"]')
+    await page.evaluate(() => (location.hash = '#priorities'))
+    await expect(card).toBeHidden()
+    await rest(page)
+    await page.evaluate(() => {
+      const counted = Object.assign(window, { asked: 0 })
+      const real = requestAnimationFrame.bind(window)
+      window.requestAnimationFrame = (draws) => {
+        counted.asked++
+        return real(draws)
+      }
+    })
+    Object.assign(company.answers['page.tasks']!.tasks[0]!, { title: 'Garden shop, read anew', orbit: 'later' })
+    company.move('store')
+    await expect(page.locator('#priorities')).toContainText('read anew')
+    await page.waitForTimeout(1000)
+    expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(0)
+    const speed = await card.evaluate(async (one) => {
+      const painted = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+      const stands = () => ({ at: performance.now(), ...one.getBoundingClientRect().toJSON() })
+      location.hash = ''
+      do await painted()
+      while (!one.getClientRects().length)
+      const first = stands()
+      // Long enough for a planet on its way to come there, however slowly the pictures come.
+      for (let n = 0; n < 15 || performance.now() < first.at + 1000; n++) await painted()
+      const last = stands()
+      return Math.hypot(last.x - first.x, last.y - first.y) / ((last.at - first.at) / 1000)
+    })
+    // It goes round the sun with all the others, some 2 px a second.
+    expect(speed).toBeLessThan(10)
+  })
+
   // Break: let `now` in pace.js draw without taking back the picture on its way.
   test('back from another view the space asks for one picture at a time', async ({ company, page }) => {
     await company.open()

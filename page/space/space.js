@@ -237,7 +237,8 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
     V.limit.outer = Math.max(0, ...[...at.values()].map(({ distance }) => distance)) || 1
     deck.limits()
     if (planets.spread && !begun && V.size.w > 1) begin()
-    planets.travel(0)
+    // What moves while nobody sees it stands in its place at once.
+    planets.travel(pictures.seen() ? 0 : Infinity)
     // The first picture waits until it is known which planets there are.
     if (parts.tasks) paint.prepare(planets.order, planets.all)
   }
@@ -279,15 +280,11 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
     renderer.setSize(w, h)
     deck.settle()
   }
-  /** Whether another view hides the space, which then draws nothing. */
-  let hides = false
   const sized = new ResizeObserver(() => {
-    const back = hides && sky.clientWidth > 0
-    hides = !sky.clientWidth
-    if (hides) return pictures.rest()
+    if (!sky.clientWidth) return pictures.hide()
+    const back = pictures.show()
     resize()
     if (planets.order.length && !begun) begin()
-    pictures.anew()
     if (!back) return ask()
     // Before the browser paints: hidden, neither the cards nor what lies over the space had a size, so the cards stand
     // elsewhere until both are measured. This picture takes the place of the one on its way, the measure's own too.

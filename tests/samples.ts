@@ -1476,7 +1476,9 @@ export const samples: Routes & Record<string, unknown> = {
             "what": "Customers see which days have no delivery and cannot choose them.",
             "why": "Three orders came for a holiday, and nobody could bring them.",
             "gives": "No more calls about a delivery that never comes."
-          }
+          },
+          "comments": 2,
+          "unseen": 1
         },
         {
           "key": "T-0001/Basket",
@@ -1502,7 +1504,9 @@ export const samples: Routes & Record<string, unknown> = {
             "what": "A customer types how many grams of a seed they want.",
             "why": "Until now they could only buy whole bags.",
             "gives": "Small gardens buy too."
-          }
+          },
+          "comments": 0,
+          "unseen": 0
         },
         {
           "key": "T-0001/Receipt",
@@ -1530,7 +1534,9 @@ export const samples: Routes & Record<string, unknown> = {
               "state": "draft"
             }
           ],
-          "plain": null
+          "plain": null,
+          "comments": 0,
+          "unseen": 0
         },
         {
           "key": "T-0001/Search",
@@ -1549,7 +1555,24 @@ export const samples: Routes & Record<string, unknown> = {
           "steps": null,
           "moved": null,
           "requests": [],
-          "plain": null
+          "plain": null,
+          "comments": 0,
+          "unseen": 0
+        }
+      ],
+      "cancelled": [
+        {
+          "key": "T-0001/Voucher",
+          "id": "Voucher",
+          "label": "A voucher as a present",
+          "points": 3,
+          "plain": {
+            "what": "Customers buy a voucher and give it to somebody.",
+            "why": "Many asked for one before a birthday.",
+            "gives": null
+          },
+          "at": "2026-05-04T09:30:00+00:00",
+          "word": "W-0009"
         }
       ]
     },
@@ -1602,7 +1625,9 @@ export const samples: Routes & Record<string, unknown> = {
             "what": "Each stop shows when the next three buses come.",
             "why": "People waited without knowing how long.",
             "gives": null
-          }
+          },
+          "comments": 0,
+          "unseen": 0
         },
         {
           "key": "T-0002/Routes",
@@ -1623,7 +1648,9 @@ export const samples: Routes & Record<string, unknown> = {
           "steps": null,
           "moved": null,
           "requests": [],
-          "plain": null
+          "plain": null,
+          "comments": 0,
+          "unseen": 0
         },
         {
           "key": "T-0002/Delays",
@@ -1644,7 +1671,9 @@ export const samples: Routes & Record<string, unknown> = {
           "steps": null,
           "moved": null,
           "requests": [],
-          "plain": null
+          "plain": null,
+          "comments": 0,
+          "unseen": 0
         },
         {
           "key": "T-0002/Fares",
@@ -1665,9 +1694,12 @@ export const samples: Routes & Record<string, unknown> = {
           "steps": null,
           "moved": null,
           "requests": [],
-          "plain": null
+          "plain": null,
+          "comments": 0,
+          "unseen": 0
         }
-      ]
+      ],
+      "cancelled": []
     }
   ],
   "sum": {
