@@ -221,30 +221,39 @@ test('an open view is read again once something of its own changed', async ({ co
   expect(company.reads().filter((name) => name === 'page.notes')).toEqual(['page.notes'])
 })
 
-// Break: note only once the browser has told it that the hidden page broke off the read of the titles.
-test('the titles of the merges are read again though the page was hidden for no time at all', async ({ company, page }) => {
-  await page.clock.install({ time: '2026-05-04T10:20:00Z' })
-  await company.open('/#merges')
-  await expect(page.locator('#read')).toContainText('Read at')
-  await expect(page.getByRole('link', { name: 'Print the menu for summer' })).toBeVisible()
-  const before = await page.locator('#read').innerText()
-  company.held['page.merge_titles'] = never
-  await page.clock.runFor(60_000)
-  const asked = page.waitForRequest('**/answers/page.merge_titles')
-  company.move('prs')
-  await asked
-  // All else is read: no mark that moved before brings an answer to the page that is back.
-  await expect(page.locator('#read')).not.toHaveText(before)
-  delete company.held['page.merge_titles']
-  company.reads()
-  await page.evaluate(() => {
+/** Hides the page and shows it again in one go. */
+const blink = (page: Page) =>
+  page.evaluate(() => {
     for (const hidden of [true, false]) {
       Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })
       document.dispatchEvent(new Event('visibilitychange'))
     }
   })
-  await expect.poll(() => company.reads()).toContain('page.merge_titles')
-})
+
+// Break: note only once the browser has told it that the hidden page broke off the read.
+for (const [view, part, mark, shown] of [
+  ['merges', 'page.merge_titles', 'prs', '#merges a'],
+  ['notes', 'page.notes', 'store', '#notes li'],
+] as const) {
+  test(`an open view of the ${view} is read again though the page was hidden for no time at all`, async ({ company, page }) => {
+    await page.clock.install({ time: '2026-05-04T10:20:00Z' })
+    await company.open(`/#${view}`)
+    await expect(page.locator('#read')).toContainText('Read at')
+    await expect(page.locator(shown).first()).toBeVisible()
+    const before = await page.locator('#read').innerText()
+    company.held[part] = never
+    await page.clock.runFor(60_000)
+    const asked = page.waitForRequest(`**/answers/${part}`)
+    company.move(mark)
+    await asked
+    // All else is read: no mark that moved before brings an answer to the page that is back.
+    await expect(page.locator('#read')).not.toHaveText(before)
+    delete company.held[part]
+    company.reads()
+    await blink(page)
+    await expect.poll(() => company.reads()).toContain(part)
+  })
+}
 
 // Breaks: take a read that the hidden page broke off for one that was answered, in the views; in the titles of the merges; or wait
 // for the next mark once the page is back.

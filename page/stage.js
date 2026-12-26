@@ -10,6 +10,9 @@ import { gone } from './window.js'
 /** @import { Parts, Shape } from './answers.js' */
 /** @typedef {{ acts: ReturnType<typeof import('./press.js').buttons>, says: ReturnType<typeof import('./say/ways.js').ways> }} Hand */
 
+/** How long a card folds away, ms. */
+const FOLDS = 220
+
 /**
  * @param {object} page
  * @param {ReturnType<typeof import('./reading.js').reader>} page.reading what the page has read
@@ -31,7 +34,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   const cards = async () => (await Promise.all([import('./card.js'), tools()]))[0]
   /** Where the card stands in its window. */
   const stage = el('div', 'stage')
-  /** Leads from one question that waits to the next, while the address was reached by their button. @type {ReturnType<typeof import('./walk.js').walk> | undefined} */
+  /** Leads from one question to the next, while the address was reached by their button. @type {ReturnType<typeof import('./walk.js').walk> | undefined} */
   let round
   dialog.append(stage)
   /** Where the card stands: beside the space, or over the view. @type {ReturnType<typeof import('./card.js').beside> | undefined} */
@@ -91,8 +94,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   }
 
   /**
-   * The card folds away and that of `stop` comes up. By his own hand it leaves to one side and the other
-   * comes from the other side.
+   * The card folds away and that of `stop` comes up; by his own hand to one side and from the other.
    * @param {ReturnType<typeof waits>[number]} stop @param {1 | -1} [way] @param {number} [from] how far beside its place it stands, px
    */
   async function turn(stop, way, from = 0) {
@@ -101,9 +103,9 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
     stage.inert = true
     const leaves = way ? [{ translate: `${from}px` }, { translate: `${-100 * way}%` }] : [{}, { opacity: 0, transform: 'translateY(-12%) scale(0.86)' }]
     const comes = way ? { translate: `${100 * way}%` } : { opacity: 0, transform: 'translateY(14%) scale(0.94)' }
-    const folds = calm ? undefined : stage.animate(leaves, { duration: 220, easing: 'ease-in', fill: 'forwards' })
-    // A window that closes meanwhile cancels it.
-    await folds?.finished.catch(() => {})
+    const folds = calm ? undefined : stage.animate(leaves, { duration: FOLDS, easing: 'ease-in', fill: 'forwards' })
+    // A closing window cancels it; a browser that draws no picture never ends it.
+    if (folds) await Promise.race([folds.finished.catch(() => {}), new Promise((done) => setTimeout(done, FOLDS))])
     if (mine === turns) await leave()
     // Another press came meanwhile, and turns to where it leads.
     if (mine !== turns) return folds?.cancel()
