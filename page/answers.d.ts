@@ -1177,6 +1177,8 @@ export type Said = { place: string; day: string; at: string | null } & (
   | { kind: 'question'; n: number; by: string | null; text: string | null }
   /** What was merged that day. */
   | { kind: 'merged'; prs: string[] }
+  /** The pieces of the task that were finished that day, by the names the card shows; `hidden` counts those the page may not name. */
+  | { kind: 'finished'; pieces: string[]; hidden: number }
 )
 
 /**
