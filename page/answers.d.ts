@@ -450,15 +450,23 @@ export type Owned = 'earlier' | { act: string } | { topic: string } | { decision
 
 export type Hold = { member: string } | { row: { task: string; row: string } } | { wait: number }
 
-/** `versions.read`: what testnet and mainnet pin. */
+/** `versions.read`: what each of the two places pins. */
 export interface Versions {
   /** The newest report read; none before the first. */
-  report: { run: string; at: string; images: Image[] } | null
+  report: Report | null
   /** Set where the last look brought none. */
   failed: { why: string | null } | null
 }
 
-/** An image on both networks. */
+export interface Report {
+  run: string
+  at: string
+  /** The names of the two places, the one that a new version reaches first before the other; testnet and mainnet without it. */
+  places?: [string, string]
+  images: Image[]
+}
+
+/** An image on both places: `testnet` stands for the one that a new version reaches first, `mainnet` for the other. */
 export interface Image {
   name: string
   state: 'same' | 'testnet_ahead' | 'testnet_only' | 'mainnet_ahead' | 'digest' | 'older' | 'unparsed'
