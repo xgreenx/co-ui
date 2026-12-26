@@ -202,6 +202,12 @@ function aim(node, event) {
   node.classList.add(after ? 'under' : 'over')
   return after
 }
+/** Marks where what is dragged would go now, if anywhere. */
+function aimNow() {
+  if (!dragged || !pointer) return
+  const node = under(dragged, pointer)
+  node ? aim(node, pointer) : unaim()
+}
 function dropped() {
   dragged = draggedBy = pointer = undefined
   unaim()
@@ -219,21 +225,24 @@ function beside(what, by, after) {
   return at === what.place ? undefined : at
 }
 
-/**
- * What stands still on the screen at the next drawing, in place of the first piece in sight: after a move the one it
- * went beside, or the one the arrows moved, so that the moved one comes in sight where he put it.
- * @type {{ node: () => Element | undefined, top: number, moved?: string } | undefined}
- */
+/** What stands still on the screen at the next drawing, in place of the first piece in sight. @type {{ node: () => Element | undefined, top: number } | undefined} */
 let anchor
 /**
- * Keeps a piece, by its key, or an epic, by its id, where it stands now at the next drawing, as far as the moved one is
- * in sight then.
- * @param {string} key @param {string} [moved]
+ * A move of his on its way, by the keys of the pieces or the ids of the epics. The drawing that brings it keeps `still`
+ * where it stands and `moved` in sight; what others change meanwhile is drawn without that. `landed` tells whether the
+ * table has the move: nothing while its order is the one he moved in, false where somebody else's move came first.
+ * @typedef {{ still: string, moved: string, arrows: boolean, landed: () => boolean | undefined }} Moving
+ * @type {Moving | undefined}
  */
-function hold(key, moved = key) {
-  const node = () => pieces.get(key)?.node ?? sections.get(key)?.section
-  const top = node()?.getBoundingClientRect().top
-  anchor = top === undefined ? undefined : { node, top, moved }
+let moving
+/** The piece of a key, or the epic of an id, as last drawn. @param {string} key */
+const nodeOf = (key) => pieces.get(key)?.node ?? sections.get(key)?.section
+/** Sends a move; a refused one is awaited no more. @param {Moving} one @param {Word} word @param {string} doing */
+async function move(one, word, doing) {
+  moving = one
+  const refused = await press(word, doing)
+  if (refused && moving === one) moving = undefined
+  return refused
 }
 /** Scrolls as little as brings a piece, or the beginning of an epic, whole in sight. @param {Element | null | undefined} node */
 function inSight(node) {
@@ -247,25 +256,32 @@ function inSight(node) {
 }
 
 /**
- * Puts a piece of an epic right before or after another of it; what it sent comes back as the refusal, if any.
- * @param {string} task @param {string} row @param {string | undefined} by @param {boolean} after
+ * Puts a piece of an epic right before or after another of it; what it sent comes back as the refusal, if any. The other
+ * stands still as it lands, or after the arrows, which moved it on the page already, the piece itself.
+ * @param {string} task @param {string} row @param {string | undefined} by @param {boolean} after @param {boolean} [arrows]
  */
-function placeRow(task, row, by, after) {
+function placeRow(task, row, by, after, arrows = false) {
+  const both = () => [row, by].map((id) => epicNow(task)?.rows.find((one) => one.id === id))
   const epic = epicNow(task)
-  const [what, other] = [row, by].map((id) => epic?.rows.find((one) => one.id === id))
+  const [what, other] = both()
   const at = what && other && other !== what ? beside(what, other, after) : undefined
-  if (!epic || !other || !at) return
-  hold(other.key, `${task}/${row}`)
-  return press({ says: 'place_row', task, row, at, base: epic.base }, `Moving ${row}`)
+  if (!epic || !what || !other || !at) return
+  const { base } = epic
+  const landed = () => epicNow(task)?.base === base ? undefined : stands(both(), after)
+  return move({ still: arrows ? what.key : other.key, moved: what.key, arrows, landed }, { says: 'place_row', task, row, at, base }, `Moving ${row}`)
 }
-/** Puts an epic right before or after another, as `placeRow` a piece. @param {string} task @param {string | undefined} by @param {boolean} after */
-function placeTask(task, by, after) {
-  const [what, other] = [task, by].map((id) => id === undefined ? undefined : epicNow(id))
+/** Puts an epic right before or after another, as `placeRow` a piece. @param {string} task @param {string | undefined} by @param {boolean} after @param {boolean} [arrows] */
+function placeTask(task, by, after, arrows = false) {
+  const both = () => [task, by].map((id) => id === undefined ? undefined : epicNow(id))
+  const [what, other] = both()
   const at = what && other && other !== what ? beside(what, other, after) : undefined
   if (!table || !other || !at) return
-  hold(other.id, task)
-  return press({ says: 'place_task', task, at, base: table.bases.board }, `Moving ${task}`)
+  const base = table.bases.board
+  const landed = () => table?.bases.board === base ? undefined : stands(both(), after)
+  return move({ still: arrows ? task : other.id, moved: task, arrows, landed }, { says: 'place_task', task, at, base }, `Moving ${task}`)
 }
+/** Whether the first stands right before the second, or after it. @param {({ place: number } | undefined)[]} both @param {boolean} after */
+const stands = ([what, other], after) => !!what && !!other && beside(what, other, after) === undefined
 
 /** How long after his last arrow press the place goes: each press counts, and one place is sent. */
 const STEPS_MS = 600
@@ -301,9 +317,8 @@ function sendSteps() {
   const { what, node, steps } = was
   const other = steps > 0 ? node.previousElementSibling : node.nextElementSibling
   const by = other instanceof HTMLElement ? (what.row === undefined ? other.dataset.epic : other.dataset.key?.slice(what.epic.length + 1)) : undefined
-  const going = !steps || by === undefined ? undefined : what.row === undefined ? placeTask(what.epic, by, steps > 0) : placeRow(what.epic, what.row, by, steps > 0)
+  const going = !steps || by === undefined ? undefined : what.row === undefined ? placeTask(what.epic, by, steps > 0, true) : placeRow(what.epic, what.row, by, steps > 0, true)
   if (!going) return draw()
-  hold(what.row === undefined ? what.epic : `${what.epic}/${what.row}`)
   void going.then((refused) => refused && draw())
 }
 
@@ -331,8 +346,7 @@ function pull(what, last) {
       if (by) {
         const far = by * FASTEST * (now - last)
         scrollBy({ top: far > 0 ? Math.min(far, end - bottom) : Math.max(far, first - top), behavior: 'instant' })
-        const node = under(what, pointer)
-        node ? aim(node, pointer) : unaim()
+        aimNow()
       }
     }
     pull(what, now)
@@ -395,8 +409,7 @@ function grip(name, what) {
 addEventListener('pointermove', (event) => {
   if (!dragged || event.pointerId !== draggedBy) return
   pointer = { clientX: event.clientX, clientY: event.clientY }
-  const node = under(dragged, event)
-  node ? aim(node, event) : unaim()
+  aimNow()
 })
 addEventListener('pointerup', (event) => {
   if (!dragged || event.pointerId !== draggedBy) return
@@ -604,6 +617,7 @@ function pieceOf(epic, row) {
 
   const piece = el('article', 'piece', place, body, stage, who)
   piece.dataset.key = row.key
+  if (dragged?.epic === epic.id && dragged.row === row.id) piece.classList.add('dragging')
   if (opened.has(row.key)) piece.append(openOf(epic, row))
   pieces.set(row.key, { from, node: piece })
   return piece
@@ -728,14 +742,16 @@ function draw() {
     return
   }
   waiting = false
-  // The first piece in sight stays where it stands on the screen, whatever comes or grows above it; after a move, the one held.
+  const landed = moving?.landed()
+  const { still, moved } = landed && moving || {}
+  if (landed !== undefined) moving = undefined
+  // The first piece in sight stays where it stands on the screen, whatever comes or grows above it; as a move lands, the one it names.
   // Less than a pixel of it is none.
   const covered = sight(true).top + 1
   const seen = [...list.querySelectorAll('.piece')].find((piece) => piece.getBoundingClientRect().bottom > covered)
-  const key = seen instanceof HTMLElement ? seen.dataset.key : undefined
-  const top = seen?.getBoundingClientRect().top
-  const moved = anchor?.moved
-  const keep = anchor ?? (key && top !== undefined ? { node: () => pieces.get(key)?.node, top } : undefined)
+  const key = still && nodeOf(still)?.isConnected ? still : seen instanceof HTMLElement ? seen.dataset.key : undefined
+  const top = key && nodeOf(key)?.getBoundingClientRect().top
+  const keep = anchor ?? (key && typeof top === 'number' ? { node: () => nodeOf(key), top } : undefined)
   anchor = undefined
   const keyboard = held()
   const words = sought()
@@ -758,7 +774,8 @@ function draw() {
   if (control instanceof HTMLElement) control.focus({ preventScroll: true })
   const now = keep?.node()
   if (keep && now?.isConnected) scrollBy(0, now.getBoundingClientRect().top - keep.top)
-  if (moved) inSight(pieces.get(moved)?.node ?? sections.get(moved)?.section)
+  if (moved) inSight(nodeOf(moved))
+  aimNow()
   steady()
 }
 
@@ -773,6 +790,8 @@ async function run() {
       failed = false
       table = things.table()
       tellRead(`Read ${clock(new Date())}`)
+      // The arrows moved it on the page already: drawn before co has the move, it would go back for a moment.
+      if (moving?.arrows && moving.landed() === undefined) continue
       draw()
     } catch {
       failed = true
