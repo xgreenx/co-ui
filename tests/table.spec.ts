@@ -276,6 +276,24 @@ test('the arrow keys move a piece a place', async ({ company, page }) => {
   expect(words(company)).toEqual([{ says: 'place_row', task: 'T-0001', row: 'Calendar', at: 2, base: 0 }])
 })
 
+// Break: send a move to the place it has, above the first place, or a cleared place among all.
+test('a move to where a piece stands, or off the list, sends nothing', async ({ company, page }) => {
+  company.press = takes
+  await company.open('/table.html')
+  await page.getByRole('button', { name: /^Move Days without delivery:/ }).focus()
+  await page.keyboard.press('ArrowUp')
+  const grip = page.getByRole('button', { name: /^Move Receipt:/ })
+  await grip.dragTo(page.locator('.piece[data-key="T-0001/Receipt"]'), { targetPosition: { x: 40, y: 4 } })
+  const place = page.getByRole('spinbutton', { name: /^Place of Receipt among all pieces/ })
+  await place.fill('')
+  await place.press('Enter')
+  await expect(place).toHaveValue('3')
+  await place.fill('3')
+  await place.press('Enter')
+  await expect(page.locator('#read')).not.toHaveText(/Moving/)
+  expect(words(company)).toEqual([])
+})
+
 // Break: let a piece be dropped on an epic, or send the board's place without its base.
 test('an epic dragged above another goes to its place among all', async ({ company, page }) => {
   company.press = takes
