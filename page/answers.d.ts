@@ -674,6 +674,30 @@ export interface Trigger {
   command: string[][]
 }
 
+/** `page.gripes`: what cost the members time, the dearest first. */
+export interface Gripes {
+  gripes: Gripe[]
+}
+
+export interface Gripe {
+  id: string
+  /** In the words of whoever named it first. */
+  text: string
+  /** How often it was named. */
+  times: number
+  /** Who named it, each once. */
+  by: string[]
+  /** The minutes it cost all who said so; 0 where nobody did. */
+  lost: number
+  /** Since when it is open. */
+  since: string
+  stands:
+    | { is: 'open' }
+    | { is: 'mending' | 'mended'; task: string; row: string }
+    | { is: 'decided'; decision: string }
+    | { is: 'no'; reason: string }
+}
+
 /** `page.day`: what happened in the tasks, oldest first. */
 export interface Day {
   events: Happened[]
@@ -828,6 +852,7 @@ export interface Routes {
   'page.members': Members
   'page.mail': Mail
   'page.notes': Notes
+  'page.gripes': Gripes
   'page.roles': Roles
   'page.rows': Rows
   'page.talk': Talk
@@ -979,6 +1004,7 @@ export interface Parts {
   /** What happened since the visit before this one. */
   missed?: Missed | null
   notes?: Notes | null
+  gripes?: Gripes | null
   roles?: Roles | null
   wishes?: Wishes | null
   disk?: DiskLook | null
