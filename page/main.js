@@ -375,9 +375,7 @@ async function playBack() {
   playing?.abort()
   const { signal } = (playing = new AbortController())
   const { playback } = await styled(import('./playback.js'), 'playback.css')
-  const names = new Map(tasks?.tasks.map((task) => [task.id, called(task)]))
-  const name = (/** @type {string} */ task) => missed.titles[task] ?? names.get(task) ?? task
-  await playback(byId('shape'), () => shape, missed, name, cardOf, card.closed, signal)
+  await playback(byId('shape'), () => shape, missed, tasks, cardOf, card.closed, signal)
   if (playing?.signal === signal) playing = undefined
 }
 
