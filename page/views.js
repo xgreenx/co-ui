@@ -232,6 +232,8 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
   fold()
   arrange()
 
+  /** Whether he scrolled the row of tabs himself since a tab opened: then it stays where he left it. */
+  let scrolled = false
   /** In a narrow window the row of tabs is wider than the window: the open one stands a third into it, and whole. @param {HTMLElement} tab */
   function inSight(tab) {
     const row = tab.parentElement
@@ -242,14 +244,16 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
     row.scrollTo({ left: Math.max(at - row.clientWidth / 3, Math.ceil(at + its.width - row.clientWidth)) })
   }
   // A tab that grows after the drawing, as the disk's once the room left is read, moves those after it, and the row
-  // narrows as what stands beside it in the head grows: the open one stays in sight.
+  // narrows as what stands beside it in the head grows: the open one stays in sight. A row he scrolled himself stays
+  // where he left it, so that no tab moves under his finger.
   const grows = new ResizeObserver(() => {
     const tab = document.querySelector('.switch [aria-current]')
-    if (tab instanceof HTMLElement) inSight(tab)
+    if (tab instanceof HTMLElement && !scrolled) inSight(tab)
   })
   for (const [, link] of TABS) grows.observe(byId(link))
   const row = byId(TABS[0][1]).parentElement
   if (row) grows.observe(row)
+  for (const kind of ['pointerdown', 'wheel']) row?.addEventListener(kind, () => (scrolled = true), { passive: true })
 
   /** Shows the view that the address names; a card opens over the view that stands. */
   function drawView() {
@@ -263,7 +267,10 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
       const tab = byId(link)
       const opens = place === view && !tab.ariaCurrent
       tab.ariaCurrent = place === view ? 'page' : null
-      if (opens) inSight(tab)
+      if (opens) {
+        scrolled = false
+        inSight(tab)
+      }
     }
     void load(view)
     if (lists.length) for (const name of LISTS) void load(name)
