@@ -243,8 +243,7 @@ export function reader(page) {
     const open = Object.entries(BESIDE).find(([part]) => part === page.view())
     if (open) {
       const [part, [route, on]] = /** @type {[keyof typeof BESIDE, typeof BESIDE[keyof typeof BESIDE]]} */ (open)
-      // One that the hidden page broke off may not have ended yet.
-      if (opens || !parts[part] || askedAt.get(part) !== at(on) || asked?.signal.aborted) readBeside(part, route)
+      if (opens || !parts[part] || askedAt.get(part) !== at(on)) readBeside(part, route)
     }
     if (page.view() === 'merges' && (opens || !parts.titles || askedAt.get('titles') !== at(['prs']))) takeTitles()
     if (page.view() === 'missed' && !parts.missed) void readMissed()
@@ -279,9 +278,12 @@ export function reader(page) {
     const then = told
     asked = mine
     askedAt.set(part, at(BESIDE[part][1]))
+    // At once: a page that is back may look before the read has ended.
+    mine.signal.onabort = () => askedAt.delete(part)
     return take(part, route, mine.signal)
       .catch(() => null)
       .then((came) => {
+        mine.signal.onabort = null
         if (asked !== mine) return
         asked = undefined
         if (!came) askedAt.delete(part)
@@ -302,7 +304,6 @@ export function reader(page) {
     titling = new AbortController()
     askedAt.set('titles', at(['prs']))
     const signal = AbortSignal.any([titling.signal, running.signal])
-    // At once: a page that is back may look before the read has ended.
     signal.onabort = () => askedAt.delete('titles')
     take('titles', 'page.merge_titles', signal).then((came) => {
       signal.onabort = null
