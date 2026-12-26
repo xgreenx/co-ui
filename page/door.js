@@ -65,22 +65,25 @@ const joins = () => location.pathname === NEW
 /** @type {SignInStart | null} */
 let begun = null
 let begunAt = 0
+/** When they are asked for again. @type {ReturnType<typeof setTimeout> | undefined} */
+let renews
 
 /** What the page needs to ask for proofs, asked for now. @returns {Promise<SignInStart | null>} */
 async function start() {
   begun = /** @type {SignInStart | null} */ (await send('start', joins() ? 'join' : 'sign_in'))
   begunAt = Date.now()
+  clearTimeout(renews)
+  renews = setTimeout(renew, RENEW_MS)
   return begun
 }
 
 /** The same for a click: Safari offers a passkey for the click alone, and no more once the page asked its server. */
 const ready = async () => (begun && Date.now() - begunAt < LASTS_MS ? begun : start())
 
-/** Keeps it young enough for the next click. */
+/** Keeps it young enough for the next click, while there is a button to click. */
 const renew = () => {
-  if (begun && !document.hidden) void start()
+  if (begun && !document.hidden && Date.now() - begunAt >= RENEW_MS && place.querySelector('button')) void start()
 }
-setInterval(renew, RENEW_MS)
 document.addEventListener('visibilitychange', renew)
 
 /** @param {ProofKind} a @param {ProofKind} b */
