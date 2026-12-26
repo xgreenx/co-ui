@@ -136,10 +136,11 @@ test('the disk is looked at with the page, and measured anew when it is asked', 
   expect(reads).not.toContain('disk.look')
   // The next ask is there: it brings nothing of what is only measured by the press below.
   await expect.poll(() => company.queries.waits).not.toBe(asked)
+  company.press = () => ({ measuring: 'disk' })
   look(company).looking = true
   await button(page, 'Look again').click()
   await expect(view(page)).toContainText('a new measurement is running')
-  expect(company.queries['disk.look']).toBe('?again=true')
+  expect(company.sent).toEqual([{ send: 'measure_disk' }])
   await expect(button(page, 'Measuring…')).toBeDisabled()
   Object.assign(look(company), { looking: false, free: 70_000_000_000 })
   company.move('disk')
@@ -160,12 +161,28 @@ test('the disk is looked at with the page, and measured anew when it is asked', 
 test('"Look again" says that it measures before the answer is there', async ({ company, page }) => {
   await company.open('/#disk')
   await expect(button(page, 'Look again')).toBeEnabled()
-  const answer = Promise.withResolvers<void>()
-  company.held['disk.look'] = answer.promise
+  const answer = Promise.withResolvers<{ measuring: 'disk' }>()
+  company.press = () => answer.promise
   await button(page, 'Look again').click()
   await expect(button(page, 'Measuring…')).toBeDisabled()
   await expect(view(page)).not.toContainText('a new measurement is running')
-  answer.resolve()
+  answer.resolve({ measuring: 'disk' })
+  await expect(button(page, 'Look again')).toBeEnabled()
+})
+
+// Break: drop the note, or draw it only where the disk was measured before.
+test('a disk that is not measured says why', async ({ company, page }) => {
+  Object.assign(look(company), { looked_at: null, kinds: [] })
+  company.press = () => ({ refused: 'the work on the disk didn’t start.' })
+  await company.open('/#disk')
+  await button(page, 'Look again').click()
+  await expect(view(page)).toContainText('The disk is not measured: the work on the disk didn’t start.')
+  company.press = () => undefined
+  await button(page, 'Look again').click()
+  await expect(view(page)).toContainText('No answer came. It may be measured already.')
+  company.press = () => ({ measuring: 'disk' })
+  await button(page, 'Look again').click()
+  await expect(view(page)).not.toContainText('No answer came')
   await expect(button(page, 'Look again')).toBeEnabled()
 })
 

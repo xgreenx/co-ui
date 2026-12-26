@@ -307,6 +307,8 @@ export type Sent =
   | { send: 'take_back'; item: number }
   | ListSent
   | ({ send: 'free_disk' } & FreeDisk)
+  /** Measure the disk anew. */
+  | { send: 'measure_disk' }
   | ({ send: 'docker' } & DockerWish)
   | ({ send: 'self_merge' } & Switching)
 
@@ -1128,6 +1130,11 @@ export interface FreeDisk {
 /** A run that began, or that went on already. */
 export interface Freeing {
   freeing: string
+}
+
+/** It is measured anew, which takes minutes: `disk.look` says when that is done. */
+export interface Measuring {
+  measuring: 'disk'
 }
 
 /** The owner holds the machine that Docker runs in, or needs it no more. */
