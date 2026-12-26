@@ -108,7 +108,8 @@ test('writes in a row put off no longer than ten seconds where a task stands', a
     await heard
     await page.clock.runFor(500)
   }
-  await expect(orbit(page, 'Now').locator('.name')).toHaveText(['Garden shop', 'Bus times'])
+  // Now, while they still come: a moment without a write tells the page too.
+  expect(await orbit(page, 'Now').locator('.name').allTextContents()).toEqual(['Garden shop', 'Bus times'])
 })
 
 // Breaks: keep an unanswered task on its new orbit after another move; or tell of the latest move alone.
