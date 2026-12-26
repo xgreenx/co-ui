@@ -11,6 +11,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
+    "@sourcegraph/scip-typescript": "0.6.2",
     "@types/node": "26.6.12",
     "@types/three": "0.187.0",
     "esbuild": "0.28.2",
