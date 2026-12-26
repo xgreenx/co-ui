@@ -302,14 +302,14 @@ export function reader(page) {
   /** The mark of the newest write that the page knows of. */
   const stored = () => told && `${told.started} ${told.store}`
 
-  /** Has what is read beside the parts read again: soon for a first move of the store, together for what follows. */
+  /** Has what is read beside the parts read: at once as the page begins, soon for a first move of the store, together for what follows. */
   function tellStored() {
     clearTimeout(tells)
     tells = setTimeout(() => {
       toldAt = performance.now()
       parts = { ...parts, stored: stored() }
       page.draw()
-    }, Math.max(SETTLES_MS, toldAt + PACE_MS - performance.now()))
+    }, Math.max(parts.stored ? SETTLES_MS : 0, toldAt + PACE_MS - performance.now()))
   }
 
   /** The reading of what the owner missed that is on its way. @type {AbortController | undefined} */

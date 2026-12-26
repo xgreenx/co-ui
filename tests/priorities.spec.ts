@@ -80,7 +80,10 @@ test('a write from before a move, told after it, leaves the task where he put it
   company.press = writes
   await company.open('/#priorities')
   await expect(orbit(page, 'Now').locator('.name')).toHaveText(['Garden shop', 'Bus times'])
-  // The page knows of the first write and has told nothing of it yet.
+  // The page knows of this write, and tells of it only after the move.
+  const known = page.waitForResponse('**/answers/page.switches')
+  company.move('store')
+  await known
   await page.getByRole('combobox', { name: 'Priority of Garden shop' }).selectOption('Next')
   await expect(page.locator('#priorities aside')).toContainText('Moved.')
   await page.clock.runFor(11_000)
