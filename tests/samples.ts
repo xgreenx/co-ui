@@ -1816,11 +1816,26 @@ export const samples: Routes & Record<string, unknown> = {
     {
       "id": "T-0001",
       "title": "Garden shop",
-      "place": 1,
       "new": false,
       "base": 0,
       "step": "execution",
       "paused": null,
+      "cancelled": [
+        {
+          "key": "T-0001/Voucher",
+          "id": "Voucher",
+          "label": "A voucher as a present",
+          "points": 3,
+          "plain": {
+            "what": "Customers buy a voucher and give it to somebody.",
+            "why": "Many asked for one before a birthday.",
+            "gives": null
+          },
+          "at": "2026-05-04T09:30:00+00:00",
+          "word": "W-0009"
+        }
+      ],
+      "place": 1,
       "sum": {
         "rows": 4,
         "points": 10,
@@ -1836,9 +1851,7 @@ export const samples: Routes & Record<string, unknown> = {
           "key": "T-0001/Calendar",
           "id": "Calendar",
           "label": "Days without delivery",
-          "place": 1,
           "new": false,
-          "global": 2,
           "set": false,
           "points": 5,
           "owners": [
@@ -1867,15 +1880,15 @@ export const samples: Routes & Record<string, unknown> = {
             "gives": "No more calls about a delivery that never comes."
           },
           "comments": 2,
-          "unseen": 1
+          "unseen": 1,
+          "place": 1,
+          "global": 2
         },
         {
           "key": "T-0001/Basket",
           "id": "Basket",
           "label": "Seeds by weight",
-          "place": 2,
           "new": false,
-          "global": 1,
           "set": true,
           "points": 3,
           "owners": [
@@ -1895,15 +1908,15 @@ export const samples: Routes & Record<string, unknown> = {
             "gives": "Small gardens buy too."
           },
           "comments": 0,
-          "unseen": 0
+          "unseen": 0,
+          "place": 2,
+          "global": 1
         },
         {
           "key": "T-0001/Receipt",
           "id": "Receipt",
           "label": "Receipt",
-          "place": 3,
           "new": false,
-          "global": 3,
           "set": false,
           "points": 2,
           "owners": [
@@ -1925,15 +1938,15 @@ export const samples: Routes & Record<string, unknown> = {
           ],
           "plain": null,
           "comments": 0,
-          "unseen": 0
+          "unseen": 0,
+          "place": 3,
+          "global": 3
         },
         {
           "key": "T-0001/Search",
           "id": "Search",
           "label": "Search",
-          "place": 4,
           "new": false,
-          "global": 4,
           "set": false,
           "points": null,
           "owners": [],
@@ -1946,33 +1959,21 @@ export const samples: Routes & Record<string, unknown> = {
           "requests": [],
           "plain": null,
           "comments": 0,
-          "unseen": 0
-        }
-      ],
-      "cancelled": [
-        {
-          "key": "T-0001/Voucher",
-          "id": "Voucher",
-          "label": "A voucher as a present",
-          "points": 3,
-          "plain": {
-            "what": "Customers buy a voucher and give it to somebody.",
-            "why": "Many asked for one before a birthday.",
-            "gives": null
-          },
-          "at": "2026-05-04T09:30:00+00:00",
-          "word": "W-0009"
+          "unseen": 0,
+          "place": 4,
+          "global": 4
         }
       ]
     },
     {
       "id": "T-0002",
       "title": "Bus times",
-      "place": 2,
       "new": false,
       "base": 1,
       "step": "execution",
       "paused": null,
+      "cancelled": [],
+      "place": 2,
       "sum": {
         "rows": 4,
         "points": 17,
@@ -1988,9 +1989,7 @@ export const samples: Routes & Record<string, unknown> = {
           "key": "T-0002/Stops",
           "id": "Stops",
           "label": "The next three buses",
-          "place": 1,
           "new": false,
-          "global": 5,
           "set": false,
           "points": 8,
           "owners": [
@@ -2016,15 +2015,15 @@ export const samples: Routes & Record<string, unknown> = {
             "gives": null
           },
           "comments": 0,
-          "unseen": 0
+          "unseen": 0,
+          "place": 1,
+          "global": 5
         },
         {
           "key": "T-0002/Routes",
           "id": "Routes",
           "label": "Routes",
-          "place": 2,
           "new": false,
-          "global": 6,
           "set": false,
           "points": 5,
           "owners": [
@@ -2039,15 +2038,15 @@ export const samples: Routes & Record<string, unknown> = {
           "requests": [],
           "plain": null,
           "comments": 0,
-          "unseen": 0
+          "unseen": 0,
+          "place": 2,
+          "global": 6
         },
         {
           "key": "T-0002/Delays",
           "id": "Delays",
           "label": "Delays",
-          "place": 3,
           "new": false,
-          "global": 7,
           "set": false,
           "points": 3,
           "owners": [],
@@ -2062,15 +2061,15 @@ export const samples: Routes & Record<string, unknown> = {
           "requests": [],
           "plain": null,
           "comments": 0,
-          "unseen": 0
+          "unseen": 0,
+          "place": 3,
+          "global": 7
         },
         {
           "key": "T-0002/Fares",
           "id": "Fares",
           "label": "Fares",
-          "place": 4,
           "new": true,
-          "global": 8,
           "set": false,
           "points": 1,
           "owners": [
@@ -2085,10 +2084,11 @@ export const samples: Routes & Record<string, unknown> = {
           "requests": [],
           "plain": null,
           "comments": 0,
-          "unseen": 0
+          "unseen": 0,
+          "place": 4,
+          "global": 8
         }
-      ],
-      "cancelled": []
+      ]
     }
   ],
   "sum": {
