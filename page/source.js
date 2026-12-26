@@ -9,7 +9,7 @@ export const AGAIN_MS = 5_000
 /** The server ends its wait after 60 s; a longer one hangs on a network that is gone. */
 const LONGEST_WAIT_MS = 75_000
 
-/** @import { Marks, Moves, Routes } from './answers.js' */
+/** @import { Held, Marks, Moves, Routes } from './answers.js' */
 
 /** The sum of the server's files, as the first answer named it. @type {string | null} */
 let first = null
@@ -177,3 +177,11 @@ export function follow(held, signal) {
   const fields = Object.fromEntries(Object.entries(held ?? {}).map(([mark, at]) => [mark, `${at}`]))
   return read('page.follow', signal, fields, LONGEST_WAIT_MS)
 }
+
+/**
+ * What changed since `held`, as soon as something did, or nothing when the server's wait ends; the whole without one.
+ * @param {Held | undefined} held
+ * @param {AbortSignal} signal
+ */
+export const stream = (held, signal) =>
+  read('page.stream', signal, held && { started: held.started, change: `${held.change}` }, LONGEST_WAIT_MS)

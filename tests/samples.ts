@@ -1502,6 +1502,309 @@ export const samples: Routes & Record<string, unknown> = {
     "learning"
   ]
 },
+'page.stream': {
+  "held": {
+    "started": "2026-05-04T08:00:00+00:00",
+    "change": 1
+  },
+  "whole": true,
+  "set": [
+    {
+      "table": {
+        "epics": [
+          "T-0001",
+          "T-0002"
+        ],
+        "hidden": 0,
+        "bases": {
+          "board": 1,
+          "global": 1
+        },
+        "unread_in": []
+      }
+    },
+    {
+      "order": [
+        "T-0001/Basket",
+        "T-0001/Calendar",
+        "T-0001/Receipt",
+        "T-0001/Search",
+        "T-0002/Stops",
+        "T-0002/Routes",
+        "T-0002/Delays",
+        "T-0002/Fares"
+      ]
+    },
+    {
+      "epic": {
+        "id": "T-0001",
+        "title": "Garden shop",
+        "new": false,
+        "base": 0,
+        "step": "execution",
+        "paused": null,
+        "cancelled": [
+          {
+            "key": "T-0001/Voucher",
+            "id": "Voucher",
+            "label": "A voucher as a present",
+            "points": 3,
+            "plain": {
+              "what": "Customers buy a voucher and give it to somebody.",
+              "why": "Many asked for one before a birthday.",
+              "gives": null
+            },
+            "at": "2026-05-04T09:30:00+00:00",
+            "word": "W-0009"
+          }
+        ],
+        "rows": [
+          "T-0001/Calendar",
+          "T-0001/Basket",
+          "T-0001/Receipt",
+          "T-0001/Search"
+        ]
+      }
+    },
+    {
+      "epic": {
+        "id": "T-0002",
+        "title": "Bus times",
+        "new": false,
+        "base": 1,
+        "step": "execution",
+        "paused": null,
+        "cancelled": [],
+        "rows": [
+          "T-0002/Stops",
+          "T-0002/Routes",
+          "T-0002/Delays",
+          "T-0002/Fares"
+        ]
+      }
+    },
+    {
+      "row": {
+        "key": "T-0001/Basket",
+        "id": "Basket",
+        "label": "Seeds by weight",
+        "new": false,
+        "set": true,
+        "points": 3,
+        "owners": [
+          "dev-2",
+          "rev-1"
+        ],
+        "free_for": null,
+        "after": [],
+        "stage": "working",
+        "next": "dev-2 opens a request",
+        "steps": null,
+        "moved": "2026-05-04T09:10:00+00:00",
+        "requests": [],
+        "plain": {
+          "what": "A customer types how many grams of a seed they want.",
+          "why": "Until now they could only buy whole bags.",
+          "gives": "Small gardens buy too."
+        },
+        "comments": 0,
+        "unseen": 0
+      }
+    },
+    {
+      "row": {
+        "key": "T-0001/Calendar",
+        "id": "Calendar",
+        "label": "Days without delivery",
+        "new": false,
+        "set": false,
+        "points": 5,
+        "owners": [
+          "dev-1"
+        ],
+        "free_for": null,
+        "after": [],
+        "stage": "in_review",
+        "next": "approves by architect",
+        "steps": {
+          "done": 3,
+          "all": 5
+        },
+        "moved": "2026-05-04T09:40:00+00:00",
+        "requests": [
+          {
+            "owner": "acme",
+            "repo": "site",
+            "number": 12,
+            "state": "open"
+          }
+        ],
+        "plain": {
+          "what": "Customers see which days have no delivery and cannot choose them.",
+          "why": "Three orders came for a holiday, and nobody could bring them.",
+          "gives": "No more calls about a delivery that never comes."
+        },
+        "comments": 2,
+        "unseen": 1
+      }
+    },
+    {
+      "row": {
+        "key": "T-0001/Receipt",
+        "id": "Receipt",
+        "label": "Receipt",
+        "new": false,
+        "set": false,
+        "points": 2,
+        "owners": [
+          "dev-1"
+        ],
+        "free_for": null,
+        "after": [],
+        "stage": "working",
+        "next": "dev-1 makes the draft ready",
+        "steps": null,
+        "moved": "2026-05-04T08:55:00+00:00",
+        "requests": [
+          {
+            "owner": "acme",
+            "repo": "site",
+            "number": 14,
+            "state": "draft"
+          }
+        ],
+        "plain": null,
+        "comments": 0,
+        "unseen": 0
+      }
+    },
+    {
+      "row": {
+        "key": "T-0001/Search",
+        "id": "Search",
+        "label": "Search",
+        "new": false,
+        "set": false,
+        "points": null,
+        "owners": [],
+        "free_for": "developer",
+        "after": [],
+        "stage": "not_started",
+        "next": "free (developer)",
+        "steps": null,
+        "moved": null,
+        "requests": [],
+        "plain": null,
+        "comments": 0,
+        "unseen": 0
+      }
+    },
+    {
+      "row": {
+        "key": "T-0002/Delays",
+        "id": "Delays",
+        "label": "Delays",
+        "new": false,
+        "set": false,
+        "points": 3,
+        "owners": [],
+        "free_for": "developer",
+        "after": [
+          "Routes"
+        ],
+        "stage": "waiting",
+        "next": "Routes is done",
+        "steps": null,
+        "moved": null,
+        "requests": [],
+        "plain": null,
+        "comments": 0,
+        "unseen": 0
+      }
+    },
+    {
+      "row": {
+        "key": "T-0002/Fares",
+        "id": "Fares",
+        "label": "Fares",
+        "new": true,
+        "set": false,
+        "points": 1,
+        "owners": [
+          "dev-2"
+        ],
+        "free_for": null,
+        "after": [],
+        "stage": null,
+        "next": null,
+        "steps": null,
+        "moved": null,
+        "requests": [],
+        "plain": null,
+        "comments": 0,
+        "unseen": 0
+      }
+    },
+    {
+      "row": {
+        "key": "T-0002/Routes",
+        "id": "Routes",
+        "label": "Routes",
+        "new": false,
+        "set": false,
+        "points": 5,
+        "owners": [
+          "dev-2"
+        ],
+        "free_for": null,
+        "after": [],
+        "stage": "stopped",
+        "next": "the owner lifts the stop; it stood at: working",
+        "steps": null,
+        "moved": null,
+        "requests": [],
+        "plain": null,
+        "comments": 0,
+        "unseen": 0
+      }
+    },
+    {
+      "row": {
+        "key": "T-0002/Stops",
+        "id": "Stops",
+        "label": "The next three buses",
+        "new": false,
+        "set": false,
+        "points": 8,
+        "owners": [
+          "rev-1"
+        ],
+        "free_for": null,
+        "after": [],
+        "stage": "ready_to_merge",
+        "next": "it is merged",
+        "steps": null,
+        "moved": "2026-05-03T16:00:00+00:00",
+        "requests": [
+          {
+            "owner": "acme",
+            "repo": "app",
+            "number": 3,
+            "state": "open"
+          }
+        ],
+        "plain": {
+          "what": "Each stop shows when the next three buses come.",
+          "why": "People waited without knowing how long.",
+          "gives": null
+        },
+        "comments": 0,
+        "unseen": 0
+      }
+    }
+  ],
+  "gone": []
+},
 'page.switches': {
   "stopped": null,
   "quiet": {
@@ -1513,11 +1816,26 @@ export const samples: Routes & Record<string, unknown> = {
     {
       "id": "T-0001",
       "title": "Garden shop",
-      "place": 1,
       "new": false,
       "base": 0,
       "step": "execution",
       "paused": null,
+      "cancelled": [
+        {
+          "key": "T-0001/Voucher",
+          "id": "Voucher",
+          "label": "A voucher as a present",
+          "points": 3,
+          "plain": {
+            "what": "Customers buy a voucher and give it to somebody.",
+            "why": "Many asked for one before a birthday.",
+            "gives": null
+          },
+          "at": "2026-05-04T09:30:00+00:00",
+          "word": "W-0009"
+        }
+      ],
+      "place": 1,
       "sum": {
         "rows": 4,
         "points": 10,
@@ -1533,9 +1851,7 @@ export const samples: Routes & Record<string, unknown> = {
           "key": "T-0001/Calendar",
           "id": "Calendar",
           "label": "Days without delivery",
-          "place": 1,
           "new": false,
-          "global": 2,
           "set": false,
           "points": 5,
           "owners": [
@@ -1564,15 +1880,15 @@ export const samples: Routes & Record<string, unknown> = {
             "gives": "No more calls about a delivery that never comes."
           },
           "comments": 2,
-          "unseen": 1
+          "unseen": 1,
+          "place": 1,
+          "global": 2
         },
         {
           "key": "T-0001/Basket",
           "id": "Basket",
           "label": "Seeds by weight",
-          "place": 2,
           "new": false,
-          "global": 1,
           "set": true,
           "points": 3,
           "owners": [
@@ -1592,15 +1908,15 @@ export const samples: Routes & Record<string, unknown> = {
             "gives": "Small gardens buy too."
           },
           "comments": 0,
-          "unseen": 0
+          "unseen": 0,
+          "place": 2,
+          "global": 1
         },
         {
           "key": "T-0001/Receipt",
           "id": "Receipt",
           "label": "Receipt",
-          "place": 3,
           "new": false,
-          "global": 3,
           "set": false,
           "points": 2,
           "owners": [
@@ -1622,15 +1938,15 @@ export const samples: Routes & Record<string, unknown> = {
           ],
           "plain": null,
           "comments": 0,
-          "unseen": 0
+          "unseen": 0,
+          "place": 3,
+          "global": 3
         },
         {
           "key": "T-0001/Search",
           "id": "Search",
           "label": "Search",
-          "place": 4,
           "new": false,
-          "global": 4,
           "set": false,
           "points": null,
           "owners": [],
@@ -1643,33 +1959,21 @@ export const samples: Routes & Record<string, unknown> = {
           "requests": [],
           "plain": null,
           "comments": 0,
-          "unseen": 0
-        }
-      ],
-      "cancelled": [
-        {
-          "key": "T-0001/Voucher",
-          "id": "Voucher",
-          "label": "A voucher as a present",
-          "points": 3,
-          "plain": {
-            "what": "Customers buy a voucher and give it to somebody.",
-            "why": "Many asked for one before a birthday.",
-            "gives": null
-          },
-          "at": "2026-05-04T09:30:00+00:00",
-          "word": "W-0009"
+          "unseen": 0,
+          "place": 4,
+          "global": 4
         }
       ]
     },
     {
       "id": "T-0002",
       "title": "Bus times",
-      "place": 2,
       "new": false,
       "base": 1,
       "step": "execution",
       "paused": null,
+      "cancelled": [],
+      "place": 2,
       "sum": {
         "rows": 4,
         "points": 17,
@@ -1685,9 +1989,7 @@ export const samples: Routes & Record<string, unknown> = {
           "key": "T-0002/Stops",
           "id": "Stops",
           "label": "The next three buses",
-          "place": 1,
           "new": false,
-          "global": 5,
           "set": false,
           "points": 8,
           "owners": [
@@ -1713,15 +2015,15 @@ export const samples: Routes & Record<string, unknown> = {
             "gives": null
           },
           "comments": 0,
-          "unseen": 0
+          "unseen": 0,
+          "place": 1,
+          "global": 5
         },
         {
           "key": "T-0002/Routes",
           "id": "Routes",
           "label": "Routes",
-          "place": 2,
           "new": false,
-          "global": 6,
           "set": false,
           "points": 5,
           "owners": [
@@ -1736,15 +2038,15 @@ export const samples: Routes & Record<string, unknown> = {
           "requests": [],
           "plain": null,
           "comments": 0,
-          "unseen": 0
+          "unseen": 0,
+          "place": 2,
+          "global": 6
         },
         {
           "key": "T-0002/Delays",
           "id": "Delays",
           "label": "Delays",
-          "place": 3,
           "new": false,
-          "global": 7,
           "set": false,
           "points": 3,
           "owners": [],
@@ -1759,15 +2061,15 @@ export const samples: Routes & Record<string, unknown> = {
           "requests": [],
           "plain": null,
           "comments": 0,
-          "unseen": 0
+          "unseen": 0,
+          "place": 3,
+          "global": 7
         },
         {
           "key": "T-0002/Fares",
           "id": "Fares",
           "label": "Fares",
-          "place": 4,
           "new": true,
-          "global": 8,
           "set": false,
           "points": 1,
           "owners": [
@@ -1782,10 +2084,11 @@ export const samples: Routes & Record<string, unknown> = {
           "requests": [],
           "plain": null,
           "comments": 0,
-          "unseen": 0
+          "unseen": 0,
+          "place": 4,
+          "global": 8
         }
-      ],
-      "cancelled": []
+      ]
     }
   ],
   "sum": {

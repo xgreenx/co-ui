@@ -1,6 +1,6 @@
 // The table of epics and their pieces, on a page of its own: it loads nothing of the space, so it stands while the rest
-// of the page fails. It reads `page.table` whenever the marks say that something moved, and the talk of a row once it
-// is opened; a comment goes as the owner's word about that row.
+// of the page fails. co tells it each change by itself. It reads the talk of a row while that is opened; a comment goes
+// as the owner's word about that row.
 
 import { byId, clock, day, el, linked, moment, prLink } from './dom.js'
 import { finger, lifted } from './finger.js'
@@ -9,6 +9,7 @@ import { sending } from './say/sending.js'
 import { askWord, say, seen } from './send.js'
 import { AGAIN_MS, follow, read } from './source.js'
 import { still } from './still.js'
+import { Things } from './stream.js'
 
 /** @import { Awaited, Marks, Said, Table, TableCancelled, TableEpic, TableRow, TableStage, Talk, Word } from './answers.js' */
 
@@ -17,8 +18,8 @@ const STAGES = {
   stopped: 'stopped', waiting: 'waiting', not_started: 'not started', working: 'working', in_review: 'in review',
   ready_to_merge: 'ready to merge', unreleased: 'merged, waits for a version', merged: 'merged', live: 'live',
 }
-/** The marks that move the table. */
-const MOVES = /** @type {const} */ (['store', 'prs', 'mail', 'unnamed'])
+/** The marks that move a row's talk. */
+const TALKS = /** @type {const} */ (['store', 'mail', 'unnamed'])
 /** Where the closed epics are kept between visits. */
 const SHUT = 'table-shut'
 
@@ -211,11 +212,10 @@ function dropped() {
  * The place, the first being 1, that puts a thing right before or after another. co counts places over its whole order,
  * which holds what the page never shows too, so the other's place is the measure, never where it stands on the page.
  * None where the other stands outside the order.
- * @param {{ place: number | null }} what @param {{ place: number | null }} by @param {boolean} after
+ * @param {{ place: number }} what @param {{ place: number }} by @param {boolean} after
  */
 function beside(what, by, after) {
-  if (by.place === null) return undefined
-  const at = by.place - (what.place !== null && what.place < by.place ? 1 : 0) + (after ? 1 : 0)
+  const at = by.place - (what.place < by.place ? 1 : 0) + (after ? 1 : 0)
   return at === what.place ? undefined : at
 }
 
@@ -548,7 +548,10 @@ function pieceOf(epic, row) {
   what.addEventListener('click', () => {
     opened.has(row.key) ? opened.delete(row.key) : opened.set(row.key, { task: epic.id, row: row.id })
     draw()
-    if (opened.has(row.key)) void talkOf(row.key)
+    if (opened.has(row.key)) {
+      void talkOf(row.key)
+      void hear()
+    }
   })
   const body = el('div', '', what)
   if (row.plain) for (const [heading, text] of /** @type {const} */ ([['Why: ', row.plain.why], ['Gives us: ', row.plain.gives]])) if (text) body.append(el('p', 'why', el('b', '', heading), text))
@@ -587,7 +590,7 @@ function pieceOf(epic, row) {
   const global = placeField(`Place of ${name} among all pieces${row.set ? ', set by hand' : ''}`, (at) =>
     table && press({ says: 'set_row', task: epic.id, row: row.id, at, base: table.bases.global }, `Moving ${row.id}`))
   global.holds(row.global)
-  const place = el('div', 'place', handle, el('b', '', row.place === null ? '' : `${row.place}`), global.node)
+  const place = el('div', 'place', handle, el('b', '', `${row.place}`), global.node)
   if (row.set) {
     const unset = el('button', 'plain unset', '✕')
     unset.type = 'button'
@@ -759,26 +762,47 @@ function draw() {
   steady()
 }
 
-/** Reads the table, then again each time a mark that moves it moved. */
+/** Draws the table, then again with each change that co tells. */
 async function run() {
-  /** @type {Marks | undefined} */
-  let marks
+  const things = new Things()
+  /** Whether the page says that it did not load. */
+  let failed = false
   for (;;) {
     try {
-      const next = await follow(marks, new AbortController().signal)
-      if (!marks || MOVES.some((mark) => next[mark] !== marks?.[mark])) {
-        table = await read('page.table', new AbortController().signal)
-        tellRead(`Read ${clock(new Date())}`)
-        draw()
-        for (const key of opened.keys()) void talkOf(key)
-      }
-      marks = next
+      if (!await things.next(new AbortController().signal) && !failed) continue
+      failed = false
+      table = things.table()
+      tellRead(`Read ${clock(new Date())}`)
+      draw()
     } catch {
+      failed = true
       tellRead('The table did not load; it tries again by itself', true)
-      await new Promise((done) => setTimeout(done, AGAIN_MS))
+      await again()
     }
   }
 }
+
+let hearing = false
+/** Reads the talk of each opened row again when something was said, while one is opened. */
+async function hear() {
+  if (hearing) return
+  hearing = true
+  /** @type {Marks | undefined} */
+  let marks
+  while (opened.size) {
+    try {
+      const next = await follow(marks, new AbortController().signal)
+      if (!marks || TALKS.some((mark) => next[mark] !== marks?.[mark])) for (const key of opened.keys()) void talkOf(key)
+      marks = next
+    } catch {
+      await again()
+    }
+  }
+  hearing = false
+}
+
+/** Nothing announces when an answer can come. */
+const again = () => new Promise((done) => setTimeout(done, AGAIN_MS))
 
 finger()
 find.addEventListener('input', draw)
