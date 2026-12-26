@@ -92,15 +92,16 @@ function tell(text, bad = false) {
 /** Whether a row has the words he filters by. @param {TableEpic} epic @param {TableRow} row @param {string} words */
 function shows(epic, row, words) {
   if (!words) return true
-  const all = [epic.id, epic.title ?? '', row.id, row.label ?? '', row.stage ? STAGES[row.stage] : '', ...row.owners, row.free_for ?? '',
-    row.next ?? '', ...(row.plain ? [row.plain.what, row.plain.why, row.plain.gives] : [])]
-  return all.join(' ').toLowerCase().includes(words)
+  return has([...named(epic, row), row.stage ? STAGES[row.stage] : '', ...row.owners, row.free_for ?? '', row.next ?? ''], words)
 }
 
 /** Whether a cancelled row has the words he filters by. @param {TableEpic} epic @param {TableCancelled} row @param {string} words */
-const showsGone = (epic, row, words) =>
-  !words || [epic.id, epic.title ?? '', row.id, row.label ?? '', 'cancelled', ...(row.plain ? [row.plain.what, row.plain.why, row.plain.gives] : [])]
-    .join(' ').toLowerCase().includes(words)
+const showsGone = (epic, row, words) => !words || has([...named(epic, row), 'cancelled'], words)
+
+/** The words that name a row and say what it is. @param {TableEpic} epic @param {TableRow | TableCancelled} row */
+const named = (epic, row) => [epic.id, epic.title ?? '', row.id, row.label ?? '', ...(row.plain ? [row.plain.what, row.plain.why, row.plain.gives] : [])]
+/** @param {(string | null)[]} all @param {string} words */
+const has = (all, words) => all.join(' ').toLowerCase().includes(words)
 
 /** The epic as the last read has it, for a press made on what an older read drew. @param {string} id */
 const epicNow = (id) => table?.epics.find((epic) => epic.id === id)
