@@ -89,6 +89,7 @@ const counted = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`
 function tell(text, bad = false) {
   const lost = byId('lost')
   lost.textContent = bad ? text : ''
+  lost.parentElement?.toggleAttribute('hidden', !bad)
   byId('read').textContent = bad ? '' : text
 }
 
@@ -160,22 +161,25 @@ function hold(key) {
   anchor = top === undefined ? undefined : { node, top }
 }
 
-/** Puts a piece of an epic right before or after another of it. @param {string} task @param {string} row @param {string | undefined} by @param {boolean} after */
+/**
+ * Puts a piece of an epic right before or after another of it; what it sent comes back as the refusal, if any.
+ * @param {string} task @param {string} row @param {string | undefined} by @param {boolean} after
+ */
 function placeRow(task, row, by, after) {
   const epic = epicNow(task)
   const [what, other] = [row, by].map((id) => epic?.rows.find((one) => one.id === id))
   const at = what && other && other !== what ? beside(what, other, after) : undefined
   if (!epic || !other || !at) return
   hold(other.key)
-  void press({ says: 'place_row', task, row, at, base: epic.base }, `Moving ${row}`)
+  return press({ says: 'place_row', task, row, at, base: epic.base }, `Moving ${row}`)
 }
-/** Puts an epic right before or after another. @param {string} task @param {string | undefined} by @param {boolean} after */
+/** Puts an epic right before or after another, as `placeRow` a piece. @param {string} task @param {string | undefined} by @param {boolean} after */
 function placeTask(task, by, after) {
   const [what, other] = [task, by].map((id) => id === undefined ? undefined : epicNow(id))
   const at = what && other && other !== what ? beside(what, other, after) : undefined
   if (!table || !other || !at) return
   hold(other.id)
-  void press({ says: 'place_task', task, at, base: table.bases.board }, `Moving ${task}`)
+  return press({ says: 'place_task', task, at, base: table.bases.board }, `Moving ${task}`)
 }
 
 /** How long after his last arrow press the place goes: each press counts, and one place is sent. */
@@ -199,18 +203,22 @@ function step(what, node, by) {
   clearTimeout(stepping.timer)
   stepping.timer = setTimeout(sendSteps, STEPS_MS)
 }
-/** Sends where the arrows put it: right after the one before it now, or right before the one after it. */
+/**
+ * Sends where the arrows put it: right after the one before it now, or right before the one after it. A drawing that
+ * waited for it comes with the answer the place brings, or at once where nothing went or it was refused.
+ */
 function sendSteps() {
   const was = stepping
   stepping = undefined
-  if (!was?.steps) return
+  if (!was) return
   clearTimeout(was.timer)
   const { what, node, steps } = was
   const other = steps > 0 ? node.previousElementSibling : node.nextElementSibling
-  if (!(other instanceof HTMLElement)) return
-  if (what.row === undefined) placeTask(what.epic, other.dataset.epic, steps > 0)
-  else placeRow(what.epic, what.row, other.dataset.key?.slice(what.epic.length + 1), steps > 0)
+  const by = other instanceof HTMLElement ? (what.row === undefined ? other.dataset.epic : other.dataset.key?.slice(what.epic.length + 1)) : undefined
+  const going = !steps || by === undefined ? undefined : what.row === undefined ? placeTask(what.epic, by, steps > 0) : placeRow(what.epic, what.row, by, steps > 0)
+  if (!going) return draw()
   hold(what.row === undefined ? what.epic : `${what.epic}/${what.row}`)
+  void going.then((refused) => refused && draw())
 }
 
 /** What a dragged thing would land on under the pointer: a piece of its own epic, or another epic. @param {{ epic: string, row?: string }} what @param {{ clientX: number, clientY: number }} at */
@@ -535,8 +543,9 @@ const steady = still([list], '.cancel, .unset, .back')
 
 function draw() {
   if (!table) return
-  // An answer that comes while he writes waits until he leaves the field.
-  if ((document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLInputElement) && list.contains(document.activeElement)) {
+  // An answer that comes while he writes, or while his arrow presses wait to go, waits until they end: it would put
+  // the pieces back where they stood.
+  if (stepping || (document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLInputElement) && list.contains(document.activeElement)) {
     waiting = true
     return
   }
@@ -591,5 +600,6 @@ async function run() {
 
 finger()
 find.addEventListener('input', draw)
+byId('unlost').addEventListener('click', () => tell(''))
 gone.addEventListener('change', draw)
 void run()

@@ -9,8 +9,10 @@
 /* What a press did keeps one line: a longer refusal lies over the table rather than pushing it down. */
 .pressed { position: relative; flex: 1 1 12rem; min-height: 1.45em; }
 .pressed p { margin: 0; }
-#lost:empty { display: none; }
-#lost { position: absolute; inset: 0 0 auto; z-index: 2; padding-bottom: 0.25rem; background: var(--ground); color: var(--you); font-weight: 600; }
+/* A refusal of any length leaves the table to press: a few lines at most, which scroll, and a button that closes it. */
+.refused { position: absolute; inset: 0 0 auto; z-index: 2; display: flex; align-items: start; gap: 0.5rem; padding-bottom: 0.25rem; background: var(--ground); }
+.refused[hidden] { display: none; }
+#lost { flex: 1; max-height: calc(6 * 1.45em); overflow-y: auto; overflow-wrap: anywhere; color: var(--you); font-weight: 600; }
 
 .epic { margin: 1rem 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-ask); overflow: hidden; }
 .epic > h2 { margin: 0; font-size: var(--t-ask); }

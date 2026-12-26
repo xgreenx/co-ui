@@ -587,6 +587,22 @@ test('quick arrow presses each count, and one place goes once he stops', async (
   expect(words(company)).toEqual([{ says: 'place_row', task: 'T-0001', row: 'Calendar', at: 4, base: 0 }])
 })
 
+// Break: draw an answer that comes between arrow presses.
+test('arrow presses add up across an answer that comes between them', async ({ company, page }) => {
+  company.press = takes
+  await company.open('/table.html')
+  const grip = page.getByRole('button', { name: /^Move Days without delivery:/ })
+  await grip.focus()
+  await page.keyboard.press('ArrowDown')
+  const read = page.waitForResponse(/answers\/page\.table/)
+  company.move('store')
+  await read
+  await page.evaluate(() => new Promise(requestAnimationFrame))
+  await page.keyboard.press('ArrowDown')
+  await expect(page.locator('#read')).toHaveText('Moving Calendar: done')
+  expect(words(company)).toEqual([{ says: 'place_row', task: 'T-0001', row: 'Calendar', at: 3, base: 0 }])
+})
+
 // Break: put Take back in the column where Cancel stood.
 test('Take back comes elsewhere than where Cancel stood', async ({ company, page }) => {
   company.press = takes
@@ -616,6 +632,20 @@ test('a refusal pushes the table down not at all', async ({ company, page }) => 
   await cancel.click()
   await expect(page.locator('#lost')).toContainText('NOT done: Basket has an open request')
   expect((await first.boundingBox())!.y).toBe(before)
+})
+
+// Break: let the refusal grow with its words, or take away the button that closes it.
+test('a refusal of 6,000 letters leaves Cancel to press, and closes', async ({ company, page }) => {
+  company.press = () => ({ refused: `Basket has an open request ${'and more words '.repeat(430)}` })
+  await company.open('/table.html')
+  await page.getByRole('button', { name: 'Cancel Seeds by weight' }).click()
+  await expect(page.locator('#lost')).toContainText('NOT done: Basket has an open request')
+  expect((await page.locator('#lost').boundingBox())!.height).toBeLessThan(page.viewportSize()!.height / 3)
+  const cancel = page.locator('.piece .cancel').last()
+  await cancel.scrollIntoViewIfNeeded()
+  await cancel.click({ trial: true, timeout: 2000 })
+  await page.getByRole('button', { name: 'Close the message' }).click()
+  await expect(page.locator('#lost')).toBeHidden()
 })
 
 // Break: show a name or a place that co leaves out as it comes.
