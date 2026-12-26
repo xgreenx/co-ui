@@ -1,12 +1,21 @@
-// The bytes of the page's own files that a browser asks for as it opens the page: the document, its styles, and each
-// script that the first one imports at once.
+// The bytes that go over the line as a browser opens the page: its own files, which are the document, its styles, and
+// each script that the first one imports at once. Text counts as `co` sends it, packed with gzip.
 
-import { readFile, stat } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
+import { promisify } from 'node:util'
+import { gzip } from 'node:zlib'
 import { build } from 'esbuild'
 
-export const MOST = 150_000
+export const MOST = 64_000
 
 const file = (path: string) => new URL(`page/${path}`, import.meta.url).pathname
+const packed = promisify(gzip)
+
+/** The bytes that `co` sends for a file: it packs text alone. */
+async function sent(path: string): Promise<number> {
+  const bytes = await readFile(file(path))
+  return /\.(html|css|js)$/.test(path) ? (await packed(bytes)).length : bytes.length
+}
 
 /** Follows the static imports; what is imported once a view opens is left out. */
 export async function opening(): Promise<number> {
@@ -24,12 +33,12 @@ export async function opening(): Promise<number> {
   for (const path of files)
     for (const { path: next, kind } of metafile.inputs[path]?.imports ?? [])
       if (kind === 'import-statement') files.add(next)
-  const sizes = await Promise.all([...files].map(async (path) => (await stat(file(path))).size))
+  const sizes = await Promise.all([...files].map(sent))
   return sizes.reduce((all, size) => all + size, 0)
 }
 
 if (import.meta.main) {
   const bytes = await opening()
-  console.log(`The page opens with ${bytes} bytes; at most ${MOST}.`)
+  console.log(`The page opens with ${bytes} bytes over the line; it must stay under ${MOST}.`)
   process.exitCode = bytes < MOST ? 0 : 1
 }
