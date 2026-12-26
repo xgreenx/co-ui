@@ -12,7 +12,7 @@ import { still } from './still.js'
 import { Things } from './stream.js'
 import { summed } from './summed.js'
 
-/** @import { Awaited, Marks, Said, Table, TableCancelled, TableEpic, TableRow, TableStage, Talk, Word } from './answers.js' */
+/** @import { Awaited, Marks, Said, Table, TableCancelled, TableEpic, TableRow, TableStage, Talk, TimePart, TimeUsed, Word } from './answers.js' */
 
 /** What each stage is called for the reader, in their order. @type {Record<TableStage, string>} */
 const STAGES = {
@@ -50,7 +50,7 @@ const going = new Set()
 const talks = new Map()
 /** Each epic's place on the page and its head, which stay from one read to the next. @type {Map<string, { section: HTMLElement, head: HTMLButtonElement, sums: HTMLElement, place: Place }>} */
 const sections = new Map()
-/** Each piece as last drawn, with what it was drawn from: one whose answer is the same stays as it is. @type {Map<string, { from: string, node: HTMLElement }>} */
+/** Each piece as last drawn, with what it was drawn from: one whose answer is the same stays as it is. Its time line counts on by itself. @type {Map<string, { from: string, node: HTMLElement, time?: { line: HTMLElement, of: TimeUsed } }>} */
 const pieces = new Map()
 /** The rows he cancelled here, by key, with their place among their epic's rows then: each stays there, struck through, until the page is loaded again, so nothing slides under his pointer. @type {Map<string, number>} */
 const struck = new Map()
@@ -579,6 +579,9 @@ function pieceOf(epic, row) {
     if (row.waits.length) stage.append(el('ul', 'next', ...row.waits.map(awaitedOf)))
   } else if (row.next) stage.append(el('div', 'next', row.next))
   if (row.steps) stage.append(el('div', 'next', `${row.steps.done} of ${row.steps.all} steps`))
+  const used = row.time && el('div', 'next', timeOf(row.time, Date.now()))
+  if (used) stage.append(used)
+  if (row.late) stage.append(el('div', 'next', `late for ${row.late.part}: `, el('q', '', row.late.text)))
   for (const request of row.requests.filter(({ state }) => state !== 'merged')) {
     stage.append(el('div', 'next', prLink(request, `${request.repo}#${request.number}`), request.state === 'draft' ? ' (draft)' : ''))
   }
@@ -620,7 +623,7 @@ function pieceOf(epic, row) {
   piece.dataset.key = row.key
   if (dragged?.epic === epic.id && dragged.row === row.id) piece.classList.add('dragging')
   if (opened.has(row.key)) piece.append(openOf(epic, row))
-  pieces.set(row.key, { from, node: piece })
+  pieces.set(row.key, { from, node: piece, ...(used && row.time ? { time: { line: used, of: row.time } } : {}) })
   return piece
 }
 
@@ -845,3 +848,25 @@ addEventListener('keydown', (event) => {
 })
 new ResizeObserver(() => document.documentElement.style.setProperty('--bar', `${bar.offsetHeight}px`)).observe(bar)
 void run()
+
+/** Minutes as co writes them: `0 min`, `1 h`, `10 h 5 min`. @param {number} minutes */
+const minutes = (minutes) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`)
+
+/** Whole minutes from `at` to `now`. @param {string} at @param {number} now */
+const since = (at, now) => Math.max(0, Math.floor((now - Date.parse(at)) / 60_000))
+
+/** A row's time as co tells it, counted to `now`: `40 min of 55 min used: 25 min of work, 10 min for reviews, 5 min in queues; 15 min left`. @param {TimeUsed} time @param {number} now */
+function timeOf({ given, parts, at, runs, merged }, now) {
+  const grown = (/** @type {TimePart} */ part) => (runs === part ? since(at, now) : 0)
+  const [work, reviews, queue] = [parts.work + grown('work'), parts.reviews + grown('reviews'), parts.queue + grown('queues')]
+  const used = work + reviews + queue
+  const left = used <= given ? `${minutes(given - used)} left` : `${minutes(used - given)} over`
+  const ago = merged ? `; merged ${minutes(since(merged, now))} ago` : ''
+  return `${minutes(used)} of ${minutes(given)} used: ${minutes(work)} of work, ${minutes(reviews)} for reviews, ${minutes(queue)} in queues; ${left}${ago}`
+}
+
+// co sends a row's time as moments, so the page counts the minutes on.
+setInterval(() => {
+  const now = Date.now()
+  for (const { time } of pieces.values()) if (time) time.line.textContent = timeOf(time.of, now)
+}, 60_000)

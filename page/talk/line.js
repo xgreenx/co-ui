@@ -66,7 +66,7 @@ export function line(entry, files) {
   const foot = (...words) => el('small', 'quiet', [...words, time].filter(Boolean).join(' · '))
   if (entry.kind === 'merged') return el('li', 'theirs', el('p', '', ...linked(entry.prs.join(' '))), foot('Merged'))
   if (entry.kind === 'answer' || entry.kind === 'note') {
-    return el('li', 'theirs', el('p', '', ...(entry.text === null ? [`${entry.kind === 'note' ? 'A note' : 'An answer'} that is hidden on this page`] : linked(entry.text))), ...files, foot(entry.by ? nameOf(entry.by) : 'A member'))
+    return el('li', 'theirs', el('p', '', ...(entry.text === null ? [`${entry.kind === 'note' ? 'A note' : 'An answer'} that is hidden on this page`] : [...(entry.kind === 'note' && entry.late ? [el('b', '', `Why ${entry.late.row} ran over, ${entry.late.part}: `)] : []), ...linked(entry.text)])), ...files, foot(entry.by ? nameOf(entry.by) : 'A member'))
   }
   const words = entry.kind === 'word' && !entry.stands ? foot(reading(entry.readers)) : foot()
   if (entry.kind === 'word' && entry.stands) {
