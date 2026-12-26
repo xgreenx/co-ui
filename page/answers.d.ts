@@ -521,7 +521,7 @@ export type Still =
     }
   | { is: 'unable'; why: 'off' | 'limit' | 'question' | 'down' }
 
-/** `page.switches`: what the owner turned off for the whole company. */
+/** The topic `switches` of `page.stream`, laid together: what the owner turned off for the whole company. */
 export interface Switches {
   /** Since when all work stands still; none while it goes on. */
   stopped: string | null
@@ -633,7 +633,7 @@ export interface Switched {
   self_merge: Switching['switch']
 }
 
-/** `page.notes`: what the members learned. */
+/** The topic `notes` of `page.stream`, laid together: what the members learned. */
 export interface Notes {
   /** The notes in use, in the order they were written. */
   notes: LiveNote[]
@@ -676,7 +676,7 @@ export interface Trigger {
   command: string[][]
 }
 
-/** `page.gripes`: what cost the members time, the dearest first. */
+/** The topic `gripes` of `page.stream`, laid together: what cost the members time, the dearest first. */
 export interface Gripes {
   gripes: Gripe[]
 }
@@ -711,6 +711,9 @@ export interface Day {
   unread: number
 }
 
+/** The topic `day` of `page.stream`, laid together: the last minute. */
+export type RecentDay = Omit<Day, 'next'>
+
 /** The days of one absence as one, read up to `until`. */
 export type Missed = Day & { until: string }
 
@@ -727,12 +730,13 @@ export type Happened = { at: string; task: string; by: string | null } & (
   | { kind: 'blocked'; to: string | null }
 )
 
-/** `msg.traffic`: who wrote to whom. */
+/** The topic `messages` of `page.stream`, laid together: who wrote to whom in the last half hour, the oldest first. */
 export interface Moves {
-  /** None where the messages alone are asked for: the stream tells of each. */
-  asks: OpenAsk[]
   messages: Moved[]
+  /** Whether there were more than co tells of, so that the newest are missing. */
   more: boolean
+  /** Since when they are counted. */
+  since: string
 }
 
 export interface OpenAsk {
@@ -848,18 +852,12 @@ export interface Marks {
  * `crates/co-web/src/question.rs` names it too.
  */
 export interface Routes {
-  'page.notes': Notes
-  'page.gripes': Gripes
-  'page.roles': Roles
   'page.rows': Rows
   'page.talk': Talk
   'page.history': Past
   'page.decisions': Decisions
-  'page.switches': Switches
-  'page.wishes': Wishes
   'page.look': PageLook
   'versions.read': Versions
-  'msg.traffic': Moves
   'page.day': Day
   'page.follow': Marks
   'disk.look': DiskLook
@@ -881,7 +879,7 @@ export interface Held {
 }
 
 /** What a page may ask co to tell it of. */
-export type StreamTopic = 'table' | 'staff' | 'runs' | 'merges' | 'mail' | 'waits' | 'disk'
+export type StreamTopic = 'table' | 'staff' | 'runs' | 'merges' | 'mail' | 'waits' | 'disk' | 'switches' | 'notes' | 'gripes' | 'wishes' | 'roles' | 'messages' | 'day'
 
 /** `page.stream` asked with `by_topic`: what to put into the state a page holds, by topic; one without a change is left out. */
 export interface Changes {
@@ -897,9 +895,14 @@ export interface TopicChange {
     | 'table' | 'order' | 'staff' | 'runs' | 'tests_read' | 'merges' | 'waits' | 'disk'
     | { epic: string } | { row: string } | { last: string } | { decided: string } | { requests: string } | { member: string } | { tested: PrLink } | { run: number }
     | { hold: [PrLink, string, string | null] } | { merged: [PrLink, string] } | { mail: string } | { ask: [string, string] }
+    | 'switches' | 'notes' | { note: string } | 'gripes' | { gripe: string } | 'wishes' | { wish: WishKey } | 'roles' | { role: string }
+    | 'messages' | { message: string } | 'day' | { happened: [string, string, number] }
     | { item: number } | { blocker: OwnersBlocker['blocker'] } | { pressed: number } | { disk_kind: string } | { unread: StreamTopic }
   )[]
 }
+
+/** What names a wish: where it stands in the list, and its words. */
+export type WishKey = Pick<Wish, 'section' | 'number' | 'wish'>
 
 /** Each kind of thing in the state. In an order, one the page never shows is null, so each stands at its place. */
 export interface StreamEntries {
@@ -953,6 +956,23 @@ export interface StreamEntries {
   pressed: PressedList
   disk: Omit<DiskLook, 'kinds'>
   disk_kind: DiskKind
+  switches: Switches
+  /** What holds for all notes, with their ids in their order. */
+  notes: Omit<Notes, 'notes'> & { notes: string[] }
+  note: LiveNote
+  /** Their ids in their order. */
+  gripes: string[]
+  gripe: Gripe
+  wishes: Omit<Wishes, 'wishes'> & { wishes: WishKey[] }
+  wish: Wish
+  roles: Omit<Roles, 'roles'> & { roles: string[] }
+  role: RoleSetup
+  messages: Pick<Moves, 'more'>
+  message: Moved
+  /** `more` says that more happened than co tells of, so that the newest are missing. */
+  day: Omit<RecentDay, 'events'> & { more: boolean }
+  /** `n` is its place among those of its task at its moment. */
+  happened: Happened & { n: number }
   /** What co could not read: what a page holds of it is old, or missing. */
   unread: StreamTopic
 }
@@ -1098,8 +1118,9 @@ export interface Parts {
   waits?: Asked | null
   members?: Members | null
   mail?: Mail | null
-  /** The messages, and since when they are counted. */
-  traffic?: (Moves & { since: string }) | null
+  traffic?: Moves | null
+  /** What happened to the tasks in the last minute, for a shape that shows the members. */
+  day?: RecentDay | null
   /** The open asks between members. */
   asks?: OpenAsk[] | null
   versions?: Versions | null
@@ -1223,7 +1244,7 @@ export interface DiskRun {
   docker?: { bytes: number } | { nothing: string } | null
 }
 
-/** `page.wishes`: what the owner wished for, in the list's order. */
+/** The topic `wishes` of `page.stream`, laid together: what the owner wished for, in the list's order. */
 export interface Wishes {
   wishes: Wish[]
   /** How many plans that a wish names can't be read; such a wish keeps its written state. */
@@ -1338,7 +1359,7 @@ export interface Settled {
   replaced_by: string | null
 }
 
-/** `page.roles`: how each role is set up, in the company's order. */
+/** The topic `roles` of `page.stream`, laid together: how each role is set up, in the company's order. */
 export interface Roles {
   roles: RoleSetup[]
   /** How many could not be read. */
@@ -1391,7 +1412,7 @@ export interface RoleReview {
 
 /** What the members do now: the day goes back a minute, the messages half an hour. */
 export interface Life {
-  day?: Day | null
+  day?: RecentDay | null
   moves?: Moves | null
 }
 

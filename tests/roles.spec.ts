@@ -1,7 +1,7 @@
 import { expect, test } from './open.js'
 
 test('each role is shown with its setup and its whole prompt', async ({ company, page }, info) => {
-  company.answers['page.roles']!.roles[1]!.changed = null
+  company.answers.roles!.roles[1]!.changed = null
   await company.open()
   await company.see('Roles')
   const view = page.getByRole('region', { name: 'Roles' })
@@ -25,7 +25,7 @@ test('each role is shown with its setup and its whole prompt', async ({ company,
 test('the roles are read once, when their view opens', async ({ company, page }) => {
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
-  expect(company.reads()).not.toContain('page.roles')
+  expect(company.reads()).not.toContain('roles')
   await company.see('Roles')
   await expect(page.locator('#roles article')).toContainText('You build the shop.')
   await page.getByRole('link', { name: 'Reviewer' }).click()
@@ -33,7 +33,7 @@ test('the roles are read once, when their view opens', async ({ company, page })
   company.answers.waits!.hidden = 2
   company.move('waits')
   await expect(page.locator('#count')).toContainText('6things wait for you')
-  expect(company.reads().filter((name) => name === 'page.roles')).toHaveLength(1)
+  expect(company.reads().filter((name) => name === 'roles')).toHaveLength(1)
 })
 
 test('a new answer elsewhere leaves the prompt that is being read', async ({ company, page }) => {
@@ -48,16 +48,16 @@ test('a new answer elsewhere leaves the prompt that is being read', async ({ com
 })
 
 test('roles without an answer, and a role that is gone, say so', async ({ company, page }) => {
-  company.answers['page.roles'] = undefined
+  company.answers.roles = undefined
   await company.open('/#roles/painter')
   await expect(page.locator('#roles')).toContainText('The roles can’t be read right now.')
-  company.answers['page.roles'] = { roles: [], unread: 2 }
+  company.answers.roles = { roles: [], unread: 2 }
   company.move('store')
   await expect(page.locator('#roles')).toContainText('2 roles can’t be read.')
 })
 
 test('another role begins at its name, however far the last one was read', async ({ company, page }) => {
-  const [first, second] = company.answers['page.roles']!.roles
+  const [first, second] = company.answers.roles!.roles
   const long = (whose: string) =>
     Array.from({ length: 40 }, (_, i) => ({ depth: 2, title: `${whose} ${i}`, text: 'A line of the prompt.\n'.repeat(12) }))
   first!.prompt = long('Developer')
@@ -84,11 +84,11 @@ test('who holds a role follows the staff', async ({ company, page }) => {
   await company.open('/#roles')
   const role = page.locator('#roles article')
   await expect(role).toContainText('dev-3')
-  company.answers['page.roles']!.roles[0]!.members = [{ name: 'dev-9', current: true }]
+  company.answers.roles!.roles[0]!.members = [{ name: 'dev-9', current: true }]
   company.move('staff')
   await expect(role).toContainText('dev-9')
   // Nothing tells of this one, but the view is opened again.
-  company.answers['page.roles']!.roles[0]!.members = [{ name: 'dev-8', current: true }]
+  company.answers.roles!.roles[0]!.members = [{ name: 'dev-8', current: true }]
   await company.see('Versions')
   await company.see('Roles')
   await expect(role).toContainText('dev-8')
@@ -96,16 +96,16 @@ test('who holds a role follows the staff', async ({ company, page }) => {
 
 test('a slow answer comes though the company moves on, and is asked again where the staff changed meanwhile', async ({ company, page }) => {
   const slow = Promise.withResolvers<void>()
-  company.held['page.roles'] = slow.promise
+  company.held.roles = slow.promise
   await company.open('/#roles')
-  await expect.poll(() => company.reads()).toContain('page.roles')
-  company.answers['page.roles']!.roles[0]!.members = [{ name: 'dev-9', current: true }]
+  await expect.poll(() => company.reads()).toContain('roles')
+  company.answers.roles!.roles[0]!.members = [{ name: 'dev-9', current: true }]
   company.answers.waits!.hidden = 2
   company.move('staff')
   company.move('waits')
   await expect(page.locator('#count')).toContainText('6things wait for you')
-  expect(company.reads().filter((name) => name === 'page.roles')).toHaveLength(0)
+  expect(company.reads().filter((name) => name === 'roles')).toHaveLength(0)
   slow.resolve()
   await expect(page.locator('#roles article')).toContainText('dev-9')
-  expect(company.reads().filter((name) => name === 'page.roles')).toHaveLength(1)
+  expect(company.reads().filter((name) => name === 'roles')).toHaveLength(1)
 })

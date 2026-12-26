@@ -30,17 +30,17 @@ export const bakery = (): Answers => ({
   'page.look': { creatures: {}, sigils: {}, orbits: { now: 'Today', next: 'This week', later: 'Some day' }, names: { baker: 'Baker', manager: 'Head of the shop' } },
   waits: { items: [], blockers: [], lists: [], hidden: 0, later: [], later_hidden: 0, unread: 0 },
   mail: { tasks: [] },
-  'page.notes': { notes: [], waiting: 0, unread: 0 },
-  'page.gripes': { gripes: [] },
-  'page.roles': { roles: [], unread: 0 },
+  notes: { notes: [], waiting: 0, unread: 0 },
+  gripes: { gripes: [] },
+  roles: { roles: [], unread: 0 },
   'page.rows': { rows: [] },
   'page.talk': { entries: [], next: null, hidden: 0 },
   'page.history': { entries: [], next: null, hidden: 0 },
   'page.decisions': { decisions: [], next: null, unread: 0 },
-  'page.switches': { stopped: null, quiet: null },
-  'page.wishes': { wishes: [], unread: 0 },
+  switches: { stopped: null, quiet: null },
+  wishes: { wishes: [], unread: 0 },
   'versions.read': { report: null, failed: null },
-  'msg.traffic': { asks: [], messages: [], more: false },
+  traffic: { messages: [], more: false },
   asks: [],
   'page.day': { events: [], titles: {}, next: null, unread: 0 },
   'disk.look': { looked_at: AT, looking: false, failed: null, free: 90_000_000_000, kinds: [], docker_off: true },
@@ -84,11 +84,11 @@ export function city(): Answers {
     orbits: { now: 'Сейчас, до конца этой недели', next: '下一步', later: 'Когда-нибудь' },
     names: { manager: 'Главный распорядитель', инженер: '总工程师' },
   }
-  answers['page.roles'].roles = [
+  answers.roles.roles = [
     { id: 'инженер', title: 'инженер', description: TITLES[0]!, model: 'opus', effort: 'high', tools: ['Read'], skills: [], opens: [], prompt: [{ depth: 0, title: null, text: TITLES[2]! }], members: [{ name: CREW[0]!, current: true }], reviews: [], changed: null },
   ]
   answers.waits.items = [{ n: 1, by: CREW[0]!, what: TITLES[0]!, recommend: 'да', since: AT, mark: 'a'.repeat(64), stand: null, details: { task: 'T-0001', step: TITLES[1]!, why: TITLES[2]!, act: [TITLES[0]!], because: TITLES[1]!, choices: [{ say: 'да', then: TITLES[2]! }, { say: 'нет', then: '修路' }], takes: '修路', undo: 'Мосты' } }]
-  answers['page.wishes'].wishes = [{ number: 1, kind: 'wish', section: 'Мосты', wish: TITLES[2]!, what: null, said: null, state: '修路', written: null, rows: [], lost: [], prs: [] }]
+  answers.wishes.wishes = [{ number: 1, kind: 'wish', section: 'Мосты', wish: TITLES[2]!, what: null, said: null, state: '修路', written: null, rows: [], lost: [], prs: [] }]
   answers['page.day'].events = [{ at: AT, task: 'T-0001', by: CREW[0]!, kind: 'moved', to: 'now' }, { at: AT, task: 'T-0002', by: CREW[1]!, kind: 'stepped', step: 'execution' }]
   return answers
 }

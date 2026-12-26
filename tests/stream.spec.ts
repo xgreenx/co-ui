@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test'
 import { Things } from '../page/stream.js'
 import type { StreamTopic, TopicChange } from '../page/answers.js'
 import { samples } from './samples.js'
-import { expect, hurry, test } from './open.js'
+import { type Company, expect, hurry, test } from './open.js'
 
 const seat = (page: Page, name: string) => page.getByRole('region', { name: 'Interactions' }).getByRole('button', { name })
 const lost = (page: Page) => page.locator('#lost')
@@ -91,7 +91,7 @@ test('the runs come while their view is open, each that changed alone', async ({
   await company.open('/#runs')
   const runs = page.getByRole('region', { name: 'Test runs' })
   await expect(runs.getByRole('listitem').first()).toBeVisible()
-  expect(topics()).toBe('table,staff,runs,mail')
+  expect(topics()).toBe('table,staff,runs,mail,switches,messages')
   company.streamed = []
   const run = company.answers.runs!.here!.find(({ started, ended }) => started && !ended)!
   run.ended = { at: '2026-05-04T10:20:00+00:00', how: 'failed' }
@@ -99,7 +99,60 @@ test('the runs come while their view is open, each that changed alone', async ({
   await expect.poll(() => company.streamed).toEqual([[`{"run":${run.id}}`]])
   await page.evaluate(() => { location.hash = '#merges' })
   await expect(page.getByRole('heading', { name: /^On hold/ })).toBeVisible()
-  await expect.poll(topics).toBe('table,staff,merges,mail')
+  await expect.poll(topics).toBe('table,staff,merges,mail,switches,messages')
+})
+
+// Breaks: read a list whole again after a mark; or ask for the lists of every view.
+for (const [view, topic, change, key, shown] of [
+  ['notes', 'notes', ({ notes }) => { notes!.notes[0]!.shown.times = 41 }, { note: 'N-0001' }, 'shown 41 times'],
+  ['gripes', 'gripes', ({ gripes }) => { gripes!.gripes[0]!.text = 'Labels are typed three times' }, { gripe: 'G-0001' }, 'Labels are typed three times'],
+  ['wishes', 'wishes', ({ wishes }) => { wishes!.wishes[1]!.what = 'It shows the sea.' }, 'wish', 'It shows the sea.'],
+  ['roles', 'roles', ({ roles }) => { roles!.roles[0]!.members = [{ name: 'dev-9', current: true }] }, { role: 'developer' }, 'dev-9'],
+] as [string, StreamTopic, (answers: Company['answers']) => void, unknown, string][])
+  test(`a change of the ${view} comes alone, and only while they are open`, async ({ company, page }) => {
+    const topics = () => new URLSearchParams(company.queries['page.stream']).get('topics')!.split(',')
+    await company.open()
+    await expect(page.locator('#read')).toContainText('Read at')
+    expect(topics()).not.toContain(topic)
+    await page.evaluate((view) => { location.hash = `#${view}` }, view)
+    await expect.poll(topics).toContain(topic)
+    await expect(page.locator(`#${view} :is(li, article)`).first()).toBeVisible()
+    const named = key === 'wish' ? (({ section, number, wish }) => ({ wish: { section, number, wish } }))(company.answers.wishes!.wishes[1]!) : key
+    company.streamed = []
+    company.reads()
+    change(company.answers)
+    company.move('store', 'staff')
+    await expect(page.locator(`#${view}`)).toContainText(shown)
+    expect(company.streamed).toEqual([[JSON.stringify(named)]])
+    expect(company.reads().filter((name) => name !== topic)).toEqual([])
+  })
+
+// Break: read whether all work is stopped whole again after a mark.
+test('a stop of all work comes alone', async ({ company, page }) => {
+  await company.open()
+  await expect(page.locator('#read')).toContainText('Read at')
+  company.streamed = []
+  company.answers.switches!.stopped = '2026-05-04T09:50:00Z'
+  company.move('store')
+  await expect(page.locator('body')).toHaveClass(/stopped/)
+  expect(company.streamed).toEqual([['"switches"']])
+})
+
+// Breaks: order what happened by when it came; keep what left the window; or tell of a moment that began later than they do.
+test('the messages and what happened lately stand by their time, and leave with their window', () => {
+  const things = new Things()
+  const all = structuredClone(samples['page.stream.by_topic'])
+  things.put(all)
+  const [first] = things.traffic()!.messages
+  const early = { ...first!, id: 'M-1', at: '2026-05-04T10:00:00+00:00' }
+  const happened = { ...things.day()!.events[0]!, at: '2026-05-04T06:00:00+00:00' }
+  things.put({ ...all, topics: {
+    messages: { whole: false, set: [{ message: early }], gone: [{ message: first!.id }] },
+    day: { whole: false, set: [{ happened: { ...happened, n: 1 } }, { happened: { ...happened, n: 0, by: 'dev-2' } }], gone: [] },
+  } })
+  expect(things.traffic()!.messages.map(({ id }) => id)).toEqual(['M-1', 'M-200012', 'M-200013', 'M-200014'])
+  expect(things.day()!.events.slice(0, 2).map(({ by }) => by)).toEqual(['dev-2', 'dev-1'])
+  expect(Object.keys(things.day()!.events[0]!)).not.toContain('n')
 })
 
 // Break: draw the holds in the order in which they came.
@@ -163,7 +216,7 @@ test('another view brings its own topic alone', async ({ company, page }) => {
   company.streamed = []
   await page.evaluate(() => { location.hash = '#runs' })
   await expect.poll(kinds).toEqual(new Set(['runs', 'tests_read', 'tested', 'run']))
-  expect(topics()).toBe('table,staff,runs,mail')
+  expect(topics()).toBe('table,staff,runs,mail,switches,messages')
 })
 
 // Breaks: keep a topic that is no longer held; or let go of the others with it.

@@ -14,10 +14,10 @@ const VIEWS = {
   ring: undefined,
   versions: 'versions.read',
   missed: undefined,
-  notes: 'page.notes',
-  gripes: 'page.gripes',
-  roles: 'page.roles',
-  wishes: 'page.wishes',
+  notes: undefined,
+  gripes: undefined,
+  roles: undefined,
+  wishes: undefined,
   disk: undefined,
 } as const
 
@@ -84,10 +84,10 @@ test('a press during which the same answer comes counts', async ({ company, page
 // Break: draw the heading of the wishes with their lines.
 test('a name that comes later leaves the buttons over the wishes', async ({ company, page }) => {
   const [task] = company.answers.tasks!.tasks
-  await read(page, () => company.open('/#wishes'), 'page.wishes')
+  await read(page, () => company.open('/#wishes'))
   const all = await drawn(page, '#wishes', '.kinds button')
   task.title = 'Garden shop by the sea'
-  await again(company, page, 'page.wishes')
+  await again(company, page)
   await expect(page.locator('#wishes')).toContainText('Garden shop by the sea')
   expect(await gone(all)).toEqual([])
 })

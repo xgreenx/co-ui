@@ -53,13 +53,13 @@ test('a note opens to how it reaches a member, and stays open when the page read
     'href',
     'https://github.com/acme/site/blob/HEAD@%7B2026-05-01T09:00:00Z%7D/docs/printer.md',
   )
-  company.answers['page.notes']!.notes[0].shown.times = 4
+  company.answers.notes!.notes[0].shown.times = 4
   company.move('store')
   await expect(first).toContainText('shown 4 times')
   await expect(first.locator('details')).toHaveAttribute('open')
   const way = page.locator('#notes .way').first()
   await way.getByText('Shown by itself, used').click()
-  company.answers['page.notes']!.notes[0].shown.times = 5
+  company.answers.notes!.notes[0].shown.times = 5
   company.move('store')
   await expect(first).toContainText('shown 5 times')
   await expect(way).not.toHaveAttribute('open')
@@ -74,12 +74,12 @@ test('one place shows its own notes', async ({ company, page }) => {
   await choice.selectOption('Notes for every repository')
   await expect(page.locator('#notes li')).toHaveCount(2)
   company.move('store')
-  await expect.poll(() => company.reads()).toContain('page.notes')
+  await expect.poll(() => company.reads()).toContain('notes')
   await expect(choice).toHaveValue('Notes for every repository')
 })
 
 test('the notes without a topic stand last, also when one is the newest', async ({ company, page }) => {
-  company.answers['page.notes']!.notes[1].shown.times = 1
+  company.answers.notes!.notes[1].shown.times = 1
   await company.open('/#notes')
   await expect(page.locator('#notes h3')).toHaveText(['Label printer', 'Other', 'Seeds'])
 })
@@ -90,11 +90,11 @@ test('the open list of places stays when none has changed', async ({ company, pa
   const options = view.getByLabel('Repository').locator('option')
   await expect(options).toHaveCount(4)
   const first = (await options.first().elementHandle())!
-  company.answers['page.notes']!.waiting = 7
+  company.answers.notes!.waiting = 7
   company.move('store')
   await expect(view).toContainText('7 more notes')
   expect(await first.evaluate((option) => option.isConnected)).toBe(true)
-  company.answers['page.notes']!.notes[0].repositories = ['acme/garden']
+  company.answers.notes!.notes[0].repositories = ['acme/garden']
   company.move('store')
   await expect(options.filter({ hasText: 'acme/garden' })).toHaveCount(1)
 })
@@ -102,14 +102,14 @@ test('the open list of places stays when none has changed', async ({ company, pa
 test('the notes are read when their view opens, and say when they are not there', async ({ company, page }) => {
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
-  expect(company.reads()).not.toContain('page.notes')
-  company.answers['page.notes'] = { notes: [], waiting: 0, unread: 1 }
+  expect(company.reads()).not.toContain('notes')
+  company.answers.notes = { notes: [], waiting: 0, unread: 1 }
   await company.see('What we know')
   const view = page.locator('#notes')
   await expect(view.getByRole('heading')).toHaveText('0 notes the members can use')
   await expect(view).toContainText('1 line of the record can’t be read.')
   await expect(view.getByLabel('Repository')).toBeHidden()
-  delete company.answers['page.notes']
+  delete company.answers.notes
   company.move('store')
   await expect(page.locator('#lost')).toHaveText('The notes can’t be updated right now. You see the last state.')
   await expect(view.getByRole('heading')).toHaveText('0 notes the members can use')
@@ -121,12 +121,12 @@ test('a chosen place stays when one answer fails', async ({ company, page }) => 
   const choice = view.getByLabel('Repository')
   await expect(choice.locator('option')).toHaveCount(4)
   await choice.selectOption('acme/app')
-  const answer = company.answers['page.notes']
-  delete company.answers['page.notes']
+  const answer = company.answers.notes
+  delete company.answers.notes
   company.move('store')
   await expect(page.locator('#lost')).toContainText('The notes can’t be updated')
   await expect(view.locator('li > p')).toHaveText(['The app rounds a weight up to ten grams.'])
-  company.answers['page.notes'] = answer
+  company.answers.notes = answer
   company.move('store')
   await expect(view.locator('li > p')).toHaveText(['The app rounds a weight up to ten grams.'])
   await expect(choice).toHaveValue('acme/app')
@@ -136,7 +136,7 @@ test('the focus stays on a note when another one changes', async ({ company, pag
   await company.open('/#notes')
   const how = page.locator('#note-N-0001 summary')
   await how.focus()
-  company.answers['page.notes']!.notes[2].text = 'Seeds keep for three years in a dry room.'
+  company.answers.notes!.notes[2].text = 'Seeds keep for three years in a dry room.'
   company.move('store')
   await expect(page.locator('#note-N-0003')).toContainText('three years')
   await expect(how).toBeFocused()
@@ -145,10 +145,10 @@ test('the focus stays on a note when another one changes', async ({ company, pag
 test('a note written while the notes are read stands there once they come', async ({ company, page }) => {
   await company.open()
   const slow = Promise.withResolvers<void>()
-  company.held['page.notes'] = slow.promise
+  company.held.notes = slow.promise
   await company.see('What we know')
-  await expect.poll(() => company.reads()).toContain('page.notes')
-  company.answers['page.notes']!.waiting = 7
+  await expect.poll(() => company.reads()).toContain('notes')
+  company.answers.notes!.waiting = 7
   company.answers.waits!.hidden = 2
   company.move('store', 'waits')
   await expect(page.locator('#count')).toContainText('6things wait for you')

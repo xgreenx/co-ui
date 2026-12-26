@@ -81,7 +81,7 @@ test('a recently used note glows brighter than one long unused, lights up when u
   const now = Date.now()
   const recent = new Date(now - 60_000).toISOString()
   const old = new Date(now - 90 * 86_400_000).toISOString()
-  company.answers['page.notes'] = {
+  company.answers.notes = {
     notes: [
       note(1, { since: old, shown: { times: 4, members: 2, last: recent } }),
       note(2, { since: old, shown: { times: 1, members: 1, last: old } }),
@@ -91,7 +91,7 @@ test('a recently used note glows brighter than one long unused, lights up when u
     unread: 0,
   }
   await company.open()
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async (notes) => {
     const [{ crystals, freshness }, T] = await Promise.all([
       import('/space/crystals.js' as string),
       import('/three/three.js' as string),
@@ -103,7 +103,7 @@ test('a recently used note glows brighter than one long unused, lights up when u
     const V = { eye, size: { w: 200, h: 200 }, seen: () => ({ x: 100, y: 100, deep: 1000, unit: 1 }) }
     const one = crystals(sky, V, () => false, () => {}, () => {})
     one.belt(1200)
-    one.ask()
+    one.lay(notes)
     const wait = async (check: () => boolean) => {
       for (let i = 0; i < 60 && !check(); i++) await new Promise((done) => setTimeout(done, 50))
     }
@@ -158,7 +158,7 @@ test('a recently used note glows brighter than one long unused, lights up when u
       freshRecent: freshness({ since: '2026-01-01T00:00:00Z', shown: { times: 2, members: 1, last: new Date().toISOString() } }),
       freshOld: freshness({ since: '2026-01-01T00:00:00Z', shown: { times: 2, members: 1, last: '2026-01-02T00:00:00Z' } }),
     }
-  })
+  }, company.answers.notes!.notes)
   expect(result.freshRecent).toBeGreaterThan(result.freshOld * 3)
   expect(result.before[0].glow).toBeGreaterThan(result.before[1].glow * 2)
   expect(result.before[0].glow).toBeGreaterThan(result.before[2].glow * 2)
@@ -169,20 +169,20 @@ test('a recently used note glows brighter than one long unused, lights up when u
   expect(result.freshMean).toBeGreaterThan(result.dullMean * 1.4)
 
   // Now a member uses note 3: its crystal lights up and settles after the flare.
-  company.answers['page.notes']!.notes[2].shown = { times: 1, members: 1, last: new Date().toISOString() }
-  const after = await page.evaluate(async () => {
+  company.answers.notes!.notes[2].shown = { times: 1, members: 1, last: new Date().toISOString() }
+  const after = await page.evaluate(async (notes) => {
     const w = window as unknown as {
-      __crystals: { ask(): void; frame(s: number): boolean; close(): void }
+      __crystals: { lay(notes: LiveNote[]): void; frame(s: number): boolean; close(): void }
       __states(): { glow: number; lit: number }[]
     }
-    w.__crystals.ask()
+    w.__crystals.lay(notes)
     for (let i = 0; i < 60 && w.__states()[2].lit < 0; i++) await new Promise((done) => setTimeout(done, 50))
     const states = w.__states()
     const during = w.__crystals.frame(5.5)
     const settled = w.__crystals.frame(12)
     w.__crystals.close()
     return { states, during, settled }
-  })
+  }, company.answers.notes!.notes)
   expect(after.states[2].lit).toBeGreaterThanOrEqual(0)
   expect(after.states[2].glow).toBeGreaterThan(result.before[2].glow * 2)
   expect(after.during).toBe(true)
@@ -193,13 +193,13 @@ test('a recently used note glows brighter than one long unused, lights up when u
 test('with movement off, crystals stand still and do not run a flare animation', async ({ company, page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const old = new Date(Date.now() - 60 * 86_400_000).toISOString()
-  company.answers['page.notes'] = {
+  company.answers.notes = {
     notes: [note(1, { since: old, shown: { times: 0, members: 0, last: null } })],
     waiting: 0,
     unread: 0,
   }
   await company.open()
-  const first = await page.evaluate(async () => {
+  const first = await page.evaluate(async (notes) => {
     const [{ crystals }, T] = await Promise.all([
       import('/space/crystals.js' as string),
       import('/three/three.js' as string),
@@ -211,7 +211,7 @@ test('with movement off, crystals stand still and do not run a flare animation',
     const V = { eye, size: { w: 200, h: 200 }, seen: () => ({ x: 100, y: 100, deep: 1000, unit: 1 }) }
     const one = crystals(sky, V, () => false, () => {}, () => {})
     one.belt(1200)
-    one.ask()
+    one.lay(notes)
     for (let i = 0; i < 60 && one.object.geometry.instanceCount !== 1; i++) await new Promise((done) => setTimeout(done, 50))
     const renderer = new T.WebGLRenderer({ preserveDrawingBuffer: true })
     renderer.setSize(200, 200)
@@ -236,30 +236,30 @@ test('with movement off, crystals stand still and do not run a flare animation',
     const glowBefore = one.object.geometry.attributes.state.getX(0)
     Object.assign(window, { __still: one })
     return { same, litPixels, glowBefore }
-  })
+  }, company.answers.notes!.notes)
   expect(first.litPixels).toBeGreaterThan(5)
   expect(first.same).toBe(true)
 
-  company.answers['page.notes']!.notes[0].shown = { times: 1, members: 1, last: new Date().toISOString() }
-  const after = await page.evaluate(async () => {
-    const one = (window as unknown as { __still: { ask(): void; frame(s: number): boolean; close(): void; object: { geometry: { attributes: { state: { getX(i: number): number; getY(i: number): number } } } } } }).__still
+  company.answers.notes!.notes[0].shown = { times: 1, members: 1, last: new Date().toISOString() }
+  const after = await page.evaluate(async (notes) => {
+    const one = (window as unknown as { __still: { lay(notes: LiveNote[]): void; frame(s: number): boolean; close(): void; object: { geometry: { attributes: { state: { getX(i: number): number; getY(i: number): number } } } } } }).__still
     const prev = one.object.geometry.attributes.state.getX(0)
-    one.ask()
+    one.lay(notes)
     for (let i = 0; i < 60 && one.object.geometry.attributes.state.getX(0) === prev; i++) await new Promise((done) => setTimeout(done, 50))
     const glow = one.object.geometry.attributes.state.getX(0)
     const lit = one.object.geometry.attributes.state.getY(0)
     const lively = one.frame(26)
     one.close()
     return { glow, lit, lively }
-  })
+  }, company.answers.notes!.notes)
   expect(after.glow).toBeGreaterThan(first.glowBefore * 2)
   expect(after.lit).toBeLessThan(0)
   expect(after.lively).toBe(false)
 })
 
-// Break: throw or block rendering when `page.notes` returns 503.
+// Break: throw or block rendering when co can't read the notes.
 test('the space opens cleanly when the notes have no answer', async ({ company, page }) => {
-  delete company.answers['page.notes']
+  delete company.answers.notes
   await company.open()
   await enter(page)
   expect(await crystal(page)).toBeNull()
@@ -268,18 +268,18 @@ test('the space opens cleanly when the notes have no answer', async ({ company, 
 
 // Break: leave `learned.clear()` out of `space.js`.
 test('crystals go away at once when what may be shown changes', async ({ company, page }) => {
-  company.answers['page.notes'] = { notes: belt, waiting: 0, unread: 0 }
+  company.answers.notes = { notes: belt, waiting: 0, unread: 0 }
   await company.open()
   await enter(page)
   await expect.poll(() => crystal(page)).not.toBeNull()
-  delete company.answers['page.notes']
+  delete company.answers.notes
   company.move('unnamed')
   await expect.poll(() => crystal(page)).toBeNull()
 })
 
 // Break: omit the press handler or show text in the space.
 test('a press on a crystal opens What we know, with no text in the space', async ({ company, page }) => {
-  company.answers['page.notes'] = { notes: belt, waiting: 0, unread: 0 }
+  company.answers.notes = { notes: belt, waiting: 0, unread: 0 }
   await company.open()
   await enter(page)
   await expect.poll(() => crystal(page)).not.toBeNull()
@@ -291,7 +291,7 @@ test('a press on a crystal opens What we know, with no text in the space', async
 
 // Break: open immediately on pointerup without waiting for a second press.
 test('a double click on a crystal flies closer and leaves What we know closed, while one press still opens it', async ({ company, page }) => {
-  company.answers['page.notes'] = { notes: belt, waiting: 0, unread: 0 }
+  company.answers.notes = { notes: belt, waiting: 0, unread: 0 }
   await company.open()
   await enter(page)
   await expect.poll(() => crystal(page)).not.toBeNull()
@@ -322,7 +322,7 @@ test('a double click on a crystal flies closer and leaves What we know closed, w
 test('two presses 400 ms apart on a crystal leave What we know closed', async ({ company, page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.clock.install()
-  company.answers['page.notes'] = { notes: belt, waiting: 0, unread: 0 }
+  company.answers.notes = { notes: belt, waiting: 0, unread: 0 }
   await company.open()
   await enter(page)
   await expect.poll(() => crystal(page)).not.toBeNull()
@@ -341,7 +341,7 @@ test('two presses 400 ms apart on a crystal leave What we know closed', async ({
 // Break: omit the open-popover check and toggle cancel in `crystals.js`.
 test('a press that closes the look window does not open What we know', async ({ company, page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  company.answers['page.notes'] = { notes: belt, waiting: 0, unread: 0 }
+  company.answers.notes = { notes: belt, waiting: 0, unread: 0 }
   await company.open()
   await enter(page)
   await page.locator('#eye').click()
@@ -365,7 +365,7 @@ test('a press that closes the look window does not open What we know', async ({ 
 
 // Break: leave `learned.show` out of the look switch.
 test('the look has a switch for them, and it is kept', async ({ company, page }) => {
-  company.answers['page.notes'] = { notes: belt, waiting: 0, unread: 0 }
+  company.answers.notes = { notes: belt, waiting: 0, unread: 0 }
   await company.open()
   await enter(page)
   await expect.poll(() => crystal(page)).not.toBeNull()
@@ -386,7 +386,7 @@ test.describe('beside a card', () => {
   // Break: ask for `dialog[open]` instead of `dialog:modal` in `covered` in `crystals.js`.
   test('with a task card open beside the space, a press on a crystal still opens What we know', async ({ company, page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    company.answers['page.notes'] = { notes: belt, waiting: 0, unread: 0 }
+    company.answers.notes = { notes: belt, waiting: 0, unread: 0 }
     await page.addInitScript(drawNothing)
     await company.open('/#task/T-0001')
     const card = page.getByRole('dialog', { name: 'Garden shop' })
@@ -477,7 +477,7 @@ test.describe('on a phone', () => {
 
   // Break: let `FINGER` stay at 20 px (empty sky nearby opens notes) or ignore touch presses.
   test('a finger tap on a crystal opens What we know, and a tap in empty sky nearby does not', async ({ company, page }) => {
-    company.answers['page.notes'] = { notes: belt, waiting: 0, unread: 0 }
+    company.answers.notes = { notes: belt, waiting: 0, unread: 0 }
     company.answers['page.decisions'] = { decisions: [], next: null, unread: 0 }
     await enterPhone(page, company)
     await expect.poll(() => crystalAndSky(page)).not.toBeNull()
@@ -494,7 +494,7 @@ test.describe('on a phone', () => {
 
   // Break: omit multi-touch tracking or drag distance check on touch presses.
   test('a finger drag or pinch from a crystal leaves the space open', async ({ company, page }) => {
-    company.answers['page.notes'] = { notes: belt, waiting: 0, unread: 0 }
+    company.answers.notes = { notes: belt, waiting: 0, unread: 0 }
     company.answers['page.decisions'] = { decisions: [], next: null, unread: 0 }
     await enterPhone(page, company)
     await expect.poll(() => crystalAndSky(page)).not.toBeNull()
