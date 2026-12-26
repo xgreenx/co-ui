@@ -136,8 +136,8 @@ export interface TaskPr {
   registered_by: string | null
   /** Who moves next. */
   move: 'author' | 'reviewers' | 'merge'
-  /** Since when. */
-  since: string
+  /** co tells none. */
+  since: null
   /** The plan rows it is for, by their ids, in the order named; none from an older co. */
   rows?: string[]
 }
@@ -870,7 +870,9 @@ export interface Routes {
   'page.runs': TestRuns
   'page.merge_titles': MergeTitles
   'page.deploys': Deploys
-  'page.stream': Changes
+  /** In the form of an ask without `by_topic`, which this page never makes. */
+  'page.stream': unknown
+  'page.stream.by_topic': Changes
 }
 
 /** Which state of co's a page holds. */
@@ -886,15 +888,19 @@ export interface Held {
 /** What a page may ask co to tell it of. */
 export type StreamTopic = 'table' | 'staff' | 'runs' | 'merges' | 'mail' | 'waits' | 'disk'
 
-/** `page.stream`: what to put into the state a page holds. */
+/** `page.stream` asked with `by_topic`: what to put into the state a page holds, by topic; one without a change is left out. */
 export interface Changes {
   held: Held
-  /** Whether they are the whole state: whatever else the page holds goes. */
+  topics: Partial<Record<StreamTopic, TopicChange>>
+}
+
+export interface TopicChange {
+  /** Whether it is the whole topic: whatever else the page holds of it goes. */
   whole: boolean
   set: { [K in keyof StreamEntries]: Pick<StreamEntries, K> }[keyof StreamEntries][]
   gone: (
     | 'table' | 'order' | 'staff' | 'runs' | 'tests_read' | 'merges' | 'waits' | 'disk'
-    | { epic: string } | { row: string } | { last: string } | { member: string } | { tested: PrLink } | { run: number }
+    | { epic: string } | { row: string } | { last: string } | { decided: string } | { requests: string } | { member: string } | { tested: PrLink } | { run: number }
     | { hold: [PrLink, string, string | null] } | { merged: [PrLink, string] } | { mail: string }
     | { item: number } | { blocker: OwnersBlocker['blocker'] } | { pressed: number } | { disk_kind: string } | { unread: StreamTopic }
   )[]
@@ -912,12 +918,16 @@ export interface StreamEntries {
   /** `more` is what only a task of `page.tasks` has; none where the task came or went between co's two reads. */
   epic: Omit<TableEpic, 'place' | 'sum' | 'rows'> & {
     rows: (string | null)[]
-    more: Pick<Task, 'goal' | 'orbit' | 'placed' | 'merges_without_owner' | 'filled' | 'spec' | 'decisions' | 'prs' | 'blockers'> | null
+    more: Pick<Task, 'goal' | 'orbit' | 'placed' | 'merges_without_owner' | 'filled' | 'spec' | 'blockers'> | null
   }
   /** The same of its row. */
   row: Omit<TableRow, 'place' | 'global'> & { more: Pick<Row, 'says' | 'taken' | 'written' | 'on_hold' | 'state'> | null }
   /** When a task's log last grew: it does with each event. */
   last: { task: string; last: string }
+  /** What the owner decided on a task of `page.tasks`. */
+  decided: { task: string; decisions: Task['decisions'] }
+  /** Its open requests. */
+  requests: { task: string; prs: Task['prs'] }
   /** The names of the standing members, by role then name. */
   staff: string[]
   member: Member

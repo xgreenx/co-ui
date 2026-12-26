@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { test as base, type Page } from '@playwright/test'
-import type { AskedWord, AtDoor, Changes, DockerAsked, Freeing, Moves, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, StreamTopic, Stumbles, Switched, Table } from '../page/answers.js'
+import type { AskedWord, AtDoor, Changes, DockerAsked, Freeing, Moves, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, StreamTopic, Stumbles, Switched, Table, TopicChange } from '../page/answers.js'
 import list from '../page/page.json' with { type: 'json' }
 import { keyOf } from '../page/stream.js'
 import { type Answers, marks, said, sample, table, told } from './answers.js'
@@ -25,10 +25,12 @@ export class Company {
   answers: Partial<Answers> = sample()
   /** The table that `page.stream` tells; without one it has no answer. */
   table: Table | undefined = table()
-  /** What the page was told of each set of topics, by its keys, and by how many changes. */
-  told = new Map<string, { change: number; entries: Map<string, string> }>()
+  /** Each entry of each topic by its key, none once it went, and the change that it came or went with. */
+  private told = new Map<string, Map<string, { entry?: TopicChange['set'][number]; change: number }>>()
+  /** How many changes there were. */
+  private change = 0
   /** What co last said of each topic: it stays while the topic can't be read. */
-  private said = new Map<StreamTopic, Changes['set']>()
+  private said = new Map<StreamTopic, TopicChange['set']>()
   /** The keys that each answer of `page.stream` set. */
   streamed: string[][] = []
   marks = { ...marks }
@@ -130,10 +132,11 @@ export class Company {
         }
         if (name === 'page.stream') {
           const anew = url.searchParams.has('anew')
-          let changes = this.changes(url.searchParams) ?? (anew ? this.nothing(url.searchParams) : undefined)
+          const topics = url.searchParams.get('topics')!.split(',') as StreamTopic[]
+          let changes = this.changes(url.searchParams) ?? (anew ? this.nothing(topics) : undefined)
           if (!changes) {
             await this.moved.promise
-            changes = this.changes(url.searchParams) ?? this.nothing(url.searchParams)
+            changes = this.changes(url.searchParams) ?? this.nothing(topics)
           }
           if (changes.held.topics.includes('staff')) {
             await this.held['page.tasks']
@@ -141,7 +144,7 @@ export class Company {
           }
           // A test speaks of each by the route that has it whole.
           if (changes.held.topics.includes('waits')) {
-            if (changes.set.length || anew) this.asked.push('page.waits')
+            if (changes.topics.waits || anew) this.asked.push('page.waits')
             await this.held['page.waits']
           }
           if (changes.held.topics.includes('disk')) await this.held['disk.look']
@@ -215,7 +218,7 @@ export class Company {
   }
 
   /** What co says of `topic` now; `alone` for the table's own page, which asks for nothing else. */
-  private entries(topic: keyof typeof said, alone: boolean): Changes['set'] {
+  private entries(topic: keyof typeof said, alone: boolean): TopicChange['set'] {
     if (alone && topic === 'table') return this.table ? told(this.table) : []
     const now = said[topic](this.answers)
     if (!now) return [...(this.said.get(topic) ?? []), { unread: topic }]
@@ -225,26 +228,37 @@ export class Company {
 
   /** What the page that asked with `known` lacks of its topics; none where it lacks nothing. */
   changes(known: URLSearchParams): Changes | undefined {
-    const asked = known.get('topics')!
-    const topics = asked.split(',') as (keyof typeof said)[]
-    const last = this.told.get(asked) ?? { change: 0, entries: new Map<string, string>() }
-    const now = topics.flatMap((topic) => this.entries(topic, topics.length === 1))
-    const whole = known.get('started') !== this.marks.started || known.get('change') !== `${last.change}` || known.get('of') !== asked
-    const before = whole ? new Map<string, string>() : last.entries
-    const entries = new Map(now.map((entry) => [JSON.stringify(keyOf(entry)), JSON.stringify(entry)]))
-    const set = now.filter((entry) => before.get(JSON.stringify(keyOf(entry))) !== JSON.stringify(entry))
-    const gone = [...before.keys()].filter((key) => !entries.has(key)).map((key) => JSON.parse(key) as Changes['gone'][number])
-    if ((this.table || asked !== 'table') && !whole && !set.length && !gone.length) return
-    const change = last.change + 1
-    this.told.set(asked, { change, entries })
-    this.streamed.push(set.map((entry) => JSON.stringify(keyOf(entry))))
-    return { held: { started: this.marks.started, change, topics }, whole, set, gone }
+    const topics = known.get('topics')!.split(',') as StreamTopic[]
+    const alone = topics.join() === 'table'
+    const same = known.get('started') === this.marks.started
+    const [held, before] = [known.get('of')?.split(',') ?? [], Number(known.get('change'))]
+    const next = this.change + 1
+    const lacks: Changes['topics'] = {}
+    for (const topic of topics) {
+      const all = new Map(this.entries(topic, alone).map((entry) => [JSON.stringify(keyOf(entry)), entry]))
+      const name = alone ? 'alone' : topic
+      const told = this.told.get(name) ?? new Map<string, { entry?: TopicChange['set'][number]; change: number }>()
+      this.told.set(name, told)
+      for (const key of new Set([...told.keys(), ...all.keys()]))
+        if (JSON.stringify(told.get(key)?.entry) !== JSON.stringify(all.get(key))) {
+          told.set(key, { entry: structuredClone(all.get(key)), change: next })
+          this.change = next
+        }
+      const whole = !same || !held.includes(topic)
+      const changed = [...told].filter(([, { change }]) => whole || change > before)
+      const set = changed.flatMap(([, { entry }]) => entry ?? [])
+      const gone = whole ? [] : changed.filter(([, { entry }]) => !entry).map(([key]) => JSON.parse(key) as TopicChange['gone'][number])
+      if (whole || set.length || gone.length) lacks[topic] = { whole, set, gone }
+    }
+    const all = Object.values(lacks)
+    if (!all.length && (this.table || !alone)) return
+    this.streamed.push(all.flatMap(({ set }) => set.map((entry) => JSON.stringify(keyOf(entry)))))
+    return { ...this.nothing(topics), topics: lacks }
   }
 
   /** The answer once the server's wait ends without a change. */
-  private nothing(known: URLSearchParams): Changes {
-    const held = { started: known.get('started')!, change: Number(known.get('change')), topics: known.get('of')!.split(',') as StreamTopic[] }
-    return { held, whole: false, set: [], gone: [] }
+  private nothing(topics: StreamTopic[]): Changes {
+    return { held: { started: this.marks.started, change: this.change, topics }, topics: {} }
   }
 
   /** Moves marks as a write in the company does. */

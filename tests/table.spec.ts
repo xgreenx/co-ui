@@ -1291,7 +1291,7 @@ test('a table that co can’t read says so and stays', async ({ company, page })
   const changes = company.changes.bind(company)
   company.changes = (known) => {
     const now = changes(known)
-    return now && { ...now, whole: false, set: [{ unread: 'table' }], gone: [] }
+    return now && { ...now, topics: { table: { whole: false, set: [{ unread: 'table' }], gone: [] } } }
   }
   company.table!.epics[0]!.rows[0]!.stage = 'ready_to_merge'
   company.move('store')

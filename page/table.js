@@ -10,6 +10,7 @@ import { askWord, say, seen } from './send.js'
 import { AGAIN_MS, follow, read } from './source.js'
 import { still } from './still.js'
 import { Things } from './stream.js'
+import { summed } from './summed.js'
 
 /** @import { Awaited, Marks, Said, Table, TableCancelled, TableEpic, TableRow, TableStage, Talk, Word } from './answers.js' */
 
@@ -790,7 +791,7 @@ async function run() {
       if (things.unread('table')) throw new Error('co can’t read the table')
       if (!news && !failed) continue
       failed = false
-      table = things.table()
+      table = summed(things)
       tellRead(`Read ${clock(new Date())}`)
       // The arrows moved it on the page already: drawn before co has the move, it would go back for a moment.
       if (moving?.arrows && moving.landed() === undefined) continue
