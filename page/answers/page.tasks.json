@@ -150,6 +150,7 @@
         "all": 25
       },
       "spec": null,
+      "blockers": [],
       "prs": [
         {
           "owner": "acme",
@@ -157,7 +158,7 @@
           "number": 12,
           "registered_by": "dev-1",
           "move": "merge",
-          "since": "2026-05-04T09:40:00+00:00",
+          "since": null,
           "rows": []
         }
       ],
@@ -172,8 +173,7 @@
           "day": "2026-05-02",
           "text": "The shop opens in one country first."
         }
-      ],
-      "blockers": []
+      ]
     },
     {
       "id": "T-0002",
@@ -390,18 +390,6 @@
         "all": 20
       },
       "spec": null,
-      "prs": [
-        {
-          "owner": "acme",
-          "repo": "app",
-          "number": 7,
-          "registered_by": "dev-1",
-          "move": "reviewers",
-          "since": "2026-05-04T09:30:00+00:00",
-          "rows": []
-        }
-      ],
-      "decisions": [],
       "blockers": [
         {
           "id": "B1",
@@ -410,7 +398,19 @@
           "to": "owner",
           "since": "2026-05-04T10:30:00+00:00"
         }
-      ]
+      ],
+      "prs": [
+        {
+          "owner": "acme",
+          "repo": "app",
+          "number": 7,
+          "registered_by": "dev-1",
+          "move": "reviewers",
+          "since": null,
+          "rows": []
+        }
+      ],
+      "decisions": []
     },
     {
       "id": "T-0003",
@@ -437,9 +437,9 @@
         "all": 8
       },
       "spec": null,
+      "blockers": [],
       "prs": [],
-      "decisions": [],
-      "blockers": []
+      "decisions": []
     },
     {
       "id": "T-0004",
@@ -518,9 +518,9 @@
         "all": 6
       },
       "spec": null,
+      "blockers": [],
       "prs": [],
-      "decisions": [],
-      "blockers": []
+      "decisions": []
     },
     {
       "id": "T-0005",
@@ -544,9 +544,9 @@
       "merges_without_owner": true,
       "filled": null,
       "spec": null,
+      "blockers": [],
       "prs": [],
-      "decisions": [],
-      "blockers": []
+      "decisions": []
     }
   ],
   "bases": {

@@ -62,11 +62,7 @@ export function again() {
 export function viewed({ reading, now, tools, sends, says, moves, sending, draw, card, replay, enlisted, shape, left }) {
   /** Asks for the machine that Docker runs in, or lets it go. @param {DockerWish['wish']} wish */
   async function wishMachine(wish) {
-    try {
-      return await (await sends()).wishDocker(wish)
-    } finally {
-      reading.diskAgain()
-    }
+    return reading.answered((await sends()).wishDocker(wish))
   }
 
   /** Turns merging by itself on or off. @param {Switching['switch']} to */
@@ -79,7 +75,7 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
   }
 
   /** Deletes from the disk. @param {string[]} marks */
-  const free = (marks) => reading.freed(async () => (await sends()).freeDisk(marks))
+  const free = async (marks) => reading.answered((await sends()).freeDisk(marks))
 
   /**
    * The views whose scripts load when they are opened. One with a large style brings it along; the others' stand in the
@@ -133,7 +129,7 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
       return merges(place, switchSelf, expectMerges)
     },
     runs: async (place) => (await styled(import('./runs.js'), 'runs.css')).runs(place, card.open),
-    disk: async (place) => (await Promise.all([import('./disk.js'), sends()]))[0].disk(place, reading.measure, free, wishMachine),
+    disk: async (place) => (await Promise.all([import('./disk.js'), sends()]))[0].disk(place, reading, free, wishMachine),
   }
   /** Those of them that were opened, `null` until their files are there. @type {Map<string, View | null>} */
   const opened = new Map()

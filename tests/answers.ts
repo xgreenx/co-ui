@@ -1,19 +1,20 @@
 // The sample company's answers, as each test starts with them.
 
-import type { Changes, Routes, StreamEntries, StreamTopic, Table } from '../page/answers.js'
+import type { Routes, StreamEntries, StreamTopic, Table, TopicChange } from '../page/answers.js'
 import { Things } from '../page/stream.js'
+import { summed } from '../page/summed.js'
 import { samples } from './samples.js'
 
 /** The routes that answer with a sample; the test speaks for the others. */
-export type Answers = Omit<Routes, 'page.follow' | 'page.stream'>
+export type Answers = Omit<Routes, 'page.follow' | 'page.stream' | 'page.stream.by_topic'>
 
 export const sample = (): Answers => structuredClone(samples)
 
 /** The table of the sample company. */
 export function table(): Table {
   const things = new Things()
-  things.put(structuredClone(samples['page.stream']))
-  return things.table()!
+  things.put(structuredClone(samples['page.stream.by_topic']))
+  return summed(things)!
 }
 
 /** What co says at first of each topic, by the answer that a test gives it; the table's own page has its table. */
@@ -31,6 +32,22 @@ export const said = {
     return [{ merges: head }, ...holds.map((hold) => ({ hold })), ...merged.map((merged) => ({ merged }))]
   },
   mail: ({ 'page.mail': mail }) => mail?.tasks.map((mail) => ({ mail })),
+  waits({ 'page.waits': waits }) {
+    if (!waits) return
+    const { items, blockers, lists, later, ...head } = waits
+    const off = later.map(({ until: _, ...item }) => item)
+    return [
+      { waits: { ...head, items: items.map(({ n }) => n), blockers: blockers.map(({ blocker }) => blocker), lists: lists.map(({ list }) => list), later: later.map(({ n, until }) => ({ item: n, until })) } },
+      ...[...items, ...off].map((item) => ({ item })),
+      ...blockers.map((blocker) => ({ blocker })),
+      ...lists.map((pressed) => ({ pressed })),
+    ]
+  },
+  disk({ 'disk.look': disk }) {
+    if (!disk) return
+    const { kinds, ...facts } = disk
+    return [{ disk: facts }, ...kinds.map((kind) => ({ disk_kind: kind }))]
+  },
   table({ 'page.tasks': all }) {
     if (!all) return
     // The orders name a row by its task and its first word. A test's row without such a name, or with that of the row it
@@ -55,16 +72,18 @@ export const said = {
       { order: order.map(({ key }) => key) },
       ...keyed.map(({ task: { last: _, goal, orbit, placed, merges_without_owner, filled, spec, decisions, prs, blockers, ...task }, rows }) =>
         ({ epic: { ...task, new: task.new ?? false, base: task.base ?? 0, cancelled: [], rows: rows.map(({ key }) => key),
-          more: { goal, orbit, placed, merges_without_owner, filled, spec, decisions, prs, blockers } } })),
+          more: { goal, orbit, placed, merges_without_owner, filled, spec, blockers } } })),
+      ...keyed.map(({ task: { id, decisions } }) => ({ decided: { task: id, decisions } })),
+      ...keyed.map(({ task: { id, prs } }) => ({ requests: { task: id, prs } })),
       ...keyed.map(({ task: { id, last } }) => ({ last: { task: id, last } })),
       ...keyed.flatMap(({ rows }) => rows.map(({ says, taken, written, on_hold, state, ...row }) =>
         ({ row: { ...row, more: { says, taken, written, on_hold, state } } as unknown as StreamEntries['row'] }))),
     ]
   },
-} satisfies Record<Exclude<StreamTopic, 'waits' | 'disk'>, (answers: Partial<Answers>) => Changes['set'] | undefined>
+} satisfies Record<StreamTopic, (answers: Partial<Answers>) => TopicChange['set'] | undefined>
 
 /** What co says at first of a company with this table. */
-export function told({ epics, sum: _, ...head }: Table): Changes['set'] {
+export function told({ epics, sum: _, ...head }: Table): TopicChange['set'] {
   const placed = <T>(all: T[], place: (one: T) => number | null, key: (one: T) => string) => {
     const order: (string | null)[] = []
     for (const one of all) order[(place(one) ?? all.length) - 1] = key(one)

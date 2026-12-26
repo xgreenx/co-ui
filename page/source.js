@@ -9,7 +9,7 @@ export const AGAIN_MS = 5_000
 /** The server ends its wait after 60 s; a longer one hangs on a network that is gone. */
 const LONGEST_WAIT_MS = 75_000
 
-/** @import { Held, Marks, Moves, Routes, StreamTopic } from './answers.js' */
+/** @import { Changes, Held, Marks, Moves, Routes, StreamTopic } from './answers.js' */
 
 /** The sum of the server's files, as the first answer named it. @type {string | null} */
 let first = null
@@ -179,15 +179,18 @@ export function follow(held, signal) {
 }
 
 /**
- * What changed of `topics` since `held`, as soon as something did, or nothing when the server's wait ends; the whole
- * without one.
+ * What changed of `topics` since `held`, as soon as something did, or nothing when the server's wait ends; the whole of
+ * each that is not held.
  * @param {StreamTopic[]} topics
  * @param {Held | undefined} held
  * @param {AbortSignal} signal
+ * @param {boolean} anew whether it has to be worked out after this ask; it then comes at once, also without a change
  */
-export const stream = (topics, held, signal) =>
-  read('page.stream', signal, {
+export const stream = (topics, held, signal, anew) =>
+  /** @type {Promise<Changes>} */ (read('page.stream', signal, {
     topics: topics.join(),
+    by_topic: 'true',
     ...(held && { started: held.started, change: `${held.change}`, of: held.topics.join() }),
+    ...(anew && { anew: 'true' }),
     // The whole comes at once.
-  }, held?.topics.join() === topics.join() ? LONGEST_WAIT_MS : ANSWER_MS)
+  }, !anew && topics.every((topic) => held?.topics.includes(topic)) ? LONGEST_WAIT_MS : ANSWER_MS))

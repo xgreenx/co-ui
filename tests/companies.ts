@@ -73,7 +73,7 @@ export function city(): Answers {
       placed: AT,
       rows: [{ id: 'Трубы', label: 'Трубы: 更换全部管道', says: TITLES[1]!, owners: [owner], taken: AT, written: null, free_for: null, on_hold: null }],
       filled: { done: i % 5, all: 5 },
-      prs: i % 3 ? [] : [{ owner: 'gorod', repo: 'mosty', number: i + 1, registered_by: owner, move: 'reviewers', since: AT }],
+      prs: i % 3 ? [] : [{ owner: 'gorod', repo: 'mosty', number: i + 1, registered_by: owner, move: 'reviewers', since: null }],
     })
   })
   answers['page.members'].members = CREW.map((name, i) => ({ name, role: i % 2 ? 'manager' : 'инженер', state: 'working', since: AT }))

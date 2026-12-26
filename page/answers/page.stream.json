@@ -76,6 +76,7 @@
             "all": 25
           },
           "spec": null,
+          "blockers": [],
           "prs": [
             {
               "owner": "acme",
@@ -83,7 +84,7 @@
               "number": 12,
               "registered_by": "dev-1",
               "move": "merge",
-              "since": "2026-05-04T09:40:00+00:00",
+              "since": null,
               "rows": []
             }
           ],
@@ -98,8 +99,7 @@
               "day": "2026-05-02",
               "text": "The shop opens in one country first."
             }
-          ],
-          "blockers": []
+          ]
         },
         "rows": [
           "T-0001/Calendar",
@@ -128,18 +128,6 @@
             "all": 20
           },
           "spec": null,
-          "prs": [
-            {
-              "owner": "acme",
-              "repo": "app",
-              "number": 7,
-              "registered_by": "dev-1",
-              "move": "reviewers",
-              "since": "2026-05-04T09:30:00+00:00",
-              "rows": []
-            }
-          ],
-          "decisions": [],
           "blockers": [
             {
               "id": "B1",
@@ -148,7 +136,19 @@
               "to": "owner",
               "since": "2026-05-04T10:30:00+00:00"
             }
-          ]
+          ],
+          "prs": [
+            {
+              "owner": "acme",
+              "repo": "app",
+              "number": 7,
+              "registered_by": "dev-1",
+              "move": "reviewers",
+              "since": null,
+              "rows": []
+            }
+          ],
+          "decisions": []
         },
         "rows": [
           "T-0002/Stops",
@@ -210,7 +210,7 @@
         "after": [],
         "stage": "in_review",
         "last_known": false,
-        "next": "waits for the approval of architect",
+        "next": "waits for the approval of an architect",
         "waits": null,
         "steps": {
           "done": 3,
@@ -390,7 +390,7 @@
         "after": [],
         "stage": "stopped",
         "last_known": false,
-        "next": "goes on once the owner lifts the stop; it stood at: working: is being written",
+        "next": "Stopped by you. Before that it was being written",
         "waits": null,
         "steps": null,
         "moved": null,

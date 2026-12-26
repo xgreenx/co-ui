@@ -71,6 +71,7 @@ test('a change does not begin a read on its way anew, and is read after it', asy
   company.move('quiet')
   await expect.poll(switches).toBe(1)
   for (const waits of [1, 2]) {
+    company.answers['page.waits']!.hidden = 10 + waits
     company.move('quiet', 'waits')
     await expect.poll(() => (switches(), asked.filter((name) => name === 'page.waits').length)).toBe(waits)
   }
@@ -109,6 +110,7 @@ test('a read that a hidden page broke off is made when it is back', async ({ com
   await expect(page.locator('#read')).toContainText('Read at')
   company.held['page.waits'] = never
   company.reads()
+  company.answers['page.waits']!.hidden = 7
   company.move('waits')
   await expect.poll(() => company.reads()).toContain('page.waits')
   await hide(page, true)
@@ -130,9 +132,9 @@ test('the page says when it has no connection', async ({ company, page }) => {
   await expect(lost(page)).toBeEmpty({ timeout: 10_000 })
 })
 
-// The reading by itself, on a page without its script. Break: leave `old = began` out of `answered` in reading.js, and
-// what stood before the press is drawn once more.
-test('a read that began before a press was answered is made again, not drawn', async ({ company, page }) => {
+// The reading by itself, on a page without its script. Break: leave the ask under way as a press is answered,
+// and what stood before the press is drawn once more.
+test('what co told before a press was answered is not drawn after it', async ({ company, page }) => {
   company.missing = { file: 'main.js', told: true }
   await company.open()
   const waits = company.answers['page.waits']
@@ -209,13 +211,39 @@ test('an open view is read again once something of its own changed', async ({ co
   await expect(page.locator('#notes li').first()).toBeVisible()
   await expect(page.locator('#read')).toContainText('Read at')
   company.reads()
-  const waits = page.waitForResponse('**/answers/page.waits')
+  const waits = page.waitForResponse((response) => response.url().includes('topics=waits'))
+  company.answers['page.waits']!.hidden = 7
   company.move('waits', 'staff', 'runs')
   await waits
   company.answers['page.notes']!.notes.splice(1)
   company.move('store')
   await expect(page.locator('#notes li')).toHaveCount(1)
   expect(company.reads().filter((name) => name === 'page.notes')).toEqual(['page.notes'])
+})
+
+// Break: note only once the browser has told it that the hidden page broke off the read of the titles.
+test('the titles of the merges are read again though the page was hidden for no time at all', async ({ company, page }) => {
+  await page.clock.install({ time: '2026-05-04T10:20:00Z' })
+  await company.open('/#merges')
+  await expect(page.locator('#read')).toContainText('Read at')
+  await expect(page.getByRole('link', { name: 'Print the menu for summer' })).toBeVisible()
+  const before = await page.locator('#read').innerText()
+  company.held['page.merge_titles'] = never
+  await page.clock.runFor(60_000)
+  const asked = page.waitForRequest('**/answers/page.merge_titles')
+  company.move('prs')
+  await asked
+  // All else is read: no mark that moved before brings an answer to the page that is back.
+  await expect(page.locator('#read')).not.toHaveText(before)
+  delete company.held['page.merge_titles']
+  company.reads()
+  await page.evaluate(() => {
+    for (const hidden of [true, false]) {
+      Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+  })
+  await expect.poll(() => company.reads()).toContain('page.merge_titles')
 })
 
 // Breaks: take a read that the hidden page broke off for one that was answered, in the views; in the titles of the merges; or wait

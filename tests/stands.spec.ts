@@ -18,12 +18,12 @@ const VIEWS = {
   gripes: 'page.gripes',
   roles: 'page.roles',
   wishes: 'page.wishes',
-  disk: 'disk.look',
+  disk: undefined,
 } as const
 
-/** Waits until the page has drawn what it asked for, `route` too. */
-async function read(page: Page, starts: () => Promise<unknown> | void, route = 'page.waits') {
-  const came = page.waitForResponse((response) => new URL(response.url()).pathname === `/answers/${route}`)
+/** Waits until the page has drawn what it asked for: the answer of `route`, else what waits for him. */
+async function read(page: Page, starts: () => Promise<unknown> | void, route?: string) {
+  const came = page.waitForResponse((response) => (route ? new URL(response.url()).pathname === `/answers/${route}` : response.url().includes('topics=waits')))
   await starts()
   await (await came).finished()
   await expect(page.locator('#read')).toContainText('Read at')
@@ -33,6 +33,8 @@ async function read(page: Page, starts: () => Promise<unknown> | void, route = '
 /** Has every part answer once more with what it said before. */
 async function again(company: Company, page: Page, route?: string) {
   await page.locator('#read').evaluate((it) => { it.textContent = '' })
+  // A co that began anew tells all it told before once more.
+  if (!route) return read(page, () => company.starts())
   // A move of `unnamed` clears the page: what stands may no longer be shown.
   const { started: _, unnamed: __, ...all } = marks
   await read(page, () => company.move(...(Object.keys(all) as (keyof typeof all)[])), route)

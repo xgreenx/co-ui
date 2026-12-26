@@ -28,7 +28,7 @@ test('the table shows each epic with its pieces in order, their stage, next step
   ])
   const calendar = pieces.first()
   await expect(calendar.locator('.stage .tag')).toHaveText('in review')
-  await expect(calendar.locator('.next').first()).toHaveText('waits for the approval of architect')
+  await expect(calendar.locator('.next').first()).toHaveText('waits for the approval of an architect')
   await expect(calendar.locator('.who')).toContainText('dev-1')
   await expect(calendar.locator('.why')).toHaveText([/^Why: Three orders came/, /^Gives us: No more calls/])
   await expect(calendar.locator('.talked')).toHaveText('2 comments, 1 new answer')
@@ -1291,7 +1291,7 @@ test('a table that co can’t read says so and stays', async ({ company, page })
   const changes = company.changes.bind(company)
   company.changes = (known) => {
     const now = changes(known)
-    return now && { ...now, whole: false, set: [{ unread: 'table' }], gone: [] }
+    return now && { ...now, topics: { table: { whole: false, set: [{ unread: 'table' }], gone: [] } } }
   }
   company.table!.epics[0]!.rows[0]!.stage = 'ready_to_merge'
   company.move('store')

@@ -226,6 +226,7 @@ test('a list that stopped offers what its item allows, each way names the item, 
   await company.open('/#waits')
   const stopped = { is: 'stopped' as const, at: AT, item: 2 }
   const ways = several(page).locator('.here').getByRole('button')
+  await expect(page.locator('#read')).toContainText('Read at')
   await page.clock.pauseAt(new Date('2026-05-04T11:01:00Z'))
   lists(company, pressed(stopped, done, { is: 'unanswered', at: AT, link: RUN }, listed))
   await expect(ways).toHaveText(['Skip this one, do the rest', 'Stop here, do none of the rest'])

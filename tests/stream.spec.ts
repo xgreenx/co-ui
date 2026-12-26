@@ -2,6 +2,7 @@
 
 import type { Page } from '@playwright/test'
 import { Things } from '../page/stream.js'
+import type { StreamTopic, TopicChange } from '../page/answers.js'
 import { samples } from './samples.js'
 import { expect, hurry, test } from './open.js'
 
@@ -49,7 +50,7 @@ test('members that co can’t read stay, and the page says so', async ({ company
   let unread = true
   company.changes = (known) => {
     const held = changes(known)
-    return held && (unread ? { ...held, whole: false, set: [{ unread: 'staff' }], gone: [] } : { ...held, gone: [{ unread: 'staff' }] })
+    return held && { ...held, topics: { ...held.topics, staff: unread ? { whole: false, set: [{ unread: 'staff' }], gone: [] } : { ...held.topics.staff!, gone: [{ unread: 'staff' }] } } }
   }
   crew!.members[0]!.state = 'stuck'
   company.move('staff')
@@ -133,17 +134,62 @@ for (const [view, shown] of [['ring', 'dev-2'], ['priorities', 'Garden shop']] a
   })
 }
 
+// Breaks: ask for the disk whatever stands open; or keep to what the view he left showed.
+test('the disk comes while its view is open, in the answer of what waits for him', async ({ company, page }) => {
+  const topics = () => new URLSearchParams(company.queries['page.waits']).get('topics')
+  await company.open()
+  await expect(page.locator('#read')).toContainText('Read at')
+  expect(topics()).toBe('waits')
+  await company.see('Disk')
+  await expect(page.locator('#disk').getByRole('heading').first()).toHaveText('61 GB free')
+  await expect.poll(topics).toBe('waits,disk')
+  company.streamed = []
+  company.answers['disk.look']!.kinds[0]!.name = 'Folders of builds'
+  company.move('disk')
+  await expect(page.locator('#disk')).toContainText('Folders of builds')
+  expect(company.streamed).toEqual([[`{"disk_kind":"${company.answers['disk.look']!.kinds[0]!.kind}"}`]])
+  await page.evaluate(() => { location.hash = '' })
+  await expect.poll(topics).toBe('waits')
+})
+
+// Break: say what is held only where the same topics are asked for again, and another view brings all of them.
+test('another view brings its own topic alone', async ({ company, page }) => {
+  await company.open('/#runs')
+  await expect(page.locator('#read')).toContainText('Read at')
+  const topics = () => new URLSearchParams(company.queries['page.stream']).get('topics')
+  const kinds = () => new Set(company.streamed.flat().map((key) => JSON.parse(key)).map((key) => (typeof key === 'string' ? key : Object.keys(key)[0])))
+  company.streamed = []
+  await page.evaluate(() => { location.hash = '#merges' })
+  await expect(page.getByRole('heading', { name: /^On hold/ })).toBeVisible()
+  expect(kinds()).toEqual(new Set(['merges', 'hold', 'merged']))
+  company.streamed = []
+  await page.evaluate(() => { location.hash = '#runs' })
+  await expect.poll(kinds).toEqual(new Set(['runs', 'tests_read', 'tested', 'run']))
+  expect(topics()).toBe('table,staff,runs')
+})
+
+// Breaks: keep a topic that is no longer held; or let go of the others with it.
+test('a topic that is no longer held goes, whatever the answer brings', () => {
+  const things = new Things()
+  const all = structuredClone(samples['page.stream.by_topic'])
+  things.put(all)
+  expect(things.runs()).toBeDefined()
+  expect(things.put({ held: { ...all.held, topics: ['table', 'staff'] }, topics: {} })).toBe(false)
+  expect(things.runs()).toBeUndefined()
+  expect(things.tasks()!.tasks.map(({ decisions, prs }) => [decisions.length, prs.length])).toEqual([[2, 1], [0, 1]])
+})
+
 // Breaks: draw for each event of a task; or lose when its log last grew.
 test('when a task’s log last grew waits for the next change that shows', () => {
   const things = new Things()
-  const all = structuredClone(samples['page.stream'])
-  const changes = { ...all, whole: false, set: [], gone: [] }
+  const all = structuredClone(samples['page.stream.by_topic'])
+  const put = (set: TopicChange['set'], topic: StreamTopic = 'table') => things.put({ ...all, topics: { [topic]: { whole: false, set, gone: [] } } })
   const last = () => things.tasks()?.tasks.find(({ id }) => id === 'T-0001')?.last
   expect(things.put(all)).toBe(true)
   expect(last()).toBe('2026-05-04T09:40:00+00:00')
   const later = { last: { task: 'T-0001', last: '2026-05-04T10:00:00+00:00' } }
-  expect(things.put({ ...changes, set: [later] })).toBe(false)
+  expect(put([later])).toBe(false)
   expect(last()).toBe('2026-05-04T10:00:00+00:00')
-  expect(things.put({ ...changes, set: [later, { mail: { task: 'T-0001', unread: 1 } }] })).toBe(true)
-  expect(things.put(changes)).toBe(false)
+  expect(put([{ mail: { task: 'T-0001', unread: 1 } }], 'mail')).toBe(true)
+  expect(things.put({ ...all, topics: {} })).toBe(false)
 })

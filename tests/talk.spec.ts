@@ -240,6 +240,7 @@ test('a card reads its chat once the chat opens', async ({ company, page }) => {
   const chat = page.getByRole('button', { name: /^Chat/ })
   await expect(chat).toBeVisible()
   const reads = company.reads()
+  company.answers['page.waits']!.hidden = 7
   company.move('store')
   await expect.poll(() => (reads.push(...company.reads()), reads.filter((name) => name === 'page.waits').length)).toBeGreaterThan(1)
   expect(reads).not.toContain('page.talk')
