@@ -18,6 +18,8 @@ const note = (id: number, more: Partial<LiveNote> = {}): LiveNote => ({
   event: null,
   question: null,
   program: null,
+  learned_in: null,
+  source: null,
   shown: { times: 0, members: 0, last: null },
   ...more,
 })
