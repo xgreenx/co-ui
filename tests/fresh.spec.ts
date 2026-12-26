@@ -41,7 +41,7 @@ async function loads(page: Page) {
   let begun = false
   page.on('request', (request) => { begun ||= request.isNavigationRequest() })
   await expect(async () => {
-    // Shown while it leaves, it draws on by the test's clock, and WebKit's page can crash of that on Linux.
+    // Shown again while it leaves, under a clock the test set, WebKit's page crashes now and then on Linux.
     await covers(page, true, true)
     await expect.poll(() => begun, { timeout: 2_000 }).toBe(true)
   }).toPass({ timeout: 20_000 })
