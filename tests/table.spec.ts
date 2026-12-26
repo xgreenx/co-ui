@@ -354,9 +354,9 @@ test('a second finger neither moves nor ends a drag', async ({ company, page }) 
     const { left, top } = node.getBoundingClientRect()
     node.dispatchEvent(new PointerEvent(type, { pointerId: 77, pointerType: 'touch', isPrimary: false, bubbles: true, clientX: left + 4, clientY: top + 4 }))
   }, type)
-  await second('pointerdown', '.piece[data-key="T-0001/Voucher"] .grip')
+  await second('pointerdown', '.piece[data-key="T-0001/Calendar"] .grip')
   for (const type of ['pointermove', 'pointerup', 'pointercancel']) {
-    await second(type, '.piece[data-key="T-0001/Voucher"]')
+    await second(type, '.piece[data-key="T-0001/Calendar"]')
     await expect(page.locator('.dragging'), type).toHaveCount(1)
     await expect(over, type).toHaveCount(1)
   }
