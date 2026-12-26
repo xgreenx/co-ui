@@ -14,8 +14,13 @@
       <a class="button" href="/">Back to the page</a>
       <h1>Table</h1>
       <p class="quiet" id="sum" role="status"></p>
+    </header>
+    <!-- What stays in sight as the table scrolls. -->
+    <div class="table-bar">
       <input id="find" type="search" placeholder="Filter: words, stage, member" aria-label="Filter" />
-      <label class="quiet"><input id="gone" type="checkbox" /> Cancelled ones</label>
+      <button class="button" id="all" type="button">Close all</button>
+      <label class="quiet"><input id="gone" type="checkbox" /> Cancelled</label>
+      <label class="quiet"><input id="stopped" type="checkbox" checked /> Stopped</label>
       <div class="pressed">
         <p class="quiet" id="read" role="status"></p>
         <div class="refused" hidden>
@@ -23,7 +28,7 @@
           <button class="button" id="unlost" type="button" aria-label="Close the message">✕</button>
         </div>
       </div>
-    </header>
+    </div>
     <main id="epics" aria-label="Epics and their pieces"></main>
   </body>
 </html>
