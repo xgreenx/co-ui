@@ -15,7 +15,7 @@ const ROWS = [
   ...Array.from({ length: 20 }, (_, i) => row(`Piece ${i}`, i < 3 ? 'held' : 'waiting', ...(i < 5 ? ['Ready 1'] : [`Piece ${i - 1}`]))),
   row('Old plan', 'dropped'),
 ]
-const company = () => sample()['page.tasks']!
+const company = () => sample().tasks!
 const large = (task: Task) => ({ ...task, rows: Array.from({ length: 20 }, (_, i) => ({ ...task.rows[0]!, id: `Piece ${i}` })) })
 
 // Break: leave out a piece without an id, or one that waits.

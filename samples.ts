@@ -12,7 +12,7 @@ const THERE = 'crates/co-web/answers/'
 const HERE = 'page/answers/'
 const TYPED = 'tests/samples.ts'
 /** The answers that the page never asks for: `page.stream` without `by_topic`, and what it reads from the stream alone. */
-const UNASKED = ['page.stream', 'page.runs', 'page.merges']
+const UNASKED = ['page.stream', 'page.runs', 'page.merges', 'page.tasks', 'page.table', 'page.members', 'page.mail', 'page.waits', 'page.steps']
 
 const { values, positionals } = parseArgs({ options: { check: { type: 'boolean', default: false } }, allowPositionals: true })
 const [clone] = positionals

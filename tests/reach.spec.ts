@@ -84,7 +84,7 @@ test('Escape puts a star away first and leaves him where he is', async ({ compan
 
 // Breaks: give P the tasks that wait alone, or let Enter open only those.
 test('P reaches a planet that waits on nobody, and Enter opens it', async ({ company, page }) => {
-  const { tasks } = company.answers['page.tasks']!
+  const { tasks } = company.answers.tasks!
   // A big one would be flown into.
   for (const task of tasks) task.filled = null
   await enter(company, page, 0, 0)

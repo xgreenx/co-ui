@@ -8,8 +8,8 @@ const LONG = 'The days without delivery, with every holiday of each town the gar
 test('a member in the list says which piece they hold, of several the latest, and since when they are at work', async ({ company, page }, info) => {
   await page.clock.setFixedTime(NOW)
   // How each one stands, from its state alone, as a co before `stands` tells it.
-  for (const member of company.answers['page.members']!.members) delete member.stands
-  const [shop, bus, , maps] = company.answers['page.tasks']!.tasks
+  for (const member of company.answers.members!.members) delete member.stands
+  const [shop, bus, , maps] = company.answers.tasks!.tasks
   const held = shop.rows[0]!
   const piece = (id: string, written: string | null, on_hold: string | null = null) => ({ ...held, id, label: id, taken: null, written, on_hold })
   shop.rows = [
@@ -35,7 +35,7 @@ test('a member in the list says which piece they hold, of several the latest, an
   // One who sleeps works on nothing.
   await ring.getByRole('button', { name: 'rev-1' }).click()
   await expect(does).toHaveText('Asleep until a message comes')
-  company.answers['page.members']!.members.find(({ name }) => name === 'rev-1')!.state = 'working'
+  company.answers.members!.members.find(({ name }) => name === 'rev-1')!.state = 'working'
   company.move('staff')
   await expect(does).toContainText('Works on something hidden here')
   // Without any moment nobody says which is the latest.
@@ -48,7 +48,7 @@ test('a member in the list says which piece they hold, of several the latest, an
 // Break: read the members for `staff` alone in page/reading.js.
 for (const mark of ['store', 'runs'] as const)
   test(`what a member waits for is read anew when ${mark} moves`, async ({ company, page }) => {
-    const member = company.answers['page.members']!.members.find(({ name }) => name === 'dev-2')!
+    const member = company.answers.members!.members.find(({ name }) => name === 'dev-2')!
     const waits = { is: 'waits' as const, task: null, row: null, whom: [], since: member.since }
     Object.assign(member, { state: 'idle', stands: { ...waits, for: 'run' } })
     await company.open('/#ring')
@@ -62,7 +62,7 @@ for (const mark of ['store', 'runs'] as const)
 
 // Breaks: leave out whom one waits for; name the owner where nobody is named; call one free that waits for nothing it can name.
 test('the list says what a member waits for, that they are free, or why they can’t work', async ({ company, page }) => {
-  const member = company.answers['page.members']!.members.find(({ name }) => name === 'dev-2')!
+  const member = company.answers.members!.members.find(({ name }) => name === 'dev-2')!
   const waits = { is: 'waits' as const, for: 'run' as const, task: null, row: null, whom: [] as string[], since: member.since }
   const told: [NonNullable<typeof member.stands> | null, RegExp][] = [
     [waits, /Waits for a test run since/],
@@ -85,7 +85,7 @@ test('the list says what a member waits for, that they are free, or why they can
 
 // Break: leave the state out of the words.
 test('a member whom a question in their window holds up says so in the list', async ({ company, page }, info) => {
-  const member = company.answers['page.members']!.members.find(({ name }) => name === 'dev-2')!
+  const member = company.answers.members!.members.find(({ name }) => name === 'dev-2')!
   member.state = 'stuck'
   member.stands = { is: 'unable', why: 'question' }
   await company.open('/#ring')

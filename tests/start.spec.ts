@@ -19,7 +19,7 @@ async function starts(company: Company, page: Page) {
   company.starts()
   await expect.poll(() => {
     read.push(...company.reads())
-    return ['page.waits', 'msg.traffic', 'page.switches', 'page.look'].filter((one) => !read.includes(one))
+    return ['waits', 'msg.traffic', 'page.switches', 'page.look'].filter((one) => !read.includes(one))
   }).toEqual([])
   await page.waitForTimeout(600)
   return read
@@ -34,7 +34,7 @@ test.describe('in a big task', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.addInitScript(drawNothing)
     await page.clock.install({ time: '2026-05-04T12:00:00Z' })
-    const [task] = company.answers['page.tasks']!.tasks
+    const [task] = company.answers.tasks!.tasks
     task!.filled = { done: 0, all: 30 }
     company.answers['page.talk'] = { entries: Array.from({ length: 60 }, (_, i) => said(60 - i)), next: null, hidden: 0 }
     const pieces = page.locator(`.space-title[data-task^="${task!.id}/"]`)
@@ -63,7 +63,7 @@ test.describe('in a big task', () => {
 // Breaks: drop what was read where `started` changes too; compare the counts of two servers.
 test('a long list stands where he reads it, and shows what the new server says', async ({ company, page }) => {
   await page.clock.install({ time: '2026-05-04T12:00:00Z' })
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const [one] = waits.items
   waits.items = Array.from({ length: 40 }, (_, i) => ({ ...structuredClone(one!), n: i + 1, mark: `m${i}`, what: `Question ${i + 1}?` }))
   await company.open('/#waits')
@@ -82,7 +82,7 @@ test('a long list stands where he reads it, and shows what the new server says',
 
 // Breaks: put `null` in place of a list whose read got no answer; leave the click in main.js alone; leave `.quick` out of `SENDS`.
 test('a list whose read got no answer stands as it stood, and takes no press until the next answer', async ({ company, page }) => {
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const [one] = waits.items
   waits.items = Array.from({ length: 40 }, (_, i) => ({ ...structuredClone(one!), n: i + 1, mark: `m${i}`, what: `Question ${i + 1}?` }))
   await company.open('/#waits')
@@ -92,7 +92,7 @@ test('a list whose read got no answer stands as it stood, and takes no press unt
   await page.waitForTimeout(400)
   await marked(lines)
   const was = await top(line)
-  delete company.answers['page.waits']
+  delete company.answers.waits
   company.move('waits')
   await expect(page.locator('#lost')).toHaveText('What waits for you can’t be updated right now. You see the last state.')
   await expect(page.locator('.waits-line[data-before]')).toHaveCount(await lines.count())
@@ -107,7 +107,7 @@ test('a list whose read got no answer stands as it stood, and takes no press unt
   await line.locator('summary').first().click()
   await expect(line.locator('details').first()).toHaveAttribute('open')
   await line.locator('summary').first().click()
-  company.answers['page.waits'] = waits
+  company.answers.waits = waits
   company.move('waits')
   await expect(page.locator('#lost')).toBeEmpty()
   await expect(yes).toHaveCSS('opacity', '1')
@@ -121,7 +121,7 @@ test('a new task goes out while the list of what waits is an old one', async ({ 
   answering(company)
   await company.open('/#waits')
   await expect(page.locator('.waits-line').first()).toBeVisible()
-  delete company.answers['page.waits']
+  delete company.answers.waits
   company.move('waits')
   await expect(page.locator('#lost')).toHaveText('What waits for you can’t be updated right now. You see the last state.')
   await company.unfold()
@@ -144,7 +144,7 @@ test('a form about what waits closes while the list is an old one, and sends not
   await line.getByRole('button', { name: 'Another answer' }).click()
   const form = page.locator('dialog.say')
   await form.getByRole('textbox').fill('After the harvest')
-  delete company.answers['page.waits']
+  delete company.answers.waits
   company.move('waits')
   await expect(page.locator('#lost')).toHaveText('What waits for you can’t be updated right now. You see the last state.')
   await expect(form.getByRole('button', { name: 'Send', exact: true })).toHaveCSS('opacity', '0.35')

@@ -20,7 +20,7 @@ const ROWS = [
 ]
 
 function big(company: Company) {
-  const [first, ...others] = company.answers['page.tasks']!.tasks
+  const [first, ...others] = company.answers.tasks!.tasks
   first!.filled = { done: 1, all: ROWS.length }
   for (const task of others) task.filled = null
   company.answers['page.rows'] = { rows: ROWS }
@@ -217,7 +217,7 @@ test('the pieces of the chain shine and the others step back', async ({ company,
     })
     shape.close()
     return all
-  }, company.answers['page.tasks'])
+  }, company.answers.tasks)
   // The finished one is a dead world, which never shines.
   const none = { a: 1, b: 1, c: 1 }
   expect(shone).toEqual([none, { ...none, c: 0.4 }, none])

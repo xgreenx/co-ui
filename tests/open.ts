@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { test as base, type Page } from '@playwright/test'
-import type { AskedWord, AtDoor, Changes, DockerAsked, Freeing, Moves, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, StreamTopic, Stumbles, Switched, Table, TopicChange } from '../page/answers.js'
+import type { AskedWord, AtDoor, Changes, DockerAsked, Freeing, Measuring, Moves, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, StreamTopic, Stumbles, Switched, Table, TopicChange } from '../page/answers.js'
 import list from '../page/page.json' with { type: 'json' }
 import { keyOf } from '../page/stream.js'
 import { sent } from '../size.js'
@@ -12,7 +12,7 @@ import { type Answers, marks, said, sample, table, told } from './answers.js'
 const TYPES: Record<string, string> = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp' }
 
 /** What a press is answered. */
-type Answer = Stand | PressedList | Freeing | DockerAsked | Switched | Refused | AskedWord | SaidWord | undefined
+type Answer = Stand | PressedList | Freeing | Measuring | DockerAsked | Switched | Refused | AskedWord | SaidWord | undefined
 
 /** What the server leaves of `moves` for a page that holds the messages up to `last`. */
 function follows(moves: Moves, last: string) {
@@ -120,7 +120,7 @@ export class Company {
         const name = url.pathname.slice('/answers/'.length)
         this.asked.push(name)
         // What is the owner's alone is asked for by itself.
-        this.queries[url.searchParams.get('topics')?.startsWith('waits') ? 'page.waits' : name] = url.search
+        this.queries[url.searchParams.get('topics')?.startsWith('waits') ? 'waits' : name] = url.search
         if (!this.inside) return route.fulfill({ status: 403 })
         if (name === 'page.follow') {
           // The server answers at once when the caller holds other marks, else when one moves.
@@ -139,13 +139,13 @@ export class Company {
             changes = this.changes(url.searchParams) ?? this.nothing(topics)
           }
           if (changes.held.topics.includes('staff')) {
-            await this.held['page.tasks']
-            await this.held['page.members']
+            await this.held.tasks
+            await this.held.members
           }
           // A test speaks of each by the route that has it whole.
           if (changes.held.topics.includes('waits')) {
-            if (changes.topics.waits || anew) this.asked.push('page.waits')
-            await this.held['page.waits']
+            if (changes.topics.waits || anew) this.asked.push('waits')
+            await this.held.waits
           }
           if (changes.held.topics.includes('disk')) await this.held['disk.look']
           const answer = this.table || !changes.held.topics.includes('table') || changes.held.topics.length > 1 ? { json: changes, headers: this.headers() } : { status: 503 }
@@ -212,7 +212,7 @@ export class Company {
     // Safari's page is not loaded while a script it asked for is on its way.
     await this.page.goto(`http://page.test${path}`, { waitUntil: this.missing ? 'commit' : 'load' })
     // An open item moves its buttons while the page still loads.
-    if (/#waits\/\d/.test(path) && this.answers['page.waits']?.items.length) {
+    if (/#waits\/\d/.test(path) && this.answers.waits?.items.length) {
       await this.page.locator('#waits details[open] .button').first().waitFor({ timeout: 3_000 }).catch(() => {})
       await rest(this.page)
     }
@@ -358,7 +358,7 @@ export async function names(page: Page) {
 
 /** Turns each task into a planet, which a press opens: one with pieces is a system, and a press goes in. */
 export function plain(company: Company) {
-  for (const task of company.answers['page.tasks']!.tasks) task.filled = null
+  for (const task of company.answers.tasks!.tasks) task.filled = null
 }
 
 /** Goes on to the next link or button. Safari on a Mac passes them over unless Option is down. */

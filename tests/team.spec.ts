@@ -9,10 +9,10 @@ test.beforeEach(({ page }) => page.clock.install({ time: NOW }))
 /** Three on one task: one at work for 22 minutes, one that waits for it, one at rest. */
 function three(company: Company) {
   const { answers } = company
-  const [task, ...others] = answers['page.tasks']!.tasks
+  const [task, ...others] = answers.tasks!.tasks
   for (const other of others) other.rows = []
   answers['page.deploys']!.deploys = []
-  answers['page.members']!.members = [
+  answers.members!.members = [
     { name: 'dev-1', role: 'developer', state: 'working', since: '2026-05-04T11:30:00Z' },
     { name: 'dev-2', role: 'developer', state: 'idle', since: '2026-05-04T11:30:00Z' },
     { name: 'rev-1', role: 'reviewer', state: 'idle', since: '2026-05-04T11:30:00Z' },
@@ -52,7 +52,7 @@ test('the team is an emblem and a number for each kind, and its page says who ha
 // Break: say whom they wait for in place of the question, or since when they asked.
 test('a member whom a question in their window holds up says so on the task, whomever they wait for', async ({ company, page }, info) => {
   three(company)
-  company.answers['page.members']!.members[1]!.state = 'stuck'
+  company.answers.members!.members[1]!.state = 'stuck'
   await company.open('/#task/T-0001')
   await page.locator('#card .team').getByRole('button', { name: 'Open Team' }).click({ position: { x: 20, y: 12 } })
   const held = page.locator('#card .mates li').nth(1)
@@ -65,7 +65,7 @@ test('a member whom a question in their window holds up says so on the task, who
 // Breaks: sort who can't work before who is free; or draw the two alike.
 test('on a task who waits, who is free and who can’t work are told apart, with what for and why', async ({ company, page }, info) => {
   three(company)
-  const [ann, bo, rev] = company.answers['page.members']!.members
+  const [ann, bo, rev] = company.answers.members!.members
   Object.assign(ann!, { state: 'idle', stands: { is: 'unable', why: 'off' } })
   Object.assign(bo!, { state: 'idle', stands: null })
   Object.assign(rev!, { state: 'idle', stands: { is: 'waits', for: 'merge', task: 'T-0001', row: null, whom: [], since: rev!.since } })
@@ -85,8 +85,8 @@ test('on a task who waits, who is free and who can’t work are told apart, with
 test('a role reads as the company calls it, and what is sent keeps its key', async ({ company, page }) => {
   three(company)
   const { answers } = company
-  answers['page.members']!.members[1] = { name: 'manager', role: 'manager', state: 'idle', since: '2026-05-04T11:30:00Z' }
-  for (const row of [...answers['page.tasks']!.tasks[0]!.rows, ...answers['page.rows']!.rows]) row.owners = row.owners.map((name) => (name === 'dev-2' ? 'manager' : name))
+  answers.members!.members[1] = { name: 'manager', role: 'manager', state: 'idle', since: '2026-05-04T11:30:00Z' }
+  for (const row of [...answers.tasks!.tasks[0]!.rows, ...answers['page.rows']!.rows]) row.owners = row.owners.map((name) => (name === 'dev-2' ? 'manager' : name))
   answers.asks![0]!.from = 'manager'
   Object.assign(answers['page.look']!, { names: { developer: 'cook', manager: 'chef' }, sigils: { developer: 'code', manager: 'crown' } })
   const look = Promise.withResolvers<void>()
@@ -150,10 +150,10 @@ test('a row that is taken while the card is open counts from then', async ({ com
 // Break: keep the times of the task that was shown before.
 test('a piece has no time of another task whose piece has its name', async ({ company, page }) => {
   three(company)
-  const [task, other] = company.answers['page.tasks']!.tasks
+  const [task, other] = company.answers.tasks!.tasks
   task.rows = task.rows.filter(({ id }) => id !== 'Mail')
   other!.rows = [{ id: 'Basket', label: 'Stops: a piece', owners: ['dev-2'], says: null, taken: null, written: null, free_for: null, on_hold: null }]
-  company.answers['page.members']!.members[1]!.state = 'working'
+  company.answers.members!.members[1]!.state = 'working'
   await company.open('/#task/T-0001')
   const open = page.locator('#card .team').getByRole('button', { name: 'Open Team' })
   await open.click({ position: { x: 20, y: 12 } })
@@ -170,10 +170,10 @@ test('a piece has no time of another task whose piece has its name', async ({ co
 test('one with pieces of two tasks is at work on nobody knows which, and a long time is said in days', async ({ company, page }) => {
   three(company)
   const { answers } = company
-  const [, other] = answers['page.tasks']!.tasks
+  const [, other] = answers.tasks!.tasks
   other!.rows = [{ id: 'Stops', label: null, owners: ['dev-1'], says: null, taken: null, written: null, free_for: null, on_hold: null }]
   answers.asks = []
-  answers['page.members']!.members[1]!.state = 'working'
+  answers.members!.members[1]!.state = 'working'
   answers['page.rows']!.rows[2]!.taken = '2026-04-27T05:00:00Z'
   await company.open('/#task/T-0001')
   await page.locator('#card .team').getByRole('button', { name: 'Open Team' }).click({ position: { x: 20, y: 12 } })
@@ -185,7 +185,7 @@ test('one with pieces of two tasks is at work on nobody knows which, and a long 
 test('a kind without an emblem has its name, and so have those that nobody knows', async ({ company, page }) => {
   three(company)
   company.answers['page.look']!.sigils = {}
-  company.answers['page.members']!.members.pop()
+  company.answers.members!.members.pop()
   await company.open('/#task/T-0001')
   const tile = page.locator('#card .team')
   await expect(tile.getByRole('img', { name: '2 developers, 1 not known here' })).toHaveText('developer2not known1')
@@ -198,8 +198,8 @@ test('eleven kinds stand whole on the smallest phone', async ({ company, page },
   const { answers } = company
   const roles = Object.keys(SIGILS)
   answers['page.look']!.sigils = Object.fromEntries(roles.map((name) => [name, name]))
-  answers['page.members']!.members = roles.flatMap((role, i) => Array.from({ length: i ? 1 : 12 }, (_, n) => ({ name: `${role}-${n}`, role, state: 'idle' as const, since: NOW })))
-  answers['page.tasks']!.tasks[0].rows = answers['page.members']!.members.map(({ name }) => ({ id: name, label: null, owners: [name], says: null, taken: null, written: null, free_for: null, on_hold: null }))
+  answers.members!.members = roles.flatMap((role, i) => Array.from({ length: i ? 1 : 12 }, (_, n) => ({ name: `${role}-${n}`, role, state: 'idle' as const, since: NOW })))
+  answers.tasks!.tasks[0].rows = answers.members!.members.map(({ name }) => ({ id: name, label: null, owners: [name], says: null, taken: null, written: null, free_for: null, on_hold: null }))
   await company.open('/#task/T-0001')
   const tile = page.locator('#card .team')
   await expect(tile.locator('.sigil')).toHaveCount(11)
@@ -213,11 +213,11 @@ for (const [width, height, named] of [[360, 560, 0], [393, 659, 4]] as const) {
     await page.setViewportSize({ width, height })
     const { answers } = company
     const roles = Object.keys(SIGILS)
-    answers['page.members']!.members = roles.map((role) => ({ name: `${role}-1`, role, state: 'idle' as const, since: NOW }))
+    answers.members!.members = roles.map((role) => ({ name: `${role}-1`, role, state: 'idle' as const, since: NOW }))
     for (const emblems of [true, false]) {
       answers['page.look']!.sigils = emblems ? Object.fromEntries(roles.map((name) => [name, name])) : {}
       for (const many of [1, 2, 3, 4, 5, 6, 11]) {
-        answers['page.tasks']!.tasks[0].rows = roles.slice(0, many).map((role) => ({ id: role, label: null, owners: [`${role}-1`], says: null, taken: null, written: null, free_for: null, on_hold: null }))
+        answers.tasks!.tasks[0].rows = roles.slice(0, many).map((role) => ({ id: role, label: null, owners: [`${role}-1`], says: null, taken: null, written: null, free_for: null, on_hold: null }))
         await page.goto('about:blank')
         await company.open('/#task/T-0001')
         const kinds = page.locator('#card .team .kinds')
@@ -243,8 +243,8 @@ for (const width of [1280, 700]) {
     const { answers } = company
     const roles = Object.keys(SIGILS).slice(0, 8)
     answers['page.look']!.sigils = Object.fromEntries(roles.map((name) => [name, name]))
-    answers['page.members']!.members = roles.flatMap((role, i) => Array.from({ length: i ? 2 : 12 }, (_, n) => ({ name: `${role}-${n}`, role, state: 'idle' as const, since: NOW })))
-    answers['page.tasks']!.tasks[0].rows = answers['page.members']!.members.map(({ name }) => ({ id: name, label: null, owners: [name], says: null, taken: null, written: null, free_for: null, on_hold: null }))
+    answers.members!.members = roles.flatMap((role, i) => Array.from({ length: i ? 2 : 12 }, (_, n) => ({ name: `${role}-${n}`, role, state: 'idle' as const, since: NOW })))
+    answers.tasks!.tasks[0].rows = answers.members!.members.map(({ name }) => ({ id: name, label: null, owners: [name], says: null, taken: null, written: null, free_for: null, on_hold: null }))
     await company.open('/#task/T-0001')
     await expect(page.locator('#card .team .sigil')).toHaveCount(8)
     await page.screenshot({ path: info.outputPath('eight.png') })

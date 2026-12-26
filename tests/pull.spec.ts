@@ -52,7 +52,7 @@ test('from wherever a planet stands, each other orbit is in reach, and a nudge t
 // Breaks: leave the words as they were while the view moves; let a hand that went less than 16 px on the screen mean an
 // orbit, however far that is on the plane.
 test('the line at the hand names the orbit the task goes to, also where the view moved under a hand that rests', () => {
-  const [task] = sample()['page.tasks']!.tasks
+  const [task] = sample().tasks!.tasks
   const did: string[] = []
   let far = 1000
   const V = { aim: () => ({ intersectPlane: (_: unknown, spot: { set(x: number, y: number, z: number): unknown }) => spot.set(far, 0, 0) }) }
@@ -196,7 +196,7 @@ test.describe('in the space', () => {
       // Each planet stays where it was measured until the hand presses there.
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.setViewportSize({ width: 1440, height: 900 })
-      const { tasks } = company.answers['page.tasks']!
+      const { tasks } = company.answers.tasks!
       // Short names, so that each of the 40 finds room for its card, whatever the letters of the machine.
       tasks.push(...Array.from({ length: more }, (_, i) => ({ ...tasks[0]!, id: `T-${1000 + i}`, title: `${i}`, orbit: (['now', 'next', 'later'] as const)[i % 3]! })))
       await company.open()
@@ -226,7 +226,7 @@ test.describe('in the space', () => {
   test('a task on no orbit is pulled to Later, and a long name takes one line at the hand', async ({ company, page }, info) => {
     writes(company)
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    const [one] = company.answers['page.tasks']!.tasks
+    const [one] = company.answers.tasks!.tasks
     one!.orbit = null
     one!.title = 'A garden shop that sells more kinds of seeds than any other one in town'
     await company.open()
@@ -291,8 +291,8 @@ test.describe('in the space', () => {
     // A card that was hidden has its height, and so its place, only with the next picture.
     await rest(page)
     const { from: there } = await ends(page)
-    company.answers['page.tasks']!.tasks[0]!.orbit = 'next'
-    company.answers['page.tasks']!.tasks[0]!.title = 'Garden shop, read anew'
+    company.answers.tasks!.tasks[0]!.orbit = 'next'
+    company.answers.tasks!.tasks[0]!.title = 'Garden shop, read anew'
     company.move('store')
     await expect(page.locator('.space-title[data-task="T-0001"]')).toContainText('read anew')
     await rest(page)
@@ -308,7 +308,7 @@ test.describe('in the space', () => {
     await page.evaluate(() => (location.hash = '#priorities'))
     await expect(card).toBeHidden()
     // What comes meanwhile is laid out without a size.
-    company.answers['page.tasks']!.tasks[0]!.title = 'Garden shop, read anew'
+    company.answers.tasks!.tasks[0]!.title = 'Garden shop, read anew'
     company.move('store')
     await expect(page.locator('#priorities')).toContainText('read anew')
     await rest(page)
@@ -343,7 +343,7 @@ test.describe('in the space', () => {
         return real(draws)
       }
     })
-    Object.assign(company.answers['page.tasks']!.tasks[0]!, { title: 'Garden shop, read anew', orbit: 'later' })
+    Object.assign(company.answers.tasks!.tasks[0]!, { title: 'Garden shop, read anew', orbit: 'later' })
     company.move('store')
     await expect(page.locator('#priorities')).toContainText('read anew')
     await page.waitForTimeout(1000)

@@ -76,6 +76,8 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
 
   /** Deletes from the disk. @param {string[]} marks */
   const free = async (marks) => reading.answered((await sends()).freeDisk(marks))
+  /** Has the disk measured anew. */
+  const measure = async () => reading.answered((await sends()).measureDisk())
 
   /**
    * The views whose scripts load when they are opened. One with a large style brings it along; the others' stand in the
@@ -129,7 +131,7 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
       return merges(place, switchSelf, expectMerges)
     },
     runs: async (place) => (await styled(import('./runs.js'), 'runs.css')).runs(place, card.open),
-    disk: async (place) => (await Promise.all([import('./disk.js'), sends()]))[0].disk(place, reading, free, wishMachine),
+    disk: async (place) => (await Promise.all([import('./disk.js'), sends()]))[0].disk(place, reading, free, measure, wishMachine),
   }
   /** Those of them that were opened, `null` until their files are there. @type {Map<string, View | null>} */
   const opened = new Map()

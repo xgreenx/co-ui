@@ -1,12 +1,14 @@
 // The sample company's answers, as each test starts with them.
 
-import type { Merges, OpenAsk, Routes, StreamEntries, StreamTopic, Table, TestRuns, TopicChange } from '../page/answers.js'
+import type { Mail, Members, Merges, OpenAsk, Routes, StreamEntries, StreamTopic, Table, Tasks, TestRuns, TopicChange, Waits } from '../page/answers.js'
 import { Things } from '../page/stream.js'
 import { summed } from '../page/summed.js'
 import { samples } from './samples.js'
+import { tasks } from './tasks.js'
 
 /** The routes that answer with a sample, and the topics that no other route has; the test speaks for the others. */
-export type Answers = Omit<Routes, 'page.follow' | 'page.stream' | 'page.stream.by_topic'> & { runs: TestRuns; merges: Merges; asks: OpenAsk[] }
+export type Answers = Omit<Routes, 'page.follow' | 'page.stream' | 'page.stream.by_topic'>
+  & { tasks: Tasks; members: Members; mail: Mail; waits: Waits; runs: TestRuns; merges: Merges; asks: OpenAsk[] }
 
 /** All that the sample company's stream says. */
 function things() {
@@ -19,7 +21,11 @@ export function sample(): Answers {
   const all = things()
   // The page leaves out what ended hours ago, by a clock that only a test's page has.
   const here = samples['page.stream.by_topic'].topics.runs!.set.flatMap((entry) => ('run' in entry ? [entry.run] : []))
-  return structuredClone({ ...samples, runs: { ...all.runs()!, here }, merges: all.merges()!, asks: all.asks() })
+  return structuredClone({
+    ...samples,
+    tasks, members: all.members()!, mail: all.mail(), waits: all.waits()!,
+    runs: { ...all.runs()!, here }, merges: all.merges()!, asks: all.asks(),
+  })
 }
 
 /** The table of the sample company. */
@@ -27,7 +33,7 @@ export const table = (): Table => summed(things())!
 
 /** What co says at first of each topic, by the answer that a test gives it; the table's own page has its table. */
 export const said = {
-  staff: ({ 'page.members': crew }) => crew && [{ staff: crew.members.map(({ name }) => name) }, ...crew.members.map((member) => ({ member }))],
+  staff: ({ members: crew }) => crew && [{ staff: crew.members.map(({ name }) => name) }, ...crew.members.map((member) => ({ member }))],
   runs: ({ runs }) => runs && [
     { runs: { hours: 3, queue: !!runs.here } },
     { tests_read: runs.requests.map(({ pr, read }) => ({ pr, read })) },
@@ -39,8 +45,8 @@ export const said = {
     const { holds, merged, ...head } = merges
     return [{ merges: head }, ...holds.map((hold) => ({ hold })), ...merged.map((merged) => ({ merged }))]
   },
-  mail: ({ 'page.mail': mail, asks = [] }) => mail && [...mail.tasks.map((mail) => ({ mail })), ...asks.map((ask) => ({ ask }))],
-  waits({ 'page.waits': waits }) {
+  mail: ({ mail, asks = [] }) => mail && [...mail.tasks.map((mail) => ({ mail })), ...asks.map((ask) => ({ ask }))],
+  waits({ waits }) {
     if (!waits) return
     const { items, blockers, lists, later, ...head } = waits
     const off = later.map(({ until: _, ...item }) => item)
@@ -56,7 +62,7 @@ export const said = {
     const { kinds, ...facts } = disk
     return [{ disk: facts }, ...kinds.map((kind) => ({ disk_kind: kind }))]
   },
-  table({ 'page.tasks': all }) {
+  table({ tasks: all }) {
     if (!all) return
     // The orders name a row by its task and its first word. A test's row without such a name, or with that of the row it
     // was copied from, gets one.
