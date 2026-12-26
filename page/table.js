@@ -149,7 +149,7 @@ function show(key) {
   if (!epic || !row) return
   if (!shows(epic, row, sought())) find.value = ''
   if (!shows(epic, row, '')) stopped.checked = true
-  if (shut.delete(epic.id)) localStorage.setItem(SHUT, JSON.stringify([...shut]))
+  if (shut.delete(epic.id)) store(SHUT, [...shut])
   draw()
   const node = pieces.get(key)?.node
   node?.scrollIntoView({ block: 'center' })
