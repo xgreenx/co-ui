@@ -152,7 +152,7 @@ test('the disk comes while its view is open, in the answer of what waits for him
   await expect.poll(topics).toBe('waits')
 })
 
-// Breaks: let go of all at another view; or keep the topic of the view he left, and it is not whole when he is back.
+// Break: say what is held only where the same topics are asked for again, and another view brings all of them.
 test('another view brings its own topic alone', async ({ company, page }) => {
   await company.open('/#runs')
   await expect(page.locator('#read')).toContainText('Read at')
@@ -168,7 +168,7 @@ test('another view brings its own topic alone', async ({ company, page }) => {
   expect(topics()).toBe('table,staff,runs')
 })
 
-// A topic that the page lets go of is gone from its state, and the others stay.
+// Breaks: keep a topic that is no longer held; or let go of the others with it.
 test('a topic that is no longer held goes, whatever the answer brings', () => {
   const things = new Things()
   const all = structuredClone(samples['page.stream.by_topic'])
