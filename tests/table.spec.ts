@@ -1,6 +1,7 @@
 import type { Locator } from '@playwright/test'
 import type { Said, Sent, Table } from '../page/answers.js'
 import { SETTLES } from '../page/dom.js'
+import { AGAIN_MS } from '../page/source.js'
 import { type Company, expect, test } from './open.js'
 
 /** The talk co answers for the calendar row: its word and the answer to it. */
@@ -1205,4 +1206,23 @@ test('on a phone what stays in sight takes at most 120 px', async ({ company, pa
   // The filter keeps room for a word.
   expect((await page.getByRole('searchbox', { name: 'Filter' }).boundingBox())!.width).toBeGreaterThan(150)
   await page.screenshot({ path: info.outputPath('phone.png') })
+})
+
+// Break: say that the table is read at a change alone.
+test('a table that did not load says it is read once co answers, though nothing changed', async ({ company, page }) => {
+  await page.clock.install()
+  const { table } = company
+  const changes = company.changes.bind(company)
+  let asked = 0
+  // The whole comes, the next ask has no answer, and the one after it ends as a wait does in which nothing changed.
+  company.changes = (known) => {
+    if (!known.has('change') || ++asked > 2) return changes(known)
+    company.table = asked === 1 ? undefined : table
+    return { held: { started: known.get('started')!, change: Number(known.get('change')) }, whole: false, set: [], gone: [] }
+  }
+  await company.open('/table.html')
+  await expect(page.locator('#lost')).toHaveText('The table did not load; it tries again by itself')
+  await page.clock.runFor(AGAIN_MS)
+  await expect(page.locator('#read')).toHaveText(/^Read /)
+  await expect(page.locator('#lost')).toBeHidden()
 })

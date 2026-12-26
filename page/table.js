@@ -765,13 +765,17 @@ function draw() {
 /** Draws the table, then again with each change that co tells. */
 async function run() {
   const things = new Things()
+  /** Whether the page says that it did not load. */
+  let failed = false
   for (;;) {
     try {
-      if (!await things.next(new AbortController().signal)) continue
+      if (!await things.next(new AbortController().signal) && !failed) continue
+      failed = false
       table = things.table()
       tellRead(`Read ${clock(new Date())}`)
       draw()
     } catch {
+      failed = true
       tellRead('The table did not load; it tries again by itself', true)
       await again()
     }
