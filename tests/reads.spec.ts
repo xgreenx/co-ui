@@ -217,16 +217,22 @@ test('an open view is read again once something of its own changed', async ({ co
   expect(company.reads().filter((name) => name === 'page.notes')).toEqual(['page.notes'])
 })
 
-// Breaks: take a read that the hidden page broke off for one that was answered, in the views; or in the titles of the merges.
+// Breaks: take a read that the hidden page broke off for one that was answered, in the views; in the titles of the merges; or wait
+// for the next mark once the page is back.
 for (const [view, part, mark] of [['notes', 'page.notes', 'store'], ['merges', 'page.merge_titles', 'prs']] as const) {
   test(`what an open view of the ${view} missed while the page was hidden is read when it is back`, async ({ company, page }) => {
+    await page.clock.install({ time: '2026-05-04T10:20:00Z' })
     await company.open(`/#${view}`)
     await expect(page.locator('#read')).toContainText('Read at')
+    const before = await page.locator('#read').innerText()
     await expect(view === 'notes' ? page.locator('#notes li').first() : page.getByRole('link', { name: 'Print the menu for summer' })).toBeVisible()
     company.held[part] = never
+    await page.clock.runFor(60_000)
     const asked = page.waitForRequest(`**/answers/${part}`)
     company.move(mark)
     await asked
+    // All else is read: no mark that moved before brings an answer to the page that is back.
+    await expect(page.locator('#read')).not.toHaveText(before)
     await hide(page, true)
     delete company.held[part]
     company.reads()
