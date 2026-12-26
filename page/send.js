@@ -1,7 +1,7 @@
 // The only file that sends what the owner presses or says, and the files that go with it.
 
 import { keeps } from './fresh.js'
-import { answered } from './stumble.js'
+import { answered, unanswered } from './stumble.js'
 
 /** A press is answered before its act ends, but GitHub is read first, for a list item by item; the server waits 60 s. */
 const PRESS_MS = 65_000
@@ -41,14 +41,27 @@ function posted(path, sent, signed) {
     },
     body: JSON.stringify(sent),
     signal: AbortSignal.timeout(PRESS_MS),
-  }).finally(() => answered(sent.send, performance.now() - since))
+  }).then(
+    (answer) => {
+      // Who has to sign in anew is sent to the door.
+      if (!answer.ok && answer.status !== 403) unanswered(sent, answer.status === 400 ? 'unfit' : 'unserved')
+      return answer
+    },
+    (failed) => {
+      unanswered(sent, failed.name === 'TimeoutError' ? 'late' : 'lost')
+      throw failed
+    },
+  ).finally(() => answered(sent.send, performance.now() - since))
 }
+
+/** What stands in place of an answer where the server could not read what came: it took nothing. */
+const UNFIT = { refused: 'Our tool could not read what this page sent, so nothing went out.' }
 
 /** Sends what the owner presses, and gives the answer; it throws when there is none. A browser whose pass is gone signs in anew. @type {(...sent: Parameters<typeof posted>) => Promise<any>} */
 async function post(...sent) {
   const answer = await posted(...sent)
   if (answer.status === 403) location.replace('/door.html')
-  if (!answer.ok) throw new Error(`press: ${answer.status}`)
+  if (!answer.ok) throw new Error(`press: ${answer.status}`, { cause: answer.status })
   return answer.json()
 }
 
@@ -70,7 +83,11 @@ export const expectPress = (sent) => void signs().then((touch) => touch.expect(s
 const send = (sent, passkey = false) =>
   counted(async () => {
     const signed = passkey ? await (await signs()).of(sent) : ''
-    return signed === null ? { refused: 'your passkey was not shown' } : post('/press', sent, signed)
+    if (signed === null) return { refused: 'your passkey was not shown' }
+    return post('/press', sent, signed).catch((failed) => {
+      if (failed.cause === 400) return UNFIT
+      throw failed
+    })
   })
 
 /**

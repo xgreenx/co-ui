@@ -2,6 +2,7 @@
 // is, and a test that only reads words has the browser draw nothing.
 
 import type { Page } from '@playwright/test'
+import type { PlanRow } from '../page/answers.js'
 import { bend } from '../page/space/look/creatures/herd.js'
 import { SUNS } from '../page/space/look/suns.js'
 import { Vector3 } from '../page/three/three.js'
@@ -1677,11 +1678,11 @@ test('the words are read over the brightest cloud, and the number that waits on 
   expect(faint).toEqual([])
 })
 
-/** Goes over the sky with the pointer until it means a member: they move, so it stays meant only for a moment. */
-const member = (page: Page) => page.locator('.space-sky').evaluate((sky) => {
+/** Goes over the sky with the pointer until it means a member, far from `goal`: they move, so it stays meant only for a moment. */
+const member = (page: Page, goal = 'T-0004') => page.locator('.space-sky').evaluate((sky, goal) => {
   const canvas = sky.querySelector('canvas')!
   const { left, top, right, bottom } = canvas.getBoundingClientRect()
-  const to = document.querySelector('.space-title[data-task="T-0004"]')!.getBoundingClientRect()
+  const to = document.querySelector(`.space-title[data-task="${goal}"]`)!.getBoundingClientRect()
   const found: { x: number, y: number }[] = []
   for (let y = top + 90; y < bottom - 90; y += 14) for (let x = left + 20; x < right - 80; x += 14) {
     // The drag begins with 20 px each way: a card there would get the member as the hand lets go.
@@ -1692,13 +1693,13 @@ const member = (page: Page) => page.locator('.space-sky').evaluate((sky) => {
   canvas.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true, pointerId: 1, pointerType: 'mouse' }))
   // The longest way turns the view the most.
   return found.sort((a, b) => Math.hypot(b.x - to.x, b.y - to.y) - Math.hypot(a.x - to.x, a.y - to.y))[0] ?? null
-})
+}, goal)
 
 /** Takes a member in the hand. */
-async function take(page: Page) {
+async function take(page: Page, goal?: string) {
   const sky = page.locator('.space-sky')
   await expect(async () => {
-    const at = (await member(page))!
+    const at = (await member(page, goal))!
     await page.mouse.move(at.x, at.y)
     await soon(sky).toHaveClass(/space-take/, { timeout: 200 })
     await page.mouse.down()
@@ -1828,6 +1829,52 @@ test('a member pulled onto a task is put on it, and let go elsewhere it is not',
   await expect(page.locator('dialog.say .goes')).toBeVisible()
   const words = company.sent.flatMap((sent) => (sent.send === 'word' ? [sent.word] : []))
   expect(words).toEqual([{ says: 'assign', member: expect.any(String), task: 'T-0004' }])
+})
+
+// Breaks: send the planet's own id as the task; or name a row where the piece has none to name.
+test('inside a task a member is put on the piece it is let go on, whatever kind that is', async ({ company, page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  company.press = (sent) => {
+    if (sent.send === 'ask') return { ask: { sentence: 'dev-2 for a piece', mark: 'c4' } }
+    if (sent.send === 'word') return { said: { id: 'W-0001', sentence: 'dev-2 for a piece', undoable: false } }
+  }
+  const [first, ...others] = company.answers['page.tasks']!.tasks
+  const piece = (id: string | null, state: PlanRow['state'], more: Partial<PlanRow> = {}): PlanRow =>
+    ({ id, label: id && `The ${id}`, text: '', owners: [], taken: null, state, after: [], elsewhere: [], words: [], ...more })
+  const rows = [
+    piece('Free', 'waiting'),
+    piece('Taken', 'held', { owners: ['dev-1'], taken: 'dev-1' }),
+    piece('Commas', 'waiting', { label: 'Small fixes, each for the next change, of any kind' }),
+    piece('After', 'waiting', { after: ['Taken'] }),
+    piece('Done', 'done'),
+    piece(null, 'waiting'),
+  ]
+  first!.filled = { done: 1, all: rows.length }
+  first!.rows = first!.rows.slice(0, 1).map((one) => ({ ...one, id: 'Taken', owners: ['dev-1'] }))
+  for (const task of others) task.filled = null
+  company.answers['page.rows'] = { rows }
+  await company.open()
+  await enter(page)
+  await title(page, 'T-0001').focus()
+  await page.keyboard.press('Enter')
+  await expect(title(page, 'T-0001/Free')).toBeAttached()
+  await names(page)
+
+  for (const id of ['Free', 'Taken', 'Commas', 'After', 'Done', 'row 6']) {
+    const goal = `T-0001/${id}`
+    await expect(seen(page, goal)).toBeVisible()
+    await take(page, goal)
+    const at = await middle(page, `.space-title[data-task="${goal}"]`)
+    await page.mouse.move(at.x, at.y, { steps: 5 })
+    await expect(page.locator('.space-carry')).toHaveText(/^Put .* on /)
+    company.sent.length = 0
+    await page.mouse.up()
+    await expect(page.locator('dialog.say .goes')).toBeVisible()
+    const words = company.sent.flatMap((sent) => (sent.send === 'word' ? [sent.word] : []))
+    expect(words).toEqual([{ says: 'assign', member: expect.any(String), task: 'T-0001', ...(id === 'row 6' ? {} : { row: id }) }])
+    await page.locator('dialog.say').getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(page.locator('dialog.say')).toBeHidden()
+  }
 })
 
 // Breaks: leave the menu open over the space it opened; or count an open menu in `edges` of space.js: the sun stands

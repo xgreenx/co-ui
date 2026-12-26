@@ -22,6 +22,17 @@ export function pieceOf(id) {
   return at < 0 ? undefined : { task: id.slice(0, at), piece: id.slice(at + OF.length) }
 }
 
+/**
+ * What a planet stands for, as a word names it. A row's name is one word: a piece without one, numbered in two, is told as
+ * its task.
+ * @param {string} id @returns {{ task: string, row?: string }}
+ */
+export function placeOf(id) {
+  const at = pieceOf(id)
+  if (!at) return { task: id }
+  return at.piece.includes(' ') ? { task: at.task } : { task: at.task, row: at.piece }
+}
+
 /** The pieces that are not finished. @param {PlanRow[]} rows */
 const open = (rows) => rows.filter(({ state }) => state === 'waiting' || state === 'held')
 

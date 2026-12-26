@@ -71,12 +71,12 @@ test('a promise nobody caught and a lost picture of the space are told, and no w
 // Breaks: time the press from before the passkey; count a press answered within a second.
 test('a press answered after more than a second is slow, with its word and its longest wait', async ({ company, page }) => {
   await open(company, page)
-  const answer = Promise.withResolvers<undefined>()
+  const answer = Promise.withResolvers<{ refused: string }>()
   company.press = () => answer.promise
   const sent = page.evaluate(() => import('/send.js' as string).then(({ takeBack }) => takeBack(3)).catch(() => {}))
   await expect.poll(() => company.sent.length).toBe(1)
   await page.clock.runFor(2_400)
-  answer.resolve(undefined)
+  answer.resolve({ refused: 'It runs already.' })
   await sent
   await page.evaluate(() => import('/send.js' as string).then(({ seen }) => seen('one', 'p')).catch(() => {}))
   await turn(company, page, 1)
