@@ -176,8 +176,8 @@ export function reader(page) {
             const before = parts
             for (const [part, topic] of all) {
               if (!mine.topics.includes(topic)) continue
-              if (news && !things.unread(topic)) lost.delete(part)
-              else lost.add(part)
+              if (news === null || things.unread(topic)) lost.add(part)
+              else lost.delete(part)
               const now = things[part]() ?? parts[part] ?? null
               // An equal one leaves it as it stands, as in `take`.
               if (JSON.stringify(now) !== JSON.stringify(parts[part])) parts = { ...parts, [part]: now }
