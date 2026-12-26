@@ -243,9 +243,9 @@ function sendSteps() {
   void going.then((refused) => refused && draw())
 }
 
-/** The first and the last line of the window that show what a dragged thing can land on: below the bar, and a piece below its epic's head too. @param {{ row?: string }} what */
-function sight(what) {
-  const head = what.row === undefined ? 0 : list.querySelector('.epic > h2')?.getBoundingClientRect().height ?? 0
+/** The first and the last line of the window that show an epic, below the bar, or a piece, below its epic's head too. @param {boolean} piece */
+function sight(piece) {
+  const head = piece ? list.querySelector('.epic > h2')?.getBoundingClientRect().height ?? 0 : 0
   return { top: bar.getBoundingClientRect().bottom + head, bottom: innerHeight }
 }
 
@@ -258,7 +258,7 @@ function pull(what, last) {
   requestAnimationFrame((now) => {
     if (dragged !== what) return
     if (pointer) {
-      const { top, bottom } = sight(what)
+      const { top, bottom } = sight(what.row !== undefined)
       const own = what.row === undefined ? list : sections.get(what.epic)?.section
       const { top: first = top, bottom: end = bottom } = own?.getBoundingClientRect() ?? {}
       const near = Math.min((bottom - pointer.clientY) / EDGE, 1)
@@ -277,7 +277,7 @@ function pull(what, last) {
 
 /** What a dragged thing would land on under the pointer: a piece of its own epic, or another epic. Past an edge it is what stands at the edge. @param {{ epic: string, row?: string }} what @param {{ clientX: number, clientY: number }} at */
 function under(what, at) {
-  const { top, bottom } = sight(what)
+  const { top, bottom } = sight(what.row !== undefined)
   const node = document.elementFromPoint(at.clientX, Math.max(top + 1, Math.min(at.clientY, bottom - 1)))
   if (what.row === undefined) return node?.closest('.epic') ?? null
   const own = sections.get(what.epic)?.section
@@ -647,7 +647,9 @@ function draw() {
   }
   waiting = false
   // The first piece in sight stays where it stands on the screen, whatever comes or grows above it; after a move, the one held.
-  const seen = [...list.querySelectorAll('.piece')].find((piece) => piece.getBoundingClientRect().bottom > 0)
+  // Less than a pixel of it is none.
+  const covered = sight(true).top + 1
+  const seen = [...list.querySelectorAll('.piece')].find((piece) => piece.getBoundingClientRect().bottom > covered)
   const key = seen instanceof HTMLElement ? seen.dataset.key : undefined
   const top = seen?.getBoundingClientRect().top
   const keep = anchor ?? (key && top !== undefined ? { node: () => pieces.get(key)?.node, top } : undefined)

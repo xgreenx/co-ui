@@ -862,6 +862,30 @@ test("an epic's head stays in sight while its pieces scroll, and closing it keep
   await expect(page.locator('.epic-head').nth(1)).toBeInViewport()
 })
 
+// Break: hold the piece that lies behind the bar and the epic's head, which grows out from under them.
+test('what he reads stays where it is as a piece behind the heads grows', async ({ company, page }) => {
+  const table = company.answers['page.table']!
+  long(table)
+  await company.open('/table.html')
+  await expect(page.locator('.piece')).toHaveCount(44)
+  const head = page.locator('.epic > h2').first()
+  await page.evaluate(() => scrollTo(0, 2000))
+  // The last pixels of one piece lie behind the epic's head, and the next begins right below it.
+  const behind = await head.evaluate((node) => {
+    const end = node.getBoundingClientRect().bottom
+    const pieces = [...document.querySelectorAll('.piece')]
+    const at = pieces.findIndex((piece) => piece.getBoundingClientRect().bottom > end)
+    scrollBy({ top: pieces[at]!.getBoundingClientRect().bottom - end, behavior: 'instant' })
+    return at
+  })
+  const reads = page.locator('.piece').nth(behind + 1)
+  const stood = (await reads.boundingBox())!.y
+  table.epics[0]!.rows[behind]!.next = 'a longer step '.repeat(40)
+  company.move('store')
+  await expect(page.locator('.piece').nth(behind)).toContainText('a longer step')
+  expect(Math.abs((await reads.boundingBox())!.y - stood)).toBeLessThanOrEqual(1)
+})
+
 // Breaks: close the first epic alone, forget it at the next visit, or lose the epic he reads from sight.
 test('one press closes all epics, and opens them', async ({ company, page }) => {
   long(company.answers['page.table']!)
