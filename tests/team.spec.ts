@@ -21,7 +21,7 @@ function three(company: Company) {
   task.rows = owned.map(([id, name]) => ({ id, label: `${id}: a piece`, owners: [name], says: null, taken: null, written: null, free_for: null, on_hold: null }))
   const taken = { Calendar: '2026-05-04T09:00:00Z', Basket: '2026-05-04T11:38:00Z', Mail: null, Look: null }
   answers['page.rows']!.rows = owned.map(([id, name]) => ({ id, label: null, text: null, owners: [name], taken: taken[id], state: 'waiting', after: [], elsewhere: [], words: [] }))
-  answers['msg.traffic']!.asks = [{ id: 'M-0001', since: '2026-05-04T11:49:00Z', from: 'dev-2', to: 'dev-1', read: null, review: false, state: 'waiting', task: task.id }]
+  answers.asks = [{ id: 'M-0001', since: '2026-05-04T11:49:00Z', from: 'dev-2', to: 'dev-1', read: null, review: false, state: 'waiting', task: task.id }]
 }
 
 // Breaks: take the row that comes first for the one in hand; or leave who waits in the order of the plan.
@@ -87,7 +87,7 @@ test('a role reads as the company calls it, and what is sent keeps its key', asy
   const { answers } = company
   answers.members!.members[1] = { name: 'manager', role: 'manager', state: 'idle', since: '2026-05-04T11:30:00Z' }
   for (const row of [...answers.tasks!.tasks[0]!.rows, ...answers['page.rows']!.rows]) row.owners = row.owners.map((name) => (name === 'dev-2' ? 'manager' : name))
-  answers['msg.traffic']!.asks[0]!.from = 'manager'
+  answers.asks![0]!.from = 'manager'
   Object.assign(answers['page.look']!, { names: { developer: 'cook', manager: 'chef' }, sigils: { developer: 'code', manager: 'crown' } })
   const look = Promise.withResolvers<void>()
   company.held['page.look'] = look.promise
@@ -172,7 +172,7 @@ test('one with pieces of two tasks is at work on nobody knows which, and a long 
   const { answers } = company
   const [, other] = answers.tasks!.tasks
   other!.rows = [{ id: 'Stops', label: null, owners: ['dev-1'], says: null, taken: null, written: null, free_for: null, on_hold: null }]
-  answers['msg.traffic']!.asks = []
+  answers.asks = []
   answers.members!.members[1]!.state = 'working'
   answers['page.rows']!.rows[2]!.taken = '2026-04-27T05:00:00Z'
   await company.open('/#task/T-0001')

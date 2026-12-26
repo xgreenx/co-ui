@@ -3,7 +3,7 @@
 
 import { stream } from './source.js'
 
-/** @import { Changes, DiskLook, Held, Mail, Members, Merges, StreamEntries, StreamTopic, Task, Tasks, TestRuns, TopicChange, Waits } from './answers.js' */
+/** @import { Changes, DiskLook, Held, Mail, Members, Merges, StreamEntries, StreamTopic, OpenAsk, Task, Tasks, TestRuns, TopicChange, Waits } from './answers.js' */
 
 /**
  * The place of each key in an order, counted from 1; one that the page never shows leaves its place empty.
@@ -24,6 +24,7 @@ const NAMED = {
   hold: (/** @type {StreamEntries['hold']} */ { pr, since, by }) => [pr, since, by],
   merged: (/** @type {StreamEntries['merged']} */ { pr, at }) => [pr, at],
   mail: (/** @type {StreamEntries['mail']} */ { task }) => task,
+  ask: (/** @type {StreamEntries['ask']} */ { id, to }) => [id, to],
   item: (/** @type {StreamEntries['item']} */ { n }) => n,
   blocker: (/** @type {StreamEntries['blocker']} */ { blocker }) => blocker,
   pressed: (/** @type {StreamEntries['pressed']} */ { list }) => list,
@@ -139,6 +140,11 @@ export class Things {
   /** What he has not read in each task. @returns {Mail} */
   mail() {
     return { tasks: this.#each('mail') }
+  }
+
+  /** The open asks between members. @returns {OpenAsk[]} */
+  asks() {
+    return this.#each('ask')
   }
 
   /** What waits for him; none before co told it. @returns {Waits | undefined} */

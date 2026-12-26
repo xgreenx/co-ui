@@ -2,7 +2,7 @@
 
 import { firstTasks } from './orbits.js'
 
-/** @import { Act, Day, Happened, Members, Moves, Moved, Standing, Still, Tasks } from './answers.js' */
+/** @import { Act, Day, Happened, Members, Moves, Moved, OpenAsk, Standing, Still, Tasks } from './answers.js' */
 
 /** The owner, as a blocker names whom it goes to. */
 const OWNER = 'owner'
@@ -16,11 +16,11 @@ const MEETS_MS = 60_000
  * the task of the first.
  * @param {Members} members
  * @param {Tasks} tasks
- * @param {Moves} moves
+ * @param {OpenAsk[]} asks the open ones
  * @param {number} now ms
  * @returns {Standing[]}
  */
-export function standings({ members }, { tasks }, { asks }, now) {
+export function standings({ members }, { tasks }, asks, now) {
   const first = firstTasks(tasks)
   const all = members.map(({ name, role, state, stands: why }) => {
     const its = first.get(name)?.id ?? null
@@ -46,7 +46,7 @@ function still(why, task) {
  * Brings the two of each ask together, each member once: the oldest ask first, so that a new one parts nobody. Who waits
  * at a planet of its own or can't work comes to nobody.
  * @param {Standing[]} standings
- * @param {Moves['asks']} asks
+ * @param {OpenAsk[]} asks
  */
 function meet(standings, asks) {
   const named = new Map(standings.map((one) => [one.name, one]))
@@ -60,10 +60,10 @@ function meet(standings, asks) {
 
 /**
  * The latest of some asks.
- * @param {Moves['asks']} asks
+ * @param {OpenAsk[]} asks
  */
 function last(asks) {
-  return asks.reduce((/** @type {Moves['asks'][number] | undefined} */ a, b) => (a && a.since >= b.since ? a : b), undefined)
+  return asks.reduce((/** @type {OpenAsk | undefined} */ a, b) => (a && a.since >= b.since ? a : b), undefined)
 }
 
 /**

@@ -7,7 +7,7 @@ test('the ring shows who waits for whom, and a member tells what it waits for', 
   const question = page.waitForRequest(/msg\.traffic/)
   await company.open('/#ring')
   // The daemon reads this form of a moment alone.
-  expect(new URL((await question).url()).searchParams.get('since')).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$/)
+  expect(new URL((await question).url()).searchParams.get('messages_since')).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$/)
   const ring = page.getByRole('region', { name: 'Interactions' })
   await expect(ring.locator('.owner')).toHaveText('5You')
   await expect(ring.locator('.legend')).toContainText('1 member waits for your answer')
@@ -33,9 +33,9 @@ test('the ring shows who waits for whom, and a member tells what it waits for', 
 
 // Break: say that nobody waits for a member whose only question is an old one.
 test('a member whose only question is an old one has none open right now', async ({ company, page }) => {
-  const traffic = company.answers['msg.traffic']!
-  traffic.asks = traffic.asks.filter(({ state }) => state === 'old').map((ask) => ({ ...ask, from: 'dev-3' }))
-  traffic.messages = []
+  const { answers } = company
+  answers.asks = answers.asks!.filter(({ state }) => state === 'old').map((ask) => ({ ...ask, from: 'dev-3' }))
+  answers['msg.traffic']!.messages = []
   await company.open('/#ring')
   const ring = page.getByRole('region', { name: 'Interactions' })
   await ring.getByRole('button', { name: 'dev-3' }).click()
@@ -49,9 +49,9 @@ test('a new message is read alone, and the member pressed stays', async ({ compa
   await member.click()
   await expect(page.locator('#read')).toContainText('Read at')
   company.reads()
-  const traffic = company.answers['msg.traffic']!
-  traffic.asks = traffic.asks.filter(({ id }) => id !== 'M-200014')
-  traffic.messages.push({ id: 'M-200015', at: '2026-05-04T10:20:00Z', from: 'dev-1', to: ['dev-2'], kind: 'answer', re: 'M-200014', task: 'T-0004' })
+  const { answers } = company
+  answers.asks = answers.asks!.filter(({ id }) => id !== 'M-200014')
+  answers['msg.traffic']!.messages.push({ id: 'M-200015', at: '2026-05-04T10:20:00Z', from: 'dev-1', to: ['dev-2'], kind: 'answer', re: 'M-200014', task: 'T-0004' })
   company.move('mail')
   // One light runs along the line between the two, and leaves.
   await expect(page.locator('#ring .sent')).toHaveCount(1)
@@ -63,29 +63,41 @@ test('a new message is read alone, and the member pressed stays', async ({ compa
   expect(company.reads()).toEqual(['msg.traffic'])
 })
 
+// Break: read the asks beside the stream, or have the stream send them all where one changed.
+test('an ask that changes comes alone', async ({ company, page }) => {
+  await company.open('/#ring')
+  await expect(page.locator('#read')).toContainText('Read at')
+  const first = company.answers.asks!.find(({ state }) => state === 'waiting')!
+  first.state = 'parked'
+  company.streamed = []
+  company.move('mail')
+  await expect(page.locator('#ring .legend')).toContainText('2 older or postponed questions are not shown')
+  expect(company.streamed.flat()).toEqual([JSON.stringify({ ask: [first.id, first.to] })])
+})
+
 test('the messages after the last one held join it, and those over half an hour go', async ({ company, page }) => {
   await page.clock.install({ time: '2026-05-04T10:20:00Z' })
   const ask = (id: string, state: OpenAsk['state']): OpenAsk => ({ id, since: '2026-05-04T09:00:00Z', from: 'dev-1', to: 'dev-2', read: null, review: false, state, task: null })
   const sent = (id: string, at: string): Moved => ({ id, at, from: 'dev-1', to: ['dev-2'], kind: 'answer', re: null, task: null })
-  const asks = [ask('M-1', 'old'), ask('M-2', 'old'), ask('M-3', 'parked')]
-  const traffic = company.answers['msg.traffic'] = { asks, messages: [sent('M-10', '2026-05-04T09:55:00Z'), sent('M-11', '2026-05-04T10:15:00Z')], more: false }
+  company.answers.asks = [ask('M-1', 'old'), ask('M-2', 'old'), ask('M-3', 'parked')]
+  const traffic = company.answers['msg.traffic'] = { asks: [], messages: [sent('M-10', '2026-05-04T09:55:00Z'), sent('M-11', '2026-05-04T10:15:00Z')], more: false }
   await company.open('/#ring')
   const legend = page.locator('#ring .legend')
   await expect(legend).toContainText('2 messages')
   await expect(legend).toContainText('3 older or postponed')
-  expect(company.queries['msg.traffic']).toMatch(/^\?since=/)
+  expect(company.queries['msg.traffic']).toMatch(/^\?messages_since=/)
 
   traffic.messages.push(sent('M-12', '2026-05-04T10:20:00Z'))
   company.move('mail')
   await expect(legend).toContainText('3 messages')
   await expect(legend).toContainText('3 older or postponed')
-  expect(company.queries['msg.traffic']).toBe('?after=M-11')
+  expect(company.queries['msg.traffic']).toBe('?messages_after=M-11')
 
   // The first is over half an hour old now.
   await page.clock.setSystemTime('2026-05-04T10:26:00Z')
   traffic.messages.push(sent('M-13', '2026-05-04T10:26:00Z'))
   company.move('mail')
-  await expect.poll(() => company.queries['msg.traffic']).toBe('?after=M-12')
+  await expect.poll(() => company.queries['msg.traffic']).toBe('?messages_after=M-12')
   await expect(legend).toContainText('3 messages')
 })
 
@@ -120,10 +132,10 @@ test('the names of a big company never meet and never leave the page', async ({ 
   const messages: Moved[] = Array.from({ length: 90 }, (_, i) => ({
     id: `M-${i}`, at, from: names[(i * 7) % 20], to: [names[(i * i + 3) % 20]], kind: 'ask', re: null, task: null,
   }))
-  const asks: OpenAsk[] = messages.filter((_, i) => i % 4 === 0).map(({ id, from, to }, i) => ({
+  company.answers.asks = messages.filter((_, i) => i % 4 === 0).map(({ id, from, to }, i) => ({
     id, since: at, from, to: to[0], read: null, review: i % 3 === 0, state: 'waiting', task: null,
   }))
-  company.answers['msg.traffic'] = { asks, messages, more: false }
+  company.answers['msg.traffic'] = { asks: [], messages, more: false }
   await company.open('/#ring')
   await expect(page.locator('.seat')).toHaveCount(28)
   const met = await page.locator('.seat span, .owner').evaluateAll((all) => {

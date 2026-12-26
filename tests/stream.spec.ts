@@ -91,7 +91,7 @@ test('the runs come while their view is open, each that changed alone', async ({
   await company.open('/#runs')
   const runs = page.getByRole('region', { name: 'Test runs' })
   await expect(runs.getByRole('listitem').first()).toBeVisible()
-  expect(topics()).toBe('table,staff,runs')
+  expect(topics()).toBe('table,staff,runs,mail')
   company.streamed = []
   const run = company.answers.runs!.here!.find(({ started, ended }) => started && !ended)!
   run.ended = { at: '2026-05-04T10:20:00+00:00', how: 'failed' }
@@ -99,7 +99,7 @@ test('the runs come while their view is open, each that changed alone', async ({
   await expect.poll(() => company.streamed).toEqual([[`{"run":${run.id}}`]])
   await page.evaluate(() => { location.hash = '#merges' })
   await expect(page.getByRole('heading', { name: /^On hold/ })).toBeVisible()
-  await expect.poll(topics).toBe('table,staff,merges')
+  await expect.poll(topics).toBe('table,staff,merges,mail')
 })
 
 // Break: draw the holds in the order in which they came.
@@ -163,7 +163,7 @@ test('another view brings its own topic alone', async ({ company, page }) => {
   company.streamed = []
   await page.evaluate(() => { location.hash = '#runs' })
   await expect.poll(kinds).toEqual(new Set(['runs', 'tests_read', 'tested', 'run']))
-  expect(topics()).toBe('table,staff,runs')
+  expect(topics()).toBe('table,staff,runs,mail')
 })
 
 // Breaks: keep a topic that is no longer held; or let go of the others with it.

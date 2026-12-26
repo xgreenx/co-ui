@@ -727,11 +727,10 @@ export type Happened = { at: string; task: string; by: string | null } & (
   | { kind: 'blocked'; to: string | null }
 )
 
-/** `msg.traffic`: who waits for whom, and who wrote to whom. */
+/** `msg.traffic`: who wrote to whom. */
 export interface Moves {
+  /** None where the messages alone are asked for: the stream tells of each. */
   asks: OpenAsk[]
-  /** How many old asks an answer to `after` leaves out of `asks`; an older server lists them all. */
-  older?: number
   messages: Moved[]
   more: boolean
 }
@@ -897,7 +896,7 @@ export interface TopicChange {
   gone: (
     | 'table' | 'order' | 'staff' | 'runs' | 'tests_read' | 'merges' | 'waits' | 'disk'
     | { epic: string } | { row: string } | { last: string } | { decided: string } | { requests: string } | { member: string } | { tested: PrLink } | { run: number }
-    | { hold: [PrLink, string, string | null] } | { merged: [PrLink, string] } | { mail: string }
+    | { hold: [PrLink, string, string | null] } | { merged: [PrLink, string] } | { mail: string } | { ask: [string, string] }
     | { item: number } | { blocker: OwnersBlocker['blocker'] } | { pressed: number } | { disk_kind: string } | { unread: StreamTopic }
   )[]
 }
@@ -939,6 +938,8 @@ export interface StreamEntries {
   merged: MergedRequest
   /** A task in which he has not read all. */
   mail: Mail['tasks'][number]
+  /** One entry for each member that owes the answer. */
+  ask: OpenAsk
   /** What waits for him, by number and name in its order. */
   waits: Omit<Waits, 'items' | 'blockers' | 'lists' | 'later'> & {
     items: number[]
@@ -1099,6 +1100,8 @@ export interface Parts {
   mail?: Mail | null
   /** The messages, and since when they are counted. */
   traffic?: (Moves & { since: string }) | null
+  /** The open asks between members. */
+  asks?: OpenAsk[] | null
   versions?: Versions | null
   /** What happened since the visit before this one. */
   missed?: Missed | null
