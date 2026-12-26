@@ -11,14 +11,30 @@ export const KINDS = /** @type {const} */ ([
 
 const KEPT = 'planets'
 
+/** Reads a JSON value from this browser's store; `null` when absent, broken, or unavailable. @param {string} key @returns {unknown} */
+export function stored(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null')
+  } catch {
+    return null
+  }
+}
+
+/** Writes a JSON value to this browser's store, ignoring a full or closed store. @param {string} key @param {unknown} value */
+export function store(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // Without a store values hold until the page is closed.
+  }
+}
+
 /** What this browser has given out: a task keeps its planet for good. @type {Map<string, Kind>} */
 const given = new Map()
-try {
-  for (const [id, one] of Object.entries(JSON.parse(localStorage.getItem(KEPT) ?? '{}')))
+const kept = stored(KEPT)
+if (kept && typeof kept === 'object')
+  for (const [id, one] of Object.entries(kept))
     if (KINDS.includes(/** @type {Kind} */ (one))) given.set(id, /** @type {Kind} */ (one))
-} catch {
-  // What can't be read is given out anew.
-}
 
 /** The number the company gives each open task: it picks the same planet on every device. @type {Map<string, number>} */
 const numbers = new Map()
@@ -80,11 +96,7 @@ export function settle(ids) {
     take(KINDS[at])
   }
   if (!homeless.length) return
-  try {
-    localStorage.setItem(KEPT, JSON.stringify(Object.fromEntries(given)))
-  } catch {
-    // Without a store they hold until the page is closed.
-  }
+  store(KEPT, Object.fromEntries(given))
 }
 
 /** The kind of a task's planet. @param {string} id */
