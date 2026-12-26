@@ -71,7 +71,7 @@ test('a row opens to its comments with their answers, and a new comment goes as 
   expect(company.sent[1]).toMatchObject({ send: 'word', mark: 'm1', word: { says: 'about', row: 'Calendar' } })
 })
 
-// Break: tell co nothing, or tell it of the whole task's talk and not of the row's.
+// Break: tell co nothing, tell it of the whole task's talk and not of the row's, or tell it again of what it heard.
 test('a row opened is told to co as seen down to its newest entry, once', async ({ company, page }) => {
   company.hears = true
   // co answers the newest entry first.
@@ -82,7 +82,15 @@ test('a row opened is told to co as seen down to its newest entry, once', async 
   await page.locator('.piece').first().locator('.what').click()
   await page.locator('.piece').first().locator('.what').click()
   await expect(page.locator('.piece').first().locator('.said')).toHaveCount(2)
-  expect(company.seen).toHaveLength(1)
+  // A newer entry is told once more; the row opened again, and each read before it, told nothing.
+  const newer = { ...talk()[1]!, place: '3', text: 'Or at one.' }
+  company.answers['page.talk'] = { entries: [newer, ...talk().reverse()], next: null, hidden: 0 }
+  company.move('store')
+  await expect(page.locator('.piece').first().locator('.said')).toHaveCount(3)
+  await expect.poll(() => company.seen).toEqual([
+    { send: 'seen', task: 'T-0001', row: 'Calendar', place: '2' },
+    { send: 'seen', task: 'T-0001', row: 'Calendar', place: '3' },
+  ])
 })
 
 // Break: show the stars of a bold word as they came.
@@ -101,13 +109,13 @@ test('the words of a comment between two stars stand bold', async ({ company, pa
 // Break: let the stars of a path between backticks, or of another line, begin a bold word.
 test('stars between backticks, or across a line, stand as they came', async ({ company, page }) => {
   const entries = talk()
-  Object.assign(entries[1]!, { text: 'Files under `gate/**` move.\n**Today** at noon, and ** tomorrow\nat ** two' })
+  Object.assign(entries[1]!, { text: 'Files under `gate/**` and `**/x**` move.\n**Today** at noon, and ** tomorrow\nat ** two' })
   company.answers['page.talk'] = { entries, next: null, hidden: 0 }
   await company.open('/table.html')
   const calendar = page.locator('.piece').first()
   await calendar.locator('.what').click()
   await expect(calendar.locator('.said strong')).toHaveText('Today')
-  await expect(calendar.locator('.said').last()).toContainText('`gate/**` move.')
+  await expect(calendar.locator('.said').last()).toContainText('`gate/**` and `**/x**` move.')
   await expect(calendar.locator('.said').last()).toContainText('** tomorrow')
 })
 
