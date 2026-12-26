@@ -134,3 +134,23 @@ test('a new task goes out while the list of what waits is an old one', async ({ 
   await expect(form.locator('.goes')).toBeVisible()
   expect(company.sent.filter((sent) => sent.send === 'word')).toHaveLength(1)
 })
+
+// Break: make "Not now" of a form like the button that sends.
+test('a form about what waits closes while the list is an old one, and sends nothing', async ({ company, page }) => {
+  await company.open('/#waits')
+  const line = page.locator('#waits .waits-line').first()
+  await line.locator('summary').first().click()
+  await rest(page)
+  await line.getByRole('button', { name: 'Another answer' }).click()
+  const form = page.locator('dialog.say')
+  await form.getByRole('textbox').fill('After the harvest')
+  delete company.answers['page.waits']
+  company.move('waits')
+  await expect(page.locator('#lost')).toHaveText('What waits for you can’t be updated right now. You see the last state.')
+  await expect(form.getByRole('button', { name: 'Send', exact: true })).toHaveCSS('opacity', '0.35')
+  const leaves = form.getByRole('button', { name: 'Not now' })
+  await expect(leaves).toHaveCSS('opacity', '1')
+  await leaves.click()
+  await expect(form).toBeHidden()
+  expect(company.sent).toEqual([])
+})
