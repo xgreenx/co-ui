@@ -150,7 +150,7 @@ function show(key) {
   const epic = table?.epics.find((epic) => epic.rows.some((row) => row.key === key))
   const row = rowNow(key)
   if (!epic || !row) return
-  if (!shows(epic, row, find.value.toLowerCase().trim())) find.value = ''
+  if (!shows(epic, row, sought())) find.value = ''
   if (!shows(epic, row, '')) stopped.checked = true
   if (shut.delete(epic.id)) localStorage.setItem(SHUT, JSON.stringify([...shut]))
   draw()
