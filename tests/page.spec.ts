@@ -66,17 +66,19 @@ test('markup in a text shows as text', async ({ company, page }) => {
   await expect(page.locator('img')).toHaveCount(0)
 })
 
-test('a change reads only its part, and the open card and focus stay', async ({ company, page }) => {
+test('a change brings its part alone, and the open card and focus stay', async ({ company, page }) => {
   await company.open('/#task/T-0001')
   const close = page.getByRole('dialog').getByRole('button', { name: 'Close' })
   await close.focus()
   await expect(page.locator('#read')).toContainText('Read at')
   company.reads()
+  company.streamed = []
   company.answers['page.tasks']!.tasks[0].filled = { done: 19, all: 25 }
   company.move('prs')
   await expect(page.getByRole('dialog')).toContainText('19 of 25 pieces done')
   await expect(close).toBeFocused()
-  expect(company.reads()).toEqual(['page.tasks'])
+  expect(company.streamed).toEqual([['{"epic":"T-0001"}']])
+  expect(company.reads()).toEqual([])
 })
 
 test('nothing read before stays once what is hidden has changed', async ({ company, page }) => {
@@ -174,60 +176,6 @@ test('a press on a step opens its tile', async ({ company, page }) => {
   const card = page.locator('#card')
   await card.locator('.status .road .goes').click({ force: true })
   await expect(card.getByRole('button', { name: 'Pause it' })).toBeVisible()
-})
-
-test('the tasks are read at once for a first change, and together for what follows', async ({ company, page }) => {
-  await page.clock.install()
-  await company.open('/#waits')
-  await expect(page.locator('#read')).toContainText('Read at')
-  await page.evaluate(() => { location.hash = '#task/T-0001' })
-  const card = page.getByRole('dialog')
-  await card.getByRole('button', { name: 'Open Status' }).click({ position: { x: 20, y: 12 } })
-  const { prs } = company.answers['page.tasks']!.tasks[0]
-  const read = () => company.reads().filter((name) => name === 'page.tasks').length
-  read()
-  prs[0].move = 'author'
-  company.move('prs')
-  await expect(card).toContainText('its author works on it')
-  expect(read()).toBe(1)
-  prs[0].move = 'merge'
-  for (const who of ['1', '2', '3']) {
-    company.answers['page.waits']!.items[0].what = `Question ${who}`
-    company.move('store')
-    await expect(page.locator('#waits')).toContainText(`Question ${who}`)
-  }
-  await expect(card).toContainText('its author works on it')
-  expect(read()).toBe(0)
-  await page.clock.runFor(10_000)
-  await expect(card).toContainText('ready to merge')
-  expect(read()).toBe(1)
-})
-
-test('behind another window the tasks wait longer, and end the wait when it comes to the front', async ({ company, page }) => {
-  await page.clock.install()
-  await page.addInitScript(() => { document.hasFocus = () => false })
-  await company.open('/#task/T-0001')
-  await expect(page.locator('#read')).toContainText('Read at')
-  const card = page.getByRole('dialog')
-  await card.getByRole('button', { name: 'Open Status' }).click({ position: { x: 20, y: 12 } })
-  const { prs } = company.answers['page.tasks']!.tasks[0]
-  prs[0].move = 'author'
-  company.move('prs')
-  await expect(card).toContainText('its author works on it')
-  prs[0].move = 'merge'
-  company.reads()
-  company.move('store')
-  await expect.poll(() => company.reads()).toContain('page.waits')
-  await page.clock.runFor(30_000)
-  company.move('mail')
-  const read: string[] = []
-  await expect.poll(() => (read.push(...company.reads()), read)).toContain('msg.traffic')
-  expect(read).not.toContain('page.tasks')
-  await page.evaluate(() => {
-    document.hasFocus = () => true
-    dispatchEvent(new Event('focus'))
-  })
-  await expect(card).toContainText('ready to merge')
 })
 
 test('a move on a pull request reaches the card', async ({ company, page }) => {

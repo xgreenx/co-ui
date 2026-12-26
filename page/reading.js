@@ -5,15 +5,24 @@ import { AGAIN_MS, follow, lately, read, reading } from './source.js'
 import { Things } from './stream.js'
 import { arrive, leave } from './visit.js'
 
-/** @import { Life, Marks, Parts, Routes, Shape } from './answers.js' */
+/** @import { Life, Marks, Parts, Routes, Shape, StreamTopic } from './answers.js' */
 
 /** Each part, its route and the marks that move with it; the first is read first. */
 const PARTS = /** @type {const} */ ([
   ['waits', 'page.waits', ['waits', 'store']],
-  ['tasks', 'page.tasks', ['store', 'prs']],
   ['traffic', 'msg.traffic', ['mail']],
   ['switches', 'page.switches', ['store', 'quiet']],
 ])
+/** Each part that co tells by itself, its topic, and how it is held. */
+const STREAMED = /** @type {const} */ ([
+  ['tasks', 'table', (/** @type {Things} */ things) => things.tasks()],
+  ['members', 'staff', (/** @type {Things} */ things) => things.staff()],
+  ['runs', 'runs', (/** @type {Things} */ things) => things.runs()],
+  ['merges', 'merges', (/** @type {Things} */ things) => things.merges()],
+  ['mail', 'mail', (/** @type {Things} */ things) => things.mail()],
+])
+/** Those that every view shows. */
+const ALWAYS = /** @type {const} */ (['tasks', 'members'])
 /**
  * What is read while its view is open alone: its route and the marks that move with it. No mark tells of new versions,
  * so an open view asks for them each minute.
@@ -25,14 +34,12 @@ const BESIDE = /** @type {const} */ ({
   wishes: ['page.wishes', ['store']],
   disk: ['disk.look', ['disk']],
   roles: ['page.roles', ['staff']],
-  // The title and the owner of a tested request come from its task.
-  runs: ['page.runs', ['runs', 'store']],
-  merges: ['page.merges', ['store', 'mail', 'prs']],
 })
 const MINUTE_MS = 60_000
-/** The tasks are long and move with every write. The first change is read at once; what follows it waits, longer behind another window. */
+/** By then the stream has told what a move of the store changed. */
+const SETTLES_MS = 1_000
+/** The store moves with every write, and what the space reads beside the parts is long. */
 const PACE_MS = 10_000
-const BEHIND_MS = 60_000
 /** So far back a shape that shows the members asks for what happened: nothing older is played. */
 const DAY_MS = 60_000
 /** How long the first picture waits for what the roles are called; later their names replace the keys. */
@@ -147,25 +154,43 @@ export function reader(page) {
     return !!answer
   }
 
-  /** The members, as co tells them. */
-  let staff = new Things(['staff'])
+  /** The parts that co tells by itself, each change alone. */
+  let things = new Things()
+  /** The ask for them under way: its topics, and what ends it. @type {{ topics: StreamTopic[], stop: AbortController } | undefined} */
+  let hears
+
+  /** What the page shows of them now: the tasks and the members always, the mail in the space, the runs and the merges in their views. */
+  const wanted = () => STREAMED.map(([, topic]) => topic).filter((topic) =>
+    topic === 'mail' ? !!page.shape().live : topic === 'table' || topic === 'staff' || page.view() === topic)
+
+  /** Asks for other parts once the page shows others. */
+  function turn() {
+    if (hears && hears.topics.join() !== wanted().join()) hears.stop.abort()
+  }
 
   /**
-   * Draws the members at each change that co tells, until `signal` ends it.
+   * Draws those parts at each change that co tells, until `signal` ends it.
    * @param {AbortSignal} signal
    * @param {() => void} drawn hears of each time
    */
-  async function takeStaff(signal, drawn) {
+  async function takeStream(signal, drawn) {
     while (!signal.aborted) {
-      const news = await staff.next(signal).catch(() => null)
+      const mine = (hears = { topics: wanted(), stop: new AbortController() })
+      const news = await things.next(mine.topics, AbortSignal.any([mine.stop.signal, signal])).catch(() => null)
       await naming
       if (signal.aborted) return
-      if (news === false) continue
-      if (news && !staff.unread('staff')) lost.delete('members')
-      else lost.add('members')
-      const members = staff.staff() ?? parts.members ?? null
-      if (parts.members) renamed ||= names(members) !== names(parts.members)
-      parts = { ...parts, members }
+      if (news === false || mine.stop.signal.aborted) continue
+      const before = parts
+      for (const [part, topic, of] of STREAMED) {
+        if (!mine.topics.includes(topic)) continue
+        if (news && !things.unread(topic)) lost.delete(part)
+        else lost.add(part)
+        const now = of(things) ?? parts[part] ?? null
+        // An equal one leaves it as it stands, with what is marked in it and a press that has begun.
+        if (JSON.stringify(now) !== JSON.stringify(parts[part])) parts = { ...parts, [part]: now }
+      }
+      if (before.merges && parts.merges !== before.merges && page.view() === 'merges') takeTitles()
+      if (before.members) renamed ||= names(parts.members) !== names(before.members)
       page.draw()
       drawn()
       if (news === null) await new Promise((again) => setTimeout(again, AGAIN_MS))
@@ -202,12 +227,13 @@ export function reader(page) {
    */
   function readOpened(opens = false) {
     page.tell()
+    turn()
     const open = Object.entries(BESIDE).find(([part]) => part === page.view())
     if (open) {
       const [part, [route, on]] = /** @type {[keyof typeof BESIDE, typeof BESIDE[keyof typeof BESIDE]]} */ (open)
       if (opens || !parts[part] || askedAt.get(part) !== at(on)) readBeside(part, route)
     }
-    if (page.view() === 'merges' && (opens || !parts.titles || askedAt.get('titles') !== at(['store', 'prs']))) takeTitles()
+    if (page.view() === 'merges' && (opens || !parts.titles || askedAt.get('titles') !== at(['prs']))) takeTitles()
     if (page.view() === 'missed' && !parts.missed) void readMissed()
   }
 
@@ -263,37 +289,27 @@ export function reader(page) {
     if (!running) return
     titling?.abort()
     const mine = (titling = new AbortController())
-    askedAt.set('titles', at(['store', 'prs']))
+    askedAt.set('titles', at(['prs']))
     take('titles', 'page.merge_titles', AbortSignal.any([mine.signal, running.signal]))
       .catch(() => false)
       .then((came) => { if (!came && titling === mine) askedAt.delete('titles') })
   }
 
-  /** When the tasks were last read for a change, and whether they changed since. */
-  let paced = -Infinity
-  let late = false
-  /** Ends the wait of late tasks early. @type {AbortController | undefined} */
-  let rest
+  /** When the page was last told that the store moved, and what tells it of a later move. */
+  let toldAt = -Infinity
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let tells
+  /** The mark of the newest write that the page knows of. */
+  const stored = () => told && `${told.started} ${told.store}`
 
-  const left = () => Math.max(0, paced + (document.hasFocus() ? PACE_MS : BEHIND_MS) - performance.now())
-  addEventListener('focus', () => rest?.abort())
-
-  /** The next marks; those held once more when late tasks may be read. @param {AbortSignal} signal */
-  async function moves(signal) {
-    // After a lost connection nothing may have moved: asked without marks, the server answers at once.
-    if (offline) return follow(undefined, signal)
-    if (!late || !marks) return follow(marks, signal)
-    const over = new AbortController()
-    rest = over
-    const timer = setTimeout(() => over.abort(), left())
-    try {
-      return await follow(marks, AbortSignal.any([signal, over.signal]))
-    } catch (error) {
-      if (signal.aborted || !over.signal.aborted) throw error
-      return marks
-    } finally {
-      clearTimeout(timer)
-    }
+  /** Has what is read beside the parts read again: soon for a first move of the store, together for what follows. */
+  function tellStored() {
+    clearTimeout(tells)
+    tells = setTimeout(() => {
+      toldAt = performance.now()
+      parts = { ...parts, stored: stored() }
+      page.draw()
+    }, Math.max(SETTLES_MS, toldAt + PACE_MS - performance.now()))
   }
 
   /** The reading of what the owner missed that is on its way. @type {AbortController | undefined} */
@@ -343,16 +359,16 @@ export function reader(page) {
     }
     /** Says when all was read. */
     const whole = () => {
-      if (signal.aborted || !parts.members || lost.has('members') || [...reads.values()].some((one) => one.busy())) return
+      if (signal.aborted || ALWAYS.some((part) => !parts[part] || lost.has(part)) || [...reads.values()].some((one) => one.busy())) return
       settled = marks
       page.done()
     }
     const stop = () => reads.forEach((one) => one.stop())
-    /** Ends what tells of the members. @type {AbortController | undefined} */
+    /** Ends what tells of those parts. @type {AbortController | undefined} */
     let telling
     const hear = () => {
       telling = new AbortController()
-      void takeStaff(AbortSignal.any([telling.signal, signal]), whole)
+      void takeStream(AbortSignal.any([telling.signal, signal]), whole)
     }
     // A page that is back gets what it missed before any mark moves. The first time the names of the roles come first.
     if (parts.look) {
@@ -377,7 +393,8 @@ export function reader(page) {
     room()
     while (!signal.aborted) {
       try {
-        const next = await moves(signal)
+        // After a lost connection nothing may have moved: asked without marks, the server answers at once.
+        const next = await follow(offline ? undefined : marks, signal)
         const before = told
         told = next
         offline = false
@@ -389,7 +406,6 @@ export function reader(page) {
           marks = settled = undefined
           askedAt.clear()
           renamed = true
-          paced = -Infinity
           if (parts.missed) void readMissed()
         } else if (before && before.unnamed !== next.unnamed) {
           // What may be shown has changed: nothing read before stays, nor what is on its way.
@@ -398,13 +414,15 @@ export function reader(page) {
           lost.clear()
           telling?.abort()
           telling = undefined
-          staff = new Things(['staff'])
+          things = new Things()
           asked?.stop.abort()
           titling?.abort()
           missing?.abort()
           missing = undefined
           asking?.abort()
           old = began
+          clearTimeout(tells)
+          toldAt = -Infinity
           parts = {}
           marks = settled = undefined
           day = undefined
@@ -414,11 +432,7 @@ export function reader(page) {
         }
         const has = marks
         const stirs = (/** @type {typeof PARTS[number]} */ [, , on]) => on.some((/** @type {keyof Marks} */ mark) => has?.[mark] !== next[mark])
-        const moved = PARTS.filter((one) => parts[one[0]] == null || stirs(one))
-        const changed = !!parts.tasks && (late || moved.some(([part]) => part === 'tasks'))
-        late = changed && left() > 0
-        if (changed && !late) paced = performance.now()
-        const now = PARTS.filter((one) => (changed && one[0] === 'tasks' ? !late : moved.includes(one)))
+        const now = PARTS.filter((one) => parts[one[0]] == null || stirs(one))
         if (!parts.look || starts) {
           const first = Promise.withResolvers()
           if (!parts.look && !reads.has('look')) naming = Promise.race([first.promise, new Promise((done) => setTimeout(done, NAMES_MS))]).then(() => {})
@@ -432,9 +446,7 @@ export function reader(page) {
         // A list of what waits that did not come is asked for again by `awaitNext`.
         for (const one of now) keep(one[0], stirs(one), (own) => (one[0] === 'waits' ? take(one[0], one[1], own) : sure(take(one[0], one[1], own))))
         if (page.shape().live && (!day || has?.store !== next.store)) keep('day', has?.store !== next.store, takeDay)
-        // Only the space shows it. A merge moves the mark of the tasks, and what he has read that of what waits.
-        const letters = has?.mail !== next.mail || has?.store !== next.store || has?.waits !== next.waits
-        if (page.shape().live && (!parts.mail || letters)) keep('mail', letters, (own) => sure(take('mail', 'page.mail', own)))
+        if (has?.store !== next.store) tellStored()
         marks = next
         whole()
       } catch {
@@ -496,7 +508,7 @@ export function reader(page) {
   function space() {
     if (!running) return
     void takeDay(running.signal).catch(() => {})
-    void take('mail', 'page.mail', running.signal).catch(() => {})
+    turn()
   }
 
   return {
@@ -504,6 +516,7 @@ export function reader(page) {
     lost: () => [...lost],
     offline: () => offline,
     since: () => since,
+    stored,
     answered,
     look,
     opened: readOpened,

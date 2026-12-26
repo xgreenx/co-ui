@@ -150,7 +150,7 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
   const learned = crystals(sky, V, (q, finger) => by.meant(q, finger) || decided.has(q, finger), () => { location.hash = '#notes' }, moved)
   learned.show(chooser?.crystals?.() ?? true)
   scene.add(decided.object, learned.object)
-  /** The answer of the tasks with which the decisions were asked last. @type {Tasks | null | undefined} */
+  /** The mark of the store with which the decisions were asked last. @type {string | undefined} */
   let askedWith
   /** What is shown. @type {Parts | undefined} */
   let laid
@@ -315,11 +315,11 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
       if (tasks) planets.forget(system)
       if (other && begun) whole()
       crew.update(parts)
-      // One mark tells of tasks and decisions, and the page reads the tasks anew when it moves, not too often. With no
-      // tasks the page has put away all it read: what may be shown has changed.
-      if (tasks !== askedWith) {
-        askedWith = tasks
-        if (tasks) {
+      // The page tells when the store moved, not too often. Without its mark the page has put away all it read: what may
+      // be shown has changed.
+      if (parts.stored !== askedWith) {
+        askedWith = parts.stored
+        if (parts.stored) {
           decided.ask()
           learned.ask()
         } else {

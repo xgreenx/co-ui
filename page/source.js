@@ -189,4 +189,5 @@ export const stream = (topics, held, signal) =>
   read('page.stream', signal, {
     topics: topics.join(),
     ...(held && { started: held.started, change: `${held.change}`, of: held.topics.join() }),
-  }, LONGEST_WAIT_MS)
+    // The whole comes at once.
+  }, held?.topics.join() === topics.join() ? LONGEST_WAIT_MS : ANSWER_MS)

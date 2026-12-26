@@ -1,6 +1,6 @@
 // The sample company's answers, as each test starts with them.
 
-import type { Changes, Members, Routes, StreamEntries, Table } from '../page/answers.js'
+import type { Changes, Routes, StreamEntries, StreamTopic, Table } from '../page/answers.js'
 import { Things } from '../page/stream.js'
 import { samples } from './samples.js'
 
@@ -11,13 +11,57 @@ export const sample = (): Answers => structuredClone(samples)
 
 /** The table of the sample company. */
 export function table(): Table {
-  const things = new Things(['table'])
+  const things = new Things()
   things.put(structuredClone(samples['page.stream']))
   return things.table()!
 }
 
-/** What co says at first of these members. */
-export const crew = ({ members }: Members): Changes['set'] => [{ staff: members.map(({ name }) => name) }, ...members.map((member) => ({ member }))]
+/** What co says at first of each topic, by the answer that a test gives it; the table's own page has its table. */
+export const said = {
+  staff: ({ 'page.members': crew }) => crew && [{ staff: crew.members.map(({ name }) => name) }, ...crew.members.map((member) => ({ member }))],
+  runs: ({ 'page.runs': runs }) => runs && [
+    { runs: { hours: 3, queue: !!runs.here } },
+    { tests_read: runs.requests.map(({ pr, read }) => ({ pr, read })) },
+    ...runs.requests.map(({ read: _, ...tested }) => ({ tested })),
+    ...(runs.here ?? []).map((run) => ({ run })),
+  ],
+  merges({ 'page.merges': merges }) {
+    if (!merges) return
+    const { holds, merged, ...head } = merges
+    return [{ merges: head }, ...holds.map((hold) => ({ hold })), ...merged.map((merged) => ({ merged }))]
+  },
+  mail: ({ 'page.mail': mail }) => mail?.tasks.map((mail) => ({ mail })),
+  table({ 'page.tasks': all }) {
+    if (!all) return
+    // The orders name a row by its task and its first word. A test's row without such a name, or with that of the row it
+    // was copied from, gets one.
+    const keyed = all.tasks.map(({ rows, ...task }) => {
+      const names = new Set<string>()
+      return {
+        task,
+        rows: rows.map((row, n) => {
+          const own = `${task.id}/${row.id ?? n}`
+          const key = [row.key, own].find((key) => key?.startsWith(`${task.id}/`) && !names.has(key)) ?? `${own}~${n}`
+          names.add(key)
+          return { ...row, key }
+        }),
+      }
+    })
+    const order = keyed.flatMap(({ rows }) => rows).sort((a, b) => (a.global ?? Infinity) - (b.global ?? Infinity))
+    // A test says how many can't be read, and their names only where it asks for them.
+    const partly_in = Array.from({ length: all.unread }, (_, n) => all.unread_in?.[n] ?? `T-009${n}`)
+    return [
+      { table: { epics: keyed.map(({ task }) => task.id), bases: all.bases ?? { board: 0, global: 0 }, hidden: 0, unread_in: [], partly_in } },
+      { order: order.map(({ key }) => key) },
+      ...keyed.map(({ task: { last: _, goal, orbit, placed, merges_without_owner, filled, spec, decisions, prs, blockers, ...task }, rows }) =>
+        ({ epic: { ...task, new: task.new ?? false, base: task.base ?? 0, cancelled: [], rows: rows.map(({ key }) => key),
+          more: { goal, orbit, placed, merges_without_owner, filled, spec, decisions, prs, blockers } } })),
+      ...keyed.map(({ task: { id, last } }) => ({ last: { task: id, last } })),
+      ...keyed.flatMap(({ rows }) => rows.map(({ says, taken, written, on_hold, state, ...row }) =>
+        ({ row: { ...row, more: { says, taken, written, on_hold, state } } as unknown as StreamEntries['row'] }))),
+    ]
+  },
+} satisfies Record<Exclude<StreamTopic, 'waits' | 'disk'>, (answers: Partial<Answers>) => Changes['set'] | undefined>
 
 /** What co says at first of a company with this table. */
 export function told({ epics, sum: _, ...head }: Table): Changes['set'] {
@@ -31,18 +75,9 @@ export function told({ epics, sum: _, ...head }: Table): Changes['set'] {
     { table: { ...head, epics: placed(epics, ({ place }) => place, ({ id }) => id) } },
     { order: placed(rows, ({ global }) => global, ({ key }) => key) },
     ...epics.map(({ place: _, sum: __, rows, ...epic }) =>
-      ({ epic: { ...epic, rows: placed(rows, ({ place }) => place, ({ key }) => key) } })),
-    ...rows.map(({ place: _, global: __, ...row }) => ({ row })),
+      ({ epic: { ...epic, rows: placed(rows, ({ place }) => place, ({ key }) => key), more: null } })),
+    ...rows.map(({ place: _, global: __, ...row }) => ({ row: { ...row, more: null } })),
   ]
-}
-
-/** What names an entry. */
-export function keyOf(entry: Changes['set'][number]): Changes['gone'][number] {
-  if ('epic' in entry) return { epic: entry.epic.id }
-  if ('row' in entry) return { row: entry.row.key }
-  if ('member' in entry) return { member: entry.member.name }
-  if ('unread' in entry) return entry
-  return 'table' in entry ? 'table' : 'order' in entry ? 'order' : 'staff'
 }
 
 export const marks = samples['page.follow']

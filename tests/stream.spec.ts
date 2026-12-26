@@ -1,6 +1,8 @@
-// The members come by `page.stream`: whole at first, then each change alone.
+// What comes by `page.stream`: whole at first, then each change alone, and only what the page shows.
 
 import type { Page } from '@playwright/test'
+import { Things } from '../page/stream.js'
+import { samples } from './samples.js'
 import { expect, hurry, test } from './open.js'
 
 const seat = (page: Page, name: string) => page.getByRole('region', { name: 'Interactions' }).getByRole('button', { name })
@@ -67,7 +69,7 @@ test('an ask without an answer is made again, though nothing changed', async ({ 
   await page.route('**/answers/page.stream*', (route) => route.abort())
   company.answers['page.members']!.members[0]!.state = 'stuck'
   company.move('staff')
-  await expect(lost(page)).toContainText('The members')
+  await expect(lost(page)).toContainText('the members')
   await page.unroute('**/answers/page.stream*')
   await expect(lost(page)).toBeEmpty()
 })
@@ -81,4 +83,52 @@ test('a page that was hidden gets what it missed alone', async ({ company, page 
   company.answers['page.members']!.members.find(({ name }) => name === 'dev-2')!.state = 'stuck'
   await hide(page, false)
   await expect.poll(() => company.streamed.at(-1)).toEqual(['{"member":"dev-2"}'])
+})
+
+// Breaks: ask for the parts of every view; or keep to those of the view he left.
+test('the runs come while their view is open, each that changed alone', async ({ company, page }) => {
+  const topics = () => new URLSearchParams(company.queries['page.stream']).get('topics')
+  await company.open('/#runs')
+  const runs = page.getByRole('region', { name: 'Test runs' })
+  await expect(runs.getByRole('listitem').first()).toBeVisible()
+  expect(topics()).toBe('table,staff,runs')
+  company.streamed = []
+  const run = company.answers['page.runs']!.here!.find(({ started, ended }) => started && !ended)!
+  run.ended = { at: '2026-05-04T10:20:00+00:00', how: 'failed' }
+  company.move('runs')
+  await expect.poll(() => company.streamed).toEqual([[`{"run":${run.id}}`]])
+  await page.evaluate(() => { location.hash = '#merges' })
+  await expect(page.getByRole('heading', { name: /^On hold/ })).toBeVisible()
+  await expect.poll(topics).toBe('table,staff,merges')
+  expect(company.reads().filter((name) => name === 'page.runs' || name === 'page.merges')).toEqual([])
+})
+
+// Break: draw the holds in the order in which they came.
+test('the holds stand by their age, however they came, and one that ended goes', async ({ company, page }) => {
+  const merges = company.answers['page.merges']!
+  const [first] = merges.holds
+  merges.holds.unshift({ ...first!, pr: { ...first!.pr, number: 1 }, since: '2026-05-04T09:59:00+00:00', reason: 'The newest.' })
+  await company.open('/#merges')
+  const holds = page.getByRole('region', { name: 'Merges' }).getByRole('listitem').filter({ hasText: /on hold by/ })
+  await expect(page.getByRole('heading', { name: 'On hold: 3' })).toBeVisible()
+  await expect(holds.nth(2)).toContainText('The newest.')
+  merges.holds.splice(1, 1)
+  company.move('mail')
+  await expect(page.getByRole('heading', { name: 'On hold: 2' })).toBeVisible()
+  await expect(holds.nth(1)).toContainText('The newest.')
+})
+
+// Breaks: draw for each event of a task; or lose when its log last grew.
+test('when a task’s log last grew waits for the next change that shows', () => {
+  const things = new Things()
+  const all = structuredClone(samples['page.stream'])
+  const changes = { ...all, whole: false, set: [], gone: [] }
+  const last = () => things.tasks()?.tasks.find(({ id }) => id === 'T-0001')?.last
+  expect(things.put(all)).toBe(true)
+  expect(last()).toBe('2026-05-04T09:40:00+00:00')
+  const later = { last: { task: 'T-0001', last: '2026-05-04T10:00:00+00:00' } }
+  expect(things.put({ ...changes, set: [later] })).toBe(false)
+  expect(last()).toBe('2026-05-04T10:00:00+00:00')
+  expect(things.put({ ...changes, set: [later, { mail: { task: 'T-0001', unread: 1 } }] })).toBe(true)
+  expect(things.put(changes)).toBe(false)
 })

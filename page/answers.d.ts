@@ -884,7 +884,7 @@ export interface Held {
 }
 
 /** What a page may ask co to tell it of. */
-export type StreamTopic = 'table' | 'staff'
+export type StreamTopic = 'table' | 'staff' | 'runs' | 'merges' | 'mail' | 'waits' | 'disk'
 
 /** `page.stream`: what to put into the state a page holds. */
 export interface Changes {
@@ -892,19 +892,60 @@ export interface Changes {
   /** Whether they are the whole state: whatever else the page holds goes. */
   whole: boolean
   set: { [K in keyof StreamEntries]: Pick<StreamEntries, K> }[keyof StreamEntries][]
-  gone: ('table' | 'order' | 'staff' | { epic: string } | { row: string } | { member: string } | { unread: StreamTopic })[]
+  gone: (
+    | 'table' | 'order' | 'staff' | 'runs' | 'tests_read' | 'merges' | 'waits' | 'disk'
+    | { epic: string } | { row: string } | { last: string } | { member: string } | { tested: PrLink } | { run: number }
+    | { hold: [PrLink, string, string | null] } | { merged: [PrLink, string] } | { mail: string }
+    | { item: number } | { blocker: OwnersBlocker['blocker'] } | { pressed: number } | { disk_kind: string } | { unread: StreamTopic }
+  )[]
 }
 
 /** Each kind of thing in the state. In an order, one the page never shows is null, so each stands at its place. */
 export interface StreamEntries {
-  table: Pick<Table, 'bases' | 'unread_in' | 'hidden'> & { epics: (string | null)[] }
+  table: Pick<Table, 'bases' | 'unread_in' | 'hidden'> & {
+    epics: (string | null)[]
+    /** The tasks that lack a part, since a file can't be read. */
+    partly_in?: string[]
+  }
   /** All open rows as work is offered. */
   order: (string | null)[]
-  epic: Omit<TableEpic, 'place' | 'sum' | 'rows'> & { rows: (string | null)[] }
-  row: Omit<TableRow, 'place' | 'global'>
+  /** `more` is what only a task of `page.tasks` has; none where the task came or went between co's two reads. */
+  epic: Omit<TableEpic, 'place' | 'sum' | 'rows'> & {
+    rows: (string | null)[]
+    more: Pick<Task, 'goal' | 'orbit' | 'placed' | 'merges_without_owner' | 'filled' | 'spec' | 'decisions' | 'prs' | 'blockers'> | null
+  }
+  /** The same of its row. */
+  row: Omit<TableRow, 'place' | 'global'> & { more: Pick<Row, 'says' | 'taken' | 'written' | 'on_hold' | 'state'> | null }
+  /** When a task's log last grew: it does with each event. */
+  last: { task: string; last: string }
   /** The names of the standing members, by role then name. */
   staff: string[]
   member: Member
+  /** How many hours back the runs go, and whether the machine's queue reads. */
+  runs: { hours: number; queue: boolean }
+  /** When GitHub was last asked for each tested request, in their order. */
+  tests_read: { pr: PrLink; read: string }[]
+  tested: Omit<TestedRequest, 'read'>
+  /** One that ended longer ago than the hours of `runs` may stay until another moves. */
+  run: QueuedRun
+  merges: Omit<Merges, 'holds' | 'merged'>
+  hold: HeldRequest
+  merged: MergedRequest
+  /** A task in which he has not read all. */
+  mail: Mail['tasks'][number]
+  /** What waits for him, by number and name in its order. */
+  waits: Omit<Waits, 'items' | 'blockers' | 'lists' | 'later'> & {
+    items: number[]
+    blockers: OwnersBlocker['blocker'][]
+    lists: number[]
+    later: { item: number; until: string }[]
+  }
+  /** Also one that is put off. */
+  item: Item
+  blocker: OwnersBlocker
+  pressed: PressedList
+  disk: Omit<DiskLook, 'kinds'>
+  disk_kind: DiskKind
   /** What co could not read: what a page holds of it is old, or missing. */
   unread: StreamTopic
 }
@@ -987,6 +1028,8 @@ export interface TableRow {
   free_for: string | null
   after: string[]
   stage: TableStage | null
+  /** Whether that and what follows from it is what was last known, as GitHub has not told of its requests anew yet. */
+  last_known: boolean
   /** Where `waits` is a list, a sentence that the list ends. */
   next: string | null
   /** What it waits for, less what the page never shows; none where its plan names nothing, or in the answer of an older co. */
@@ -1034,6 +1077,8 @@ export interface Parts {
   runs?: TestRuns | null
   titles?: MergeTitles | null
   look?: PageLook | null
+  /** The mark of the tasks and the decisions: what is read beside the parts is read again once it moved. */
+  stored?: string
 }
 
 /** A piece of a plan, those it waits for or holds up, the whole way, and each step from one to the one after it. */

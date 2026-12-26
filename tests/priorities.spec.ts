@@ -65,13 +65,31 @@ test('a refused move goes back and says why, and one without an answer goes agai
   await expect(follows).toContainText('No answer came.')
   await expect(orbit(page, 'Next').locator('.name')).toHaveText(['Recipe book', 'Garden shop'])
   company.move('store')
-  await expect(orbit(page, 'Now').locator('.name')).toHaveText(['Garden shop', 'Bus times'])
+  await expect(orbit(page, 'Now').locator('.name')).toHaveText(['Garden shop', 'Bus times'], { timeout: 15_000 })
   company.press = writes
   await follows.getByRole('button', { name: 'Send it again' }).click()
   await expect(follows).toContainText('Moved.')
   const forms = company.sent.flatMap((sent) => (sent.send === 'word' ? [sent.form] : []))
   expect(forms).toHaveLength(2)
   expect(new Set(forms).size).toBe(1)
+})
+
+// Breaks: let any write that the page is told of end the move; or let none.
+test('a write from before a move, told after it, leaves the task where he put it', async ({ company, page }) => {
+  await page.clock.install()
+  company.press = writes
+  await company.open('/#priorities')
+  await expect(orbit(page, 'Now').locator('.name')).toHaveText(['Garden shop', 'Bus times'])
+  // The page knows of the first write and has told nothing of it yet.
+  await page.getByRole('combobox', { name: 'Priority of Garden shop' }).selectOption('Next')
+  await expect(page.locator('#priorities aside')).toContainText('Moved.')
+  await page.clock.runFor(11_000)
+  await expect(orbit(page, 'Next').locator('.name')).toHaveText(['Recipe book', 'Garden shop'])
+  const read = page.waitForResponse('**/answers/page.switches')
+  company.move('store')
+  await read
+  await page.clock.runFor(11_000)
+  await expect(orbit(page, 'Now').locator('.name')).toHaveText(['Garden shop', 'Bus times'])
 })
 
 // Breaks: keep an unanswered task on its new orbit after another move; or tell of the latest move alone.

@@ -34,7 +34,7 @@ let shape = NOTHING
 /** Whether the lists stand in place of the space. */
 let enlisted = false
 /** The tasks on their way to another orbit, for the space and the list. */
-const moves = underWay()
+const moves = underWay(() => reading.stored())
 const NO_DEPTH = 'This browser draws no 3D'
 /** The items with a press on its way, alone or in a list: none takes another. @type {Set<number>} */
 const sending = new Set()
@@ -156,7 +156,7 @@ function draw() {
   const room = parts.disk && `${Math.round(parts.disk.free / 1e9)} GB`
   byId('room').textContent = room ?? ''
   byId('free').textContent = room ? `, ${room} free` : ''
-  moves.read(parts.tasks)
+  moves.read(parts.tasks, parts.stored)
   shape.update(parts)
   whole.update(parts)
   views.update(parts)

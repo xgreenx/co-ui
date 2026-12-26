@@ -31,7 +31,7 @@ test('a read that hangs ends, says so, and is made again by itself', async ({ co
 // Break: await all parts together, and what waits stays as it was until the tasks end; or wait for the names, and nothing is drawn.
 test('a read that hangs holds no other back', async ({ company, page }) => {
   company.held['page.look'] = never
-  company.held['page.members'] = never
+  company.held['page.switches'] = never
   await company.open()
   await expect(page.getByRole('button', { name: garden })).toBeVisible()
   const waits = company.answers['page.waits']
@@ -55,6 +55,7 @@ test('what was read stays without an answer, and the page says so', async ({ com
   await expect(lost(page)).toBeInViewport({ ratio: 1 })
   await expect(page.getByRole('button', { name: garden })).toBeVisible()
   company.answers['page.tasks'] = tasks
+  company.move('prs')
   await expect(lost(page)).toBeEmpty({ timeout: 10_000 })
 })
 
