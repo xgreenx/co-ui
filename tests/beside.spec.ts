@@ -96,6 +96,23 @@ test.describe('on a laptop', () => {
     await expect(edge(page)).toHaveAttribute('aria-valuenow', '42')
   })
 
+  /** Break: keep the side with a bare `localStorage.setItem`. */
+  test('a browser that keeps nothing still moves the card to the other side, and nothing breaks', async ({ company, page }) => {
+    plain(company)
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.addInitScript(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException('The store is full', 'QuotaExceededError')
+      }
+    })
+    await company.open('/#task/T-0001')
+    await soon(edge(page)).toHaveAttribute('aria-valuenow', '50')
+    await page.getByRole('button', { name: 'To the other side' }).click()
+    await soon.poll(async () => (await box(page, '#card')).x).toBeLessThan(20)
+    soon(errors).toEqual([])
+  })
+
   /** Break: leave `leave()` out of `open` in stage.js. */
   test('a card opened from a page of another takes its place, and one back leaves both', async ({ company, page }) => {
     plain(company)

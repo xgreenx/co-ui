@@ -1,5 +1,7 @@
 // The kinds of planets, and which one a task is.
 
+import { store, stored } from './kept.js'
+
 export const KINDS = /** @type {const} */ ([
   'gas', 'ice', 'cracked', 'ocean', 'violet', 'geode', 'craters', 'desert', 'stripes', 'halves', 'rivers', 'scales',
   'crown', 'storm', 'spots', 'sash', 'bubble', 'magma', 'veins', 'halo', 'hoop', 'cross', 'beads', 'disc', 'rubble',
@@ -10,24 +12,6 @@ export const KINDS = /** @type {const} */ ([
 /** @typedef {(typeof KINDS)[number]} Kind */
 
 const KEPT = 'planets'
-
-/** Reads a JSON value from this browser's store; `null` when absent, broken, or unavailable. @param {string} key @returns {unknown} */
-export function stored(key) {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? 'null')
-  } catch {
-    return null
-  }
-}
-
-/** Writes a JSON value to this browser's store, ignoring a full or closed store. @param {string} key @param {unknown} value */
-export function store(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    // Without a store values hold until the page is closed.
-  }
-}
 
 /** What this browser has given out: a task keeps its planet for good. @type {Map<string, Kind>} */
 const given = new Map()

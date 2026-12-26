@@ -1,7 +1,8 @@
 // The stars that a small system can have as its sun. Each draws on a plate of the system's own width, `v` from -1 to 1,
 // and answers light and cover. None has the red or the mail colour of a sign.
 
-import { numberOf, store, stored } from '../../planets.js'
+import { store, stored } from '../../kept.js'
+import { numberOf } from '../../planets.js'
 import { NOISE } from './grounds.js'
 
 /**

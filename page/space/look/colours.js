@@ -1,6 +1,6 @@
 // The colours that the sky and the sun may have, in linear light. Red is none of them: it is for what waits on the owner.
 
-import { store, stored } from '../../planets.js'
+import { store, stored } from '../../kept.js'
 
 /**
  * @typedef {readonly [number, number, number]} Colour
