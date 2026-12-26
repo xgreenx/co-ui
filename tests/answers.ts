@@ -4,6 +4,7 @@ import type { Mail, Members, Merges, Routes, StreamEntries, StreamTopic, Table, 
 import { Things } from '../page/stream.js'
 import { summed } from '../page/summed.js'
 import { samples } from './samples.js'
+import { tasks } from './tasks.js'
 
 /** The routes that answer with a sample, and the topics that no other route has; the test speaks for the others. */
 export type Answers = Omit<Routes, 'page.follow' | 'page.stream' | 'page.stream.by_topic'>
@@ -22,7 +23,7 @@ export function sample(): Answers {
   const here = samples['page.stream.by_topic'].topics.runs!.set.flatMap((entry) => ('run' in entry ? [entry.run] : []))
   return structuredClone({
     ...samples,
-    tasks: all.tasks()!, members: all.members()!, mail: all.mail(), waits: all.waits()!,
+    tasks, members: all.members()!, mail: all.mail(), waits: all.waits()!,
     runs: { ...all.runs()!, here }, merges: all.merges()!,
   })
 }
