@@ -51,7 +51,7 @@ const LIGHT = /** @type {const} */ ({
 })
 
 /** @param {string} light @param {number} share of `to`, the rest is the light @param {number} to 0 black, 255 white */
-const towards = (light, share, to) =>
+export const towards = (light, share, to) =>
   `#${[1, 3, 5].map((at) => Math.round(Number.parseInt(light.slice(at, at + 2), 16) * (1 - share) + to * share).toString(16).padStart(2, '0')).join('')}`
 
 /** @param {string} light @returns {Colours} */
