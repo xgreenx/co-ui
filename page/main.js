@@ -4,6 +4,7 @@ import { byId, called, clock, el, swap } from './dom.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
 import { finger } from './finger.js'
+import { meant } from './meant.js'
 import { fresh, looks } from './fresh.js'
 import { underWay } from './orbits.js'
 import { reader } from './reading.js'
@@ -388,6 +389,7 @@ function cardOf(task) {
 
 document.addEventListener('visibilitychange', reading.visible)
 looks(() => !!playing || !!shape.away?.())
+meant()
 finger()
 onOtherFiles(fresh())
 draw()
