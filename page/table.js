@@ -91,7 +91,12 @@ function tell(text, bad = false) {
   lost.textContent = bad ? text : ''
   lost.parentElement?.toggleAttribute('hidden', !bad)
   byId('read').textContent = bad ? '' : text
+  refusing = false
 }
+/** Whether what stands there says why a press of his was not done: it stays until he closes it or presses again. */
+let refusing = false
+/** Tells how a reading went, but over a refusal: co writes the refused word down too, so a reading follows it at once. @param {string} text @param {boolean} [bad] */
+const tellRead = (text, bad) => refusing || tell(text, bad)
 
 /** Whether a row has the words he filters by. @param {TableEpic} epic @param {TableRow} row @param {string} words */
 function shows(epic, row, words) {
@@ -161,6 +166,7 @@ async function press(word, doing) {
   tell(`${doing}…`)
   const refused = await sent(word)
   tell(refused ? `NOT done: ${refused}` : `${doing}: done`, !!refused)
+  refusing = !!refused
   return refused
 }
 
@@ -194,14 +200,28 @@ function beside(what, by, after) {
 /**
  * What stands still on the screen at the next drawing, in place of the first piece in sight: after a move the one it
  * went beside, or the one the arrows moved, so that the moved one comes in sight where he put it.
- * @type {{ node: () => Element | undefined, top: number } | undefined}
+ * @type {{ node: () => Element | undefined, top: number, moved: string } | undefined}
  */
 let anchor
-/** Keeps a piece, by its key, or an epic, by its id, where it stands now at the next drawing. @param {string} key */
-function hold(key) {
+/**
+ * Keeps a piece, by its key, or an epic, by its id, where it stands now at the next drawing, as far as the moved one is
+ * in sight then.
+ * @param {string} key @param {string} [moved]
+ */
+function hold(key, moved = key) {
   const node = () => pieces.get(key)?.node ?? sections.get(key)?.section
   const top = node()?.getBoundingClientRect().top
-  anchor = top === undefined ? undefined : { node, top }
+  anchor = top === undefined ? undefined : { node, top, moved }
+}
+/** Scrolls as little as brings a piece, or the head of an epic, between the page's head, which lies over the table, and the window's end. @param {Element | null | undefined} node */
+function inSight(node) {
+  const seen = node?.matches('.epic') ? node.firstElementChild : node
+  if (!seen?.isConnected) return
+  const { top, bottom } = seen.getBoundingClientRect()
+  const from = document.querySelector('.table-head')?.getBoundingClientRect().bottom ?? 0
+  // One taller than the room shows its beginning.
+  const by = Math.min(top - from, Math.max(0, bottom - innerHeight))
+  if (by) scrollBy(0, by)
 }
 
 /**
@@ -213,7 +233,7 @@ function placeRow(task, row, by, after) {
   const [what, other] = [row, by].map((id) => epic?.rows.find((one) => one.id === id))
   const at = what && other && other !== what ? beside(what, other, after) : undefined
   if (!epic || !other || !at) return
-  hold(other.key)
+  hold(other.key, `${task}/${row}`)
   return press({ says: 'place_row', task, row, at, base: epic.base }, `Moving ${row}`)
 }
 /** Puts an epic right before or after another, as `placeRow` a piece. @param {string} task @param {string | undefined} by @param {boolean} after */
@@ -221,7 +241,7 @@ function placeTask(task, by, after) {
   const [what, other] = [task, by].map((id) => id === undefined ? undefined : epicNow(id))
   const at = what && other && other !== what ? beside(what, other, after) : undefined
   if (!table || !other || !at) return
-  hold(other.id)
+  hold(other.id, task)
   return press({ says: 'place_task', task, at, base: table.bases.board }, `Moving ${task}`)
 }
 
@@ -241,6 +261,7 @@ function step(what, node, by) {
   if (!other?.matches(what.row === undefined ? '.epic' : '.piece:not(.off)')) return
   if (by > 0) node.before(other)
   else node.after(other)
+  inSight(node)
   stepping ??= { what, node, steps: 0, timer: undefined }
   stepping.steps += by
   clearTimeout(stepping.timer)
@@ -604,6 +625,7 @@ function draw() {
   const seen = [...list.querySelectorAll('.piece')].find((piece) => piece.getBoundingClientRect().bottom > 0)
   const key = seen instanceof HTMLElement ? seen.dataset.key : undefined
   const top = seen?.getBoundingClientRect().top
+  const moved = anchor?.moved
   const keep = anchor ?? (key && top !== undefined ? { node: () => pieces.get(key)?.node, top } : undefined)
   anchor = undefined
   const keyboard = held()
@@ -624,6 +646,7 @@ function draw() {
   if (control instanceof HTMLElement) control.focus({ preventScroll: true })
   const now = keep?.node()
   if (keep && now?.isConnected) scrollBy(0, now.getBoundingClientRect().top - keep.top)
+  if (moved) inSight(pieces.get(moved)?.node ?? sections.get(moved)?.section)
   steady()
 }
 
@@ -636,13 +659,13 @@ async function run() {
       const next = await follow(marks, new AbortController().signal)
       if (!marks || MOVES.some((mark) => next[mark] !== marks?.[mark])) {
         table = await read('page.table', new AbortController().signal)
-        tell(`Read ${clock(new Date())}`)
+        tellRead(`Read ${clock(new Date())}`)
         draw()
         for (const key of opened.keys()) void talkOf(key)
       }
       marks = next
     } catch {
-      tell('The table did not load; it tries again by itself', true)
+      tellRead('The table did not load; it tries again by itself', true)
       await new Promise((done) => setTimeout(done, AGAIN_MS))
     }
   }
