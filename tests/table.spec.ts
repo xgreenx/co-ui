@@ -333,6 +333,94 @@ test('a piece dragged above another goes to its place in the epic', async ({ com
   expect(words(company)).toEqual([{ says: 'place_row', task: 'T-0001', row: 'Receipt', at: 1, base: 0 }])
 })
 
+// Breaks: hear the end of a drag on the handle alone, which a new drawing takes away; leave what was aimed at marked.
+test('a drag whose piece is drawn anew ends where he lets go', async ({ company, page }) => {
+  company.press = takes
+  await company.open('/table.html')
+  const drawAnew = async (label: string) => {
+    company.answers['page.table']!.epics[0]!.rows.find(({ id }) => id === 'Receipt')!.label = label
+    // Another window that takes the focus ends the press for the reads, which draw nothing under his finger, not the drag.
+    await page.evaluate(() => dispatchEvent(new Event('blur')))
+    const read = page.waitForResponse(/answers\/page\.table/)
+    company.move('store')
+    await read
+    await expect(page.getByRole('button', { name: `Move ${label}: drag it, or press the up and down arrows` })).toBeVisible()
+  }
+  const marked = page.locator('.over, .under, .dragging')
+  const grab = async (label: string) => {
+    const handle = page.getByRole('button', { name: new RegExp(`^Move ${label}:`) })
+    // In the window, with the piece above it, where it goes.
+    await handle.evaluate((node) => node.scrollIntoView({ block: 'end' }))
+    const box = (await handle.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await expect(marked).toHaveCount(1)
+  }
+  await grab('Receipt')
+  await drawAnew('A receipt')
+  const first = (await page.locator('.piece[data-key="T-0001/Basket"]').boundingBox())!
+  await page.mouse.move(first.x + first.width / 2, first.y + 4)
+  await expect(page.locator('.piece.over')).toHaveCount(1)
+  await page.mouse.up()
+  await expect(page.locator('#read')).toHaveText('Moving Receipt: done')
+  await expect(marked).toHaveCount(0)
+  expect(words(company)).toEqual([{ says: 'place_row', task: 'T-0001', row: 'Receipt', at: 2, base: 0 }])
+
+  await grab('A receipt')
+  await drawAnew('The receipt')
+  await page.mouse.move(2, 2)
+  await page.mouse.up()
+  await expect(marked).toHaveCount(0)
+  await page.mouse.move(first.x + first.width / 2, first.y + 4)
+  await expect(marked).toHaveCount(0)
+  expect(words(company)).toHaveLength(1)
+})
+
+// Breaks: show the key of a piece; make a link of one that is not on the table; leave the filter or the closed epic in
+// the way of the line; say nothing where the page may show none of it.
+test('a waiting piece names what it waits for, and a press leads to that line', async ({ company, page }, info) => {
+  const [shop, bus] = company.answers['page.table']!.epics
+  const delays = bus!.rows.find(({ id }) => id === 'Delays')!
+  Object.assign(delays, {
+    next: 'waits for',
+    waits: [
+      { kind: 'piece', key: shop!.rows[0]!.key, name: shop!.rows[0]!.plain!.what, never: false },
+      { kind: 'piece', key: 'T-0002/Gone', name: null, never: true },
+      { kind: 'request', owner: 'acme', repo: 'app', number: 3, never: false },
+      { kind: 'question', id: 'Q-0001', what: 'Which colour?', to: 'owner', never: false },
+      { kind: 'question', id: 'Q-0002', what: null, to: null, never: false },
+      { kind: 'release', repo: 'acme/app', tag: 'v2', never: false },
+      { kind: 'release', repo: 'acme/app', tag: null, never: true },
+      { kind: 'run', id: 128, never: false },
+    ],
+  } satisfies Partial<typeof delays>)
+  const fares = bus!.rows.find(({ id }) => id === 'Fares')!
+  Object.assign(fares, { next: 'waits for', waits: [] } satisfies Partial<typeof fares>)
+  await company.open('/table.html')
+  const waits = page.locator(`.piece[data-key="${delays.key}"] .stage`)
+  await expect(waits.locator('div.next').first()).toHaveText('waits for:')
+  await expect(waits.locator('li')).toHaveText([
+    'Customers see which days have no delivery and cannot choose them.',
+    'a piece that no open plan has (it never comes: the plan has to change)',
+    'app#3', 'your answer: Which colour?', 'the answer to a question', 'the release v2 of acme/app',
+    'a release of acme/app that is still a draft (it never comes: the plan has to change)', 'the end of a test run',
+  ])
+  await expect(waits.getByRole('button')).toHaveCount(1)
+  await expect(waits.getByRole('link', { name: 'app#3' })).toHaveAttribute('href', 'https://github.com/acme/app/pull/3')
+  await expect(page.locator(`.piece[data-key="${fares.key}"] .next`)).toHaveText('waits for something that this page does not show')
+  await page.screenshot({ path: info.outputPath('waits.png'), fullPage: true })
+
+  await page.locator('.epic-head').first().click()
+  const calendar = page.locator(`.piece[data-key="${shop!.rows[0]!.key}"] .what`)
+  await expect(calendar).toHaveCount(0)
+  await page.getByLabel('Filter').fill('app#3')
+  await expect(page.locator('.piece')).toHaveCount(1)
+  await waits.getByRole('button').click()
+  await expect(calendar).toBeFocused()
+  await expect(calendar).toBeInViewport()
+  await expect(page.getByLabel('Filter')).toHaveValue('')
+})
+
 // Break: let the arrow keys do nothing on the handle.
 test('the arrow keys move a piece a place', async ({ company, page }) => {
   company.press = takes

@@ -9,7 +9,7 @@ import { askWord, say, seen } from './send.js'
 import { AGAIN_MS, follow, read } from './source.js'
 import { still } from './still.js'
 
-/** @import { Marks, Said, Table, TableCancelled, TableEpic, TableRow, TableStage, Talk, Word } from './answers.js' */
+/** @import { Awaited, Marks, Said, Table, TableCancelled, TableEpic, TableRow, TableStage, Talk, Word } from './answers.js' */
 
 /** What each stage is called for the reader, in their order. @type {Record<TableStage, string>} */
 const STAGES = {
@@ -96,7 +96,50 @@ function tell(text, bad = false) {
 /** Whether a row has the words he filters by. @param {TableEpic} epic @param {TableRow} row @param {string} words */
 function shows(epic, row, words) {
   if (!words) return true
-  return has([...named(epic, row), row.stage ? STAGES[row.stage] : '', ...row.owners, row.free_for ?? '', row.next ?? ''], words)
+  return has([...named(epic, row), row.stage ? STAGES[row.stage] : '', ...row.owners, row.free_for ?? '', row.next ?? '', ...(row.waits ?? []).map(calledOf)], words)
+}
+
+/** The row of a key, of whichever epic. @param {string} key */
+const rowNow = (key) => table?.epics.flatMap((epic) => epic.rows).find((row) => row.key === key)
+
+/** What a piece waits for, in plain words. @param {Awaited} one */
+function calledOf(one) {
+  switch (one.kind) {
+    case 'piece': return one.name ?? 'a piece that no open plan has'
+    case 'request': return `${one.repo}#${one.number}`
+    case 'question': return `${one.to === 'owner' ? 'your answer' : one.to ? `the answer of the ${one.to}` : 'the answer to a question'}${one.what ? `: ${one.what}` : ''}`
+    case 'release': return one.tag ? `the release ${one.tag} of ${one.repo}` : `a release of ${one.repo} that is still a draft`
+    case 'run': return 'the end of a test run'
+  }
+}
+
+/** One thing a piece waits for: a piece on the table is a button to its line, a request a link. @param {Awaited} one */
+function awaitedOf(one) {
+  const called = calledOf(one)
+  /** @type {Node | string} */
+  let what = called
+  if (one.kind === 'request') what = prLink(one, called)
+  else if (one.kind === 'piece' && rowNow(one.key)) {
+    const to = el('button', 'to', called)
+    to.type = 'button'
+    to.addEventListener('click', () => show(one.key))
+    what = to
+  }
+  return el('li', '', what, one.never ? ' (it never comes: the plan has to change)' : '')
+}
+
+/** Brings the line of a piece in sight, whatever hides it: the filter, or its epic closed. @param {string} key */
+function show(key) {
+  const epic = table?.epics.find((epic) => epic.rows.some((row) => row.key === key))
+  const row = rowNow(key)
+  if (!epic || !row) return
+  if (!shows(epic, row, find.value.toLowerCase().trim())) find.value = ''
+  if (shut.delete(epic.id)) localStorage.setItem(SHUT, JSON.stringify([...shut]))
+  draw()
+  const node = pieces.get(key)?.node
+  node?.scrollIntoView({ block: 'center' })
+  const what = node?.querySelector('.what')
+  if (what instanceof HTMLElement) what.focus({ preventScroll: true })
 }
 
 /** Whether a cancelled row has the words he filters by. @param {TableEpic} epic @param {TableCancelled} row @param {string} words */
@@ -250,19 +293,6 @@ function grip(name, what) {
     handle.setPointerCapture(event.pointerId)
     handle.closest('.piece, .epic')?.classList.add('dragging')
   })
-  handle.addEventListener('pointermove', (event) => {
-    const node = dragged && under(dragged, event)
-    if (node) aim(node, event)
-  })
-  handle.addEventListener('pointerup', (event) => {
-    if (!dragged) return
-    const node = under(dragged, event)
-    const after = !!node && aim(node, event)
-    const what = dragged
-    dropped()
-    if (node) land(what, node, after)
-  })
-  handle.addEventListener('pointercancel', dropped)
   handle.addEventListener('keydown', (event) => {
     const by = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
     if (!by) return
@@ -276,6 +306,21 @@ function grip(name, what) {
   })
   return handle
 }
+
+// The window hears the rest of a drag: a piece drawn anew meanwhile takes its handle, and what that would hear, away.
+addEventListener('pointermove', (event) => {
+  const node = dragged && under(dragged, event)
+  if (node) aim(node, event)
+})
+addEventListener('pointerup', (event) => {
+  if (!dragged) return
+  const node = under(dragged, event)
+  const after = !!node && aim(node, event)
+  const what = dragged
+  dropped()
+  if (node) land(what, node, after)
+})
+addEventListener('pointercancel', dropped)
 
 /** How many rows stand at each stage. @param {TableEpic['sum']} sum */
 const stages = (sum) =>
@@ -342,7 +387,9 @@ function goneOf(epic, row) {
 function pieceOf(epic, row) {
   // Talk not read yet and talk that did not load are told apart, which JSON's null for both would not.
   const talk = talks.has(row.key) ? talks.get(row.key) ?? 'lost' : 'unread'
-  const from = JSON.stringify([epic.id, row, opened.has(row.key), talk, told.get(row.key) ?? null, going.has(row.key)])
+  const from = JSON.stringify([epic.id, row, opened.has(row.key), talk, told.get(row.key) ?? null, going.has(row.key),
+    // A piece it waits for is a button only while the table has it.
+    (row.waits ?? []).map((one) => one.kind === 'piece' && !!rowNow(one.key))])
   const was = pieces.get(row.key)
   if (was?.from === from) return was.node
   const what = el('button', 'what', row.plain?.what ?? row.label ?? row.id)
@@ -360,7 +407,10 @@ function pieceOf(epic, row) {
   }
 
   const stage = el('div', 'stage', el('span', `tag ${row.stage ?? ''}`, row.stage ? STAGES[row.stage] : 'not read yet'))
-  if (row.next) stage.append(el('div', 'next', row.next))
+  if (row.waits) {
+    stage.append(el('div', 'next', row.waits.length ? `${row.next ?? 'waits for'}:` : `${row.next ?? 'waits for'} something that this page does not show`))
+    if (row.waits.length) stage.append(el('ul', 'next', ...row.waits.map(awaitedOf)))
+  } else if (row.next) stage.append(el('div', 'next', row.next))
   if (row.steps) stage.append(el('div', 'next', `${row.steps.done} of ${row.steps.all} steps`))
   for (const request of row.requests.filter(({ state }) => state !== 'merged')) {
     stage.append(el('div', 'next', prLink(request, `${request.repo}#${request.number}`), request.state === 'draft' ? ' (draft)' : ''))

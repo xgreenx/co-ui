@@ -900,6 +900,15 @@ export interface TableCancelled {
   word: string
 }
 
+/** What a piece waits for: another piece, by its key and its plain words; a request; the answer to a question; a release, a draft one without a tag; or a run. */
+export type Awaited = { /** Whether it never comes as things stand. */ never: boolean } & (
+  | { kind: 'piece'; key: string; /** None where no open plan has it. */ name: string | null }
+  | ({ kind: 'request' } & Pick<TaskPr, 'owner' | 'repo' | 'number'>)
+  | { kind: 'question'; id: string; /** None where the page may not show it. */ what: string | null; to: string | null }
+  | { kind: 'release'; repo: string; tag: string | null }
+  | { kind: 'run'; id: number }
+)
+
 export interface TableRow {
   key: string
   id: string
@@ -917,7 +926,10 @@ export interface TableRow {
   free_for: string | null
   after: string[]
   stage: TableStage | null
+  /** Where `waits` is a list, a sentence that the list ends. */
   next: string | null
+  /** What it waits for, less what the page never shows; none where its plan names nothing, or in the answer of an older co. */
+  waits?: Awaited[] | null
   steps: { done: number; all: number } | null
   moved: string | null
   requests: (Pick<TaskPr, 'owner' | 'repo' | 'number'> & { state: 'draft' | 'open' | 'merged' })[]
