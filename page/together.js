@@ -31,6 +31,8 @@ export function together(place, sends, look, redraw, sending, standOf) {
   const answered = new Map()
   /** What each list waits for. @type {import('./dom.js').Shows} */
   const waits = new Map()
+  /** Those that stood here to be chosen since he came, by their number: each keeps its line until he leaves. @type {Map<number, string>} */
+  const rows = new Map()
   let busy = false
   let note = ''
 
@@ -95,7 +97,11 @@ export function together(place, sends, look, redraw, sending, standOf) {
 
   function choice() {
     const open = items.filter(({ n }) => next(standOf(n)))
-    if (open.length < 2) return []
+    if (open.length < 2 && !rows.size) return []
+    for (const { n, what } of open) rows.set(n, what)
+    // One that he pressed with others stands in their list.
+    for (const { item } of standing().flatMap(({ items }) => items)) if (!open.some(({ n }) => n === item)) rows.delete(item)
+    if (!rows.size) return []
     /** @param {string} id @param {string} words @param {boolean} on @param {(on: boolean) => void} set */
     const box = (id, words, on, set) => {
       const input = el('input', '')
@@ -118,8 +124,15 @@ export function together(place, sends, look, redraw, sending, standOf) {
     press.disabled ||= !many || many > MOST || [...chosen.keys()].some((n) => sending.has(n))
     return [
       el('h2', '', 'Do several at once'),
-      box('choose-all', 'All of them', open.every(({ n }) => chosen.has(n)), (on) => open.forEach((item) => choose(item, on))),
-      ...open.map((item) => {
+      box('choose-all', 'All of them', open.length > 0 && open.every(({ n }) => chosen.has(n)), (on) => open.forEach((item) => choose(item, on))),
+      ...[...rows].map(([n, words]) => {
+        const item = open.find((one) => one.n === n)
+        if (!item) {
+          const gone = box(`choose-${n}`, items.some((one) => one.n === n) ? words : `${words}: it no longer waits for you.`, false, () => {})
+          gone.className = 'quiet'
+          gone.querySelector('input')?.toggleAttribute('disabled', true)
+          return gone
+        }
         const { shown } = /** @type {Ready} */ (next(standOf(item.n)))
         const one = box(`choose-${item.n}`, `${item.what} (${shown.words})`, chosen.has(item.n), (on) => choose(item, on))
         return chosen.has(item.n) ? el('div', 'chosen', one, ...(shown.failed ? [el('p', 'changed', `The last try failed, ${moment(shown.failed)}.`)] : []), ...parts(shown)) : one
@@ -200,6 +213,10 @@ export function together(place, sends, look, redraw, sending, standOf) {
 
   function draw() {
     const fresh = el('div', place.className, ...standing().map(drawn), ...choice(), ...(note ? [el('p', 'changed', note)] : []))
+    // The height that the view holds is not the list's.
+    fresh.style.minHeight = place.style.minHeight
+    if (!fresh.getAttribute('style')) fresh.removeAttribute('style')
+    if (!place.getAttribute('style')) place.removeAttribute('style')
     if (fresh.isEqualNode(place)) return
     const focused = place.contains(document.activeElement) ? document.activeElement?.id : undefined
     place.replaceChildren(...fresh.childNodes)
@@ -211,6 +228,7 @@ export function together(place, sends, look, redraw, sending, standOf) {
     update(waits) {
       const before = lists
       items = waits?.items ?? []
+      if (!waits) rows.clear()
       lists = waits?.lists ?? []
       // An answer that the items have caught up with, or a list that is gone, has nothing more to say.
       for (const [list, { at }] of answered) {
@@ -220,6 +238,11 @@ export function together(place, sends, look, redraw, sending, standOf) {
       // Without an answer nothing tells what has changed: the marks say it once there is one.
       const gone = waits ? drop() : []
       if (gone.length) note = `${gone.map(what).join(', ')}: changed, and no longer chosen.`
+      draw()
+    },
+    /** He left the view: those that can't be chosen any more go. */
+    left() {
+      rows.clear()
       draw()
     },
   }

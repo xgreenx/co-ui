@@ -46,6 +46,8 @@ export function walk(go) {
     },
     /** The first question on the card after this one, or on the one before it; none past the ends. @param {1 | -1} way @returns {Stop | undefined} */
     step: (way) => nextCard(all, at, way),
+    /** The next one on another card, if one waits. */
+    after: () => [...all.slice(at), ...all.slice(0, at)].find((one) => one.at !== all[at].at),
     hide() {
       place.hidden = true
       all = []
