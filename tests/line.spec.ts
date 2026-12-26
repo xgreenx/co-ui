@@ -5,7 +5,7 @@
 // talk.write.spec.ts).
 
 import type { Page } from '@playwright/test'
-import { type Company, expect, test } from './open.js'
+import { type Company, drawNothing, expect, test } from './open.js'
 import { about, answering, writing } from './talk.js'
 
 const lost = (page: Page) => page.locator('#lost')
@@ -151,6 +151,7 @@ for (const [where, deep, opens] of [
 
     test(`leaves "New task", whose word goes out once when the line is back: ${where}`, async ({ company, page }) => {
       answering(company)
+      await page.addInitScript(drawNothing)
       await page.clock.install()
       await stands(page, () => opens(company, page))
       const back = await cut(page)
@@ -161,7 +162,7 @@ for (const [where, deep, opens] of [
       const send = dialog(page).getByRole('button', { name: 'Send', exact: true })
       await send.click()
       await expect(dialog(page)).toContainText('Nothing went out.')
-      // In one step: the space behind would draw each frame of it.
+      // In one step: the space behind would go through each frame of it.
       await page.clock.fastForward(5_000)
       back()
       await send.click()
