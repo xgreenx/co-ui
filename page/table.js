@@ -185,6 +185,8 @@ async function press(word, doing) {
 
 /** The piece being dragged, or the epic, by its key. @type {{ epic: string, row?: string } | undefined} */
 let dragged
+/** The mouse or the finger that drags it: another finger moves nothing and ends nothing. @type {number | undefined} */
+let draggedBy
 /** Where the pointer that drags is. @type {{ clientX: number, clientY: number } | undefined} */
 let pointer
 /** How near the edge of what is in sight a drag scrolls, in pixels, and how fast at the edge and past it, in pixels a millisecond. */
@@ -203,7 +205,7 @@ function aim(node, event) {
   return after
 }
 function dropped() {
-  dragged = pointer = undefined
+  dragged = draggedBy = pointer = undefined
   unaim()
   for (const one of list.querySelectorAll('.dragging')) one.classList.remove('dragging')
 }
@@ -371,8 +373,9 @@ function grip(name, what) {
   handle.type = 'button'
   handle.ariaLabel = `Move ${name}: drag it, or press the up and down arrows`
   handle.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) return
+    if (event.button !== 0 || !event.isPrimary) return
     dragged = what
+    draggedBy = event.pointerId
     pull(what, performance.now())
     handle.setPointerCapture(event.pointerId)
     handle.closest('.piece, .epic')?.classList.add('dragging')
@@ -393,20 +396,22 @@ function grip(name, what) {
 
 // The window hears the rest of a drag: a piece drawn anew meanwhile takes its handle, and what that would hear, away.
 addEventListener('pointermove', (event) => {
-  if (!dragged) return
+  if (!dragged || event.pointerId !== draggedBy) return
   pointer = { clientX: event.clientX, clientY: event.clientY }
   const node = under(dragged, event)
   node ? aim(node, event) : unaim()
 })
 addEventListener('pointerup', (event) => {
-  if (!dragged) return
+  if (!dragged || event.pointerId !== draggedBy) return
   const node = under(dragged, event)
   const after = !!node && aim(node, event)
   const what = dragged
   dropped()
   if (node) land(what, node, after)
 })
-addEventListener('pointercancel', dropped)
+addEventListener('pointercancel', (event) => {
+  if (event.pointerId === draggedBy) dropped()
+})
 
 /** @typedef {{ node: HTMLInputElement, holds: (place: number | null) => void }} Place */
 /**

@@ -336,6 +336,35 @@ test('a piece dragged above another goes to its place in the epic', async ({ com
   expect(words(company)).toEqual([{ says: 'place_row', task: 'T-0001', row: 'Receipt', at: 1, base: 0 }])
 })
 
+// Breaks: hear every finger's move, lift or end, each in turn; or let a second one on a handle take the drag over.
+test('a second finger neither moves nor ends a drag', async ({ company, page }) => {
+  company.press = takes
+  await company.open('/table.html')
+  const grip = page.getByRole('button', { name: /^Move Receipt:/ })
+  // In the window, with the pieces above it.
+  await grip.evaluate((node) => node.scrollIntoView({ block: 'end' }))
+  const from = await middle(grip)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  const first = (await page.locator('.piece[data-key="T-0001/Basket"]').boundingBox())!
+  await page.mouse.move(first.x + first.width / 2, first.y + 4)
+  const over = page.locator('.piece[data-key="T-0001/Basket"].over')
+  await expect(over).toHaveCount(1)
+  const second = (type: string, on: string) => page.locator(on).first().evaluate((node, type) => {
+    const { left, top } = node.getBoundingClientRect()
+    node.dispatchEvent(new PointerEvent(type, { pointerId: 77, pointerType: 'touch', isPrimary: false, bubbles: true, clientX: left + 4, clientY: top + 4 }))
+  }, type)
+  await second('pointerdown', '.piece[data-key="T-0001/Voucher"] .grip')
+  for (const type of ['pointermove', 'pointerup', 'pointercancel']) {
+    await second(type, '.piece[data-key="T-0001/Voucher"]')
+    await expect(page.locator('.dragging'), type).toHaveCount(1)
+    await expect(over, type).toHaveCount(1)
+  }
+  await page.mouse.up()
+  await expect(page.locator('#read')).toHaveText('Moving Receipt: done')
+  expect(words(company)).toEqual([{ says: 'place_row', task: 'T-0001', row: 'Receipt', at: 2, base: 0 }])
+})
+
 // Breaks: hear the end of a drag on the handle alone, which a new drawing takes away; leave what was aimed at marked.
 test('a drag whose piece is drawn anew ends where he lets go', async ({ company, page }) => {
   company.press = takes
