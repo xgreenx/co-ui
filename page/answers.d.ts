@@ -1060,12 +1060,17 @@ export interface TableRow {
 /** A part of a row's time. */
 export type TimePart = 'work' | 'reviews' | 'queues'
 
-/** The minutes a row has and what it used of them, from its take to its last merge. */
+/** The minutes a row has and what it used of them, from its take to its last merge, as moments: the page counts on from `at`. */
 export interface TimeUsed {
   given: number
-  used: number
-  /** What it went to; none from an older co. `since_merge` counts since its last merge, for one whose requests all merged. */
-  parts: { work: number; reviews: number; queue: number; since_merge: number | null } | null
+  /** What it went to until `at`. */
+  parts: { work: number; reviews: number; queue: number }
+  /** When it last turned to another part, or its last merge. */
+  at: string
+  /** The part that grows since `at`; none while nothing does. */
+  runs: TimePart | null
+  /** When its requests all merged; none before. */
+  merged: string | null
 }
 
 /** A member's answer in a row's talk to why its time ran out. */
