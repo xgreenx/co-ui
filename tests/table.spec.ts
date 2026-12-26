@@ -560,6 +560,101 @@ test('the filter keeps an epic for the cancelled pieces it draws', async ({ comp
   await expect(page.locator('.piece[data-key="T-0001/Basket"] .tag')).toHaveText('cancelled')
 })
 
+// Break: keep the first piece in sight still after a move, also when that is the moved one.
+test('after a drop the moved piece comes in sight beside the one it went beside', async ({ company, page }) => {
+  company.press = takes
+  await company.open('/table.html')
+  const [calendar, basket] = ['Calendar', 'Basket'].map((id) => page.locator(`.piece[data-key="T-0001/${id}"]`))
+  await basket!.scrollIntoViewIfNeeded()
+  const { height } = (await basket!.boundingBox())!
+  await page.getByRole('button', { name: /^Move Days without delivery:/ }).dragTo(basket!, { targetPosition: { x: 40, y: height - 4 } })
+  await expect(page.locator('#read')).toHaveText('Moving Calendar: done')
+  const was = (await calendar!.boundingBox())!.y
+  const [epic] = company.table!.epics
+  const [first, second] = epic!.rows
+  epic!.rows.splice(0, 2, { ...second!, place: 1 }, { ...first!, place: 2 })
+  company.move('store')
+  await expect(page.locator('.epic').first().locator('.piece').first()).toHaveAttribute('data-key', 'T-0001/Basket')
+  const now = { calendar: (await calendar!.boundingBox())!, basket: (await basket!.boundingBox())! }
+  expect(now.calendar.y).toBeCloseTo(now.basket.y + now.basket.height, 0)
+  expect(Math.abs(now.calendar.y - was)).toBeGreaterThan(now.basket.height / 2)
+  await expect(calendar!).toBeInViewport()
+})
+
+// Break: send each arrow press at once, counted from the last read.
+test('quick arrow presses each count, and one place goes once he stops', async ({ company, page }) => {
+  company.press = takes
+  await company.open('/table.html')
+  const grip = page.getByRole('button', { name: /^Move Days without delivery:/ })
+  await grip.focus()
+  for (const _ of [1, 2, 3]) await page.keyboard.press('ArrowDown')
+  await expect(page.locator('.epic').first().locator('.piece').last()).toHaveAttribute('data-key', 'T-0001/Calendar')
+  await expect(grip).toBeFocused()
+  await expect(page.locator('#read')).toHaveText('Moving Calendar: done')
+  expect(words(company)).toEqual([{ says: 'place_row', task: 'T-0001', row: 'Calendar', at: 4, base: 0 }])
+})
+
+// Break: draw an answer that comes between arrow presses.
+test('arrow presses add up across an answer that comes between them', async ({ company, page }) => {
+  company.press = takes
+  await company.open('/table.html')
+  const grip = page.getByRole('button', { name: /^Move Days without delivery:/ })
+  await grip.focus()
+  await page.keyboard.press('ArrowDown')
+  const read = page.waitForResponse(/answers\/page\.table/)
+  company.move('store')
+  await read
+  await page.evaluate(() => new Promise(requestAnimationFrame))
+  await page.keyboard.press('ArrowDown')
+  await expect(page.locator('#read')).toHaveText('Moving Calendar: done')
+  expect(words(company)).toEqual([{ says: 'place_row', task: 'T-0001', row: 'Calendar', at: 3, base: 0 }])
+})
+
+// Break: put Take back in the column where Cancel stood.
+test('Take back comes elsewhere than where Cancel stood', async ({ company, page }) => {
+  company.press = takes
+  await page.clock.install()
+  await company.open('/table.html')
+  const cancel = page.getByRole('button', { name: 'Cancel Seeds by weight' })
+  await cancel.scrollIntoViewIfNeeded()
+  await page.clock.runFor(SETTLES)
+  const was = (await cancel.boundingBox())!
+  await cancel.click()
+  await expect(page.locator('#read')).toHaveText('Cancelling Basket: done')
+  cancelled(company, 'Basket', 'W-0010')
+  company.move('store')
+  const back = (await page.locator('.piece[data-key="T-0001/Basket"]').getByRole('button', { name: 'Take back' }).boundingBox())!
+  const apart = back.x >= was.x + was.width || was.x >= back.x + back.width || back.y >= was.y + was.height || was.y >= back.y + back.height
+  expect(apart).toBe(true)
+})
+
+// Break: let the refusal take a line of its own in the head.
+test('a refusal pushes the table down not at all', async ({ company, page }) => {
+  company.press = () => ({ refused: 'Basket has an open request: https://github.com/acme/site/pull/12, and another one that is open too' })
+  await company.open('/table.html')
+  const first = page.locator('.epic').first()
+  const cancel = page.getByRole('button', { name: 'Cancel Seeds by weight' })
+  await cancel.scrollIntoViewIfNeeded()
+  const before = (await first.boundingBox())!.y
+  await cancel.click()
+  await expect(page.locator('#lost')).toContainText('NOT done: Basket has an open request')
+  expect((await first.boundingBox())!.y).toBe(before)
+})
+
+// Break: let the refusal grow with its words, or take away the button that closes it.
+test('a refusal of 6,000 letters leaves Cancel to press, and closes', async ({ company, page }) => {
+  company.press = () => ({ refused: `Basket has an open request ${'and more words '.repeat(430)}` })
+  await company.open('/table.html')
+  await page.getByRole('button', { name: 'Cancel Seeds by weight' }).click()
+  await expect(page.locator('#lost')).toContainText('NOT done: Basket has an open request')
+  expect((await page.locator('#lost').boundingBox())!.height).toBeLessThan(page.viewportSize()!.height / 3)
+  const cancel = page.locator('.piece .cancel').last()
+  await cancel.scrollIntoViewIfNeeded()
+  await cancel.click({ trial: true, timeout: 2000 })
+  await page.getByRole('button', { name: 'Close the message' }).click()
+  await expect(page.locator('#lost')).toBeHidden()
+})
+
 // Break: show a name that co leaves out as it comes.
 test('a name co leaves out stands as the id', async ({ company, page }) => {
   const [epic] = company.table!.epics

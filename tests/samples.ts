@@ -535,6 +535,8 @@ export const samples: Routes & Record<string, unknown> = {
         "question": "What opens the label printer?"
       },
       "program": "Unlocks the printer first.",
+      "learned_in": "acme/site",
+      "source": "https://github.com/acme/site/blob/HEAD/docs/printer.md",
       "shown": {
         "times": 3,
         "members": 2,
@@ -560,6 +562,8 @@ export const samples: Routes & Record<string, unknown> = {
       },
       "question": null,
       "program": null,
+      "learned_in": null,
+      "source": null,
       "shown": {
         "times": 0,
         "members": 0,
@@ -579,6 +583,8 @@ export const samples: Routes & Record<string, unknown> = {
         "question": "How are seeds kept and sold?"
       },
       "program": null,
+      "learned_in": null,
+      "source": "D-001",
       "shown": {
         "times": 0,
         "members": 0,
@@ -600,6 +606,8 @@ export const samples: Routes & Record<string, unknown> = {
         "question": "How are seeds kept and sold?"
       },
       "program": null,
+      "learned_in": null,
+      "source": "D-001",
       "shown": {
         "times": 0,
         "members": 0,
