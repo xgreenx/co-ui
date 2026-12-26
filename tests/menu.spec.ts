@@ -7,7 +7,7 @@ const panel = (page: Page) => page.locator('#under')
 const press = (page: Page, name: string) => panel(page).getByRole('button', { name, exact: true }).click()
 
 const FIRST = ['Table', 'Tasks', 'Waits for you', 'Missed', 'Priorities', 'Merges', 'Test runs', 'Interactions', 'Disk']
-const ALL = [...FIRST.slice(0, -1), 'What you asked for', 'Versions', 'What we know', 'Roles', 'Disk']
+const ALL = [...FIRST.slice(0, -1), 'What you asked for', 'Versions', 'What we know', 'What cost time', 'Roles', 'Disk']
 /** A view's name alone: the disk's has the room left behind it. */
 const names = (page: Page) => tabs(page).filter({ visible: true }).locator('span').evaluateAll((all) => all.map((one) => one.firstChild!.textContent))
 const shows = (page: Page, wanted: string[]) => expect.poll(() => names(page)).toEqual(wanted)
@@ -60,6 +60,22 @@ test('a view opened from "More" has its tab in sight', async ({ company, page })
   await more(page).click()
   await panel(page).getByRole('link', { name: 'Roles' }).click()
   await expect(tabs(page).filter({ hasText: 'Roles' })).toBeInViewport({ ratio: 1 })
+})
+
+// Break: follow the open tab also once the owner scrolled the row.
+test('a row of tabs he scrolled stays when a tab grows', async ({ company, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await company.open('/#merges')
+  const row = page.getByRole('navigation', { name: 'Views' })
+  await expect(page.locator('#to-merges')).toBeInViewport({ ratio: 1 })
+  await row.hover()
+  await page.mouse.wheel(-2000, 0)
+  await expect.poll(() => row.evaluate((one) => one.scrollLeft)).toBe(0)
+  await page.locator('#to-table').evaluate((tab) => {
+    tab.style.paddingLeft = '4rem'
+  })
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  expect(await row.evaluate((one) => one.scrollLeft)).toBe(0)
 })
 
 // Break: show no tab, or no line under "More", for a view that the kept choice does not name.

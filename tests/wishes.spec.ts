@@ -1,8 +1,15 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from './open.js'
+
+/** Opens the wishes from "More", where they stand until the owner chooses them. */
+async function wishes(page: Page) {
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.locator('#under').getByRole('link', { name: 'What you asked for' }).click()
+}
 
 test('each wish stands under its heading with how far it is', async ({ company, page }, info) => {
   await company.open()
-  await page.getByRole('link', { name: 'What you asked for' }).click()
+  await wishes(page)
   const view = page.getByRole('region', { name: 'What you asked for' })
   await expect(view.getByRole('heading')).toHaveText(['7 things you asked for', 'Waits for you', 'What you do on the page', 'The shop'])
   await expect(view.getByRole('button')).toHaveText(['1 waits for you', '2 in work', '1 built', '1 live', '1 dropped'])
@@ -88,7 +95,7 @@ test('wishes are read while their view is open, and a link keeps the focus', asy
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
   expect(company.reads()).not.toContain('page.wishes')
-  await page.getByRole('link', { name: 'What you asked for' }).click()
+  await wishes(page)
   const link = page.locator('#wishes').getByRole('link').first()
   await link.focus()
   company.answers['page.waits']!.hidden = 7

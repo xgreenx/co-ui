@@ -1,5 +1,7 @@
 // Since when the owner has not read what happened. Only this browser keeps it.
 
+import { store, stored } from './kept.js'
+
 const KEY = 'visit'
 /** Away for less than this, the visit goes on. */
 const BREAK_MS = 10 * 60_000
@@ -11,12 +13,8 @@ const BREAK_MS = 10 * 60_000
 
 /** @returns {Visit} */
 function kept() {
-  try {
-    const { since, left, read } = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-    return { since: real(since), left: real(left), read: real(read) }
-  } catch {
-    return {}
-  }
+  const { since, left, read } = /** @type {{ since?: unknown, left?: unknown, read?: unknown }} */ (stored(KEY) ?? {})
+  return { since: real(since), left: real(left), read: real(read) }
 }
 
 /** @param {unknown} at */
@@ -24,11 +22,7 @@ const real = (at) => (typeof at === 'string' && Date.parse(at) ? at : undefined)
 
 /** @param {Visit} visit */
 function keep(visit) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(visit))
-  } catch {
-    // A browser that keeps nothing shows each visit as the first.
-  }
+  store(KEY, visit)
 }
 
 /** The page is seen again: since when what happened is unread; none on the first visit. */

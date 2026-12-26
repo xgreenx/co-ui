@@ -1,6 +1,8 @@
+import type { Locator } from '@playwright/test'
 import type { Said, Sent, Table } from '../page/answers.js'
 import { SETTLES } from '../page/dom.js'
-import { expect, test } from './open.js'
+import { AGAIN_MS } from '../page/source.js'
+import { type Company, expect, test } from './open.js'
 
 /** The talk co answers for the calendar row: its word and the answer to it. */
 const talk = (): Said[] => [
@@ -9,14 +11,16 @@ const talk = (): Said[] => [
 ]
 
 test('the table shows each epic with its pieces in order, their stage, next step, worker and why', async ({ company, page }, info) => {
-  const table = company.answers['page.table']!
+  const table = company.table!
   const [shop, bus] = table.epics
   Object.assign(shop!.rows[0]!, { comments: 2, unseen: 1 })
   // The sample's cancelled piece, Voucher, stands in its epic's list.
   expect(shop!.cancelled.map(({ id }) => id)).toEqual(['Voucher'])
   await company.open('/table.html')
   const epics = page.locator('.epic')
-  await expect(epics.locator('.epic-head')).toHaveText([/^1\. Garden shop4 pieces, 10 points/, /^2\. Bus times4 pieces, 17 points/])
+  await expect(epics.locator('.epic-head')).toHaveText(['Garden shop', 'Bus times'])
+  await expect(epics.locator('.sums')).toHaveText([/^4 pieces, 10 points · /, /^4 pieces, 17 points · /])
+  await expect(epics.nth(1).getByLabel('Place of Bus times among all epics')).toHaveValue('2')
   const pieces = epics.first().locator('.piece')
   // The cancelled one stays out until asked for.
   await expect(pieces.locator('.what')).toHaveText([
@@ -38,7 +42,7 @@ test('the table shows each epic with its pieces in order, their stage, next step
   expect(wider).toBe(false)
   await page.screenshot({ path: info.outputPath('table.png'), fullPage: true })
 
-  await page.getByLabel('Cancelled ones').check()
+  await page.getByLabel('Cancelled', { exact: true }).check()
   await expect(pieces).toHaveCount(5)
   await expect(pieces.last().locator('.tag')).toHaveText('cancelled')
   await expect(pieces.last().locator('.what')).toHaveText('Customers buy a voucher and give it to somebody.')
@@ -154,6 +158,21 @@ test('a kept text of closed epics that is no list closes none', async ({ company
   await expect(page.locator('.piece')).not.toHaveCount(0)
 })
 
+// Break: keep the closed epics by a bare write: a full store stops the click.
+test('an epic closes when the browser keeps nothing more', async ({ company, page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await company.open('/table.html')
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('The store is full', 'QuotaExceededError')
+    }
+  })
+  await page.locator('.epic-head').first().click()
+  await expect(page.locator('.epic-head').first()).toHaveAttribute('aria-expanded', 'false')
+  expect(errors).toEqual([])
+})
+
 // Break: take talk that did not load for talk without comments.
 test('comments that did not load say so at the row, not that there are none', async ({ company, page }) => {
   delete company.answers['page.talk']
@@ -184,8 +203,8 @@ test('a press on Send that takes the focus from a moved table still sends', asyn
   const calendar = page.locator('.piece').first()
   await calendar.locator('.what').click()
   await calendar.getByRole('textbox').fill('Sundays too?')
-  company.answers['page.table']!.epics[0]!.rows[1]!.stage = 'ready_to_merge'
-  const read = page.waitForResponse(/answers\/page\.table/)
+  company.table!.epics[0]!.rows[1]!.stage = 'ready_to_merge'
+  const read = page.waitForResponse(/answers\/page\.stream/)
   company.move('store')
   await read
   await calendar.getByRole('button', { name: 'Send comment' }).hover()
@@ -225,8 +244,8 @@ test('a new read keeps the keyboard where it was', async ({ company, page }) => 
   await page.keyboard.press('Enter')
   await expect(head).toHaveAttribute('aria-expanded', 'false')
   await expect(head).toBeFocused()
-  company.answers['page.table']!.epics[0]!.rows[1]!.stage = 'ready_to_merge'
-  const read = page.waitForResponse(/answers\/page\.table/)
+  company.table!.epics[0]!.rows[1]!.stage = 'ready_to_merge'
+  const read = page.waitForResponse(/answers\/page\.stream/)
   company.move('store')
   await read
   await expect(page.locator('#read')).toHaveText(/^Read /)
@@ -237,12 +256,13 @@ test('a new read keeps the keyboard where it was', async ({ company, page }) => 
 test('a piece that comes above the view leaves the one in view where it stands', async ({ company, page }) => {
   await page.setViewportSize({ width: 900, height: 400 })
   await company.open('/table.html')
-  const [shop, bus] = company.answers['page.table']!.epics
+  const [shop, bus] = company.table!.epics
   const watched = page.locator(`.piece[data-key="${bus!.rows[0]!.key}"]`)
   await watched.evaluate((piece) => scrollBy(0, piece.getBoundingClientRect().top - 100))
   const before = (await watched.boundingBox())!.y
   shop!.rows.unshift({ ...shop!.rows[0]!, key: 'T-0001/Coupons', id: 'Coupons', label: 'Coupons', plain: null })
-  const read = page.waitForResponse(/answers\/page\.table/)
+  numbered(company.table!)
+  const read = page.waitForResponse(/answers\/page\.stream/)
   company.move('store')
   await read
   await expect(page.locator('.piece[data-key="T-0001/Coupons"]')).toHaveCount(1)
@@ -257,8 +277,8 @@ test('a marked text outlives a new read', async ({ company, page }) => {
   await what.evaluate((button) => getSelection()!.selectAllChildren(button))
   const marked = await page.evaluate(() => getSelection()!.toString())
   expect(marked).not.toBe('')
-  company.answers['page.table']!.epics[1]!.rows[0]!.stage = 'ready_to_merge'
-  const read = page.waitForResponse(/answers\/page\.table/)
+  company.table!.epics[1]!.rows[1]!.stage = 'ready_to_merge'
+  const read = page.waitForResponse(/answers\/page\.stream/)
   company.move('store')
   await read
   await expect(page.locator('.piece .tag').filter({ hasText: 'ready to merge' })).not.toHaveCount(0)
@@ -278,14 +298,14 @@ test('a row opened with the keyboard keeps it', async ({ company, page }) => {
 // Break: set each node in by its place, so that the ones after a piece that left are moved.
 test('a piece that leaves takes the keyboard from none after it', async ({ company, page }) => {
   await company.open('/table.html')
-  const [shop] = company.answers['page.table']!.epics
+  const [shop] = company.table!.epics
   const second = page.locator(`.piece[data-key="${shop!.rows[1]!.key}"] .what`)
   await second.focus()
   shop!.rows.shift()
-  const read = page.waitForResponse(/answers\/page\.table/)
+  const read = page.waitForResponse(/answers\/page\.stream/)
   company.move('store')
   await read
-  await expect(page.locator(`.piece[data-key="${company.answers['page.table']!.epics[0]!.rows[0]!.key}"]`)).toHaveCount(1)
+  await expect(page.locator(`.piece[data-key="${company.table!.epics[0]!.rows[0]!.key}"]`)).toHaveCount(1)
   await expect(page.locator('.piece')).toHaveCount(7)
   await expect(second).toBeFocused()
 })
@@ -313,7 +333,7 @@ test('a cancelled piece stands under its epic on request, and Take back undoes i
   await page.clock.install()
   await company.open('/table.html')
   await expect(page.locator('#sum')).toHaveText('2 epics, 8 pieces, 27 points, 1 cancelled')
-  await page.getByLabel('Cancelled ones').check()
+  await page.getByLabel('Cancelled', { exact: true }).check()
   // Take back just came, and takes a press once it stood still.
   await page.clock.runFor(SETTLES)
   const voucher = page.locator('.piece[data-key="T-0001/Voucher"]')
@@ -331,6 +351,139 @@ test('a piece dragged above another goes to its place in the epic', async ({ com
   await grip.dragTo(page.locator('.piece[data-key="T-0001/Calendar"]'), { targetPosition: { x: 40, y: 4 } })
   await expect(page.locator('#read')).toHaveText('Moving Receipt: done')
   expect(words(company)).toEqual([{ says: 'place_row', task: 'T-0001', row: 'Receipt', at: 1, base: 0 }])
+})
+
+// Breaks: hear every finger's move, lift or end, each in turn; or let a second one on a handle take the drag over.
+test('a second finger neither moves nor ends a drag', async ({ company, page }) => {
+  company.press = takes
+  await company.open('/table.html')
+  const grip = page.getByRole('button', { name: /^Move Receipt:/ })
+  // In the window, with the pieces above it.
+  await grip.evaluate((node) => node.scrollIntoView({ block: 'end' }))
+  const from = await middle(grip)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  const first = (await page.locator('.piece[data-key="T-0001/Basket"]').boundingBox())!
+  await page.mouse.move(first.x + first.width / 2, first.y + 4)
+  const over = page.locator('.piece[data-key="T-0001/Basket"].over')
+  await expect(over).toHaveCount(1)
+  const second = (type: string, on: string) => page.locator(on).first().evaluate((node, type) => {
+    const { left, top } = node.getBoundingClientRect()
+    node.dispatchEvent(new PointerEvent(type, { pointerId: 77, pointerType: 'touch', isPrimary: false, bubbles: true, clientX: left + 4, clientY: top + 4 }))
+  }, type)
+  await second('pointerdown', '.piece[data-key="T-0001/Calendar"] .grip')
+  for (const type of ['pointermove', 'pointerup', 'pointercancel']) {
+    await second(type, '.piece[data-key="T-0001/Calendar"]')
+    await expect(page.locator('.dragging'), type).toHaveCount(1)
+    await expect(over, type).toHaveCount(1)
+  }
+  await page.mouse.up()
+  await expect(page.locator('#read')).toHaveText('Moving Receipt: done')
+  expect(words(company)).toEqual([{ says: 'place_row', task: 'T-0001', row: 'Receipt', at: 2, base: 0 }])
+})
+
+// Breaks: hear the end of a drag on the handle alone, which a new drawing takes away; leave what was aimed at marked;
+// or draw the dragged piece anew without its look.
+test('a drag whose piece is drawn anew ends where he lets go', async ({ company, page }) => {
+  company.press = takes
+  await company.open('/table.html')
+  const drawAnew = async (label: string) => {
+    company.table!.epics[0]!.rows.find(({ id }) => id === 'Receipt')!.label = label
+    // Another window that takes the focus ends the press for the reads, which draw nothing under his finger, not the drag.
+    await page.evaluate(() => dispatchEvent(new Event('blur')))
+    const read = page.waitForResponse(/answers\/page\.stream/)
+    company.move('store')
+    await read
+    await expect(page.getByRole('button', { name: `Move ${label}: drag it, or press the up and down arrows` })).toBeVisible()
+  }
+  const marked = page.locator('.over, .under, .dragging')
+  const grab = async (label: string) => {
+    const handle = page.getByRole('button', { name: new RegExp(`^Move ${label}:`) })
+    // In the window, with the piece above it, where it goes.
+    await handle.evaluate((node) => node.scrollIntoView({ block: 'end' }))
+    const box = (await handle.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await expect(marked).toHaveCount(1)
+  }
+  await grab('Receipt')
+  await drawAnew('A receipt')
+  const first = (await page.locator('.piece[data-key="T-0001/Basket"]').boundingBox())!
+  await page.mouse.move(first.x + first.width / 2, first.y + 4)
+  await expect(page.locator('.piece.over')).toHaveCount(1)
+  await drawAnew('One receipt')
+  await expect(page.locator('.piece.dragging')).toHaveCount(1)
+  await page.mouse.up()
+  await expect(page.locator('#read')).toHaveText('Moving Receipt: done')
+  await expect(marked).toHaveCount(0)
+  expect(words(company)).toEqual([{ says: 'place_row', task: 'T-0001', row: 'Receipt', at: 2, base: 0 }])
+
+  await grab('One receipt')
+  await drawAnew('The receipt')
+  await page.mouse.move(2, 2)
+  await page.mouse.up()
+  await expect(marked).toHaveCount(0)
+  await page.mouse.move(first.x + first.width / 2, first.y + 4)
+  await expect(marked).toHaveCount(0)
+  expect(words(company)).toHaveLength(1)
+})
+
+// Breaks: show the key of a piece; make a link of one that is not on the table; leave the filter or the closed epic in
+// the way of the line; say nothing where the page may show none of it.
+test('a waiting piece names what it waits for, and a press leads to that line', async ({ company, page }, info) => {
+  const [shop, bus] = company.table!.epics
+  const delays = bus!.rows.find(({ id }) => id === 'Delays')!
+  Object.assign(delays, {
+    next: 'waits for',
+    waits: [
+      { kind: 'piece', key: shop!.rows[0]!.key, name: shop!.rows[0]!.plain!.what, never: false },
+      { kind: 'piece', key: 'T-0002/Gone', name: null, never: true },
+      { kind: 'request', owner: 'acme', repo: 'app', number: 3, never: false },
+      { kind: 'question', id: 'Q-0001', what: 'Which colour?', to: 'owner', never: false },
+      { kind: 'question', id: 'Q-0002', what: null, to: null, never: false },
+      { kind: 'release', repo: 'acme/app', tag: 'v2', never: false },
+      { kind: 'release', repo: 'acme/app', tag: null, never: true },
+      { kind: 'run', id: 128, never: false },
+    ],
+  } satisfies Partial<typeof delays>)
+  const fares = bus!.rows.find(({ id }) => id === 'Fares')!
+  Object.assign(fares, { next: 'waits for', waits: [] } satisfies Partial<typeof fares>)
+  await company.open('/table.html')
+  const waits = page.locator(`.piece[data-key="${delays.key}"] .stage`)
+  await expect(waits.locator('div.next').first()).toHaveText('waits for:')
+  await expect(waits.locator('li')).toHaveText([
+    'Customers see which days have no delivery and cannot choose them.',
+    'a piece that no open plan has (it never comes: the plan has to change)',
+    'app#3', 'your answer: Which colour?', 'the answer to a question', 'the release v2 of acme/app',
+    'a release of acme/app that is still a draft (it never comes: the plan has to change)', 'the end of a test run',
+  ])
+  await expect(waits.getByRole('button')).toHaveCount(1)
+  await expect(waits.getByRole('link', { name: 'app#3' })).toHaveAttribute('href', 'https://github.com/acme/app/pull/3')
+  await expect(page.locator(`.piece[data-key="${fares.key}"] .next`)).toHaveText('waits for something that this page does not show')
+  await page.screenshot({ path: info.outputPath('waits.png'), fullPage: true })
+
+  await page.locator('.epic-head').first().click()
+  const calendar = page.locator(`.piece[data-key="${shop!.rows[0]!.key}"] .what`)
+  await expect(calendar).toHaveCount(0)
+  await page.getByLabel('Filter').fill('app#3')
+  await expect(page.locator('.piece')).toHaveCount(1)
+  await waits.getByRole('button').click()
+  await expect(calendar).toBeFocused()
+  await expect(calendar).toBeInViewport()
+  await expect(page.getByLabel('Filter')).toHaveValue('')
+})
+
+// Break: lead to a stopped piece without drawing the stopped ones.
+test('a press on a stopped piece that is left out brings its line', async ({ company, page }) => {
+  const [, bus] = company.table!.epics
+  const [routes, delays] = ['Routes', 'Delays'].map((id) => bus!.rows.find((row) => row.id === id)!)
+  Object.assign(delays!, { next: 'waits for', waits: [{ kind: 'piece', key: routes!.key, name: 'Routes', never: false }] } satisfies Partial<typeof delays>)
+  await company.open('/table.html')
+  const line = page.locator(`.piece[data-key="${routes!.key}"] .what`)
+  await page.getByLabel('Stopped', { exact: true }).uncheck()
+  await expect(line).toHaveCount(0)
+  await page.locator(`.piece[data-key="${delays!.key}"] .stage`).getByRole('button', { name: 'Routes' }).click()
+  await expect(line).toBeFocused()
 })
 
 // Break: let the arrow keys do nothing on the handle.
@@ -390,9 +543,9 @@ test('a piece gets a place of its own among all, and gives it back', async ({ co
 // Breaks: send the place on the page in place of co's, for an epic or for a piece.
 test('a move counts places as co does, over what the page leaves out too', async ({ company, page }) => {
   company.press = takes
-  const [shop, bus] = company.answers['page.table']!.epics
+  const [shop, bus] = company.table!.epics
   // The first place of each order is one that the page does not show.
-  for (const one of [shop!, bus!, ...shop!.rows]) if (one.place !== null) one.place += 1
+  for (const one of [shop!, bus!, ...shop!.rows]) one.place += 1
   await company.open('/table.html')
   await page.getByRole('button', { name: /^Move Garden shop:/ }).focus()
   await page.keyboard.press('ArrowDown')
@@ -432,7 +585,7 @@ test('a table that came while the place among all had the keyboard is drawn once
   await place.fill('1')
   await place.press('Enter')
   await expect(page.locator('#read')).toHaveText('Moving Receipt: done')
-  company.answers['page.table']!.epics[0]!.rows[0]!.plain!.what = 'Drawn anew'
+  company.table!.epics[0]!.rows[0]!.plain!.what = 'Drawn anew'
   company.move('store')
   await expect(page.locator('#read')).toHaveText(/^Read/)
   await expect(page.locator('.piece .what').first()).not.toHaveText('Drawn anew')
@@ -463,7 +616,7 @@ test('a second press where Cancel stood takes nothing until what stands there no
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
   await page.mouse.click(x, y)
   await expect(page.locator('#read')).toHaveText('Cancelling Basket: done')
-  const [epic] = company.answers['page.table']!.epics
+  const [epic] = company.table!.epics
   const [row] = epic!.rows.splice(epic!.rows.findIndex(({ id }) => id === 'Basket'), 1)
   epic!.cancelled.unshift({ key: row!.key, id: row!.id, label: row!.label, points: row!.points, plain: row!.plain, at: '2026-12-26T05:00:00Z', word: 'W-0010' })
   company.move('store')
@@ -488,7 +641,7 @@ test('a place among all set back to where it stood before is sent', async ({ com
   await place.fill('1')
   await place.press('Enter')
   await expect(page.locator('#read')).toHaveText('Moving Receipt: done')
-  company.answers['page.table']!.epics[0]!.rows.find(({ id }) => id === 'Receipt')!.global = 1
+  company.table!.epics[0]!.rows.find(({ id }) => id === 'Receipt')!.global = 1
   company.move('store')
   await expect(page.locator('#read')).toHaveText(/^Read/)
   await place.fill('3')
@@ -500,9 +653,15 @@ test('a place among all set back to where it stood before is sent', async ({ com
   ])
 })
 
+/** Gives each row the place it stands at. */
+function numbered({ epics }: Table) {
+  for (const { rows } of epics) rows.forEach((row, at) => { row.place = at + 1 })
+  epics.flatMap(({ rows }) => rows).forEach((row, at) => { row.global = at + 1 })
+}
+
 /** Moves a row of the first epic to its cancelled ones, as co does once it took the cancel. */
-function cancelled(company: { answers: { 'page.table'?: Table } }, id: string, word: string) {
-  const [epic] = company.answers['page.table']!.epics
+function cancelled(company: { table: Table | undefined }, id: string, word: string) {
+  const [epic] = company.table!.epics
   const [row] = epic!.rows.splice(epic!.rows.findIndex((one) => one.id === id), 1)
   epic!.cancelled.unshift({ key: row!.key, id: row!.id, label: row!.label, points: row!.points, plain: row!.plain, at: '2026-12-26T05:00:00Z', word })
 }
@@ -539,10 +698,10 @@ test('the filter keeps an epic for the cancelled pieces it draws', async ({ comp
   await company.open('/table.html')
   await page.getByLabel('Filter').fill('voucher')
   await expect(page.locator('#epics')).toHaveText('Nothing has these words.')
-  await page.getByLabel('Cancelled ones').check()
+  await page.getByLabel('Cancelled', { exact: true }).check()
   await expect(page.locator('.piece')).toHaveCount(1)
   await expect(page.locator('.piece[data-key="T-0001/Voucher"] .tag')).toHaveText('cancelled')
-  await page.getByLabel('Cancelled ones').uncheck()
+  await page.getByLabel('Cancelled', { exact: true }).uncheck()
   await page.getByLabel('Filter').fill('grams of a seed')
   // The filter moved Cancel: it takes a press once it stood still.
   await page.clock.runFor(SETTLES)
@@ -553,34 +712,305 @@ test('the filter keeps an epic for the cancelled pieces it draws', async ({ comp
   await expect(page.locator('.piece[data-key="T-0001/Basket"] .tag')).toHaveText('cancelled')
 })
 
-// Break: show a name or a place that co leaves out as it comes.
-test('a name or place co leaves out stands as the id, or as no number', async ({ company, page }) => {
-  const [epic] = company.answers['page.table']!.epics
+// Break: keep the first piece in sight still after a move, also when that is the moved one.
+test('after a drop the moved piece comes in sight beside the one it went beside', async ({ company, page }) => {
+  company.press = takes
+  await company.open('/table.html')
+  const [calendar, basket] = ['Calendar', 'Basket'].map((id) => page.locator(`.piece[data-key="T-0001/${id}"]`))
+  await basket!.scrollIntoViewIfNeeded()
+  const { height } = (await basket!.boundingBox())!
+  await page.getByRole('button', { name: /^Move Days without delivery:/ }).dragTo(basket!, { targetPosition: { x: 40, y: height - 4 } })
+  await expect(page.locator('#read')).toHaveText('Moving Calendar: done')
+  const was = (await calendar!.boundingBox())!.y
+  const [epic] = company.table!.epics
+  const [first, second] = epic!.rows
+  epic!.rows.splice(0, 2, { ...second!, place: 1 }, { ...first!, place: 2 })
+  epic!.base++
+  company.move('store')
+  await expect(page.locator('.epic').first().locator('.piece').first()).toHaveAttribute('data-key', 'T-0001/Basket')
+  const now = { calendar: (await calendar!.boundingBox())!, basket: (await basket!.boundingBox())! }
+  expect(now.calendar.y).toBeCloseTo(now.basket.y + now.basket.height, 0)
+  expect(Math.abs(now.calendar.y - was)).toBeGreaterThan(now.basket.height / 2)
+  await expect(calendar!).toBeInViewport()
+})
+
+/** How much of a piece lies between its epic's head, under the bar, and the window's end, of 1. */
+const inSight = (piece: Locator) => piece.evaluate((node) => {
+  const { top, bottom, height } = node.getBoundingClientRect()
+  const from = document.querySelector('.table-bar')!.getBoundingClientRect().bottom + document.querySelector('.epic > h2')!.getBoundingClientRect().height
+  return (Math.min(bottom, innerHeight) - Math.max(top, from)) / Math.min(height, innerHeight - from)
+})
+/** The shop with so many pieces that no window holds them. */
+function many(company: Company) {
+  const [shop] = company.table!.epics
+  const one = shop!.rows[3]!
+  shop!.rows = Array.from({ length: 24 }, (_, i) => ({ ...one, key: `T-0001/P${i + 1}`, id: `P${i + 1}`, label: `Part ${i + 1}` }))
+  numbered(company.table!)
+  return shop!
+}
+
+// Break: keep the one it went above where it stood, whatever that leaves of the moved one.
+test('a piece dragged above the first one in sight stands whole under the heads', async ({ company, page }) => {
+  company.press = takes
+  const shop = many(company)
+  await company.open('/table.html')
+  const [goal, moved] = ['P10', 'P11'].map((id) => page.locator(`.piece[data-key="T-0001/${id}"]`))
+  await underHeads(goal!)
+  await page.getByRole('button', { name: /^Move Part 11:/ }).dragTo(goal!, { targetPosition: { x: 40, y: 4 } })
+  await expect(page.locator('#read')).toHaveText('Moving P11: done')
+  const [ten, eleven] = shop.rows.slice(9, 11)
+  shop.rows.splice(9, 2, { ...eleven!, place: 10 }, { ...ten!, place: 11 })
+  shop.base++
+  company.move('store')
+  await expect(page.locator('.epic').first().locator('.piece').nth(9)).toHaveAttribute('data-key', 'T-0001/P11')
+  await expect.poll(() => inSight(moved!)).toBeGreaterThan(0.98)
+})
+
+/** Scrolls the window so that a piece stands right below its epic's head. */
+const underHeads = (piece: Locator) => piece.evaluate((node) => scrollBy(0, node.getBoundingClientRect().top -
+  document.querySelector('.table-bar')!.getBoundingClientRect().bottom - document.querySelector('.epic > h2')!.getBoundingClientRect().height))
+/** Part 11 goes right above Part 10, as co writes it. */
+function above(shop: Table['epics'][number]) {
+  const [ten, eleven] = shop.rows.slice(9, 11)
+  shop.rows.splice(9, 2, { ...eleven!, place: 10 }, { ...ten!, place: 11 })
+  shop.base++
+}
+
+// Breaks: take the next table for the one with his move; or scroll to the piece where it still stands.
+test('a dropped piece stands whole in sight, though another change came before it', async ({ company, page }) => {
+  company.press = takes
+  const shop = many(company)
+  await company.open('/table.html')
+  const [goal, moved] = ['P10', 'P11'].map((id) => page.locator(`.piece[data-key="T-0001/${id}"]`))
+  await underHeads(goal!)
+  await page.getByRole('button', { name: /^Move Part 11:/ }).dragTo(goal!, { targetPosition: { x: 40, y: 4 } })
+  await expect(page.locator('#read')).toHaveText('Moving P11: done')
+  // The drag scrolled while it was near the edge: now nothing above the goal is in sight.
+  await underHeads(goal!)
+  const was = (await goal!.boundingBox())!.y
+  shop.rows[12]!.plain = { ...shop.rows[12]!.plain!, what: 'Changed by another' }
+  company.move('store')
+  await expect(page.getByRole('button', { name: 'Changed by another', exact: true })).toHaveCount(1)
+  expect((await goal!.boundingBox())!.y).toBeCloseTo(was, 0)
+  above(shop)
+  company.move('store')
+  await expect(page.locator('.epic').first().locator('.piece').nth(9)).toHaveAttribute('data-key', 'T-0001/P11')
+  await expect.poll(() => inSight(moved!)).toBeGreaterThan(0.98)
+})
+
+// Break: await a refused move still, so that the page goes to the piece once another puts it there.
+test('a refused drop scrolls nothing later', async ({ company, page }) => {
+  company.press = () => ({ refused: 'The order changed.' })
+  const shop = many(company)
+  await company.open('/table.html')
+  const goal = page.locator('.piece[data-key="T-0001/P10"]')
+  await underHeads(goal)
+  await page.getByRole('button', { name: /^Move Part 11:/ }).dragTo(goal, { targetPosition: { x: 40, y: 4 } })
+  await expect(page.locator('#lost')).toHaveText('NOT done: The order changed.')
+  const last = page.locator('.piece[data-key="T-0001/P24"]')
+  await underHeads(last)
+  const was = (await last.boundingBox())!.y
+  above(shop)
+  company.move('store')
+  await expect(page.locator('.epic').first().locator('.piece').nth(9)).toHaveAttribute('data-key', 'T-0001/P11')
+  expect((await last.boundingBox())!.y).toBeCloseTo(was, 0)
+  await expect(page.locator('#lost')).toHaveText('NOT done: The order changed.')
+})
+
+// Break: draw what others changed before co has the move of the arrows.
+test('a piece moved by an arrow stays there while another change comes', async ({ company, page }) => {
+  company.press = takes
+  const shop = many(company)
+  await company.open('/table.html')
+  const order = () => page.locator('.epic').first().locator('.piece').evaluateAll((all) => all.slice(9, 11).map((one) => (one as HTMLElement).dataset.key))
+  await page.getByRole('button', { name: /^Move Part 11:/ }).focus()
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator('#read')).toHaveText('Moving P11: done')
+  shop.rows[12]!.plain = { ...shop.rows[12]!.plain!, what: 'Changed by another' }
+  company.move('store')
+  await expect(page.locator('#read')).toHaveText(/^Read /)
+  expect(await order()).toEqual(['T-0001/P11', 'T-0001/P10'])
+  above(shop)
+  company.move('store')
+  await expect(page.getByRole('button', { name: 'Changed by another', exact: true })).toHaveCount(1)
+  expect(await order()).toEqual(['T-0001/P11', 'T-0001/P10'])
+})
+
+// Breaks: move the piece without the window; or lose it at the drawing that follows.
+test('a piece moved by many arrows stays in sight, once it is sent too', async ({ company, page }) => {
+  company.press = takes
+  const shop = many(company)
+  await company.open('/table.html')
+  const moved = page.locator('.piece[data-key="T-0001/P2"]')
+  await page.getByRole('button', { name: /^Move Part 2:/ }).focus()
+  for (let i = 0; i < 15; i++) {
+    await page.keyboard.press('ArrowDown')
+    expect(await inSight(moved)).toBeGreaterThan(0.98)
+  }
+  await expect(page.locator('#read')).toHaveText('Moving P2: done')
+  const [two] = shop.rows.splice(1, 1)
+  shop.rows.splice(16, 0, two!)
+  shop.rows.forEach((row, i) => { row.place = i + 1 })
+  shop.base++
+  company.move('store')
+  await expect(moved.locator('.place b')).toHaveText('17')
+  await expect.poll(() => inSight(moved)).toBeGreaterThan(0.98)
+  await page.getByRole('button', { name: /^Move Part 2:/ }).focus()
+  for (let i = 0; i < 15; i++) {
+    await page.keyboard.press('ArrowUp')
+    expect(await inSight(moved)).toBeGreaterThan(0.98)
+  }
+})
+
+// Break: let the reading that follows a refusal, since co writes the refused word down, say its time in its place.
+test('a refusal outlives the readings after it, until he closes it or presses again', async ({ company, page }) => {
+  let refused: string | undefined = 'Somebody moved it.'
+  company.press = (sent) => (refused ? { refused } : takes(sent))
+  await company.open('/table.html')
+  const reads = async (label: string) => {
+    company.table!.epics[1]!.rows[0]!.plain!.what = label
+    company.move('store')
+    await expect(page.locator('.piece .what', { hasText: label })).toHaveCount(1)
+  }
+  const cancel = page.getByRole('button', { name: 'Cancel Seeds by weight' })
+  await cancel.click()
+  await expect(page.locator('#lost')).toHaveText('NOT done: Somebody moved it.')
+  await reads('Read once')
+  await reads('Read twice')
+  await expect(page.locator('#lost')).toHaveText('NOT done: Somebody moved it.')
+  await page.getByRole('button', { name: 'Close the message' }).click()
+  await expect(page.locator('#lost')).toBeHidden()
+  await reads('Read after it')
+  await expect(page.locator('#read')).toHaveText(/^Read /)
+  await cancel.click()
+  await expect(page.locator('#lost')).toHaveText('NOT done: Somebody moved it.')
+  refused = undefined
+  await cancel.click()
+  await expect(page.locator('#read')).toHaveText('Cancelling Basket: done')
+  await expect(page.locator('#lost')).toBeHidden()
+})
+
+// Break: send each arrow press at once, counted from the last read.
+test('quick arrow presses each count, and one place goes once he stops', async ({ company, page }) => {
+  company.press = takes
+  await company.open('/table.html')
+  const grip = page.getByRole('button', { name: /^Move Days without delivery:/ })
+  await grip.focus()
+  for (const _ of [1, 2, 3]) await page.keyboard.press('ArrowDown')
+  await expect(page.locator('.epic').first().locator('.piece').last()).toHaveAttribute('data-key', 'T-0001/Calendar')
+  await expect(grip).toBeFocused()
+  await expect(page.locator('#read')).toHaveText('Moving Calendar: done')
+  expect(words(company)).toEqual([{ says: 'place_row', task: 'T-0001', row: 'Calendar', at: 4, base: 0 }])
+})
+
+// Break: draw an answer that comes between arrow presses.
+test('arrow presses add up across an answer that comes between them', async ({ company, page }) => {
+  company.press = takes
+  await company.open('/table.html')
+  const grip = page.getByRole('button', { name: /^Move Days without delivery:/ })
+  await grip.focus()
+  await page.keyboard.press('ArrowDown')
+  const read = page.waitForResponse(/answers\/page\.stream/)
+  company.table!.epics[0]!.rows[1]!.stage = 'ready_to_merge'
+  company.move('store')
+  await read
+  await page.evaluate(() => new Promise(requestAnimationFrame))
+  await page.keyboard.press('ArrowDown')
+  await expect(page.locator('#read')).toHaveText('Moving Calendar: done')
+  expect(words(company)).toEqual([{ says: 'place_row', task: 'T-0001', row: 'Calendar', at: 3, base: 0 }])
+})
+
+// Break: put Take back in the column where Cancel stood.
+test('Take back comes elsewhere than where Cancel stood', async ({ company, page }) => {
+  company.press = takes
+  await page.clock.install()
+  await company.open('/table.html')
+  const cancel = page.getByRole('button', { name: 'Cancel Seeds by weight' })
+  await cancel.scrollIntoViewIfNeeded()
+  await page.clock.runFor(SETTLES)
+  const was = (await cancel.boundingBox())!
+  await cancel.click()
+  await expect(page.locator('#read')).toHaveText('Cancelling Basket: done')
+  cancelled(company, 'Basket', 'W-0010')
+  company.move('store')
+  const back = (await page.locator('.piece[data-key="T-0001/Basket"]').getByRole('button', { name: 'Take back' }).boundingBox())!
+  const apart = back.x >= was.x + was.width || was.x >= back.x + back.width || back.y >= was.y + was.height || was.y >= back.y + back.height
+  expect(apart).toBe(true)
+})
+
+// Break: let the refusal take a line of its own in the head.
+test('a refusal pushes the table down not at all', async ({ company, page }) => {
+  company.press = () => ({ refused: 'Basket has an open request: https://github.com/acme/site/pull/12, and another one that is open too' })
+  await company.open('/table.html')
+  const first = page.locator('.epic').first()
+  const cancel = page.getByRole('button', { name: 'Cancel Seeds by weight' })
+  await cancel.scrollIntoViewIfNeeded()
+  const before = (await first.boundingBox())!.y
+  await cancel.click()
+  await expect(page.locator('#lost')).toContainText('NOT done: Basket has an open request')
+  expect((await first.boundingBox())!.y).toBe(before)
+})
+
+// Break: let the refusal grow with its words, or take away the button that closes it.
+test('a refusal of 6,000 letters leaves Cancel to press, and closes', async ({ company, page }) => {
+  company.press = () => ({ refused: `Basket has an open request ${'and more words '.repeat(430)}` })
+  await company.open('/table.html')
+  await page.getByRole('button', { name: 'Cancel Seeds by weight' }).click()
+  await expect(page.locator('#lost')).toContainText('NOT done: Basket has an open request')
+  expect((await page.locator('#lost').boundingBox())!.height).toBeLessThan(page.viewportSize()!.height / 3)
+  const cancel = page.locator('.piece .cancel').last()
+  await cancel.scrollIntoViewIfNeeded()
+  await cancel.click({ trial: true, timeout: 2000 })
+  await page.getByRole('button', { name: 'Close the message' }).click()
+  await expect(page.locator('#lost')).toBeHidden()
+})
+
+// Break: show a name that co leaves out as it comes.
+test('a name co leaves out stands as the id', async ({ company, page }) => {
+  const [epic] = company.table!.epics
   epic!.title = null
-  epic!.place = null
   epic!.rows[0]!.label = null
   epic!.rows[0]!.plain = null
-  epic!.rows[0]!.place = null
   await company.open('/table.html')
-  await expect(page.locator('.epic-head').first()).toHaveText(new RegExp(`^${epic!.id}`))
+  await expect(page.locator('.epic-head').first()).toHaveText(epic!.id)
   const piece = page.locator('.piece').first()
   await expect(piece.locator('.what')).toHaveText(epic!.rows[0]!.id)
-  await expect(piece.locator('.place b')).toHaveText('')
   await expect(page.locator('body')).not.toContainText('null')
 })
 
 test('the table reads again when a mark moves, and says when it got no answer', async ({ company, page }) => {
   await company.open('/table.html')
   await expect(page.locator('.piece .what').first()).toHaveText(/^Customers see/)
-  const table = company.answers['page.table']!
+  const table = company.table!
   table.epics[0]!.rows[0]!.stage = 'ready_to_merge'
   company.move('store')
   await expect(page.locator('.piece .tag').first()).toHaveText('ready to merge')
-  delete company.answers['page.table']
+  company.table = undefined
   company.move('prs')
   await expect(page.locator('#lost')).toHaveText('The table did not load; it tries again by itself')
   // What was read stays.
   await expect(page.locator('.piece')).not.toHaveCount(0)
+})
+
+// Breaks: forget what the page holds, and each change brings the whole; or keep a piece that went.
+test('a change brings what changed alone, and a piece that is done goes', async ({ company, page }) => {
+  await company.open('/table.html')
+  await expect(page.locator('#sum')).toHaveText(/^2 epics, 8 pieces/)
+  const [shop] = company.table!.epics
+  const [calendar, basket] = shop!.rows
+  company.streamed = []
+  basket!.stage = 'ready_to_merge'
+  company.move('prs')
+  await expect(page.locator(`.piece[data-key="${basket!.key}"] .tag`)).toHaveText('ready to merge')
+  expect(company.streamed).toEqual([[`{"row":"${basket!.key}"}`]])
+
+  shop!.rows = shop!.rows.filter((row) => row !== calendar)
+  numbered(company.table!)
+  company.move('store')
+  await expect(page.locator(`.piece[data-key="${calendar!.key}"]`)).toHaveCount(0)
+  await expect(page.locator('#sum')).toHaveText(/^2 epics, 7 pieces/)
+  await expect(page.locator(`.piece[data-key="${basket!.key}"] .place b`)).toHaveText('1')
+  expect(company.streamed[1]).toEqual(['"order"', '{"epic":"T-0001"}'])
 })
 
 test('the table loads none of the space, and stands first in the row of views', async ({ company, page }) => {
@@ -606,4 +1036,269 @@ test.describe('in the space', () => {
     await expect(page).toHaveURL('http://page.test/table.html')
     await expect(page.locator('.epic')).toHaveCount(2)
   })
+})
+
+/** Makes the first epic `length` pieces long, each a copy of its first under a name of its own; gives the last one's id. */
+function long(table: Table, length = 40) {
+  const [epic] = table.epics
+  const [first] = epic!.rows
+  epic!.rows = Array.from({ length }, (_, i) => ({ ...structuredClone(first!), id: `Bed${i + 1}`, key: `${epic!.id}/Bed${i + 1}`, label: `Bed ${i + 1}`, plain: null }))
+  numbered(table)
+  return `Bed${length}`
+}
+
+/** The middle of what a locator finds. */
+async function middle(of: Locator) {
+  const box = (await of.boundingBox())!
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+// Breaks: scroll nothing at the edge, or go on past the end of the epic, where letting go sends nothing.
+test('a piece dragged to the edge of the window goes to the end of its epic, and back to its start', async ({ company, page }) => {
+  company.press = takes
+  const last = long(company.table!)
+  await company.open('/table.html')
+  const from = await middle(page.getByRole('button', { name: /^Move Bed 2:/ }))
+  const { height } = page.viewportSize()!
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x, height - 2, { steps: 4 })
+  const end = page.locator(`.piece[data-key="T-0001/${last}"]`)
+  await expect(end).toHaveClass(/under/, { timeout: 15_000 })
+  // It stops with its epic, at the window's edge.
+  const bottom = async () => { const box = (await page.locator('.epic').first().boundingBox())!; return Math.abs(box.y + box.height - height) }
+  await expect.poll(bottom).toBeLessThanOrEqual(1)
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 200)))
+  expect(await bottom()).toBeLessThanOrEqual(1)
+  await expect(end).toHaveClass(/under/)
+  await page.mouse.move(from.x, 2, { steps: 4 })
+  await expect(page.locator('.piece[data-key="T-0001/Bed1"]')).toHaveClass(/over/, { timeout: 15_000 })
+  await page.mouse.move(from.x, height - 2, { steps: 4 })
+  await expect(end).toHaveClass(/under/, { timeout: 15_000 })
+  await expect.poll(bottom).toBeLessThanOrEqual(1)
+  await page.mouse.up()
+  await expect(page.locator('#read')).toHaveText('Moving Bed2: done')
+  expect(words(company)).toEqual([{ says: 'place_row', task: 'T-0001', row: 'Bed2', at: 40, base: 0 }])
+})
+
+// Break: scroll near the edge also where the epic ends above it, which pulls the page back.
+test('a drag at the edge scrolls nothing once the end of its epic is in sight', async ({ company, page }) => {
+  const last = long(company.table!)
+  await company.open('/table.html')
+  await expect(page.locator('.piece')).toHaveCount(44)
+  const { height } = page.viewportSize()!
+  const epic = page.locator('.epic').first()
+  await epic.evaluate((node, height) => scrollBy({ top: node.getBoundingClientRect().bottom - height + 100, behavior: 'instant' }), height)
+  const from = await middle(page.getByRole('button', { name: new RegExp(`^Move Bed ${last.slice(3)}:`) }))
+  const stood = await page.evaluate(() => scrollY)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x, height - 2, { steps: 4 })
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 200)))
+  expect(await page.evaluate(() => scrollY)).toBe(stood)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+})
+
+// Break: send the place at Escape, or as the button comes up after it.
+test('Escape ends a drag and sends nothing', async ({ company, page }) => {
+  company.press = takes
+  await company.open('/table.html')
+  const grip = page.getByRole('button', { name: /^Move Receipt:/ })
+  await grip.scrollIntoViewIfNeeded()
+  const from = await middle(grip)
+  const to = await middle(page.locator('.piece[data-key="T-0001/Basket"]'))
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x, to.y, { steps: 3 })
+  await expect(page.locator('.over, .under')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.over, .under, .dragging')).toHaveCount(0)
+  await page.mouse.move(from.x, to.y + 2)
+  await expect(page.locator('.over, .under')).toHaveCount(0)
+  await page.mouse.up()
+  // What is read once the button is up comes after any word that went.
+  company.table!.epics[0]!.rows[2]!.points = 13
+  company.move('store')
+  await expect(page.locator('.piece[data-key="T-0001/Receipt"] .who')).toContainText('13 points')
+  expect(words(company)).toEqual([])
+})
+
+// Breaks: send it as a piece's place, or without the board's base; or leave a refused number in the field.
+test("an epic's number can be typed", async ({ company, page }) => {
+  company.press = takes
+  await company.open('/table.html')
+  const place = page.getByLabel('Place of Bus times among all epics')
+  await place.fill('1')
+  await place.press('Enter')
+  await expect(page.locator('#read')).toHaveText('Moving T-0002: done')
+  expect(words(company)).toEqual([{ says: 'place_task', task: 'T-0002', at: 1, base: 1 }])
+  company.press = () => ({ refused: 'the order moved' })
+  await place.fill('7')
+  await place.press('Enter')
+  await expect(page.locator('#lost')).toContainText('the order moved')
+  await expect(place).toHaveValue('1')
+})
+
+// Breaks: find a stage's name in the next step, in a title or in a longer stage's name; or say the sums as if all were shown.
+test('the name of a stage finds the pieces at that stage alone, and the sums say how many are shown', async ({ company, page }) => {
+  const [shop, bus] = company.table!.epics
+  const [calendar, basket, receipt, search] = shop!.rows
+  Object.assign(calendar!, { stage: 'in_review', next: 'live after the next version' })
+  Object.assign(basket!, { stage: 'live', next: null })
+  Object.assign(receipt!, { stage: 'unreleased', label: 'Delivery', plain: null, next: null })
+  Object.assign(search!, { stage: 'stopped', next: 'in review once it goes on' })
+  for (const row of bus!.rows) Object.assign(row, { stage: 'working', next: 'merged by nobody' })
+  await company.open('/table.html')
+  const find = page.getByLabel('Filter')
+  const keys = () => page.locator('.piece').evaluateAll((all) => all.map((one) => (one as HTMLElement).dataset.key))
+  for (const [words, row] of [['live', 'Basket'], ['In review', 'Calendar'], ['merged, waits for a version', 'Receipt']] as const) {
+    await find.fill(words)
+    await expect.poll(keys, words).toEqual([`T-0001/${row}`])
+  }
+  await expect(page.locator('#sum')).toContainText('2 epics, 1 shown of 8 pieces')
+  await expect(page.locator('.sums')).toHaveText(/^1 shown of 4 pieces/)
+  await find.fill('merged')
+  await expect(page.locator('#epics')).toHaveText('Nothing has these words.')
+  // A part of a stage's name is no word of a next step.
+  await find.fill('in rev')
+  await expect.poll(keys).toEqual(['T-0001/Calendar'])
+  await find.fill('by nobody')
+  await expect.poll(keys).toHaveLength(4)
+
+  await find.fill('')
+  await page.getByLabel('Stopped', { exact: true }).uncheck()
+  await expect(page.locator('.piece')).toHaveCount(7)
+  await expect(page.locator('.piece[data-key="T-0001/Search"]')).toHaveCount(0)
+  await expect(page.locator('#sum')).toContainText('7 shown of 8 pieces')
+  await find.fill('stopped')
+  await expect.poll(keys).toEqual(['T-0001/Search'])
+})
+
+// Breaks: let the head scroll away with its pieces, or cover the bar or the place where it is typed.
+test("an epic's head stays in sight while its pieces scroll, and closing it keeps it there", async ({ company, page }, info) => {
+  long(company.table!)
+  await company.open('/table.html')
+  const head = page.locator('.epic > h2').first()
+  await expect(page.locator('.piece')).toHaveCount(44)
+  await page.evaluate(() => scrollTo(0, 2000))
+  const bar = (await page.locator('.table-bar').boundingBox())!
+  await expect.poll(async () => (await head.boundingBox())!.y).toBeCloseTo(bar.y + bar.height, 0)
+  // The pieces that go by below it do not show through.
+  expect(await head.evaluate((node) => getComputedStyle(node).backgroundColor)).toMatch(/^rgb\(/)
+  await page.screenshot({ path: info.outputPath('stuck.png') })
+  await head.locator('.epic-head').click()
+  await expect(page.locator('.epic').first().locator('.piece')).toHaveCount(0)
+  await expect(head).toBeInViewport()
+  await expect(page.locator('.epic-head').nth(1)).toBeInViewport()
+})
+
+// Break: hold the piece that lies behind the bar and the epic's head, which grows out from under them.
+test('what he reads stays where it is as a piece behind the heads grows', async ({ company, page }) => {
+  const table = company.table!
+  long(table)
+  await company.open('/table.html')
+  await expect(page.locator('.piece')).toHaveCount(44)
+  const head = page.locator('.epic > h2').first()
+  await page.evaluate(() => scrollTo(0, 2000))
+  // The last pixels of one piece lie behind the epic's head, and the next begins right below it.
+  const behind = await head.evaluate((node) => {
+    const end = node.getBoundingClientRect().bottom
+    const pieces = [...document.querySelectorAll('.piece')]
+    const at = pieces.findIndex((piece) => piece.getBoundingClientRect().bottom > end)
+    scrollBy({ top: pieces[at]!.getBoundingClientRect().bottom - end, behavior: 'instant' })
+    return at
+  })
+  const reads = page.locator('.piece').nth(behind + 1)
+  const stood = (await reads.boundingBox())!.y
+  table.epics[0]!.rows[behind]!.next = 'a longer step '.repeat(40)
+  company.move('store')
+  await expect(page.locator('.piece').nth(behind)).toContainText('a longer step')
+  expect(Math.abs((await reads.boundingBox())!.y - stood)).toBeLessThanOrEqual(1)
+})
+
+// Break: let the head take a press while words stand in the filter: it closes nothing then, and the page jumps to its epic.
+test('while words stand in the filter an epic is neither closed nor moved by its head', async ({ company, page }) => {
+  long(company.table!)
+  await company.open('/table.html')
+  await page.getByRole('searchbox', { name: 'Filter' }).fill('bed')
+  await expect(page.locator('.piece')).toHaveCount(40)
+  await page.evaluate(() => scrollTo(0, 2000))
+  const head = page.locator('.epic-head').first()
+  await expect(head).toBeDisabled()
+  const stood = await page.evaluate(() => scrollY)
+  // `click` would scroll to where the head stood before it stuck.
+  const at = await middle(head)
+  await page.mouse.click(at.x, at.y)
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  expect(await page.evaluate(() => scrollY)).toBe(stood)
+  await page.getByRole('searchbox', { name: 'Filter' }).fill('')
+  await expect(page.locator('.piece')).toHaveCount(44)
+  await expect(head).toHaveAttribute('aria-expanded', 'true')
+})
+
+// Breaks: close the first epic alone, forget it at the next visit, or lose the epic he reads from sight.
+test('one press closes all epics, and opens them', async ({ company, page }) => {
+  long(company.table!)
+  await company.open('/table.html')
+  await expect(page.locator('.piece')).toHaveCount(44)
+  await page.evaluate(() => scrollTo(0, 2000))
+  await page.getByRole('button', { name: 'Close all' }).click()
+  await expect(page.locator('.piece')).toHaveCount(0)
+  await expect(page.locator('.epic-head').first()).toBeInViewport()
+  await page.reload()
+  await expect(page.locator('.epic')).toHaveCount(2)
+  await expect(page.locator('.piece')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Open all' }).click()
+  await expect(page.locator('.piece')).toHaveCount(44)
+})
+
+// Breaks: say a number alone, or set the comments against the title.
+test('what is not shown says why, and the comments stand apart from the title', async ({ company, page }) => {
+  const table = company.table!
+  table.hidden = 4
+  Object.assign(table.epics[0]!.rows[2]!, { plain: null, comments: 2 })
+  await company.open('/table.html')
+  await expect(page.locator('#sum')).toContainText('4 not shown: their words name something this page never shows')
+  const piece = page.locator('.piece[data-key="T-0001/Receipt"]')
+  const [title, talked] = [(await piece.locator('.what').boundingBox())!, (await piece.locator('.talked').boundingBox())!]
+  expect(talked.x - (title.x + title.width) >= 6 || talked.y >= title.y + title.height).toBe(true)
+})
+
+// Break: keep the name, the sums or the stages in what stays.
+test('on a phone what stays in sight takes at most 120 px', async ({ company, page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const table = company.table!
+  long(table)
+  table.hidden = 4
+  table.epics[0]!.title = 'The garden shop, its delivery days, its seeds by weight and all that customers ask of it'
+  await company.open('/table.html')
+  await expect(page.locator('.piece')).toHaveCount(44)
+  await page.evaluate(() => scrollTo(0, 2000))
+  const head = page.locator('.epic > h2').first()
+  await expect.poll(async () => { const box = (await head.boundingBox())!; return box.y + box.height }).toBeLessThanOrEqual(120)
+  await expect(head).toBeInViewport()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
+  // The filter keeps room for a word.
+  expect((await page.getByRole('searchbox', { name: 'Filter' }).boundingBox())!.width).toBeGreaterThan(150)
+  await page.screenshot({ path: info.outputPath('phone.png') })
+})
+
+// Break: say that the table is read at a change alone.
+test('a table that did not load says it is read once co answers, though nothing changed', async ({ company, page }) => {
+  await page.clock.install()
+  const { table } = company
+  const changes = company.changes.bind(company)
+  let asked = 0
+  // The whole comes, the next ask has no answer, and the one after it ends as a wait does in which nothing changed.
+  company.changes = (known) => {
+    if (!known.has('change') || ++asked > 2) return changes(known)
+    company.table = asked === 1 ? undefined : table
+    return { held: { started: known.get('started')!, change: Number(known.get('change')) }, whole: false, set: [], gone: [] }
+  }
+  await company.open('/table.html')
+  await expect(page.locator('#lost')).toHaveText('The table did not load; it tries again by itself')
+  await page.clock.runFor(AGAIN_MS)
+  await expect(page.locator('#read')).toHaveText(/^Read /)
+  await expect(page.locator('#lost')).toBeHidden()
 })

@@ -1,0 +1,11 @@
+/* What cost the members time, the dearest first */
+#gripes { max-width: 44rem; margin: 0 auto; }
+#gripes h2 { margin: 0; font-size: var(--t-ask); }
+#gripes ul { margin: 0.8rem 0 0; padding: 0; list-style: none; }
+#gripes li { padding: 0.6rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+#gripes p { margin: 0 0 0.2rem; }
+#gripes a { color: inherit; }
+#gripes details { margin-top: 1.4rem; }
+#gripes summary { display: flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; }
+#gripes summary::before { content: "\25b8" / ""; }
+#gripes [open] > summary::before { content: "\25be" / ""; }

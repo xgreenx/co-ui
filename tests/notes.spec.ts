@@ -45,8 +45,14 @@ test('a note opens to how it reaches a member, and stays open when the page read
     'When a command has finished with “label printer is locked” or “label printer was locked”, to a command with “till open”',
     'Asked: What opens the label printer?',
     'A program could do it: Unlocks the printer first.',
+    'Learned in acme/site',
+    'It rests on acme/site/blob/HEAD/docs/printer.md',
     'Written by dev-1, valid since 1 May',
   ])
+  await expect(first.getByRole('link', { name: 'acme/site/blob/HEAD/docs/printer.md' })).toHaveAttribute(
+    'href',
+    'https://github.com/acme/site/blob/HEAD@%7B2026-05-01T09:00:00Z%7D/docs/printer.md',
+  )
   company.answers['page.notes']!.notes[0].shown.times = 4
   company.move('store')
   await expect(first).toContainText('shown 4 times')

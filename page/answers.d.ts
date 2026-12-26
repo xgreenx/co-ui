@@ -656,6 +656,10 @@ export interface LiveNote {
   question: { topic: string; question: string } | null
   /** What a program would do in its place. */
   program: string | null
+  /** Where its writer worked when it learned it: a repository or a folder. */
+  learned_in: string | null
+  /** What says that it is true: a link, or the id of a decision; none where only the members can read it. */
+  source: string | null
   /** How often it was shown by itself. */
   shown: { times: number; members: number; last: string | null }
 }
@@ -668,6 +672,30 @@ export interface Trigger {
   lacks: string[]
   /** The words of the answered command, as `words`. */
   command: string[][]
+}
+
+/** `page.gripes`: what cost the members time, the dearest first. */
+export interface Gripes {
+  gripes: Gripe[]
+}
+
+export interface Gripe {
+  id: string
+  /** In the words of whoever named it first. */
+  text: string
+  /** How often it was named. */
+  times: number
+  /** Who named it, each once. */
+  by: string[]
+  /** The minutes it cost all who said so; 0 where nobody did. */
+  lost: number
+  /** Since when it is open. */
+  since: string
+  stands:
+    | { is: 'open' }
+    | { is: 'mending' | 'mended'; task: string; row: string }
+    | { is: 'decided'; decision: string }
+    | { is: 'no'; reason: string }
 }
 
 /** `page.day`: what happened in the tasks, oldest first. */
@@ -824,6 +852,7 @@ export interface Routes {
   'page.members': Members
   'page.mail': Mail
   'page.notes': Notes
+  'page.gripes': Gripes
   'page.roles': Roles
   'page.rows': Rows
   'page.talk': Talk
@@ -841,7 +870,33 @@ export interface Routes {
   'page.runs': TestRuns
   'page.merge_titles': MergeTitles
   'page.deploys': Deploys
-  'page.table': Table
+  'page.stream': Changes
+}
+
+/** Which state of co's a page holds. */
+export interface Held {
+  /** When co started: another start counts anew. */
+  started: string
+  /** The number of the last change in it. */
+  change: number
+}
+
+/** `page.stream`: what to put into the state a page holds. */
+export interface Changes {
+  held: Held
+  /** Whether they are the whole state: whatever else the page holds goes. */
+  whole: boolean
+  set: { [K in keyof StreamEntries]: Pick<StreamEntries, K> }[keyof StreamEntries][]
+  gone: ('table' | 'order' | { epic: string } | { row: string })[]
+}
+
+/** Each kind of thing in the state. In an order, one the page never shows is null, so each stands at its place. */
+export interface StreamEntries {
+  table: Pick<Table, 'bases' | 'unread_in' | 'hidden'> & { epics: (string | null)[] }
+  /** All open rows as work is offered. */
+  order: (string | null)[]
+  epic: Omit<TableEpic, 'place' | 'sum' | 'rows'> & { rows: (string | null)[] }
+  row: Omit<TableRow, 'place' | 'global'>
 }
 
 /** Where a row stands: none while a request of it is not read yet. */
@@ -862,10 +917,6 @@ export interface Table {
   sum: TableSum
   /** The orders' versions, for a move. */
   bases: { board: number; global: number }
-  /** When GitHub was last read for the stages; none before the first read. */
-  stages_at: string | null
-  /** Why a row has no stage yet. */
-  stages_missing: string | null
   /** The tasks whose files can't be read, by id: they are missing from `epics`. */
   unread_in: string[]
   /** How many rows the page never shows. */
@@ -876,8 +927,8 @@ export interface TableEpic {
   id: string
   /** None where the page may not show it. */
   title: string | null
-  /** None for an epic outside the order. */
-  place: number | null
+  /** On the board, counted from 1. */
+  place: number
   new: boolean
   base: number
   step: string
@@ -900,13 +951,22 @@ export interface TableCancelled {
   word: string
 }
 
+/** What a piece waits for: another piece, by its key and its plain words; a request; the answer to a question; a release, a draft one without a tag; or a run. */
+export type Awaited = { /** Whether it never comes as things stand. */ never: boolean } & (
+  | { kind: 'piece'; key: string; /** None where no open plan has it. */ name: string | null }
+  | ({ kind: 'request' } & Pick<TaskPr, 'owner' | 'repo' | 'number'>)
+  | { kind: 'question'; id: string; /** None where the page may not show it. */ what: string | null; to: string | null }
+  | { kind: 'release'; repo: string; tag: string | null }
+  | { kind: 'run'; id: number }
+)
+
 export interface TableRow {
   key: string
   id: string
   /** None where the page may not show it. */
   label: string | null
-  /** In its epic; none outside its order. */
-  place: number | null
+  /** In its epic, counted from 1. */
+  place: number
   new: boolean
   /** Among all pieces; none for a cancelled one. */
   global: number | null
@@ -917,7 +977,10 @@ export interface TableRow {
   free_for: string | null
   after: string[]
   stage: TableStage | null
+  /** Where `waits` is a list, a sentence that the list ends. */
   next: string | null
+  /** What it waits for, less what the page never shows; none where its plan names nothing, or in the answer of an older co. */
+  waits?: Awaited[] | null
   steps: { done: number; all: number } | null
   moved: string | null
   requests: (Pick<TaskPr, 'owner' | 'repo' | 'number'> & { state: 'draft' | 'open' | 'merged' })[]
@@ -953,6 +1016,7 @@ export interface Parts {
   /** What happened since the visit before this one. */
   missed?: Missed | null
   notes?: Notes | null
+  gripes?: Gripes | null
   roles?: Roles | null
   wishes?: Wishes | null
   disk?: DiskLook | null
