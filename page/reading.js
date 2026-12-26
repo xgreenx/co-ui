@@ -124,14 +124,14 @@ export function reader(page) {
    * @param {typeof STREAMED | typeof OWNERS} all
    * @param {(topic: StreamTopic) => boolean} shown whether the page shows it now
    */
-  function telling_of(all, shown) {
+  function hearer(all, shown) {
     let things = new Things()
     /** The ask under way: its topics, and what ends it. @type {{ topics: StreamTopic[], stop: AbortController } | undefined} */
     let hears
     /** Whether the next answer has to be worked out after now, and who waits for it. */
     let owed = false
-    /** @type {((_: void) => void)[]} */
-    let waiting = []
+    /** @type {PromiseWithResolvers<void>} */
+    let waited = Promise.withResolvers()
     let wake = () => {}
     const wanted = () => all.map(([, topic]) => topic).filter(shown)
 
@@ -153,7 +153,7 @@ export function reader(page) {
           hears?.stop.abort()
           wake()
         }
-        return new Promise((done) => waiting.push(done))
+        return waited.promise
       },
       /**
        * Draws them at each change, until `signal` ends it.
@@ -166,18 +166,20 @@ export function reader(page) {
           const news = await things.next(mine.topics, AbortSignal.any([mine.stop.signal, signal]), naming, owed).catch(() => null)
           if (signal.aborted) return
           if (mine.stop.signal.aborted) continue
-          const due = waiting
-          waiting = []
+          const due = waited
+          waited = Promise.withResolvers()
+          // One after a press also draws what came right before the press was answered.
+          const draws = news !== false || owed
           // Without an answer it is owed still.
           if (news !== null) owed = false
-          if (news !== false) {
+          if (draws) {
             const before = parts
             for (const [part, topic] of all) {
               if (!mine.topics.includes(topic)) continue
               if (news && !things.unread(topic)) lost.delete(part)
               else lost.add(part)
               const now = things[part]() ?? parts[part] ?? null
-              // An equal one leaves it as it stands, with what is marked in it and a press that has begun.
+              // An equal one leaves it as it stands, as in `take`.
               if (JSON.stringify(now) !== JSON.stringify(parts[part])) parts = { ...parts, [part]: now }
             }
             if (before.merges && parts.merges !== before.merges && page.view() === 'merges') takeTitles()
@@ -185,11 +187,11 @@ export function reader(page) {
             page.draw()
             drawn()
           }
-          for (const done of due) done()
+          due.resolve()
           if (news === null) {
             await new Promise((/** @type {(_: void) => void} */ again) => {
-              const timer = setTimeout(again, AGAIN_MS)
-              wake = () => { clearTimeout(timer); again() }
+              setTimeout(again, AGAIN_MS)
+              wake = again
             })
           }
         }
@@ -197,9 +199,9 @@ export function reader(page) {
     }
   }
   /** The tasks and the members always, the mail in the space, the runs and the merges in their views. */
-  const work = telling_of(STREAMED, (topic) =>
+  const work = hearer(STREAMED, (topic) =>
     topic === 'mail' ? !!page.shape().live : topic === 'table' || topic === 'staff' || page.view() === topic)
-  const owners = telling_of(OWNERS, (topic) => topic === 'waits' || page.view() === 'disk')
+  const owners = hearer(OWNERS, (topic) => topic === 'waits' || page.view() === 'disk')
 
   function turn() {
     work.turn()
