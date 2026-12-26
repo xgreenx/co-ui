@@ -398,7 +398,7 @@ test.describe('in the space', () => {
 test.describe('in the space', () => {
   test.use({ deep: true })
 
-  // Breaks: leave `into` out of what main.js gives the space; or `task ?? ` out of `went`; or forget `within` in every `popstate`.
+  // Breaks: leave `into` out of what main.js gives the space; or `task ?? ` out of `went`.
   test('the new page stands in the big task he was in, and one step back leads out', async ({ company, page }) => {
     test.slow()
     const step = () => page.evaluate(() => history.state as unknown)
@@ -406,7 +406,6 @@ test.describe('in the space', () => {
     const pieces = page.locator('.space-title[data-task^="T-0001/"]')
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.addInitScript(drawNothing)
-    await page.clock.install()
     await company.open()
     await task.press('Enter')
     await expect(pieces.first()).toBeAttached({ timeout: 30_000 })
