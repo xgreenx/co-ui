@@ -105,6 +105,19 @@ export function card(place, acts, says, close, turned, step) {
     team: crew.page,
     chat: [words.place],
   }
+  /** How often each page of the card was opened. @type {Record<string, number>} */
+  const opened = {
+    status: 0,
+    needs: 0,
+    decisions: 0,
+    spec: 0,
+    parts: 0,
+    team: 0,
+    chat: 0,
+  }
+  for (const one of Object.keys(opened)) {
+    opened[one] += 1
+  }
   const name = el('h3', '')
   const body = el('div', 'inside')
   const page = el('section', 'page glass', el('div', 'head', back, name), body)
