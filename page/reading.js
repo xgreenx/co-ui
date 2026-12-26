@@ -299,11 +299,15 @@ export function reader(page) {
   function takeTitles() {
     if (!running) return
     titling?.abort()
-    const mine = (titling = new AbortController())
+    titling = new AbortController()
     askedAt.set('titles', at(['prs']))
-    take('titles', 'page.merge_titles', AbortSignal.any([mine.signal, running.signal]))
-      .catch(() => false)
-      .then((came) => { if (!came && titling === mine) askedAt.delete('titles') })
+    const signal = AbortSignal.any([titling.signal, running.signal])
+    // At once: a page that is back may look before the read has ended.
+    signal.onabort = () => askedAt.delete('titles')
+    take('titles', 'page.merge_titles', signal).then((came) => {
+      signal.onabort = null
+      if (!came) askedAt.delete('titles')
+    }, () => {})
   }
 
   /** When the page was last told that the store moved, and what tells it of a later move. */
