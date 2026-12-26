@@ -31,6 +31,7 @@ export const bakery = (): Answers => ({
   'page.waits': { items: [], blockers: [], lists: [], hidden: 0, later: [], later_hidden: 0, unread: 0 },
   'page.mail': { tasks: [] },
   'page.notes': { notes: [], waiting: 0, unread: 0 },
+  'page.gripes': { gripes: [] },
   'page.roles': { roles: [], unread: 0 },
   'page.rows': { rows: [] },
   'page.talk': { entries: [], next: null, hidden: 0 },

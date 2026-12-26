@@ -166,6 +166,7 @@ export function reader(page) {
     page.tell()
     if (page.view() === 'versions') readBeside('versions', 'versions.read')
     if (page.view() === 'notes') readBeside('notes', 'page.notes')
+    if (page.view() === 'gripes') readBeside('gripes', 'page.gripes')
     if (page.view() === 'merges') {
       readBeside('merges', 'page.merges')
       takeTitles()
