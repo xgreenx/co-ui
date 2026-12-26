@@ -886,6 +886,26 @@ test('what he reads stays where it is as a piece behind the heads grows', async 
   expect(Math.abs((await reads.boundingBox())!.y - stood)).toBeLessThanOrEqual(1)
 })
 
+// Break: let the head take a press while words stand in the filter: it closes nothing then, and the page jumps to its epic.
+test('while words stand in the filter an epic is neither closed nor moved by its head', async ({ company, page }) => {
+  long(company.answers['page.table']!)
+  await company.open('/table.html')
+  await page.getByRole('searchbox', { name: 'Filter' }).fill('bed')
+  await expect(page.locator('.piece')).toHaveCount(40)
+  await page.evaluate(() => scrollTo(0, 2000))
+  const head = page.locator('.epic-head').first()
+  await expect(head).toBeDisabled()
+  const stood = await page.evaluate(() => scrollY)
+  // `click` would scroll to where the head stood before it stuck.
+  const at = await middle(head)
+  await page.mouse.click(at.x, at.y)
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  expect(await page.evaluate(() => scrollY)).toBe(stood)
+  await page.getByRole('searchbox', { name: 'Filter' }).fill('')
+  await expect(page.locator('.piece')).toHaveCount(44)
+  await expect(head).toHaveAttribute('aria-expanded', 'true')
+})
+
 // Breaks: close the first epic alone, forget it at the next visit, or lose the epic he reads from sight.
 test('one press closes all epics, and opens them', async ({ company, page }) => {
   long(company.answers['page.table']!)

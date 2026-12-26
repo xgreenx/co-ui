@@ -23,6 +23,7 @@ html { --bar: 4rem; scroll-padding-top: calc(var(--bar) + var(--touch)); }
   flex: 1; min-width: 0; padding: 0 1rem 0 0.6rem; font: inherit; font-weight: 600; color: inherit; text-align: left;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: 0; cursor: pointer;
 }
+.epic-head[aria-disabled=true] { cursor: default; }
 .epic-head::before { content: '▾ '; }
 .epic-head[aria-expanded=false]::before { content: '▸ '; }
 /* How much the epic holds goes with its pieces: its head alone stays. */

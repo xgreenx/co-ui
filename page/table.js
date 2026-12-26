@@ -391,6 +391,7 @@ function epicOf(epic, rows) {
     const head = el('button', 'epic-head')
     head.type = 'button'
     head.addEventListener('click', () => {
+      if (sought()) return
       shut.has(epic.id) ? shut.delete(epic.id) : shut.add(epic.id)
       keepShut(epic.id)
     })
@@ -410,7 +411,8 @@ function epicOf(epic, rows) {
   const part = rows.length < epic.sum.rows ? `${rows.length} shown of ` : ''
   at.sums.textContent = [`${part}${counted(epic.sum.rows, 'piece')}, ${counted(epic.sum.points, 'point')}`, stages(epic.sum)].filter(Boolean).join(' · ')
   at.head.ariaExpanded = `${!closed}`
-  const words = find.value.toLowerCase().trim()
+  const words = sought()
+  at.head.ariaDisabled = `${!!words}`
   const seen = closed ? [] : gonesOf(epic, words)
   const gones = seen.filter((row) => !struck.has(row.key)).map((row) => goneOf(epic, row))
   const drawn = closed ? [] : rows.map((row) => pieceOf(epic, row))
@@ -434,6 +436,9 @@ function keepShut(id) {
   if (section && top !== undefined) anchor = { node: () => section, top }
   draw()
 }
+
+/** The words he filters by. They open each epic that has them, so nothing is closed or opened meanwhile. */
+const sought = () => find.value.toLowerCase().trim()
 
 /** Whether an epic is open now. */
 const anyOpen = () => !!table?.epics.some((epic) => !shut.has(epic.id))
@@ -655,12 +660,11 @@ function draw() {
   const keep = anchor ?? (key && top !== undefined ? { node: () => pieces.get(key)?.node, top } : undefined)
   anchor = undefined
   const keyboard = held()
-  const words = find.value.toLowerCase().trim()
+  const words = sought()
   const epics = table.epics
     .map((epic) => /** @type {const} */ ([epic, epic.rows.filter((row) => shows(epic, row, words))]))
     .filter(([epic, rows]) => rows.length || gonesOf(epic, words).length || (!words && !epic.rows.length && (stopped.checked || !epic.paused)))
   settle(list, epics.length ? epics.map(([epic, rows]) => epicOf(epic, rows)) : [el('p', 'quiet', words ? 'Nothing has these words.' : 'No open epic.')])
-  // The words open each epic that has them, so nothing is closed or opened meanwhile.
   all.disabled = !!words
   all.textContent = anyOpen() ? 'Close all' : 'Open all'
   const { sum } = table
