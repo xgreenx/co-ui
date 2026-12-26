@@ -382,7 +382,8 @@ test('a second finger neither moves nor ends a drag', async ({ company, page }) 
   expect(words(company)).toEqual([{ says: 'place_row', task: 'T-0001', row: 'Receipt', at: 2, base: 0 }])
 })
 
-// Breaks: hear the end of a drag on the handle alone, which a new drawing takes away; leave what was aimed at marked.
+// Breaks: hear the end of a drag on the handle alone, which a new drawing takes away; leave what was aimed at marked;
+// or draw the dragged piece anew without its look.
 test('a drag whose piece is drawn anew ends where he lets go', async ({ company, page }) => {
   company.press = takes
   await company.open('/table.html')
@@ -410,12 +411,14 @@ test('a drag whose piece is drawn anew ends where he lets go', async ({ company,
   const first = (await page.locator('.piece[data-key="T-0001/Basket"]').boundingBox())!
   await page.mouse.move(first.x + first.width / 2, first.y + 4)
   await expect(page.locator('.piece.over')).toHaveCount(1)
+  await drawAnew('One receipt')
+  await expect(page.locator('.piece.dragging')).toHaveCount(1)
   await page.mouse.up()
   await expect(page.locator('#read')).toHaveText('Moving Receipt: done')
   await expect(marked).toHaveCount(0)
   expect(words(company)).toEqual([{ says: 'place_row', task: 'T-0001', row: 'Receipt', at: 2, base: 0 }])
 
-  await grab('A receipt')
+  await grab('One receipt')
   await drawAnew('The receipt')
   await page.mouse.move(2, 2)
   await page.mouse.up()
@@ -722,6 +725,7 @@ test('after a drop the moved piece comes in sight beside the one it went beside'
   const [epic] = company.table!.epics
   const [first, second] = epic!.rows
   epic!.rows.splice(0, 2, { ...second!, place: 1 }, { ...first!, place: 2 })
+  epic!.base++
   company.move('store')
   await expect(page.locator('.epic').first().locator('.piece').first()).toHaveAttribute('data-key', 'T-0001/Basket')
   const now = { calendar: (await calendar!.boundingBox())!, basket: (await basket!.boundingBox())! }
@@ -751,14 +755,83 @@ test('a piece dragged above the first one in sight stands whole under the heads'
   const shop = many(company)
   await company.open('/table.html')
   const [goal, moved] = ['P10', 'P11'].map((id) => page.locator(`.piece[data-key="T-0001/${id}"]`))
-  await goal!.evaluate((node) => scrollBy(0, node.getBoundingClientRect().top - document.querySelector('.table-bar')!.getBoundingClientRect().bottom - document.querySelector('.epic > h2')!.getBoundingClientRect().height))
+  await underHeads(goal!)
   await page.getByRole('button', { name: /^Move Part 11:/ }).dragTo(goal!, { targetPosition: { x: 40, y: 4 } })
   await expect(page.locator('#read')).toHaveText('Moving P11: done')
   const [ten, eleven] = shop.rows.slice(9, 11)
   shop.rows.splice(9, 2, { ...eleven!, place: 10 }, { ...ten!, place: 11 })
+  shop.base++
   company.move('store')
   await expect(page.locator('.epic').first().locator('.piece').nth(9)).toHaveAttribute('data-key', 'T-0001/P11')
   await expect.poll(() => inSight(moved!)).toBeGreaterThan(0.98)
+})
+
+/** Scrolls the window so that a piece stands right below its epic's head. */
+const underHeads = (piece: Locator) => piece.evaluate((node) => scrollBy(0, node.getBoundingClientRect().top -
+  document.querySelector('.table-bar')!.getBoundingClientRect().bottom - document.querySelector('.epic > h2')!.getBoundingClientRect().height))
+/** Part 11 goes right above Part 10, as co writes it. */
+function above(shop: Table['epics'][number]) {
+  const [ten, eleven] = shop.rows.slice(9, 11)
+  shop.rows.splice(9, 2, { ...eleven!, place: 10 }, { ...ten!, place: 11 })
+  shop.base++
+}
+
+// Breaks: take the next table for the one with his move; or scroll to the piece where it still stands.
+test('a dropped piece stands whole in sight, though another change came before it', async ({ company, page }) => {
+  company.press = takes
+  const shop = many(company)
+  await company.open('/table.html')
+  const [goal, moved] = ['P10', 'P11'].map((id) => page.locator(`.piece[data-key="T-0001/${id}"]`))
+  await underHeads(goal!)
+  await page.getByRole('button', { name: /^Move Part 11:/ }).dragTo(goal!, { targetPosition: { x: 40, y: 4 } })
+  await expect(page.locator('#read')).toHaveText('Moving P11: done')
+  const was = (await goal!.boundingBox())!.y
+  shop.rows[12]!.plain = { ...shop.rows[12]!.plain!, what: 'Changed by another' }
+  company.move('store')
+  await expect(page.getByRole('button', { name: 'Changed by another', exact: true })).toHaveCount(1)
+  expect((await goal!.boundingBox())!.y).toBeCloseTo(was, 0)
+  above(shop)
+  company.move('store')
+  await expect(page.locator('.epic').first().locator('.piece').nth(9)).toHaveAttribute('data-key', 'T-0001/P11')
+  await expect.poll(() => inSight(moved!)).toBeGreaterThan(0.98)
+})
+
+// Break: await a refused move still, so that the page goes to the piece once another puts it there.
+test('a refused drop scrolls nothing later', async ({ company, page }) => {
+  company.press = () => ({ refused: 'The order changed.' })
+  const shop = many(company)
+  await company.open('/table.html')
+  const goal = page.locator('.piece[data-key="T-0001/P10"]')
+  await underHeads(goal)
+  await page.getByRole('button', { name: /^Move Part 11:/ }).dragTo(goal, { targetPosition: { x: 40, y: 4 } })
+  await expect(page.locator('#lost')).toHaveText('NOT done: The order changed.')
+  const last = page.locator('.piece[data-key="T-0001/P24"]')
+  await underHeads(last)
+  const was = (await last.boundingBox())!.y
+  above(shop)
+  company.move('store')
+  await expect(page.locator('.epic').first().locator('.piece').nth(9)).toHaveAttribute('data-key', 'T-0001/P11')
+  expect((await last.boundingBox())!.y).toBeCloseTo(was, 0)
+  await expect(page.locator('#lost')).toHaveText('NOT done: The order changed.')
+})
+
+// Break: draw what others changed before co has the move of the arrows.
+test('a piece moved by an arrow stays there while another change comes', async ({ company, page }) => {
+  company.press = takes
+  const shop = many(company)
+  await company.open('/table.html')
+  const order = () => page.locator('.epic').first().locator('.piece').evaluateAll((all) => all.slice(9, 11).map((one) => (one as HTMLElement).dataset.key))
+  await page.getByRole('button', { name: /^Move Part 11:/ }).focus()
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator('#read')).toHaveText('Moving P11: done')
+  shop.rows[12]!.plain = { ...shop.rows[12]!.plain!, what: 'Changed by another' }
+  company.move('store')
+  await expect(page.locator('#read')).toHaveText(/^Read /)
+  expect(await order()).toEqual(['T-0001/P11', 'T-0001/P10'])
+  above(shop)
+  company.move('store')
+  await expect(page.getByRole('button', { name: 'Changed by another', exact: true })).toHaveCount(1)
+  expect(await order()).toEqual(['T-0001/P11', 'T-0001/P10'])
 })
 
 // Breaks: move the piece without the window; or lose it at the drawing that follows.
@@ -776,6 +849,7 @@ test('a piece moved by many arrows stays in sight, once it is sent too', async (
   const [two] = shop.rows.splice(1, 1)
   shop.rows.splice(16, 0, two!)
   shop.rows.forEach((row, i) => { row.place = i + 1 })
+  shop.base++
   company.move('store')
   await expect(moved.locator('.place b')).toHaveText('17')
   await expect.poll(() => inSight(moved)).toBeGreaterThan(0.98)
