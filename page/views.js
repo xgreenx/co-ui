@@ -22,6 +22,7 @@ export const VIEWS = /** @type {const} */ ([
   ['wishes', 'to-wishes'],
   ['versions', 'to-versions'],
   ['notes', 'to-notes'],
+  ['gripes', 'to-gripes'],
   ['roles', 'to-roles'],
   ['disk', 'to-disk'],
 ])
@@ -112,6 +113,7 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
     missed: async (place) =>
       (await styled(import('./missed.js'), 'missed.css')).missed(place, card.open, reading.since, reading.missed, replay),
     notes: async (place) => (await import('./notes.js')).notes(place),
+    gripes: async (place) => (await styled(import('./gripes.js'), 'gripes.css')).gripes(place),
     roles: async (place) => {
       const [{ roles }, { machine }, hand] = await Promise.all([import('./roles.js'), import('./machine.js'), tools()])
       const list = roles(place, hand.says)
