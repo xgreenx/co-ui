@@ -4,6 +4,7 @@
 
 import { byId, clock, day, el, linked, moment, prLink } from './dom.js'
 import { finger, lifted } from './finger.js'
+import { store, stored } from './kept.js'
 import { sending } from './say/sending.js'
 import { askWord, say } from './send.js'
 import { AGAIN_MS, follow, read } from './source.js'
@@ -28,13 +29,9 @@ const gone = /** @type {HTMLInputElement} */ (byId('gone'))
 let table
 /** The epics he closed. @type {Set<string>} */
 const shut = new Set()
-try {
-  // Only this browser keeps them; a kept text that is no list of names closes none.
-  const kept = JSON.parse(localStorage.getItem(SHUT) ?? '[]')
-  if (Array.isArray(kept)) for (const id of kept) if (typeof id === 'string') shut.add(id)
-} catch {
-  // What is no list is none.
-}
+// Only this browser keeps them; a kept value that is no list of names closes none.
+const kept = stored(SHUT)
+if (Array.isArray(kept)) for (const id of kept) if (typeof id === 'string') shut.add(id)
 /** The rows he opened, by key, with their epic and row, and what he has written in each but not sent. @type {Map<string, { task: string, row: string }>} */
 const opened = new Map()
 /** @type {Map<string, string>} */
@@ -111,7 +108,7 @@ function epicOf(epic, rows) {
     head.type = 'button'
     head.addEventListener('click', () => {
       shut.has(epic.id) ? shut.delete(epic.id) : shut.add(epic.id)
-      localStorage.setItem(SHUT, JSON.stringify([...shut]))
+      store(SHUT, [...shut])
       draw()
     })
     at = { section: el('section', 'epic', el('h2', '', head)), head }
