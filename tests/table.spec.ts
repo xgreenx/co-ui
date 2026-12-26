@@ -666,7 +666,7 @@ test('a name co leaves out stands as the id', async ({ company, page }) => {
   epic!.rows[0]!.label = null
   epic!.rows[0]!.plain = null
   await company.open('/table.html')
-  await expect(page.locator('.epic-head').first()).toHaveText(new RegExp(`^1. ${epic!.id}`))
+  await expect(page.locator('.epic-head').first()).toHaveText(epic!.id)
   const piece = page.locator('.piece').first()
   await expect(piece.locator('.what')).toHaveText(epic!.rows[0]!.id)
   await expect(page.locator('body')).not.toContainText('null')
