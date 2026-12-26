@@ -206,18 +206,29 @@ test.describe('in the space', () => {
       const ids = await cards.evaluateAll((all) => all.map((card) => (card as HTMLElement).dataset.task!))
       const said: string[] = []
       for (const id of ids) {
-        const box = (await page.locator(`.space-title[data-task="${id}"]`).boundingBox())!
-        const at = { x: box.x - 12, y: box.y + box.height / 2 }
+        // In a crowd a card stands a little over or under its planet, and right beside it once it is the only one.
+        const card = page.locator(`.space-title[data-task="${id}"]`)
+        const crowded = (await card.boundingBox())!
+        await page.mouse.move(crowded.x + crowded.width / 2, crowded.y + crowded.height / 2)
+        await expect(card).toHaveClass(/space-all/)
+        await page.keyboard.up('v')
+        await expect(cards).toHaveCount(1)
+        const alone = (await card.boundingBox())!
+        const at = { x: crowded.x - 12, y: alone.y + alone.height / 2 }
         await page.mouse.move(at.x, at.y)
         await page.mouse.down()
+        const words: string[] = []
         for (const [x, y] of [[14, 0], [-14, 0], [0, 14], [0, -14]] as const) {
           await page.mouse.move(at.x + x, at.y + y)
-          if (await line(page).isVisible()) said.push((await line(page).textContent())!)
+          if (await line(page).isVisible()) words.push((await line(page).textContent())!)
         }
+        expect(words.length, `the hand has ${id} at each nudge`).toBe(4)
+        said.push(...words)
         await page.keyboard.press('Escape')
         await page.mouse.up()
+        await names(page)
+        await expect(cards).toHaveCount(5 + more)
       }
-      expect(said.length).toBeGreaterThan(2 * (5 + more))
       expect(said.filter((words) => words.startsWith('To '))).toEqual([])
     })
   }
