@@ -527,7 +527,7 @@ export interface Switches {
   quiet: { since: string | null } | null
 }
 
-/** `page.runs`: GitHub's checks of the open requests, and the queue of the machine that the company runs on. */
+/** The topic `runs` of `page.stream`, laid together: GitHub's checks of the open requests, and the queue of the machine that the company runs on. */
 export interface TestRuns {
   /** How far back it goes. */
   since: string
@@ -568,7 +568,7 @@ export interface QueuedRun {
   ended: { at: string; how: 'passed' | 'failed' | 'answered' | 'not_run' } | null
 }
 
-/** `page.merges`: whether complete requests merge by themselves, and the requests on hold. */
+/** The topic `merges` of `page.stream`, laid together: whether complete requests merge by themselves, and the requests on hold. */
 export interface Merges {
   /**
    * The last switch, by whom and when; none before the first, and then it is off. A member without a name is `null`. `co`
@@ -590,7 +590,7 @@ export interface Merges {
   merged_hidden: number
 }
 
-/** `page.merge_titles`: the titles of the requests in `page.merges`, each that is known and may be shown. */
+/** `page.merge_titles`: the titles of the requests in `Merges`, each that is known and may be shown. */
 export interface MergeTitles {
   titles: { pr: HeldRequest['pr']; title: string }[]
 }
@@ -866,8 +866,6 @@ export interface Routes {
   'page.day': Day
   'page.follow': Marks
   'disk.look': DiskLook
-  'page.merges': Merges
-  'page.runs': TestRuns
   'page.merge_titles': MergeTitles
   'page.deploys': Deploys
   /** Asked with `by_topic`, whose sample has a name of its own. */
