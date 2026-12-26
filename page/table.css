@@ -52,7 +52,7 @@
 .next { margin-top: 0.2rem; overflow-wrap: anywhere; color: var(--quiet); }
 ul.next { margin-bottom: 0; padding-left: 1.1rem; }
 /* A piece that another waits for: its words lead to its line. */
-.to { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.to { vertical-align: top; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 .who { font-size: var(--t-small); overflow-wrap: anywhere; }
 .talked { display: inline-block; margin-top: 0.3rem; color: var(--quiet); }
 .talked .new { color: var(--you); font-weight: 600; }
