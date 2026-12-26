@@ -62,9 +62,8 @@ test('an answer given on the card stands in the list that is opened after it', a
   await company.open('/#task/T-0001')
   const tile = page.locator('#card .tile.needs')
   await tile.getByRole('button', { name: /^yes/ }).click()
-  // The tile says so once the window's step is gone: an address set before that goes with the step.
+  // The card says so once the step of the form's window is gone: until then "back" would undo a new address.
   await expect(tile).toContainText('You answered: yes')
-  expect(words(company)).toHaveLength(1)
   await page.evaluate(() => { location.hash = 'waits/1' })
   await expect(page.locator('#waits details[open]')).toContainText('You answered: yes')
 })

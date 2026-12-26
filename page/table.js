@@ -4,6 +4,7 @@
 
 import { byId, clock, day, el, linked, moment, prLink } from './dom.js'
 import { finger, lifted } from './finger.js'
+import { store, stored } from './kept.js'
 import { sending } from './say/sending.js'
 import { askWord, say, seen } from './send.js'
 import { AGAIN_MS, follow, read } from './source.js'
@@ -33,13 +34,9 @@ const bar = /** @type {HTMLElement} */ (document.querySelector('.table-bar'))
 let table
 /** The epics he closed. @type {Set<string>} */
 const shut = new Set()
-try {
-  // Only this browser keeps them; a kept text that is no list of names closes none.
-  const kept = JSON.parse(localStorage.getItem(SHUT) ?? '[]')
-  if (Array.isArray(kept)) for (const id of kept) if (typeof id === 'string') shut.add(id)
-} catch {
-  // What is no list is none.
-}
+// Only this browser keeps them; a kept value that is no list of names closes none.
+const kept = stored(SHUT)
+if (Array.isArray(kept)) for (const id of kept) if (typeof id === 'string') shut.add(id)
 /** The rows he opened, by key, with their epic and row, and what he has written in each but not sent. @type {Map<string, { task: string, row: string }>} */
 const opened = new Map()
 /** @type {Map<string, string>} */
@@ -153,7 +150,7 @@ function show(key) {
   if (!epic || !row) return
   if (!shows(epic, row, sought())) find.value = ''
   if (!shows(epic, row, '')) stopped.checked = true
-  if (shut.delete(epic.id)) localStorage.setItem(SHUT, JSON.stringify([...shut]))
+  if (shut.delete(epic.id)) store(SHUT, [...shut])
   draw()
   const node = pieces.get(key)?.node
   node?.scrollIntoView({ block: 'center' })
@@ -502,7 +499,7 @@ function epicOf(epic, rows) {
  * @param {string | undefined} id
  */
 function keepShut(id) {
-  localStorage.setItem(SHUT, JSON.stringify([...shut]))
+  store(SHUT, [...shut])
   const section = id === undefined ? undefined : sections.get(id)?.section
   const top = section?.firstElementChild?.getBoundingClientRect().top
   if (section && top !== undefined) anchor = { node: () => section, top }

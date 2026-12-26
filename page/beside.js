@@ -4,6 +4,7 @@
 
 import { el, plainButton } from './dom.js'
 import { gentle } from './gentle.js'
+import { store, stored } from './kept.js'
 
 /** @import { Stop } from './needs.js' */
 
@@ -22,13 +23,8 @@ const MEANT = 12
 
 /** @returns {Stand} */
 function kept() {
-  try {
-    const { side, share } = JSON.parse(localStorage.getItem(KEPT) ?? '')
-    if (side === 'left' || side === 'right') return { side, share: within(share) }
-  } catch {
-    // Nothing was kept, or nothing that reads.
-  }
-  return { side: 'right', share: 0.5 }
+  const { side, share } = /** @type {{ side?: unknown, share?: unknown }} */ (stored(KEPT) ?? {})
+  return side === 'left' || side === 'right' ? { side, share: within(Number(share)) } : { side: 'right', share: 0.5 }
 }
 
 /** @param {number} share */
@@ -75,7 +71,7 @@ export function beside(dialog, head, cover, close, { stage, step, still: waits, 
     cover({ left: 0, right: 0, [side]: px }, held)
   }
   function keep() {
-    localStorage.setItem(KEPT, JSON.stringify({ side, share }))
+    store(KEPT, { side, share })
   }
   const sized = new ResizeObserver(() => draw())
 

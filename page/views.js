@@ -1,6 +1,7 @@
 // The views: which one the address names, their scripts, the tabs and the menu.
 
 import { byId, el, style } from './dom.js'
+import { stored, store } from './kept.js'
 import { readTo } from './visit.js'
 
 /** @import { DockerWish, Parts, Shape, Switching } from './answers.js' */
@@ -179,19 +180,16 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
   const FIRST = [...TABS.slice(0, 8), ...TABS.slice(-1)].map(([name]) => name)
   /** Those he chose, in his order. A view that a later version brings is none of them, so it stands under "More". */
   let chosen = FIRST
-  try {
-    // Only this browser keeps them.
-    const kept = JSON.parse(localStorage.getItem('menu') ?? '[]').filter((/** @type {string} */ name) => TABS.some(([one]) => one === name))
-    // A choice made before the table came gets it in front, once: taken out later, it stays out.
-    if (kept.length && !kept.includes('table') && !localStorage.getItem(TABLE_ADDED)) {
-      kept.unshift('table')
-      localStorage.setItem('menu', JSON.stringify(kept))
-    }
-    localStorage.setItem(TABLE_ADDED, '1')
-    if (kept.length) chosen = kept
-  } catch {
-    // What is no choice is none.
+  // Only this browser keeps them.
+  const choice = stored('menu')
+  const kept = Array.isArray(choice) ? choice.filter((name) => TABS.some(([one]) => one === name)) : []
+  // A choice made before the table came gets it in front, once: taken out later, it stays out.
+  if (kept.length && !kept.includes('table') && !stored(TABLE_ADDED)) {
+    kept.unshift('table')
+    store('menu', kept)
   }
+  store(TABLE_ADDED, 1)
+  if (kept.length) chosen = kept
   /** Puts the tabs in his order. */
   function arrange() {
     const tabs = byId('to-tasks').parentElement

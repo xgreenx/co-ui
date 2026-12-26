@@ -6,7 +6,7 @@ import { Carrier } from './carrier.js'
 import { along, between, cross, dot, less, middle, unit } from './line.js'
 
 /** What a point is made of; the shader moves and colours it by this number. */
-export const TISSUE = { flesh: 0, wing: 1, feeler: 2, lamp: 3, sheet: 4, veil: 5 }
+const TISSUE = { flesh: 0, wing: 1, feeler: 2, lamp: 3, sheet: 4, veil: 5 }
 const STILL = [0, 0, 0, 0]
 /** How far under the skin a root sits. */
 const SINK = 0.008

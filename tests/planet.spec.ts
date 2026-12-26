@@ -121,6 +121,29 @@ test('a card whose picture does not load has its colours', async ({ company, pag
   await expect(page.locator('#card .status .now')).toBeVisible()
 })
 
+// Break: read or write the glass past kept.js: a closed store throws as the slider is drawn and at each change.
+test('the glass opens and moves with a closed store, and a kept number from before still reads', async ({ company, page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.addInitScript(() => localStorage.setItem('glass', '35'))
+  await company.open('/#task/T-0001')
+  const slider = page.getByRole('slider', { name: 'How solid the glass is' })
+  await page.getByRole('button', { name: 'Glass' }).click()
+  await expect(slider).toHaveValue('35')
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => {
+    const closed = () => {
+      throw new DOMException('The store is closed', 'SecurityError')
+    }
+    Storage.prototype.getItem = closed
+    Storage.prototype.setItem = closed
+  })
+  await page.getByRole('button', { name: 'Glass' }).click()
+  await slider.fill('60')
+  await expect(page.locator('html')).toHaveCSS('--firm', '0.6')
+  expect(errors).toEqual([])
+})
+
 // Breaks: keep the choice for this card alone; or let Escape close the card while the slider is open.
 test('the glass goes from clear to solid, and stays so after a reload', async ({ company, page }, info) => {
   await company.open('/#task/T-0001')

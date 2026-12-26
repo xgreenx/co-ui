@@ -1,5 +1,7 @@
 // The colours that the sky and the sun may have, in linear light. Red is none of them: it is for what waits on the owner.
 
+import { store, stored } from '../../kept.js'
+
 /**
  * @typedef {readonly [number, number, number]} Colour
  * @typedef {{ name: string, tones: readonly Colour[], second: readonly [number, number] }} SkyColours tones: the ground, thin
@@ -56,21 +58,9 @@ const known = (all, id, usual) => (typeof id === 'string' && Object.hasOwn(all, 
 
 /** What this browser keeps as the owner's choice. @returns {Colours} */
 export function chosen() {
-  /** @type {{ sky?: unknown, sun?: unknown, self?: unknown, decisions?: unknown, crystals?: unknown } | null} */
-  let kept = null
-  try {
-    kept = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-  } catch {
-    // A browser that keeps nothing shows the usual colours.
-  }
+  const kept = /** @type {{ sky?: unknown, sun?: unknown, self?: unknown, decisions?: unknown, crystals?: unknown } | null} */ (stored(KEY))
   return { sky: known(SKIES, kept?.sky, 'blue'), sun: known(SUNS, kept?.sun, 'blue'), self: kept?.self === true, decisions: kept?.decisions !== false, crystals: kept?.crystals !== false }
 }
 
 /** @param {Colours} colours */
-export function keep(colours) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(colours))
-  } catch {
-    // They hold until the page closes.
-  }
-}
+export const keep = (colours) => store(KEY, colours)

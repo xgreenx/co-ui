@@ -157,6 +157,21 @@ test('a kept text of closed epics that is no list closes none', async ({ company
   await expect(page.locator('.piece')).not.toHaveCount(0)
 })
 
+// Break: keep the closed epics by a bare write: a full store stops the click.
+test('an epic closes when the browser keeps nothing more', async ({ company, page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await company.open('/table.html')
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('The store is full', 'QuotaExceededError')
+    }
+  })
+  await page.locator('.epic-head').first().click()
+  await expect(page.locator('.epic-head').first()).toHaveAttribute('aria-expanded', 'false')
+  expect(errors).toEqual([])
+})
+
 // Break: take talk that did not load for talk without comments.
 test('comments that did not load say so at the row, not that there are none', async ({ company, page }) => {
   delete company.answers['page.talk']
