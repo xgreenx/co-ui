@@ -1,4 +1,4 @@
-// What the window of the view holds for the space: the way back to the whole of it, the colours of the sky and the sun, one
+// What the window of the view holds for the space: the way back to the whole of it, the way to the table, the colours of the sky and the sun, one
 // press for a surprise, a change by itself, and the decisions as stars.
 
 import { el } from '../../dom.js'
@@ -72,9 +72,12 @@ export function chooser(place, whole, changed) {
     return group
   }
 
+  const table = el('a', 'button', 'Table')
+  table.href = '/table.html'
   /** All of it, in its order. */
   const entries = [
     button('Whole space', whole),
+    table,
     button('Surprise me', () => surprise()),
     row('Sky', SKIES, (id) => `linear-gradient(135deg, ${[3, 2, 5].map((i) => css(SKIES[id].tones[i])).join(', ')})`, 'sky'),
     row('Sun', SUNS, (id) => `radial-gradient(#fff 10%, ${css(deep(SUNS[id].light))} 80%)`, 'sun'),

@@ -97,3 +97,16 @@ test('the table loads none of the space, and the page links to it', async ({ com
   await page.goto('http://page.test/')
   await expect(page.locator('#to-table')).toHaveAttribute('href', '/table.html')
 })
+
+test.describe('in the space', () => {
+  test.use({ deep: true, viewport: { width: 900, height: 600 } })
+
+  test('the window of the view leads to the table', async ({ company, page, isMobile }) => {
+    test.skip(isMobile, 'the phone draws no space here, as in space.spec.ts')
+    await company.open()
+    await page.getByRole('button', { name: 'View', exact: true }).click()
+    await page.locator('#sight').getByRole('link', { name: 'Table' }).click()
+    await expect(page).toHaveURL('http://page.test/table.html')
+    await expect(page.locator('.epic')).toHaveCount(3)
+  })
+})
