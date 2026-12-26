@@ -17,7 +17,10 @@ function sumOf(rows) {
   return sum
 }
 
-/** The place of each key in an order, counted from 1; one that the page never shows leaves its place empty. @param {(string | null)[]} order */
+/**
+ * The place of each key in an order, counted from 1; one that the page never shows leaves its place empty.
+ * @param {(string | null)[]} order
+ */
 const places = (order) => new Map(order.flatMap((key, at) => (key === null ? [] : [/** @type {const} */ ([key, at + 1])])))
 
 /** The things of the page as co last told them. */
