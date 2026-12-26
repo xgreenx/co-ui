@@ -2,10 +2,10 @@
 // of the page fails. It reads `page.table` whenever the marks say that something moved, and the talk of a row once it
 // is opened; a comment goes as the owner's word about that row.
 
-import { byId, el, linked, prLink } from './dom.js'
+import { byId, clock, day, el, linked, moment, prLink } from './dom.js'
 import { sending } from './say/sending.js'
 import { askWord, say } from './send.js'
-import { follow, read } from './source.js'
+import { AGAIN_MS, follow, read } from './source.js'
 
 /** @import { Marks, Said, Table, TableEpic, TableRow, TableStage, Word } from './answers.js' */
 
@@ -16,8 +16,6 @@ const STAGES = {
 }
 /** The marks that move the table. */
 const MOVES = /** @type {const} */ (['store', 'prs', 'mail', 'unnamed'])
-/** The wait before a read that got no answer goes out again. */
-const AGAIN_MS = 5_000
 /** Where the closed epics are kept between visits. */
 const SHUT = 'table-shut'
 
@@ -93,7 +91,7 @@ function pieceOf(epic, row) {
   const body = el('div', '', what)
   if (row.plain) for (const [heading, text] of [['Why: ', row.plain.why], ['Gives us: ', row.plain.gives]]) body.append(el('p', 'why', el('b', '', heading), text))
   if (row.comments) {
-    body.append(el('span', 'talked', counted(row.comments, 'comment'), ...(row.unseen ? [', ', el('span', 'new', `${row.unseen} new answer${row.unseen === 1 ? '' : 's'}`)] : [])))
+    body.append(el('span', 'talked', counted(row.comments, 'comment'), ...(row.unseen ? [', ', el('span', 'new', `${counted(row.unseen, 'new answer')}`)] : [])))
   }
 
   const stage = el('div', 'stage', el('span', `tag ${row.cancelled ? '' : row.stage ?? ''}`, row.cancelled ? 'cancelled' : row.stage ? STAGES[row.stage] : 'not read yet'))
@@ -124,10 +122,10 @@ function openOf(epic, row) {
     if (!words.length) box.append(el('p', 'quiet', 'No comment yet.'))
     for (const word of words) {
       if (word.kind !== 'word') continue
-      box.append(el('div', 'said', el('span', 'quiet', `You, ${when(word.at ?? word.day)}`), ...linked(word.text)))
+      box.append(el('div', 'said', el('span', 'quiet', `You, ${word.at ? moment(word.at) : day(word.day)}`), ...linked(word.text)))
       for (const answer of talk) {
         if (answer.kind === 'answer' && answer.to === word.id) {
-          box.append(el('div', 'said answer', el('span', 'quiet', `${answer.by ?? 'A member'}, ${when(answer.at ?? answer.day)}`), ...linked(answer.text ?? '')))
+          box.append(el('div', 'said answer', el('span', 'quiet', `${answer.by ?? 'A member'}, ${answer.at ? moment(answer.at) : day(answer.day)}`), ...linked(answer.text ?? '')))
         }
       }
     }
@@ -159,9 +157,6 @@ function openOf(epic, row) {
   box.append(field, send, status)
   return box
 }
-
-/** A time for the reader. @param {string} at */
-const when = (at) => new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 const sends = sending(askWord, say)
 /** Sends a word; gives why it did not go, or nothing. @param {Word} word @returns {Promise<string | null>} */
@@ -214,7 +209,7 @@ async function run() {
       const next = await follow(marks, new AbortController().signal)
       if (!marks || MOVES.some((mark) => next[mark] !== marks?.[mark])) {
         table = await read('page.table', new AbortController().signal)
-        tell(`Read ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`)
+        tell(`Read ${clock(new Date())}`)
         draw()
         for (const task of new Set([...opened].map((key) => key.split('/')[0]))) void talkOf(task)
       }
