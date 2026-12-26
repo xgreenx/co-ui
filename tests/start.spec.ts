@@ -19,7 +19,7 @@ async function starts(company: Company, page: Page) {
   company.starts()
   await expect.poll(() => {
     read.push(...company.reads())
-    return ['page.waits', 'page.tasks', 'page.members', 'msg.traffic', 'page.switches', 'page.look'].filter((one) => !read.includes(one))
+    return ['page.waits', 'page.tasks', 'msg.traffic', 'page.switches', 'page.look'].filter((one) => !read.includes(one))
   }).toEqual([])
   await page.waitForTimeout(600)
   return read

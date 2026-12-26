@@ -59,18 +59,18 @@ test('a change does not begin a read on its way anew, and is read after it', asy
   await expect(page.locator('#read')).toContainText('Read at')
   company.reads()
   const late = Promise.withResolvers<void>()
-  company.held['page.members'] = late.promise
+  company.held['page.switches'] = late.promise
   const asked: string[] = []
-  const members = () => (asked.push(...company.reads()), asked.filter((name) => name === 'page.members').length)
-  company.move('staff')
-  await expect.poll(members).toBe(1)
+  const switches = () => (asked.push(...company.reads()), asked.filter((name) => name === 'page.switches').length)
+  company.move('quiet')
+  await expect.poll(switches).toBe(1)
   for (const waits of [1, 2]) {
-    company.move('staff', 'waits')
-    await expect.poll(() => (members(), asked.filter((name) => name === 'page.waits').length)).toBe(waits)
+    company.move('quiet', 'waits')
+    await expect.poll(() => (switches(), asked.filter((name) => name === 'page.waits').length)).toBe(waits)
   }
-  expect(members()).toBe(1)
+  expect(switches()).toBe(1)
   late.resolve()
-  await expect.poll(members).toBe(2)
+  await expect.poll(switches).toBe(2)
 })
 
 // Break: tell of each read that failed, whatever stands open, and a view that was left still speaks.

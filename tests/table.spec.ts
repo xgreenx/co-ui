@@ -28,7 +28,7 @@ test('the table shows each epic with its pieces in order, their stage, next step
   ])
   const calendar = pieces.first()
   await expect(calendar.locator('.stage .tag')).toHaveText('in review')
-  await expect(calendar.locator('.next').first()).toHaveText('approves by architect')
+  await expect(calendar.locator('.next').first()).toHaveText('waits for the approval of architect')
   await expect(calendar.locator('.who')).toContainText('dev-1')
   await expect(calendar.locator('.why')).toHaveText([/^Why: Three orders came/, /^Gives us: No more calls/])
   await expect(calendar.locator('.talked')).toHaveText('2 comments, 1 new answer')
@@ -1290,11 +1290,10 @@ test('a table that did not load says it is read once co answers, though nothing 
   const { table } = company
   const changes = company.changes.bind(company)
   let asked = 0
-  // The whole comes, the next ask has no answer, and the one after it ends as a wait does in which nothing changed.
+  // The whole comes, the next ask has no answer, and the one after it has the whole again.
   company.changes = (known) => {
-    if (!known.has('change') || ++asked > 2) return changes(known)
-    company.table = asked === 1 ? undefined : table
-    return { held: { started: known.get('started')!, change: Number(known.get('change')) }, whole: false, set: [], gone: [] }
+    company.table = ++asked === 2 ? undefined : table
+    return changes(known)
   }
   await company.open('/table.html')
   await expect(page.locator('#lost')).toHaveText('The table did not load; it tries again by itself')

@@ -2,6 +2,7 @@
 
 import { learn } from './named.js'
 import { AGAIN_MS, follow, lately, read, reading } from './source.js'
+import { Things } from './stream.js'
 import { arrive, leave } from './visit.js'
 
 /** @import { Life, Marks, Parts, Routes, Shape } from './answers.js' */
@@ -10,8 +11,6 @@ import { arrive, leave } from './visit.js'
 const PARTS = /** @type {const} */ ([
   ['waits', 'page.waits', ['waits', 'store']],
   ['tasks', 'page.tasks', ['store', 'prs']],
-  // What one waits for moves with a row and with a run; an ask and its answer begin and end a turn, which `staff` tells.
-  ['members', 'page.members', ['staff', 'store', 'runs']],
   ['traffic', 'msg.traffic', ['mail']],
   ['switches', 'page.switches', ['store', 'quiet']],
 ])
@@ -125,12 +124,36 @@ export function reader(page) {
     // What was read before stays without an answer. Of what waits the page then takes no press.
     const now = answer ?? parts[part] ?? null
     const same = !PARTS.some(([one]) => one === part) && JSON.stringify(now) === JSON.stringify(parts[part])
-    if (part === 'members' && answer && parts.members) renamed ||= names(/** @type {Parts['members']} */ (answer)) !== names(parts.members)
     if (!same) parts = { ...parts, [part]: now }
     if (part === 'look') learn(parts.look)
     page.draw()
     if (part === 'traffic') play()
     return !!answer
+  }
+
+  /** The members, as co tells them. */
+  let staff = new Things(['staff'])
+
+  /**
+   * Draws the members at each change that co tells, until `signal` ends it.
+   * @param {AbortSignal} signal
+   * @param {() => void} drawn hears of each time
+   */
+  async function takeStaff(signal, drawn) {
+    while (!signal.aborted) {
+      const news = await staff.next(signal).catch(() => null)
+      await naming
+      if (signal.aborted) return
+      if (news === false) continue
+      if (news && !staff.unread('staff')) lost.delete('members')
+      else lost.add('members')
+      const members = staff.staff() ?? parts.members ?? null
+      if (parts.members) renamed ||= names(members) !== names(parts.members)
+      parts = { ...parts, members }
+      page.draw()
+      drawn()
+      if (news === null) await new Promise((again) => setTimeout(again, AGAIN_MS))
+    }
   }
 
   /** Has the members do what happened, where the shape shows them. */
@@ -310,11 +333,19 @@ export function reader(page) {
     }
     /** Says when all was read. */
     const whole = () => {
-      if (signal.aborted || [...reads.values()].some((one) => one.busy())) return
+      if (signal.aborted || !parts.members || lost.has('members') || [...reads.values()].some((one) => one.busy())) return
       settled = marks
       page.done()
     }
     const stop = () => reads.forEach((one) => one.stop())
+    /** Ends what tells of the members. @type {AbortController | undefined} */
+    let telling
+    const hear = () => {
+      telling = new AbortController()
+      void takeStaff(AbortSignal.any([telling.signal, signal]), whole)
+    }
+    // A page that is back gets what it missed before any mark moves. The first time the names of the roles come first.
+    if (parts.look) hear()
     signal.addEventListener('abort', () => {
       stop()
       marks = settled
@@ -348,6 +379,9 @@ export function reader(page) {
           stop()
           reads.clear()
           lost.clear()
+          telling?.abort()
+          telling = undefined
+          staff = new Things(['staff'])
           asked?.stop.abort()
           titling?.abort()
           missing?.abort()
@@ -373,6 +407,7 @@ export function reader(page) {
           if (!parts.look && !reads.has('look')) naming = Promise.race([first.promise, new Promise((done) => setTimeout(done, NAMES_MS))]).then(() => {})
           keep('look', starts, (own) => sure(take('look', 'page.look', own)).finally(() => first.resolve(undefined)))
         }
+        if (!telling) hear()
         readOpened()
         if (marks?.store !== next.store || marks?.mail !== next.mail) page.card()?.again()
         if (marks?.staff !== next.staff) page.card()?.turned()

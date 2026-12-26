@@ -9,7 +9,7 @@ export const AGAIN_MS = 5_000
 /** The server ends its wait after 60 s; a longer one hangs on a network that is gone. */
 const LONGEST_WAIT_MS = 75_000
 
-/** @import { Held, Marks, Moves, Routes } from './answers.js' */
+/** @import { Held, Marks, Moves, Routes, StreamTopic } from './answers.js' */
 
 /** The sum of the server's files, as the first answer named it. @type {string | null} */
 let first = null
@@ -179,9 +179,14 @@ export function follow(held, signal) {
 }
 
 /**
- * What changed since `held`, as soon as something did, or nothing when the server's wait ends; the whole without one.
+ * What changed of `topics` since `held`, as soon as something did, or nothing when the server's wait ends; the whole
+ * without one.
+ * @param {StreamTopic[]} topics
  * @param {Held | undefined} held
  * @param {AbortSignal} signal
  */
-export const stream = (held, signal) =>
-  read('page.stream', signal, held && { started: held.started, change: `${held.change}` }, LONGEST_WAIT_MS)
+export const stream = (topics, held, signal) =>
+  read('page.stream', signal, {
+    topics: topics.join(),
+    ...(held && { started: held.started, change: `${held.change}`, of: held.topics.join() }),
+  }, LONGEST_WAIT_MS)

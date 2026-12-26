@@ -1505,7 +1505,11 @@ export const samples: Routes & Record<string, unknown> = {
 'page.stream': {
   "held": {
     "started": "2026-05-04T08:00:00+00:00",
-    "change": 1
+    "change": 2,
+    "topics": [
+      "table",
+      "staff"
+    ]
   },
   "whole": true,
   "set": [
@@ -1598,7 +1602,8 @@ export const samples: Routes & Record<string, unknown> = {
         "free_for": null,
         "after": [],
         "stage": "working",
-        "next": "dev-2 opens a request",
+        "next": "is being written",
+        "waits": null,
         "steps": null,
         "moved": "2026-05-04T09:10:00+00:00",
         "requests": [],
@@ -1625,7 +1630,8 @@ export const samples: Routes & Record<string, unknown> = {
         "free_for": null,
         "after": [],
         "stage": "in_review",
-        "next": "approves by architect",
+        "next": "waits for the approval of architect",
+        "waits": null,
         "steps": {
           "done": 3,
           "all": 5
@@ -1662,7 +1668,8 @@ export const samples: Routes & Record<string, unknown> = {
         "free_for": null,
         "after": [],
         "stage": "working",
-        "next": "dev-1 makes the draft ready",
+        "next": "is a draft that its member finishes",
+        "waits": null,
         "steps": null,
         "moved": "2026-05-04T08:55:00+00:00",
         "requests": [
@@ -1690,7 +1697,8 @@ export const samples: Routes & Record<string, unknown> = {
         "free_for": "developer",
         "after": [],
         "stage": "not_started",
-        "next": "free (developer)",
+        "next": "any free developer may begin it",
+        "waits": null,
         "steps": null,
         "moved": null,
         "requests": [],
@@ -1713,7 +1721,15 @@ export const samples: Routes & Record<string, unknown> = {
           "Routes"
         ],
         "stage": "waiting",
-        "next": "Routes is done",
+        "next": "waits for",
+        "waits": [
+          {
+            "kind": "piece",
+            "key": "T-0002/Routes",
+            "name": "Routes",
+            "never": false
+          }
+        ],
         "steps": null,
         "moved": null,
         "requests": [],
@@ -1737,6 +1753,7 @@ export const samples: Routes & Record<string, unknown> = {
         "after": [],
         "stage": null,
         "next": null,
+        "waits": null,
         "steps": null,
         "moved": null,
         "requests": [],
@@ -1759,7 +1776,8 @@ export const samples: Routes & Record<string, unknown> = {
         "free_for": null,
         "after": [],
         "stage": "stopped",
-        "next": "the owner lifts the stop; it stood at: working",
+        "next": "goes on once the owner lifts the stop; it stood at: working: is being written",
+        "waits": null,
         "steps": null,
         "moved": null,
         "requests": [],
@@ -1782,7 +1800,8 @@ export const samples: Routes & Record<string, unknown> = {
         "free_for": null,
         "after": [],
         "stage": "ready_to_merge",
-        "next": "it is merged",
+        "next": "is approved, is merged next",
+        "waits": null,
         "steps": null,
         "moved": "2026-05-03T16:00:00+00:00",
         "requests": [
@@ -1800,6 +1819,60 @@ export const samples: Routes & Record<string, unknown> = {
         },
         "comments": 0,
         "unseen": 0
+      }
+    },
+    {
+      "staff": [
+        "dev-1",
+        "dev-2",
+        "dev-3",
+        "rev-1"
+      ]
+    },
+    {
+      "member": {
+        "name": "dev-1",
+        "role": "developer",
+        "state": "working",
+        "since": "2026-05-04T10:00:00+00:00",
+        "stands": null
+      }
+    },
+    {
+      "member": {
+        "name": "dev-2",
+        "role": "developer",
+        "state": "idle",
+        "since": "2026-05-02T09:00:00+00:00",
+        "stands": null
+      }
+    },
+    {
+      "member": {
+        "name": "dev-3",
+        "role": null,
+        "state": "off",
+        "since": null,
+        "stands": {
+          "is": "unable",
+          "why": "off"
+        }
+      }
+    },
+    {
+      "member": {
+        "name": "rev-1",
+        "role": "reviewer",
+        "state": "headless",
+        "since": null,
+        "stands": {
+          "is": "waits",
+          "for": "run",
+          "task": "T-0002",
+          "row": null,
+          "whom": [],
+          "since": "2026-05-04T10:08:00+00:00"
+        }
       }
     }
   ],
@@ -1860,7 +1933,8 @@ export const samples: Routes & Record<string, unknown> = {
           "free_for": null,
           "after": [],
           "stage": "in_review",
-          "next": "approves by architect",
+          "next": "waits for the approval of architect",
+          "waits": null,
           "steps": {
             "done": 3,
             "all": 5
@@ -1898,7 +1972,8 @@ export const samples: Routes & Record<string, unknown> = {
           "free_for": null,
           "after": [],
           "stage": "working",
-          "next": "dev-2 opens a request",
+          "next": "is being written",
+          "waits": null,
           "steps": null,
           "moved": "2026-05-04T09:10:00+00:00",
           "requests": [],
@@ -1925,7 +2000,8 @@ export const samples: Routes & Record<string, unknown> = {
           "free_for": null,
           "after": [],
           "stage": "working",
-          "next": "dev-1 makes the draft ready",
+          "next": "is a draft that its member finishes",
+          "waits": null,
           "steps": null,
           "moved": "2026-05-04T08:55:00+00:00",
           "requests": [
@@ -1953,7 +2029,8 @@ export const samples: Routes & Record<string, unknown> = {
           "free_for": "developer",
           "after": [],
           "stage": "not_started",
-          "next": "free (developer)",
+          "next": "any free developer may begin it",
+          "waits": null,
           "steps": null,
           "moved": null,
           "requests": [],
@@ -1998,7 +2075,8 @@ export const samples: Routes & Record<string, unknown> = {
           "free_for": null,
           "after": [],
           "stage": "ready_to_merge",
-          "next": "it is merged",
+          "next": "is approved, is merged next",
+          "waits": null,
           "steps": null,
           "moved": "2026-05-03T16:00:00+00:00",
           "requests": [
@@ -2032,7 +2110,8 @@ export const samples: Routes & Record<string, unknown> = {
           "free_for": null,
           "after": [],
           "stage": "stopped",
-          "next": "the owner lifts the stop; it stood at: working",
+          "next": "goes on once the owner lifts the stop; it stood at: working: is being written",
+          "waits": null,
           "steps": null,
           "moved": null,
           "requests": [],
@@ -2055,7 +2134,15 @@ export const samples: Routes & Record<string, unknown> = {
             "Routes"
           ],
           "stage": "waiting",
-          "next": "Routes is done",
+          "next": "waits for",
+          "waits": [
+            {
+              "kind": "piece",
+              "key": "T-0002/Routes",
+              "name": "Routes",
+              "never": false
+            }
+          ],
           "steps": null,
           "moved": null,
           "requests": [],
@@ -2079,6 +2166,7 @@ export const samples: Routes & Record<string, unknown> = {
           "after": [],
           "stage": null,
           "next": null,
+          "waits": null,
           "steps": null,
           "moved": null,
           "requests": [],
@@ -3081,6 +3169,10 @@ export const samples: Routes & Record<string, unknown> = {
   "report": {
     "run": "https://github.com/acme/site/actions/runs/7",
     "at": "2026-05-04T08:15:00+00:00",
+    "places": [
+      "testnet",
+      "mainnet"
+    ],
     "images": [
       {
         "name": "shop",

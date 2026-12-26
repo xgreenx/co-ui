@@ -879,7 +879,12 @@ export interface Held {
   started: string
   /** The number of the last change in it. */
   change: number
+  /** What it is about. */
+  topics: StreamTopic[]
 }
+
+/** What a page may ask co to tell it of. */
+export type StreamTopic = 'table' | 'staff'
 
 /** `page.stream`: what to put into the state a page holds. */
 export interface Changes {
@@ -887,7 +892,7 @@ export interface Changes {
   /** Whether they are the whole state: whatever else the page holds goes. */
   whole: boolean
   set: { [K in keyof StreamEntries]: Pick<StreamEntries, K> }[keyof StreamEntries][]
-  gone: ('table' | 'order' | { epic: string } | { row: string })[]
+  gone: ('table' | 'order' | 'staff' | { epic: string } | { row: string } | { member: string } | { unread: StreamTopic })[]
 }
 
 /** Each kind of thing in the state. In an order, one the page never shows is null, so each stands at its place. */
@@ -897,6 +902,11 @@ export interface StreamEntries {
   order: (string | null)[]
   epic: Omit<TableEpic, 'place' | 'sum' | 'rows'> & { rows: (string | null)[] }
   row: Omit<TableRow, 'place' | 'global'>
+  /** The names of the standing members, by role then name. */
+  staff: string[]
+  member: Member
+  /** What co could not read: what a page holds of it is old, or missing. */
+  unread: StreamTopic
 }
 
 /** Where a row stands: none while a request of it is not read yet. */
