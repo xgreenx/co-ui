@@ -232,7 +232,6 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
   fold()
   arrange()
 
-  /** Shows the view that the address names; a card opens over the view that stands. */
   /** In a narrow window the row of tabs is wider than the window: the open one stands a third into it, and whole. @param {HTMLElement} tab */
   function inSight(tab) {
     const row = tab.parentElement
@@ -242,13 +241,8 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
     const at = its.left - box.left + row.scrollLeft
     row.scrollTo({ left: Math.max(at - row.clientWidth / 3, Math.ceil(at + its.width - row.clientWidth)) })
   }
-  // A tab that grows, as the disk's once the room left is read, moves those after it: the open one stays in sight.
-  const grows = new ResizeObserver(() => {
-    const tab = document.querySelector('.switch [aria-current]')
-    if (tab instanceof HTMLElement) inSight(tab)
-  })
-  for (const [, link] of TABS) grows.observe(byId(link))
 
+  /** Shows the view that the address names; a card opens over the view that stands. */
   function drawView() {
     const name = location.hash.slice(1).split('/')[0]
     if (name !== 'task') view = VIEWS.find(([place]) => place === name)?.[0] ?? 'shape'
