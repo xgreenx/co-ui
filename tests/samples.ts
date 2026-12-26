@@ -313,6 +313,84 @@ export const samples: Routes & Record<string, unknown> = {
   "deploys": 0,
   "runs": 0
 },
+'page.gripes': {
+  "gripes": [
+    {
+      "id": "G-0001",
+      "text": "Labels are typed twice, once for the till and once for the shelf",
+      "times": 3,
+      "by": [
+        "dev-1",
+        "dev-2",
+        "rev-1"
+      ],
+      "lost": 85,
+      "since": "2026-05-01T09:00:00+00:00",
+      "stands": {
+        "is": "open"
+      }
+    },
+    {
+      "id": "G-0002",
+      "text": "The label printer stops after ten labels",
+      "times": 2,
+      "by": [
+        "dev-1",
+        "dev-2"
+      ],
+      "lost": 40,
+      "since": "2026-05-01T09:00:00+00:00",
+      "stands": {
+        "is": "mending",
+        "task": "T-0001",
+        "row": "Printer"
+      }
+    },
+    {
+      "id": "G-0003",
+      "text": "The paper for the labels ran out on a Saturday",
+      "times": 1,
+      "by": [
+        "dev-2"
+      ],
+      "lost": 30,
+      "since": "2026-05-01T09:00:00+00:00",
+      "stands": {
+        "is": "mended",
+        "task": "T-0001",
+        "row": "Paper"
+      }
+    },
+    {
+      "id": "G-0004",
+      "text": "Two members count the same shelf",
+      "times": 1,
+      "by": [
+        "rev-1"
+      ],
+      "lost": 15,
+      "since": "2026-05-01T09:00:00+00:00",
+      "stands": {
+        "is": "decided",
+        "decision": "P-0002"
+      }
+    },
+    {
+      "id": "G-0005",
+      "text": "The till is slow in the morning",
+      "times": 1,
+      "by": [
+        "dev-1"
+      ],
+      "lost": 0,
+      "since": "2026-05-01T09:00:00+00:00",
+      "stands": {
+        "is": "no",
+        "reason": "The till is due for a new one in June."
+      }
+    }
+  ]
+},
 'page.history': {
   "entries": [
     {
@@ -535,6 +613,8 @@ export const samples: Routes & Record<string, unknown> = {
         "question": "What opens the label printer?"
       },
       "program": "Unlocks the printer first.",
+      "learned_in": "acme/site",
+      "source": "https://github.com/acme/site/blob/HEAD@%7B2026-05-01T09:00:00Z%7D/docs/printer.md",
       "shown": {
         "times": 3,
         "members": 2,
@@ -560,6 +640,8 @@ export const samples: Routes & Record<string, unknown> = {
       },
       "question": null,
       "program": null,
+      "learned_in": null,
+      "source": null,
       "shown": {
         "times": 0,
         "members": 0,
@@ -579,6 +661,8 @@ export const samples: Routes & Record<string, unknown> = {
         "question": "How are seeds kept and sold?"
       },
       "program": null,
+      "learned_in": null,
+      "source": "D-001",
       "shown": {
         "times": 0,
         "members": 0,
@@ -600,6 +684,8 @@ export const samples: Routes & Record<string, unknown> = {
         "question": "How are seeds kept and sold?"
       },
       "program": null,
+      "learned_in": null,
+      "source": "D-001",
       "shown": {
         "times": 0,
         "members": 0,
@@ -1476,7 +1562,9 @@ export const samples: Routes & Record<string, unknown> = {
             "what": "Customers see which days have no delivery and cannot choose them.",
             "why": "Three orders came for a holiday, and nobody could bring them.",
             "gives": "No more calls about a delivery that never comes."
-          }
+          },
+          "comments": 2,
+          "unseen": 1
         },
         {
           "key": "T-0001/Basket",
@@ -1502,7 +1590,9 @@ export const samples: Routes & Record<string, unknown> = {
             "what": "A customer types how many grams of a seed they want.",
             "why": "Until now they could only buy whole bags.",
             "gives": "Small gardens buy too."
-          }
+          },
+          "comments": 0,
+          "unseen": 0
         },
         {
           "key": "T-0001/Receipt",
@@ -1530,7 +1620,9 @@ export const samples: Routes & Record<string, unknown> = {
               "state": "draft"
             }
           ],
-          "plain": null
+          "plain": null,
+          "comments": 0,
+          "unseen": 0
         },
         {
           "key": "T-0001/Search",
@@ -1549,7 +1641,24 @@ export const samples: Routes & Record<string, unknown> = {
           "steps": null,
           "moved": null,
           "requests": [],
-          "plain": null
+          "plain": null,
+          "comments": 0,
+          "unseen": 0
+        }
+      ],
+      "cancelled": [
+        {
+          "key": "T-0001/Voucher",
+          "id": "Voucher",
+          "label": "A voucher as a present",
+          "points": 3,
+          "plain": {
+            "what": "Customers buy a voucher and give it to somebody.",
+            "why": "Many asked for one before a birthday.",
+            "gives": null
+          },
+          "at": "2026-05-04T09:30:00+00:00",
+          "word": "W-0009"
         }
       ]
     },
@@ -1602,7 +1711,9 @@ export const samples: Routes & Record<string, unknown> = {
             "what": "Each stop shows when the next three buses come.",
             "why": "People waited without knowing how long.",
             "gives": null
-          }
+          },
+          "comments": 0,
+          "unseen": 0
         },
         {
           "key": "T-0002/Routes",
@@ -1623,7 +1734,9 @@ export const samples: Routes & Record<string, unknown> = {
           "steps": null,
           "moved": null,
           "requests": [],
-          "plain": null
+          "plain": null,
+          "comments": 0,
+          "unseen": 0
         },
         {
           "key": "T-0002/Delays",
@@ -1644,7 +1757,9 @@ export const samples: Routes & Record<string, unknown> = {
           "steps": null,
           "moved": null,
           "requests": [],
-          "plain": null
+          "plain": null,
+          "comments": 0,
+          "unseen": 0
         },
         {
           "key": "T-0002/Fares",
@@ -1665,9 +1780,12 @@ export const samples: Routes & Record<string, unknown> = {
           "steps": null,
           "moved": null,
           "requests": [],
-          "plain": null
+          "plain": null,
+          "comments": 0,
+          "unseen": 0
         }
-      ]
+      ],
+      "cancelled": []
     }
   ],
   "sum": {

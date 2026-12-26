@@ -117,9 +117,12 @@ export const askWord = (word, files = []) => send({ send: 'ask', word, ...(files
 /** The owner's word, with the mark of its sentence. @param {WordSent} sent @returns {Promise<SaidWord>} */
 export const say = (sent) => send({ send: 'word', ...sent })
 
-/** How far he has seen the talk of a task: `place` is that of its newest entry. He only reads, so nothing sends him to the door. @param {string} task @param {string} place */
-export async function seen(task, place) {
-  const { ok, status } = await posted('/press', { send: 'seen', task, place })
+/**
+ * How far he has seen the talk of a task, or that at one row of its plan: `place` is that of its newest entry. He only reads, so nothing sends him to the door.
+ * @param {string} task @param {string} place @param {string} [row]
+ */
+export async function seen(task, place, row) {
+  const { ok, status } = await posted('/press', { send: 'seen', task, ...(row && { row }), place })
   if (!ok) throw new Error(`seen: ${status}`)
 }
 

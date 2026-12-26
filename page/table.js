@@ -6,10 +6,11 @@ import { byId, clock, day, el, linked, moment, prLink } from './dom.js'
 import { finger, lifted } from './finger.js'
 import { store, stored } from './kept.js'
 import { sending } from './say/sending.js'
-import { askWord, say } from './send.js'
+import { askWord, say, seen } from './send.js'
 import { AGAIN_MS, follow, read } from './source.js'
+import { still } from './still.js'
 
-/** @import { Marks, Said, Table, TableEpic, TableRow, TableStage, Talk, Word } from './answers.js' */
+/** @import { Marks, Said, Table, TableCancelled, TableEpic, TableRow, TableStage, Talk, Word } from './answers.js' */
 
 /** What each stage is called for the reader, in their order. @type {Record<TableStage, string>} */
 const STAGES = {
@@ -24,6 +25,9 @@ const SHUT = 'table-shut'
 const list = byId('epics')
 const find = /** @type {HTMLInputElement} */ (byId('find'))
 const gone = /** @type {HTMLInputElement} */ (byId('gone'))
+const stopped = /** @type {HTMLInputElement} */ (byId('stopped'))
+const all = /** @type {HTMLButtonElement} */ (byId('all'))
+const bar = /** @type {HTMLElement} */ (document.querySelector('.table-bar'))
 
 /** @type {Table | undefined} */
 let table
@@ -42,10 +46,12 @@ const told = new Map()
 const going = new Set()
 /** The comments of each opened row with their answers, by key, as last read; null where they did not load. @type {Map<string, Said[] | null>} */
 const talks = new Map()
-/** Each epic's place on the page and its head, which stay from one read to the next. @type {Map<string, { section: HTMLElement, head: HTMLButtonElement }>} */
+/** Each epic's place on the page and its head, which stay from one read to the next. @type {Map<string, { section: HTMLElement, head: HTMLButtonElement, sums: HTMLElement, place: Place }>} */
 const sections = new Map()
 /** Each piece as last drawn, with what it was drawn from: one whose answer is the same stays as it is. @type {Map<string, { from: string, node: HTMLElement }>} */
 const pieces = new Map()
+/** The rows he cancelled here, by key, with their place among their epic's rows then: each stays there, struck through, until the page is loaded again, so nothing slides under his pointer. @type {Map<string, number>} */
+const struck = new Map()
 
 /**
  * Makes `nodes` the children of `place`, in their order. Those that leave go first, so a node that is there already and
@@ -83,16 +89,291 @@ const counted = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`
 function tell(text, bad = false) {
   const lost = byId('lost')
   lost.textContent = bad ? text : ''
+  lost.parentElement?.toggleAttribute('hidden', !bad)
   byId('read').textContent = bad ? '' : text
 }
 
-/** Whether a row has the words he filters by. @param {TableEpic} epic @param {TableRow} row @param {string} words */
+/**
+ * Whether a row is drawn for the words he filters by. The name of a stage finds the rows at that stage alone, the
+ * stopped ones too where they are left out; and while the words are a part of such a name, the next step, which often
+ * names a stage to come, does not count.
+ * @param {TableEpic} epic @param {TableRow} row @param {string} words
+ */
 function shows(epic, row, words) {
-  if (row.cancelled && !gone.checked) return false
-  if (!words) return true
-  const all = [epic.id, epic.title ?? '', row.id, row.label ?? '', row.stage ? STAGES[row.stage] : '', ...row.owners, row.free_for ?? '',
-    row.next ?? '', ...(row.plain ? [row.plain.what, row.plain.why, row.plain.gives] : [])]
-  return all.join(' ').toLowerCase().includes(words)
+  const names = Object.values(STAGES)
+  const stage = row.stage ? STAGES[row.stage] : ''
+  if (names.includes(words)) return stage === words
+  if (row.stage === 'stopped' && !stopped.checked) return false
+  const next = names.some((name) => name.includes(words)) ? '' : row.next ?? ''
+  return !words || has([...named(epic, row), stage, ...row.owners, row.free_for ?? '', next], words)
+}
+
+/** Whether a cancelled row has the words he filters by: it is at no stage. @param {TableEpic} epic @param {TableCancelled} row @param {string} words */
+const showsGone = (epic, row, words) => !words || !Object.values(STAGES).includes(words) && has([...named(epic, row), 'cancelled'], words)
+
+/** The words that name a row and say what it is. @param {TableEpic} epic @param {TableRow | TableCancelled} row */
+const named = (epic, row) => [epic.id, epic.title ?? '', row.id, row.label ?? '', ...(row.plain ? [row.plain.what, row.plain.why, row.plain.gives] : [])]
+/** @param {(string | null)[]} all @param {string} words */
+const has = (all, words) => all.join(' ').toLowerCase().includes(words)
+
+/** The epic as the last read has it, for a press made on what an older read drew. @param {string} id */
+const epicNow = (id) => table?.epics.find((epic) => epic.id === id)
+
+/**
+ * Sends a press that changes the work, and says how it went; the table is read again once co wrote it.
+ * @param {Word} word @param {string} doing what it does, for the reader @returns {Promise<string | null>} why it was not done
+ */
+async function press(word, doing) {
+  tell(`${doing}…`)
+  const refused = await sent(word)
+  tell(refused ? `NOT done: ${refused}` : `${doing}: done`, !!refused)
+  return refused
+}
+
+/** The piece being dragged, or the epic, by its key. @type {{ epic: string, row?: string } | undefined} */
+let dragged
+/** Where the pointer that drags is. @type {{ clientX: number, clientY: number } | undefined} */
+let pointer
+/** How near the edge of what is in sight a drag scrolls, in pixels, and how fast at the edge and past it, in pixels a millisecond. */
+const EDGE = 80
+const FASTEST = 3
+/** Takes away the mark of where it would go: nothing is sent from here. */
+function unaim() {
+  for (const one of list.querySelectorAll('.over, .under')) one.classList.remove('over', 'under')
+}
+/** Where a dragged thing would go: before this node or after it. @param {Element} node @param {{ clientY: number }} event */
+function aim(node, event) {
+  const { top, height } = node.getBoundingClientRect()
+  const after = event.clientY > top + height / 2
+  unaim()
+  node.classList.add(after ? 'under' : 'over')
+  return after
+}
+function dropped() {
+  dragged = pointer = undefined
+  unaim()
+  for (const one of list.querySelectorAll('.dragging')) one.classList.remove('dragging')
+}
+
+/**
+ * The place, the first being 1, that puts a thing right before or after another. co counts places over its whole order,
+ * which holds what the page never shows too, so the other's place is the measure, never where it stands on the page.
+ * None where the other stands outside the order.
+ * @param {{ place: number | null }} what @param {{ place: number | null }} by @param {boolean} after
+ */
+function beside(what, by, after) {
+  if (by.place === null) return undefined
+  const at = by.place - (what.place !== null && what.place < by.place ? 1 : 0) + (after ? 1 : 0)
+  return at === what.place ? undefined : at
+}
+
+/**
+ * What stands still on the screen at the next drawing, in place of the first piece in sight: after a move the one it
+ * went beside, or the one the arrows moved, so that the moved one comes in sight where he put it.
+ * @type {{ node: () => Element | undefined, top: number } | undefined}
+ */
+let anchor
+/** Keeps a piece, by its key, or an epic, by its id, where it stands now at the next drawing. @param {string} key */
+function hold(key) {
+  const node = () => pieces.get(key)?.node ?? sections.get(key)?.section
+  const top = node()?.getBoundingClientRect().top
+  anchor = top === undefined ? undefined : { node, top }
+}
+
+/**
+ * Puts a piece of an epic right before or after another of it; what it sent comes back as the refusal, if any.
+ * @param {string} task @param {string} row @param {string | undefined} by @param {boolean} after
+ */
+function placeRow(task, row, by, after) {
+  const epic = epicNow(task)
+  const [what, other] = [row, by].map((id) => epic?.rows.find((one) => one.id === id))
+  const at = what && other && other !== what ? beside(what, other, after) : undefined
+  if (!epic || !other || !at) return
+  hold(other.key)
+  return press({ says: 'place_row', task, row, at, base: epic.base }, `Moving ${row}`)
+}
+/** Puts an epic right before or after another, as `placeRow` a piece. @param {string} task @param {string | undefined} by @param {boolean} after */
+function placeTask(task, by, after) {
+  const [what, other] = [task, by].map((id) => id === undefined ? undefined : epicNow(id))
+  const at = what && other && other !== what ? beside(what, other, after) : undefined
+  if (!table || !other || !at) return
+  hold(other.id)
+  return press({ says: 'place_task', task, at, base: table.bases.board }, `Moving ${task}`)
+}
+
+/** How long after his last arrow press the place goes: each press counts, and one place is sent. */
+const STEPS_MS = 600
+/** The arrow presses on one handle that are not sent yet; they moved it on the page at once. @type {{ what: { epic: string, row?: string }, node: Element, steps: number, timer: ReturnType<typeof setTimeout> | undefined } | undefined} */
+let stepping
+
+/**
+ * Moves a piece or an epic a place on the page by an arrow. The one beside it moves around it, so the keyboard stays on
+ * its handle; none past the ends.
+ * @param {{ epic: string, row?: string }} what @param {Element} node its piece or epic @param {1 | -1} by
+ */
+function step(what, node, by) {
+  if (stepping && stepping.node !== node) sendSteps()
+  const other = by > 0 ? node.nextElementSibling : node.previousElementSibling
+  if (!other?.matches(what.row === undefined ? '.epic' : '.piece:not(.off)')) return
+  if (by > 0) node.before(other)
+  else node.after(other)
+  stepping ??= { what, node, steps: 0, timer: undefined }
+  stepping.steps += by
+  clearTimeout(stepping.timer)
+  stepping.timer = setTimeout(sendSteps, STEPS_MS)
+}
+/**
+ * Sends where the arrows put it: right after the one before it now, or right before the one after it. A drawing that
+ * waited for it comes with the answer the place brings, or at once where nothing went or it was refused.
+ */
+function sendSteps() {
+  const was = stepping
+  stepping = undefined
+  if (!was) return
+  clearTimeout(was.timer)
+  const { what, node, steps } = was
+  const other = steps > 0 ? node.previousElementSibling : node.nextElementSibling
+  const by = other instanceof HTMLElement ? (what.row === undefined ? other.dataset.epic : other.dataset.key?.slice(what.epic.length + 1)) : undefined
+  const going = !steps || by === undefined ? undefined : what.row === undefined ? placeTask(what.epic, by, steps > 0) : placeRow(what.epic, what.row, by, steps > 0)
+  if (!going) return draw()
+  hold(what.row === undefined ? what.epic : `${what.epic}/${what.row}`)
+  void going.then((refused) => refused && draw())
+}
+
+/** The first and the last line of the window that show an epic, below the bar, or a piece, below its epic's head too. @param {boolean} piece */
+function sight(piece) {
+  const head = piece ? list.querySelector('.epic > h2')?.getBoundingClientRect().height ?? 0 : 0
+  return { top: bar.getBoundingClientRect().bottom + head, bottom: innerHeight }
+}
+
+/**
+ * Scrolls while something is dragged near an edge, the faster the nearer, and past it too: a piece as far as its epic
+ * goes. What lies under the pointer then is where it would land.
+ * @param {{ epic: string, row?: string }} what @param {number} last when it last looked
+ */
+function pull(what, last) {
+  requestAnimationFrame((now) => {
+    if (dragged !== what) return
+    if (pointer) {
+      const { top, bottom } = sight(what.row !== undefined)
+      const own = what.row === undefined ? list : sections.get(what.epic)?.section
+      const { top: first = top, bottom: end = bottom } = own?.getBoundingClientRect() ?? {}
+      const near = Math.min((bottom - pointer.clientY) / EDGE, 1)
+      const nearTop = Math.min((pointer.clientY - top) / EDGE, 1)
+      const by = near < 1 && end > bottom ? 1 - Math.max(near, 0) : nearTop < 1 && first < top ? Math.max(nearTop, 0) - 1 : 0
+      if (by) {
+        const far = by * FASTEST * (now - last)
+        scrollBy({ top: far > 0 ? Math.min(far, end - bottom) : Math.max(far, first - top), behavior: 'instant' })
+        const node = under(what, pointer)
+        node ? aim(node, pointer) : unaim()
+      }
+    }
+    pull(what, now)
+  })
+}
+
+/** What a dragged thing would land on under the pointer: a piece of its own epic, or another epic. Past an edge it is what stands at the edge. @param {{ epic: string, row?: string }} what @param {{ clientX: number, clientY: number }} at */
+function under(what, at) {
+  const { top, bottom } = sight(what.row !== undefined)
+  const node = document.elementFromPoint(at.clientX, Math.max(top + 1, Math.min(at.clientY, bottom - 1)))
+  if (what.row === undefined) return node?.closest('.epic') ?? null
+  const own = sections.get(what.epic)?.section
+  if (!node || !own?.contains(node)) return null
+  const piece = node.closest('.piece')
+  if (piece) return piece.matches('.off') ? null : piece
+  // On the epic's own head, or on its last line.
+  const pieces = own.querySelectorAll('.piece:not(.off)')
+  const first = pieces[0]
+  return first && at.clientY < first.getBoundingClientRect().top ? first : pieces[pieces.length - 1] ?? null
+}
+
+/** Puts what was dragged before or after the node it was let go on. @param {{ epic: string, row?: string }} what @param {Element} node @param {boolean} after */
+function land(what, node, after) {
+  if (!(node instanceof HTMLElement)) return
+  if (what.row === undefined) placeTask(what.epic, node.dataset.epic, after)
+  else placeRow(what.epic, what.row, node.dataset.key?.slice(what.epic.length + 1), after)
+}
+
+/**
+ * A handle that drags a piece or an epic, with a mouse or a finger alike, and moves it a place with the arrow keys.
+ * @param {string} name @param {{ epic: string, row?: string }} what
+ */
+function grip(name, what) {
+  const handle = el('button', 'grip', '⠿')
+  handle.type = 'button'
+  handle.ariaLabel = `Move ${name}: drag it, or press the up and down arrows`
+  handle.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return
+    dragged = what
+    pull(what, performance.now())
+    handle.setPointerCapture(event.pointerId)
+    handle.closest('.piece, .epic')?.classList.add('dragging')
+  })
+  handle.addEventListener('pointermove', (event) => {
+    if (dragged) pointer = { clientX: event.clientX, clientY: event.clientY }
+    if (!dragged) return
+    const node = under(dragged, event)
+    node ? aim(node, event) : unaim()
+  })
+  handle.addEventListener('pointerup', (event) => {
+    if (!dragged) return
+    const node = under(dragged, event)
+    const after = !!node && aim(node, event)
+    const what = dragged
+    dropped()
+    if (node) land(what, node, after)
+  })
+  handle.addEventListener('pointercancel', dropped)
+  handle.addEventListener('keydown', (event) => {
+    const by = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
+    if (!by) return
+    event.preventDefault()
+    const node = handle.closest(what.row === undefined ? '.epic' : '.piece')
+    if (node) step(what, node, by)
+  })
+  // He leaves the handle: what the arrows did goes at once.
+  handle.addEventListener('blur', () => {
+    if (stepping?.node.contains(handle)) sendSteps()
+  })
+  return handle
+}
+
+/** @typedef {{ node: HTMLInputElement, holds: (place: number | null) => void }} Place */
+/**
+ * A field with the place of a piece or an epic: a number typed there goes once, on Enter or as he leaves the field.
+ * `holds` tells it the place that holds.
+ * @param {string} label @param {(at: number) => Promise<string | null> | undefined} send @returns {Place}
+ */
+function placeField(label, send) {
+  const node = el('input', 'global')
+  node.type = 'number'
+  node.min = '1'
+  node.ariaLabel = label
+  // The place that holds, which a send that went through moves: the field keeps its node while it has the keyboard.
+  let stands = ''
+  // What was sent last: the arrows step the number one at a time.
+  let asked = ''
+  const put = async () => {
+    const at = Number(node.value)
+    if (node.value === asked) return
+    const going = Number.isInteger(at) && at >= 1 && node.value !== stands ? send(at) : undefined
+    if (!going) {
+      node.value = asked = stands
+      return
+    }
+    const sending = (asked = node.value)
+    // A place that co refused does not hold: the field says the one that does.
+    if (await going) node.value = asked = stands
+    else stands = sending
+  }
+  node.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') void put()
+  })
+  node.addEventListener('blur', () => {
+    void put()
+    void left()
+  })
+  return { node, holds: (place) => void (node.value = asked = stands = place === null ? '' : `${place}`) }
 }
 
 /** How many rows stand at each stage. @param {TableEpic['sum']} sum */
@@ -107,20 +388,77 @@ function epicOf(epic, rows) {
     const head = el('button', 'epic-head')
     head.type = 'button'
     head.addEventListener('click', () => {
+      if (sought()) return
       shut.has(epic.id) ? shut.delete(epic.id) : shut.add(epic.id)
-      store(SHUT, [...shut])
-      draw()
+      keepShut(epic.id)
     })
-    at = { section: el('section', 'epic', el('h2', '', head)), head }
+    const name = epic.title ?? epic.id
+    const handle = grip(name, { epic: epic.id })
+    const place = placeField(`Place of ${name} among all epics`, (at) =>
+      table && press({ says: 'place_task', task: epic.id, at, base: table.bases.board }, `Moving ${epic.id}`))
+    const sums = el('p', 'quiet sums')
+    const section = el('section', 'epic', el('h2', '', handle, place.node, head), sums)
+    section.dataset.epic = epic.id
+    at = { section, head, sums, place }
     sections.set(epic.id, at)
   }
   // The head stays and its words change, so the keyboard stays on it; its arrow is drawn by its style.
-  at.head.replaceChildren(`${epic.place === null ? '' : `${epic.place}. `}${epic.title ?? epic.id}`,
-    el('span', 'quiet', `${counted(epic.sum.rows, 'piece')}, ${counted(epic.sum.points, 'point')}`),
-    el('span', 'quiet', stages(epic.sum)))
+  at.head.textContent = at.head.title = epic.title ?? epic.id
+  at.place.holds(epic.place)
+  const part = rows.length < epic.sum.rows ? `${rows.length} shown of ` : ''
+  at.sums.textContent = [`${part}${counted(epic.sum.rows, 'piece')}, ${counted(epic.sum.points, 'point')}`, stages(epic.sum)].filter(Boolean).join(' · ')
   at.head.ariaExpanded = `${!closed}`
-  settle(at.section, [at.section.firstElementChild ?? at.head, ...(closed ? [] : rows.map((row) => pieceOf(epic, row)))])
+  const words = sought()
+  at.head.ariaDisabled = `${!!words}`
+  const seen = closed ? [] : gonesOf(epic, words)
+  const gones = seen.filter((row) => !struck.has(row.key)).map((row) => goneOf(epic, row))
+  const drawn = closed ? [] : rows.map((row) => pieceOf(epic, row))
+  const here = seen.filter((row) => struck.has(row.key))
+  for (const row of here.sort((one, other) => (struck.get(one.key) ?? 0) - (struck.get(other.key) ?? 0))) {
+    drawn.splice(Math.min(struck.get(row.key) ?? 0, drawn.length), 0, goneOf(epic, row))
+  }
+  settle(at.section, [at.section.firstElementChild ?? at.head, at.sums, ...drawn, ...gones])
   return at.section
+}
+
+/**
+ * Keeps which epics are closed, and draws them. The head of the epic `id` stays where it stands on the screen, also when
+ * it stood at the top over pieces that go.
+ * @param {string | undefined} id
+ */
+function keepShut(id) {
+  store(SHUT, [...shut])
+  const section = id === undefined ? undefined : sections.get(id)?.section
+  const top = section?.firstElementChild?.getBoundingClientRect().top
+  if (section && top !== undefined) anchor = { node: () => section, top }
+  draw()
+}
+
+/** The words he filters by. They open each epic that has them, so nothing is closed or opened meanwhile. */
+const sought = () => find.value.toLowerCase().trim()
+
+/** Whether an epic is open now. */
+const anyOpen = () => !!table?.epics.some((epic) => !shut.has(epic.id))
+
+/** The cancelled rows of an epic that are drawn: those cancelled here, and all once he asks, with his words. @param {TableEpic} epic @param {string} words */
+const gonesOf = (epic, words) => epic.cancelled.filter((row) => (gone.checked || struck.has(row.key)) && showsGone(epic, row, words))
+
+/** A cancelled row, which a press takes back. @param {TableEpic} epic @param {TableCancelled} row */
+function goneOf(epic, row) {
+  const from = JSON.stringify(['gone', epic.id, row])
+  const was = pieces.get(row.key)
+  if (was?.from === from) return was.node
+  const back = el('button', 'button back', 'Take back')
+  back.type = 'button'
+  back.dataset.name = `Take ${row.key} back`
+  back.addEventListener('click', () => void press({ says: 'undo', word: row.word }, `Taking ${row.id} back`))
+  // Take back stands under the name, not where Cancel stood: a second press there undoes nothing.
+  const piece = el('article', 'piece off', el('div', 'place'), el('div', 'taken', el('span', 'what', row.plain?.what ?? row.label ?? row.id), back),
+    el('div', 'stage', el('span', 'tag', 'cancelled'), el('div', 'next', moment(row.at))),
+    el('div', 'who', el('div', 'quiet', row.points === null ? 'no points' : counted(row.points, 'point'))))
+  piece.dataset.key = row.key
+  pieces.set(row.key, { from, node: piece })
+  return piece
 }
 
 /** @param {TableEpic} epic @param {TableRow} row */
@@ -144,24 +482,61 @@ function pieceOf(epic, row) {
     body.append(el('span', 'talked', counted(row.comments, 'comment'), ...(row.unseen ? [', ', el('span', 'new', `${counted(row.unseen, 'new answer')}`)] : [])))
   }
 
-  const stage = el('div', 'stage', el('span', `tag ${row.cancelled ? '' : row.stage ?? ''}`, row.cancelled ? 'cancelled' : row.stage ? STAGES[row.stage] : 'not read yet'))
+  const stage = el('div', 'stage', el('span', `tag ${row.stage ?? ''}`, row.stage ? STAGES[row.stage] : 'not read yet'))
   if (row.next) stage.append(el('div', 'next', row.next))
   if (row.steps) stage.append(el('div', 'next', `${row.steps.done} of ${row.steps.all} steps`))
   for (const request of row.requests.filter(({ state }) => state !== 'merged')) {
     stage.append(el('div', 'next', prLink(request, `${request.repo}#${request.number}`), request.state === 'draft' ? ' (draft)' : ''))
   }
 
+  const name = row.label ?? row.id
+  const cancel = el('button', 'plain cancel', 'Cancel')
+  cancel.type = 'button'
+  cancel.ariaLabel = `Cancel ${name}`
+  cancel.dataset.name = `Cancel ${row.key}`
+  // Noted as the press goes, since the table that lists it cancelled may come before the answer; a refusal takes it back.
+  // Its place is among what is drawn, the pieces struck before it counted.
+  cancel.addEventListener('click', async () => {
+    const piece = cancel.closest('.piece')
+    const place = piece?.parentElement ? [...piece.parentElement.querySelectorAll(':scope > .piece')].indexOf(piece) : -1
+    if (place >= 0) struck.set(row.key, place)
+    if (await press({ says: 'cancel', task: epic.id, row: row.id }, `Cancelling ${row.id}`)) struck.delete(row.key)
+  })
   const who = el('div', 'who', row.owners.join(', ') || (row.free_for ? `free for a ${row.free_for}` : 'nobody'),
-    el('div', 'quiet', row.points === null ? 'no points' : counted(row.points, 'point')))
-  const place = el('div', 'place', el('b', '', row.place === null ? '' : `${row.place}`), row.global === null ? '' : el('div', '', `#${row.global}`))
-  place.title = row.global === null ? 'Its place in the epic' : `Its place in the epic; #${row.global} among all pieces${row.set ? ', set by hand' : ''}`
+    el('div', 'quiet', row.points === null ? 'no points' : counted(row.points, 'point')), cancel)
 
-  const piece = el('article', `piece${row.cancelled ? ' off' : ''}`, place, body, stage, who)
+  const handle = grip(name, { epic: epic.id, row: row.id })
+  // Its place among all pieces: a number of its own, or the one its epic gives it.
+  const global = placeField(`Place of ${name} among all pieces${row.set ? ', set by hand' : ''}`, (at) =>
+    table && press({ says: 'set_row', task: epic.id, row: row.id, at, base: table.bases.global }, `Moving ${row.id}`))
+  global.holds(row.global)
+  const place = el('div', 'place', handle, el('b', '', row.place === null ? '' : `${row.place}`), global.node)
+  if (row.set) {
+    const unset = el('button', 'plain unset', '✕')
+    unset.type = 'button'
+    unset.ariaLabel = `Give ${name} back the place its epic gives it`
+    unset.dataset.name = `Unset ${row.key}`
+    unset.addEventListener('click', () => {
+      if (table) void press({ says: 'unset_row', task: epic.id, row: row.id, base: table.bases.global }, `Moving ${row.id}`)
+    })
+    place.append(unset)
+  }
+
+  const piece = el('article', 'piece', place, body, stage, who)
   piece.dataset.key = row.key
   if (opened.has(row.key)) piece.append(openOf(epic, row))
   pieces.set(row.key, { from, node: piece })
   return piece
 }
+
+/**
+ * A text with the words between `**` bold and each address on GitHub a link. Between backticks the stars are a path's,
+ * and bold ends with its line.
+ * @param {string} text @returns {(string | HTMLElement)[]}
+ */
+const worded = (text) =>
+  text.split(/(`[^`\n]*`)/).flatMap((piece, code) =>
+    code % 2 ? linked(piece) : piece.split(/\*\*([^\n]+?)\*\*/).flatMap((part, i) => /** @type {(string | HTMLElement)[]} */ (i % 2 ? [el('strong', '', ...linked(part))] : linked(part))))
 
 /** The row's comments with their answers, and the field for a new one. @param {TableEpic} epic @param {TableRow} row */
 function openOf(epic, row) {
@@ -174,10 +549,10 @@ function openOf(epic, row) {
     if (!words.length) box.append(el('p', 'quiet', 'No comment yet.'))
     for (const word of words) {
       if (word.kind !== 'word') continue
-      box.append(el('div', 'said', el('span', 'quiet', `You, ${word.at ? moment(word.at) : day(word.day)}`), ...linked(word.text)))
+      box.append(el('div', 'said', el('span', 'quiet', `You, ${word.at ? moment(word.at) : day(word.day)}`), ...worded(word.text)))
       for (const answer of talk) {
         if (answer.kind === 'answer' && answer.to === word.id) {
-          box.append(el('div', 'said answer', el('span', 'quiet', `${answer.by ?? 'A member'}, ${answer.at ? moment(answer.at) : day(answer.day)}`), ...linked(answer.text ?? '')))
+          box.append(el('div', 'said answer', el('span', 'quiet', `${answer.by ?? 'A member'}, ${answer.at ? moment(answer.at) : day(answer.day)}`), ...worded(answer.text ?? '')))
         }
       }
     }
@@ -187,12 +562,7 @@ function openOf(epic, row) {
   field.placeholder = 'Your comment; the manager answers here'
   field.value = drafts.get(row.key) ?? ''
   field.addEventListener('input', () => drafts.set(row.key, field.value))
-  // A press that took the focus ends on the button it began on: nothing is drawn before it is over.
-  field.addEventListener('blur', async () => {
-    if (!waiting) return
-    await lifted()
-    setTimeout(draw)
-  })
+  field.addEventListener('blur', left)
   const said = told.get(row.key)
   const status = el('p', `told${said?.bad ? ' bad' : ''}`, going.has(row.key) ? 'Sending…' : said?.text ?? '')
   status.setAttribute('role', 'status')
@@ -224,6 +594,18 @@ async function sent(word) {
   return 'again' in went ? 'no answer came; it may have gone, look before you send it again' : null
 }
 
+/** The newest place of each row's talk that co heard he was shown. @type {Map<string, string>} */
+const marked = new Map()
+/**
+ * Tells co that he was shown a row's talk down to its newest entry, so its answers count as new no more.
+ * @param {string} key @param {{ task: string, row: string }} at @param {string | undefined} place
+ */
+function shown(key, at, place) {
+  if (!place || document.hidden || !opened.has(key) || marked.get(key) === place) return
+  marked.set(key, place)
+  seen(at.task, place, at.row).catch(() => marked.delete(key))
+}
+
 /** Reads the comments of an opened row with their answers, every part of them. @param {string} key */
 async function talkOf(key) {
   const at = opened.get(key)
@@ -240,41 +622,62 @@ async function talkOf(key) {
       before = part.next
     } while (before)
     talks.set(key, all)
+    shown(key, at, all[0]?.place)
   } catch {
     talks.set(key, null)
   }
   draw()
 }
 
+/** Draws what came while he was in a field, once he left it. A press that took the focus ends on the button it began on: nothing is drawn before it is over. */
+async function left() {
+  if (!waiting) return
+  await lifted()
+  setTimeout(draw)
+}
+
+/** Notes where the buttons that change the work stand now: one that came or moved just now takes no press. */
+const steady = still([list], '.cancel, .unset, .back')
+
 function draw() {
   if (!table) return
-  // An answer that comes while he writes waits until he leaves the field.
-  if (document.activeElement instanceof HTMLTextAreaElement && list.contains(document.activeElement)) {
+  // An answer that comes while he writes, or while his arrow presses wait to go, waits until they end: it would put
+  // the pieces back where they stood.
+  if (stepping || (document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLInputElement) && list.contains(document.activeElement)) {
     waiting = true
     return
   }
   waiting = false
-  // The first piece in sight stays where it stands on the screen, whatever comes or grows above it.
-  const seen = [...list.querySelectorAll('.piece')].find((piece) => piece.getBoundingClientRect().bottom > 0)
+  // The first piece in sight stays where it stands on the screen, whatever comes or grows above it; after a move, the one held.
+  // Less than a pixel of it is none.
+  const covered = sight(true).top + 1
+  const seen = [...list.querySelectorAll('.piece')].find((piece) => piece.getBoundingClientRect().bottom > covered)
   const key = seen instanceof HTMLElement ? seen.dataset.key : undefined
   const top = seen?.getBoundingClientRect().top
+  const keep = anchor ?? (key && top !== undefined ? { node: () => pieces.get(key)?.node, top } : undefined)
+  anchor = undefined
   const keyboard = held()
-  const words = find.value.toLowerCase().trim()
+  const words = sought()
   const epics = table.epics
     .map((epic) => /** @type {const} */ ([epic, epic.rows.filter((row) => shows(epic, row, words))]))
-    .filter(([epic, rows]) => rows.length || (!words && !epic.rows.length))
+    .filter(([epic, rows]) => rows.length || gonesOf(epic, words).length || (!words && !epic.rows.length && (stopped.checked || !epic.paused)))
   settle(list, epics.length ? epics.map(([epic, rows]) => epicOf(epic, rows)) : [el('p', 'quiet', words ? 'Nothing has these words.' : 'No open epic.')])
+  all.disabled = !!words
+  all.textContent = anyOpen() ? 'Close all' : 'Open all'
   const { sum } = table
-  byId('sum').textContent = `${counted(table.epics.length, 'epic')}, ${counted(sum.rows, 'piece')}, ${counted(sum.points, 'point')}` +
-    (sum.cancelled ? `, ${sum.cancelled} cancelled` : '') +
-    (table.hidden ? `, ${table.hidden} not shown` : '') +
+  const shown = epics.reduce((all, [, rows]) => all + rows.length, 0)
+  const gones = table.epics.reduce((all, epic) => all + epic.cancelled.length, 0)
+  byId('sum').textContent = `${counted(table.epics.length, 'epic')}, ${shown < sum.rows ? `${shown} shown of ` : ''}${counted(sum.rows, 'piece')}, ${counted(sum.points, 'point')}` +
+    (gones ? `, ${gones} cancelled` : '') +
+    (table.hidden ? `. ${table.hidden} not shown: their words name something this page never shows` : '') +
     (table.unread_in.length ? `. Not read: ${table.unread_in.join(', ')}` : '')
   // A piece drawn anew takes the keyboard back on the control that had it.
   const back = keyboard && !list.contains(document.activeElement) ? pieces.get(keyboard.key)?.node : undefined
   const control = back?.isConnected ? back.querySelectorAll(keyboard?.like ?? '')[keyboard?.nth ?? 0] : undefined
   if (control instanceof HTMLElement) control.focus({ preventScroll: true })
-  const now = key && pieces.get(key)?.node
-  if (now && now.isConnected && top !== undefined) scrollBy(0, now.getBoundingClientRect().top - top)
+  const now = keep?.node()
+  if (keep && now?.isConnected) scrollBy(0, now.getBoundingClientRect().top - keep.top)
+  steady()
 }
 
 /** Reads the table, then again each time a mark that moves it moved. */
@@ -300,5 +703,20 @@ async function run() {
 
 finger()
 find.addEventListener('input', draw)
+byId('unlost').addEventListener('click', () => tell(''))
 gone.addEventListener('change', draw)
+stopped.addEventListener('change', draw)
+all.addEventListener('click', () => {
+  // The epic he reads stays in sight, by its head.
+  const at = [...list.querySelectorAll('.epic')].find((epic) => epic.getBoundingClientRect().bottom > bar.getBoundingClientRect().bottom)
+  if (anyOpen()) for (const epic of table?.epics ?? []) shut.add(epic.id)
+  else shut.clear()
+  keepShut(at instanceof HTMLElement ? at.dataset.epic : undefined)
+})
+addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || !dragged) return
+  event.preventDefault()
+  dropped()
+})
+new ResizeObserver(() => document.documentElement.style.setProperty('--bar', `${bar.offsetHeight}px`)).observe(bar)
 void run()

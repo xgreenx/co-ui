@@ -1,27 +1,54 @@
 /* The table of epics and their pieces: its own page, on the page's colours and type. */
 .table-page { background: var(--ground); font: var(--t-body) / 1.45 var(--font); margin: 0; padding: 0 max(0.875rem, env(safe-area-inset-left)) 40vh; }
-.table-head {
-  position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center;
+/* What the keyboard goes to stands below the bar and the epic's head, whose heights are known here. */
+html { --bar: 4rem; scroll-padding-top: calc(var(--bar) + var(--touch)); }
+.table-head { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; padding-top: 0.75rem; }
+.table-bar {
+  position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center;
   padding: 0.75rem 0; background: var(--ground); border-bottom: 1px solid var(--line);
 }
 .table-head h1 { font-size: var(--t-title); margin: 0; }
-.table-head input[type="search"] { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--rim); border-radius: 0.5rem; padding: 0.4rem 0.6rem; width: min(18rem, 100%); }
-#lost:empty { display: none; }
-#lost { color: var(--you); font-weight: 600; }
+.table-bar input[type="search"] { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--rim); border-radius: 0.5rem; padding: 0.4rem 0.6rem; width: min(18rem, 100%); }
+/* What a press did keeps one line: a longer refusal lies over the table rather than pushing it down. */
+.pressed { position: relative; flex: 1 1 12rem; min-height: 1.45em; }
+.pressed p { margin: 0; }
+#read { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A refusal of any length leaves the table to press: a few lines at most, which scroll, and a button that closes it. */
+.refused { position: absolute; inset: 0 0 auto; z-index: 2; display: flex; align-items: start; gap: 0.5rem; padding-bottom: 0.25rem; background: var(--ground); }
+.refused[hidden] { display: none; }
+#lost { flex: 1; max-height: calc(6 * 1.45em); overflow-y: auto; overflow-wrap: anywhere; color: var(--you); font-weight: 600; }
 
-.epic { margin: 1rem 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-ask); overflow: hidden; }
-.epic > h2 { margin: 0; font-size: var(--t-ask); }
+.epic { margin: 1rem 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-ask); overflow: clip; }
 .epic-head {
-  display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: baseline; width: 100%; min-height: var(--touch);
-  padding: 0.6rem 1rem; font: inherit; font-weight: 600; color: inherit; text-align: left; background: var(--soft); border: 0; cursor: pointer;
+  flex: 1; min-width: 0; padding: 0 1rem 0 0.6rem; font: inherit; font-weight: 600; color: inherit; text-align: left;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: 0; cursor: pointer;
 }
+.epic-head[aria-disabled=true] { cursor: default; }
 .epic-head::before { content: '▾ '; }
 .epic-head[aria-expanded=false]::before { content: '▸ '; }
-.epic-head .quiet { font-weight: 400; font-size: var(--t-small); }
+/* How much the epic holds goes with its pieces: its head alone stays. */
+.sums { margin: 0; padding: 0 1rem 0.5rem; font-size: var(--t-small); background: var(--soft); }
 
-.piece { display: grid; grid-template-columns: 3rem 1fr 13rem 7rem; gap: 0.5rem 1rem; padding: 0.75rem 1rem; border-top: 1px solid var(--line); }
+.piece { display: grid; grid-template-columns: 5.5rem 1fr 13rem 7rem; gap: 0.5rem 1rem; padding: 0.75rem 1rem; border-top: 1px solid var(--line); }
 .piece.off .what { text-decoration: line-through; opacity: 0.55; }
-.place { font-variant-numeric: tabular-nums; color: var(--quiet); }
+.place { display: flex; flex-wrap: wrap; align-items: center; align-content: start; gap: 0.2rem 0.3rem; font-variant-numeric: tabular-nums; color: var(--quiet); }
+/* What drags a piece or an epic; the arrow keys move it too. */
+.grip { touch-action: none; min-width: 1.6rem; min-height: 1.6rem; padding: 0; font: inherit; color: var(--quiet); background: none; border: 0; border-radius: 0.4rem; cursor: grab; }
+.grip:active { cursor: grabbing; }
+.epic > h2 {
+  position: sticky; top: var(--bar); z-index: 1; display: flex; align-items: center; height: var(--touch); margin: 0;
+  font-size: var(--t-ask); background: linear-gradient(var(--soft), var(--soft)) var(--panel);
+}
+.epic > h2 > * { align-self: stretch; }
+.epic > h2 .global { align-self: center; font-size: var(--t-body); font-weight: 400; }
+.epic > h2 .grip { padding-left: 0.6rem; }
+.global { width: 3.6rem; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--rim); border-radius: 0.4rem; padding: 0.1rem 0.3rem; }
+.unset { min-height: 1.6rem; color: var(--quiet); }
+.cancel { display: block; min-height: 1.6rem; margin-top: 0.3rem; color: var(--quiet); font-size: var(--t-small); font-weight: 400; text-decoration: underline; }
+/* Where a dragged thing goes: above this one, or under it. */
+.over { box-shadow: inset 0 3px 0 var(--press); }
+.under { box-shadow: inset 0 -3px 0 var(--press); }
+.dragging { opacity: 0.5; }
 .place b { color: var(--ink); }
 .what { font: inherit; font-weight: 600; color: inherit; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; }
 .why { margin: 0.2rem 0 0; color: var(--quiet); font-size: var(--t-small); }
@@ -34,6 +61,7 @@
 .tag.stopped, .tag.waiting { color: var(--you); }
 .next { margin-top: 0.2rem; overflow-wrap: anywhere; color: var(--quiet); }
 .who { font-size: var(--t-small); overflow-wrap: anywhere; }
+.what + .talked { margin-left: 0.6rem; }
 .talked { display: inline-block; margin-top: 0.3rem; color: var(--quiet); }
 .talked .new { color: var(--you); font-weight: 600; }
 
@@ -46,8 +74,17 @@
 .told { color: var(--quiet); font-size: var(--t-small); }
 .told.bad { color: var(--you); font-weight: 600; }
 
+/* A cancelled piece: Take back under its name, away from where Cancel stood. */
+.taken { display: grid; justify-items: start; gap: 0.4rem; }
+
 @media (max-width: 44rem) {
-  .piece { grid-template-columns: 2.25rem 1fr; }
+  .piece { grid-template-columns: 4.5rem 1fr; }
   .stage, .who { grid-column: 2; }
   .open { grid-column: 1 / -1; }
+  /* The bar and an epic's head keep to an eighth of the window. */
+  .table-bar { gap: 0.25rem 0.75rem; padding: 0.25rem 0; font-size: var(--t-small); }
+  .table-bar input[type="search"] { flex: 1 1 12rem; min-width: 0; padding-block: 0.25rem; font-size: 1rem; }
+  .table-bar .button { min-height: 2.25rem; }
+  .pressed { flex-basis: 6rem; position: static; }
+  .refused { top: 100%; }
 }

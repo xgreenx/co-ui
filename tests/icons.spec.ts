@@ -124,7 +124,7 @@ test('each view is an icon with a name for a screen reader, and "More" shows bot
   }
   await page.locator('#more').click()
   const listed = page.locator('#views').getByRole('link')
-  await expect(listed).toHaveCount(13)
+  await expect(listed).toHaveCount(14)
   await expect(page.locator('#free')).toHaveCount(1)
   for (const one of await listed.all()) {
     await expect(one.locator('svg')).toBeVisible()

@@ -5,6 +5,7 @@ test('the versions of both networks stand side by side', async ({ company, page 
   await company.see('Versions')
   const view = page.getByRole('region', { name: 'Versions' })
   await expect(view.getByRole('heading')).toHaveText('2 of 4 need a look, 1 not known')
+  await expect(view.locator('thead th')).toHaveText(['Image', 'Testnet', 'Mainnet'])
   await expect(view.locator('tbody tr')).toHaveText([
     'shop1.4.01.4.0',
     /^timetabletestnet is ahead by 2 releasesmay stay so until 1 Jun: the new stops open in June, dev-2 acme\/site\/pull\/92\.2\.02\.0\.0$/,
@@ -15,6 +16,22 @@ test('the versions of both networks stand side by side', async ({ company, page 
   const wider = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
   expect(wider).toBe(false)
   await page.screenshot({ path: info.outputPath('versions.png'), fullPage: true })
+})
+
+test('the places stand under the names that the report gives them', async ({ company, page }) => {
+  const { report } = company.answers['versions.read']!
+  report!.places = ['staging', 'production']
+  report!.images.push({ ...report!.images[0]!, name: 'gate', state: 'mainnet_ahead', testnet: '1.0.0', mainnet: '1.1.0' })
+  await company.open('/#versions')
+  const view = page.locator('#versions')
+  await expect(view.locator('thead th')).toHaveText(['Image', 'Staging', 'Production'])
+  await expect(view.locator('tbody th small:first-of-type')).toHaveText([
+    'staging is ahead by 2 releases',
+    'not on production',
+    'version can’t be read',
+    'production is ahead',
+  ])
+  await expect(view).not.toContainText(/testnet|mainnet/i)
 })
 
 test('versions are read when their view opens, and again while it is open', async ({ company, page }) => {

@@ -15,6 +15,7 @@ const VIEWS = {
   versions: 'versions.read',
   missed: undefined,
   notes: 'page.notes',
+  gripes: 'page.gripes',
   roles: 'page.roles',
   wishes: 'page.wishes',
   disk: 'disk.look',
