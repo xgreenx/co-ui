@@ -135,12 +135,17 @@ test('a renewal that never has an answer is given up', async ({ company, page })
   await company.open('/#waits/2')
   await expect.poll(() => company.challenged.length).toBe(1)
   open = false
-  for (let gone = 0; gone < 300; gone += 5) {
-    await page.clock.runFor(5_000)
-    await page.evaluate(() => fetch('/page.json'))
+  const passes = async (seconds: number) => {
+    const before = company.challenged.length
+    for (let gone = 0; gone < seconds; gone += 5) {
+      await page.clock.runFor(5_000)
+      await page.evaluate(() => fetch('/page.json'))
+    }
+    return company.challenged.length - before
   }
-  expect(company.challenged.length).toBeGreaterThan(1)
-  expect(company.challenged.length).toBeLessThan(10)
+  expect(await passes(110)).toBeGreaterThan(1)
+  // What was held is too old now: only a draw of the button asks, a few times a minute, where a renewal would ask 38 times.
+  expect(await passes(190)).toBeLessThan(19)
 })
 
 // Breaks: renew what no button is left for; or let one that stands grow too old for the click.
