@@ -785,6 +785,8 @@ test('a dropped piece stands whole in sight, though another change came before i
   await underHeads(goal!)
   await page.getByRole('button', { name: /^Move Part 11:/ }).dragTo(goal!, { targetPosition: { x: 40, y: 4 } })
   await expect(page.locator('#read')).toHaveText('Moving P11: done')
+  // The drag scrolled while it was near the edge: now nothing above the goal is in sight.
+  await underHeads(goal!)
   const was = (await goal!.boundingBox())!.y
   shop.rows[12]!.plain = { ...shop.rows[12]!.plain!, what: 'Changed by another' }
   company.move('store')
