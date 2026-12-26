@@ -14,6 +14,7 @@ import {
   ShaderMaterial,
   Vector3,
 } from '../three/three.js'
+import { ABOUT, TURNED } from './look/grounds.js'
 import { tint } from './look/tint.js'
 import { numbers, seed } from './numbers.js'
 import { onSky } from './view.js'
@@ -143,13 +144,13 @@ attribute vec3 state;
 uniform float time, ring, hoverId;
 varying vec3 w, shade, own;
 varying float glow, flare, near, hover;
-vec3 about(vec3 v, vec3 a, float r) { return v * cos(r) + cross(a, v) * sin(r) + a * dot(a, v) * (1. - cos(r)); }
+${ABOUT}
 void main() {
   float far = max(ring + place.y, ${MIN_FAR}.);
   float turn = place.x + time * ${DRIFT} * pow(ring / far, 1.5);
   vec3 mid = vec3(cos(turn) * far, place.z, sin(turn) * far);
   float r = tone.w + spin.w * time;
-  mat3 turned = mat3(about(vec3(1., 0., 0.), spin.xyz, r), about(vec3(0., 1., 0.), spin.xyz, r), about(vec3(0., 0., 1.), spin.xyz, r));
+  mat3 turned = ${TURNED};
   glow = state.x;
   flare = state.y >= 0. ? exp(-max(0., time - state.y) * 3. / ${FLASH.toFixed(1)}) * step(state.y, time + .001) : 0.;
   hover = 1. - step(.5, abs(state.z - hoverId));

@@ -2,7 +2,7 @@
 // that is over is grey and full of craters, one from afar has its kind's colour.
 
 import { Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from '../../three/three.js'
-import { COLOURS } from '../../planets/colours.js'
+import { COLOURS, towards } from '../../planets/colours.js'
 import { kind } from '../../planets.js'
 import { colour, MIXED, square } from './square.js'
 import { tint } from './tint.js'
@@ -22,10 +22,8 @@ const GREY = 150
 
 /** A world that is over: `balls` draws it. @param {{ id: string, radius: number }} of @returns {Planet} */
 export function dead({ id, radius }) {
-  const bright = COLOURS[kind(id)].bright
-  const part = (/** @type {number} */ at) => Math.round(Number.parseInt(bright.slice(at, at + 2), 16) * KEEPS + GREY * (1 - KEEPS)).toString(16).padStart(2, '0')
   const nothing = () => {}
-  return { group: new Group(), radius, size: radius, reach: 1, over: true, tone: `#${part(1)}${part(3)}${part(5)}`, part: nothing, wake: nothing, move: nothing, close: nothing }
+  return { group: new Group(), radius, size: radius, reach: 1, over: true, tone: towards(COLOURS[kind(id)].bright, 1 - KEEPS, GREY), part: nothing, wake: nothing, move: nothing, close: nothing }
 }
 
 /** @returns {Balls} */
