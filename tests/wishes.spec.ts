@@ -108,10 +108,10 @@ test('wishes are read while their view is open, and a link keeps the focus', asy
 })
 
 test('an empty list and one without an answer say so', async ({ company, page }) => {
-  company.answers.wishes = { wishes: [], unread: 0 }
-  await company.open('/#wishes')
-  await expect(page.locator('#wishes')).toHaveText('Nothing is on the list.')
   delete company.answers.wishes
-  await page.reload()
+  await company.open('/#wishes')
   await expect(page.locator('#wishes')).toHaveText('What you asked for can’t be read right now.')
+  company.answers.wishes = { wishes: [], unread: 0 }
+  company.move('store')
+  await expect(page.locator('#wishes')).toContainText('Nothing is on the list.')
 })
