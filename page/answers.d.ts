@@ -323,7 +323,7 @@ export type ListSent =
   /** Start no more of a list. */
   | { send: 'end'; list: number }
   /** The owner was shown the talk of a task down to the entry at `place`. */
-  | { send: 'seen'; task: string; place: string }
+  | { send: 'seen'; task: string; row?: string; place: string }
 
 /** What the owner says with a form. */
 export type Word =

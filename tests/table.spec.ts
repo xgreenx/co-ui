@@ -71,6 +71,48 @@ test('a row opens to its comments with their answers, and a new comment goes as 
   expect(company.sent[1]).toMatchObject({ send: 'word', mark: 'm1', word: { says: 'about', row: 'Calendar' } })
 })
 
+// Break: tell co nothing, or tell it of the whole task's talk and not of the row's.
+test('a row opened is told to co as seen down to its newest entry, once', async ({ company, page }) => {
+  company.hears = true
+  // co answers the newest entry first.
+  company.answers['page.talk'] = { entries: talk().reverse(), next: null, hidden: 0 }
+  await company.open('/table.html')
+  await page.locator('.piece').first().locator('.what').click()
+  await expect.poll(() => company.seen).toEqual([{ send: 'seen', task: 'T-0001', row: 'Calendar', place: '2' }])
+  await page.locator('.piece').first().locator('.what').click()
+  await page.locator('.piece').first().locator('.what').click()
+  await expect(page.locator('.piece').first().locator('.said')).toHaveCount(2)
+  expect(company.seen).toHaveLength(1)
+})
+
+// Break: show the stars of a bold word as they came.
+test('the words of a comment between two stars stand bold', async ({ company, page }) => {
+  const entries = talk()
+  Object.assign(entries[1]!, { text: 'Today at **noon**, see https://github.com/acme/site/pull/12' })
+  company.answers['page.talk'] = { entries, next: null, hidden: 0 }
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  await expect(calendar.locator('.said strong')).toHaveText('noon')
+  await expect(calendar.locator('.said').last()).not.toContainText('**')
+  await expect(calendar.locator('.said a')).toHaveText('acme/site/pull/12')
+})
+
+// Break: leave a link drawn as a button with its words at the top, underlined.
+test('a link drawn as a button has its words in its middle, not underlined', async ({ company, page }) => {
+  await company.open('/table.html')
+  const back = page.getByRole('link', { name: 'Back to the page' })
+  const { middle, words, line } = await back.evaluate((link) => {
+    const range = document.createRange()
+    range.selectNodeContents(link)
+    const box = link.getBoundingClientRect()
+    const text = range.getBoundingClientRect()
+    return { middle: box.top + box.height / 2, words: text.top + text.height / 2, line: getComputedStyle(link).textDecorationLine }
+  })
+  expect(Math.abs(middle - words)).toBeLessThanOrEqual(1.5)
+  expect(line).toBe('none')
+})
+
 test('a refused comment says so and keeps its text', async ({ company, page }) => {
   company.press = () => ({ refused: 'The manager is away.' })
   await company.open('/table.html')

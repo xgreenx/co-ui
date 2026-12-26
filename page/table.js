@@ -5,7 +5,7 @@
 import { byId, clock, day, el, linked, moment, prLink } from './dom.js'
 import { finger, lifted } from './finger.js'
 import { sending } from './say/sending.js'
-import { askWord, say } from './send.js'
+import { askWord, say, seen } from './send.js'
 import { AGAIN_MS, follow, read } from './source.js'
 
 /** @import { Marks, Said, Table, TableCancelled, TableEpic, TableRow, TableStage, Talk, Word } from './answers.js' */
@@ -327,6 +327,9 @@ function pieceOf(epic, row) {
   return piece
 }
 
+/** A text with the words between `**` bold and each address on GitHub a link. @param {string} text */
+const worded = (text) => text.split(/\*\*(.+?)\*\*/s).flatMap((part, i) => /** @type {(string | HTMLElement)[]} */ (i % 2 ? [el('strong', '', ...linked(part))] : linked(part)))
+
 /** The row's comments with their answers, and the field for a new one. @param {TableEpic} epic @param {TableRow} row */
 function openOf(epic, row) {
   const box = el('div', 'open')
@@ -338,10 +341,10 @@ function openOf(epic, row) {
     if (!words.length) box.append(el('p', 'quiet', 'No comment yet.'))
     for (const word of words) {
       if (word.kind !== 'word') continue
-      box.append(el('div', 'said', el('span', 'quiet', `You, ${word.at ? moment(word.at) : day(word.day)}`), ...linked(word.text)))
+      box.append(el('div', 'said', el('span', 'quiet', `You, ${word.at ? moment(word.at) : day(word.day)}`), ...worded(word.text)))
       for (const answer of talk) {
         if (answer.kind === 'answer' && answer.to === word.id) {
-          box.append(el('div', 'said answer', el('span', 'quiet', `${answer.by ?? 'A member'}, ${answer.at ? moment(answer.at) : day(answer.day)}`), ...linked(answer.text ?? '')))
+          box.append(el('div', 'said answer', el('span', 'quiet', `${answer.by ?? 'A member'}, ${answer.at ? moment(answer.at) : day(answer.day)}`), ...worded(answer.text ?? '')))
         }
       }
     }
@@ -388,6 +391,18 @@ async function sent(word) {
   return 'again' in went ? 'no answer came; it may have gone, look before you send it again' : null
 }
 
+/** The newest place of each row's talk that co heard he was shown. @type {Map<string, string>} */
+const marked = new Map()
+/**
+ * Tells co that he was shown a row's talk down to its newest entry, so its answers count as new no more.
+ * @param {string} key @param {{ task: string, row: string }} at @param {string | undefined} place
+ */
+function shown(key, at, place) {
+  if (!place || document.hidden || !opened.has(key) || marked.get(key) === place) return
+  marked.set(key, place)
+  seen(at.task, place, at.row).catch(() => marked.delete(key))
+}
+
 /** Reads the comments of an opened row with their answers, every part of them. @param {string} key */
 async function talkOf(key) {
   const at = opened.get(key)
@@ -404,6 +419,7 @@ async function talkOf(key) {
       before = part.next
     } while (before)
     talks.set(key, all)
+    shown(key, at, all[0]?.place)
   } catch {
     talks.set(key, null)
   }
