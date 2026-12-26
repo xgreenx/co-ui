@@ -1379,6 +1379,8 @@ export interface Shape {
   comes?(task?: string): void
   /** Whether he stands anywhere but where all of the company is in sight. */
   away?(): boolean
+  /** The piece of the task he is in that a planet stands for. */
+  piece?(id: string): Task | undefined
   /** Shows all of the company again. */
   whole?(): void
   /** Goes into the task that a step of the page names. */

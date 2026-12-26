@@ -49,12 +49,17 @@ export function standing(status, says, back) {
     page: [goal, rules, runs.place, holds.place, prs.place, turns, before.place],
     /** Its page opens. */
     opened: before.show,
-    /** @param {Task} task @param {Parts} parts @param {Wait[]} own what waits on the owner in it @param {number} left how many of them are open @param {Set<string>} busy who works on it */
-    show(task, parts, own, left, busy) {
+    /**
+     * @param {Task} task @param {Parts} parts @param {Wait[]} own what waits on the owner in it @param {number} left how many
+     * of them are open @param {Set<string>} busy who works on it @param {boolean} [piece] it is a piece of a task: its
+     * deployments and forms are the task's
+     */
+    show(task, parts, own, left, busy, piece = false) {
       goal.textContent = task.goal
       goal.hidden = !task.goal
       const working = !task.paused && busy.size > 0
-      deploys.show(task.id)
+      if (piece) deploys.clear()
+      else deploys.show(task.id)
       const holding = task.blockers.find((blocker) => blocker.to && !own.some((wait) => wait.key === `${task.id}-${blocker.id}`))?.to
       const quiet = task.paused || working ? '' : quietSince(task.last)
       drawDeploys = () => {
@@ -76,7 +81,7 @@ export function standing(status, says, back) {
         ...(task.paused ? [el('p', '', `Paused since ${moment(task.paused)}: nothing new starts in it.`)] : []),
         ...(task.merges_without_owner ? [] : [el('p', '', 'Each of its pull requests waits for your yes.')]),
       ))
-      swap(turns, el('div', '', says.task(task, parts)), back)
+      swap(turns, el('div', '', ...(piece ? [] : [says.task(task, parts)])), back)
       // Those on the owner stand on their own page, in full.
       const others = task.blockers
         .filter((blocker) => !own.some((wait) => wait.key === `${task.id}-${blocker.id}`))

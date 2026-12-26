@@ -9,7 +9,7 @@ import { underWay } from './orbits.js'
 import { reader } from './reading.js'
 import { heed } from './stumble.js'
 import { onOtherFiles } from './source.js'
-import { staged } from './stage.js'
+import { address, staged } from './stage.js'
 import { again, styled, viewed, VIEWS } from './views.js'
 import { all, asked, known, opens } from './waiting.js'
 import { closed, gone, opened, turned } from './window.js'
@@ -124,7 +124,7 @@ function unread(tasks) {
     const task = tasks.tasks.find((one) => one.id === id)
     if (!task) return id
     const link = el('a', '', called(task))
-    link.href = `#task/${id}`
+    link.href = address(id)
     return link
   })
   const many = `${tasks.unread} ${tasks.unread === 1 ? 'task' : 'tasks'} can’t be read whole`
@@ -182,7 +182,7 @@ async function enter() {
   if (!script) return enlist('The space did not load', again())
   byId('shape').replaceChildren()
   try {
-    shape = script.space(byId('shape'), card.open, { sight, over: head, beside: [needs], asks: card.asks, put, move, moves, went, returned, into: within }, stand)
+    shape = script.space(byId('shape'), card.open, { sight, over: head, beside: [needs], asks: card.asks, put, move, moves, went, returned, into: within, pieces: () => void card.draw() }, stand)
   } catch {
     return enlist(NO_DEPTH)
   }

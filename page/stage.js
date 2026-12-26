@@ -8,6 +8,22 @@ import './sight.js'
 import { gone } from './window.js'
 
 /** @import { Parts, Shape } from './answers.js' */
+
+/**
+ * The task or piece whose card the address names; none where its id does not decode. Its parts are split before they
+ * are decoded, so that a piece's id never names a page.
+ */
+function addressed() {
+  const id = location.hash.match(/^#task\/([^/]*)/)?.[1]
+  try {
+    return id === undefined ? undefined : decodeURIComponent(id)
+  } catch {
+    return undefined
+  }
+}
+
+/** The address of the card of a task or piece, at a page of it. @param {string} id @param {string} [page] */
+export const address = (id, page) => `#task/${encodeURIComponent(id)}${page ? `/${page}` : ''}`
 /** @typedef {{ acts: ReturnType<typeof import('./press.js').buttons>, says: ReturnType<typeof import('./say/ways.js').ways> }} Hand */
 
 /**
@@ -44,7 +60,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   /** The address of the card that stands, once the page it names was opened. */
   let stood = ''
   /** The task of the card that the address names. */
-  const here = () => location.hash.match(/^#task\/([^/]*)/)?.[1] ?? REST
+  const here = () => addressed() ?? REST
   const inRound = () => !!history.state?.round
   const waits = () => stops(now())
   /** How many cards came up so far. */
@@ -57,7 +73,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
     if (first === undefined) return nothing()
     stage.inert = true
     void (gone() ?? Promise.resolve()).then(() => {
-      history.pushState({ ...over(), round: true }, '', `#task/${first.at}`)
+      history.pushState({ ...over(), round: true }, '', address(first.at))
       return drawCard()
     }).then(() => {
       // The window gives it to its first open button, the arrow back.
@@ -108,7 +124,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
     // Another press came meanwhile, and turns to where it leads.
     if (mine !== turns) return folds?.cancel()
     if (inRound()) {
-      history.replaceState(history.state, '', `#task/${stop.at}`)
+      history.replaceState(history.state, '', address(stop.at))
       await drawCard()
       if (stop.key) shown?.ask(stop.key)
       if (!calm) stage.animate([comes, {}], { duration: 260, easing: 'ease-out' })
@@ -133,9 +149,10 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
 
   /** Shows the card of the task that the address names. */
   async function drawCard() {
+    // Only a task or piece the server sent has a card, so a made-up address asks for nothing.
     const named = () => {
-      const id = location.hash.match(/^#task\/([^/]+)/)?.[1]
-      return reading.parts().tasks?.tasks.find((one) => one.id === id)
+      const id = addressed()
+      return id ? (reading.parts().tasks?.tasks.find((one) => one.id === id) ?? shape().piece?.(id)) : undefined
     }
     const { tasks, waits: list } = reading.parts()
     // While the tasks are read the card's files load, and no card stands with what may no longer be shown. One that stood
@@ -270,10 +287,10 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
     const wait = gone()
     if (wait) return void wait.then(() => open(task, page))
     if (history.state?.page) return void leave().then(() => open(task, page))
-    const address = `#task/${task}${page ? `/${page}` : ''}`
+    const to = address(task, page)
     // One card takes the place of another, so that one step back leaves both.
-    if (history.state?.card) history.replaceState(over(), '', address)
-    else history.pushState(over(), '', address)
+    if (history.state?.card) history.replaceState(over(), '', to)
+    else history.pushState(over(), '', to)
     stood = ''
     void drawCard()
   }

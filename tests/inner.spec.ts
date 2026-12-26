@@ -65,8 +65,9 @@ test('inside a task those that wait are who does it here, each at the piece it w
   expect(here(staff, garden, pieces, [garden]).members.map(({ name, stands }) => [name, stands?.is === 'waits' ? stands.task : null])).toEqual([['Ada', at('Paths')], ['Bo', at('Beds')], ['Di', null]])
 })
 
-// Breaks: show the pieces that come after he has left; or open the card of a big task; or give the star no pieces.
-test('a press flies into a big task and opens a small one, and the way out leads back to the company', async () => {
+// Breaks: show the pieces that come after he has left; open the card of a big task, or the task's for a piece; or give
+// the star no pieces.
+test('a press flies into a big task, opens a small one and a piece, and the way out leads back to the company', async () => {
   const tasks = company()
   const [first, second] = [large(tasks.tasks[0]!), { ...tasks.tasks[1]!, rows: [], filled: { done: 0, all: 1 } }]
   tasks.tasks = [first, second]
@@ -87,13 +88,27 @@ test('a press flies into a big task and opens a small one, and the way out leads
   await all.press(`${first.id}/Piece 4`)
   await all.press(first.id, 'needs')
   expect(all.out()).toBe(true)
-  expect(seen).toEqual(['company: 2', `card ${second.id}`, `${first.id}: 27, a star of ${first.filled?.all}`, `card ${first.id}`, `card ${first.id} needs`, 'company: 2'])
+  expect(seen).toEqual(['company: 2', `card ${second.id}`, `${first.id}: 27, a star of ${first.filled?.all}`, `card ${first.id}/Piece 4`, `card ${first.id} needs`, 'company: 2'])
 
   const left = all.press(first.id)
   all.out()
   answer(ROWS)
   await left
   expect(seen.at(-1)).toBe('company: 2')
+})
+
+// Breaks: leave out what a piece waits for, here or in another task, or what was done already; or show words that only
+// repeat its name.
+test('a piece tells its words and the open pieces it waits for', () => {
+  const [task] = company().tasks
+  const rows = [
+    row('Old', 'done'), { ...row('First', 'held', 'Old'), text: 'The First' },
+    { ...row('Second', 'waiting', 'First', 'Old'), elsewhere: [{ task: 'T-0009', row: 'Door', state: 'waiting' as const }, { task: 'T-0009', row: 'Key', state: 'done' as const }] },
+  ]
+  const [, first, second] = inner(task!, rows)
+  expect([first!.goal, first!.blockers]).toEqual([null, []])
+  expect([second!.goal, second!.blockers.map(({ id, what }) => [id, what])]).toEqual(['Second', [['First', 'The First'], ['T-0009/Door', 'Door of T-0009']]])
+  expect(second!.orbit).toBe('next')
 })
 
 // Breaks: go one step only; keep a finished piece in the chain; or walk back out from what the pressed one holds up.
