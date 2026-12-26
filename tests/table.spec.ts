@@ -428,6 +428,23 @@ test('a drag whose piece is drawn anew ends where he lets go', async ({ company,
   expect(words(company)).toHaveLength(1)
 })
 
+// Breaks: leave out a row's time, a part of it or the wait since its merge; or the newest answer to why it ran over.
+test("a row's time stands with what it went to, and why it ran over", async ({ company, page }) => {
+  const [shop] = company.table!.epics
+  const [calendar, other] = shop!.rows
+  Object.assign(calendar!, {
+    time: { given: 40, used: 70, parts: { work: 45, reviews: 20, queue: 5, since_merge: 605 } },
+    late: { part: 'reviews', text: 'Two reviews came after lunch.', at: '2026-05-04T11:00:00+00:00' },
+  } satisfies Partial<typeof calendar>)
+  Object.assign(other!, { time: { given: 80, used: 20, parts: null } } satisfies Partial<typeof other>)
+  await company.open('/table.html')
+  await expect(page.locator(`.piece[data-key="${calendar!.key}"] .stage div.next`)).toContainText([
+    '1 h 10 min of 40 min used: 45 min of work, 20 min for reviews, 5 min in queues; 30 min over; merged 10 h 5 min ago',
+    'late for reviews: Two reviews came after lunch.',
+  ])
+  await expect(page.locator(`.piece[data-key="${other!.key}"] .stage div.next`)).toContainText(['20 min of 1 h 20 min used, 1 h left'])
+})
+
 // Breaks: show the key of a piece; make a link of one that is not on the table; leave the filter or the closed epic in
 // the way of the line; say nothing where the page may show none of it.
 test('a waiting piece names what it waits for, and a press leads to that line', async ({ company, page }, info) => {

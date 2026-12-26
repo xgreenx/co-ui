@@ -579,6 +579,8 @@ function pieceOf(epic, row) {
     if (row.waits.length) stage.append(el('ul', 'next', ...row.waits.map(awaitedOf)))
   } else if (row.next) stage.append(el('div', 'next', row.next))
   if (row.steps) stage.append(el('div', 'next', `${row.steps.done} of ${row.steps.all} steps`))
+  if (row.time) stage.append(el('div', 'next', timeOf(row.time)))
+  if (row.late) stage.append(el('div', 'next', `late for ${row.late.part}: `, el('q', '', row.late.text)))
   for (const request of row.requests.filter(({ state }) => state !== 'merged')) {
     stage.append(el('div', 'next', prLink(request, `${request.repo}#${request.number}`), request.state === 'draft' ? ' (draft)' : ''))
   }
@@ -845,3 +847,14 @@ addEventListener('keydown', (event) => {
 })
 new ResizeObserver(() => document.documentElement.style.setProperty('--bar', `${bar.offsetHeight}px`)).observe(bar)
 void run()
+
+/** Minutes as co writes them: `0 min`, `1 h`, `10 h 5 min`. @param {number} minutes */
+const minutes = (minutes) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`)
+
+/** A row's time as co tells it: `40 min of 55 min used: 25 min of work, 10 min for reviews, 5 min in queues; 15 min left`. @param {import('./answers.js').TimeUsed} time */
+function timeOf({ given, used, parts }) {
+  const went = parts ? `: ${minutes(parts.work)} of work, ${minutes(parts.reviews)} for reviews, ${minutes(parts.queue)} in queues;` : ','
+  const left = used <= given ? `${minutes(given - used)} left` : `${minutes(used - given)} over`
+  const merged = parts?.since_merge == null ? '' : `; merged ${minutes(parts.since_merge)} ago`
+  return `${minutes(used)} of ${minutes(given)} used${went} ${left}${merged}`
+}

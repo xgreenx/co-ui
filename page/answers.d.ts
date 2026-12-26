@@ -1046,11 +1046,34 @@ export interface TableRow {
   waits?: Awaited[] | null
   steps: { done: number; all: number } | null
   moved: string | null
+  /** Its time in minutes, what that went to, and the wait since its last merge; none for one that nobody took or whose points give no time. */
+  time?: TimeUsed
+  /** The newest answer in its talk to why its time ran out. */
+  late?: LateAnswer
   requests: (Pick<TaskPr, 'owner' | 'repo' | 'number'> & { state: 'draft' | 'open' | 'merged' })[]
   plain: { what: string | null; why: string | null; gives: string | null } | null
   /** The owner's words at the row, and the answers to them that he has not seen. */
   comments: number
   unseen: number
+}
+
+/** A part of a row's time. */
+export type TimePart = 'work' | 'reviews' | 'queues'
+
+/** The minutes a row has and what it used of them, from its take to its last merge. */
+export interface TimeUsed {
+  given: number
+  used: number
+  /** What it went to; none from an older co. `since_merge` counts since its last merge, for one whose requests all merged. */
+  parts: { work: number; reviews: number; queue: number; since_merge: number | null } | null
+}
+
+/** A member's answer in a row's talk to why its time ran out. */
+export interface LateAnswer {
+  part: TimePart
+  /** What it says, on one line. */
+  text: string
+  at: string
 }
 
 /** The open tasks with something in their talk that the owner has not read, and how much. */
@@ -1271,7 +1294,7 @@ export type Said = { place: string; day: string; at: string | null } & (
   /** An answer to a word. */
   | { kind: 'answer'; to: string; by: string | null; text: string | null; files?: Attached[] }
   /** What a member tells him unasked. */
-  | { kind: 'note'; by: string | null; text: string | null; files?: Attached[] }
+  | { kind: 'note'; by: string | null; text: string | null; files?: Attached[]; /** What it answers: why that row's time ran out, and which part took it. */ late?: { row: string; part: TimePart } }
   /** One that waits on him: `n` is its number on his list, which it leaves once it ends. */
   | { kind: 'question'; n: number; by: string | null; text: string | null }
   /** What was merged that day. */
