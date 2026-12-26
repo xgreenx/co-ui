@@ -25,10 +25,10 @@ test('the card opens by a press, tells the task, and closes by "back"', async ({
   await expect(card).toContainText('18 of 25 pieces done')
   await expect(card.locator('.needs')).toContainText('Offer delivery on Sundays?')
   await expect(card.locator('.status')).toContainText('In work')
-  await expect(card.locator('.status li')).toHaveText(['Calendar: days without deliverydev-1'])
+  await expect(card.locator('.status li')).toHaveText(['Days without deliverydev-1'])
   await page.screenshot({ path: info.outputPath('card.png') })
   await card.getByRole('button', { name: 'Open Team' }).click({ position: { x: 20, y: 12 } })
-  await expect(card.locator('.page .mates li')).toHaveText([/^developer, dev-1Calendar: days without deliverysince [\d:]+2 h 25 min$/, 'developer, dev-2At resthas Basket: seeds by weight', 'reviewer, rev-1Asleep until a message comeshas Basket: seeds by weight'])
+  await expect(card.locator('.page .mates li')).toHaveText([/^developer, dev-1Days without deliverysince [\d:]+, Calendar2 h 25 min$/, /^reviewer, rev-1Waits for a test runsince [\d:]+, has Seeds by weight, Basket1 h 52 min$/, 'developer, dev-2Freehas Seeds by weight, Basket'])
   await card.getByRole('button', { name: 'Back' }).click()
   await card.getByRole('button', { name: 'Open Status' }).click({ position: { x: 20, y: 12 } })
   await expect(card.locator('.prs').getByRole('link').first()).toHaveAttribute('href', 'https://github.com/acme/site/pull/12')
@@ -252,7 +252,7 @@ test('a new blocker to the owner is counted, though his list stands', async ({ c
 test('the finished pieces are read once their line is opened, and again when one more is done', async ({ company, page }) => {
   await company.open('/#task/T-0001')
   await page.getByRole('button', { name: 'Open Pieces' }).click({ position: { x: 20, y: 12 } })
-  const done = page.locator('#card .page details')
+  const done = page.locator('#card .page details').filter({ has: page.locator('summary', { hasText: /^\d+ done$/ }) })
   await expect(done.locator('summary')).toHaveText('18 done')
   company.reads()
   await done.locator('summary').click()
@@ -263,7 +263,7 @@ test('the finished pieces are read once their line is opened, and again when one
   company.answers['page.rows']!.rows[18].state = 'done'
   company.move('store')
   await expect(done.locator('summary')).toHaveText('19 done')
-  await expect(done.locator('li').last()).toHaveText('Calendar: days without delivery')
+  await expect(done.locator('li').last()).toHaveText('Days without delivery')
 })
 
 test('a task shows its open pieces, and its id where the title may not be shown', async ({ company, page }) => {
@@ -274,12 +274,12 @@ test('a task shows its open pieces, and its id where the title may not be shown'
   const card = page.getByRole('dialog', { name: 'T-0004' })
   await card.getByRole('button', { name: 'Open Pieces' }).click({ position: { x: 20, y: 12 } })
   await expect(card.locator('.pieces li')).toHaveText([
-    'Scans: sorted by yearfree for a developer',
+    'Sorted by yearfree for a developer',
     'Namesfree for a developer',
     'Paperfree for a developer',
     'A piece hidden on this pageon hold: the museum',
   ])
-  await expect(page.locator('#unread')).toHaveText('1 task can’t be read whole')
+  await expect(page.locator('#unread')).toHaveText('1 task can’t be read whole: T-0006')
 })
 
 // Breaks: say only how many; name all of them.
@@ -521,6 +521,8 @@ test('the pieces say that more comes, and none moves when it is there', async ({
   let come = () => {}
   company.held['page.rows'] = new Promise((done) => { come = done })
   const task = company.answers['page.tasks']!.tasks[0]!
+  // One piece alone says more than its name.
+  for (const row of company.answers['page.rows']!.rows) row.text = row.label
   company.answers['page.rows']!.rows.find((row) => row.id === task.rows[0]!.id)!.text = 'All that the plan says of this piece, which is far more than its name.'
   await company.open('/#task/T-0001')
   const card = page.getByRole('dialog')

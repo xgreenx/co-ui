@@ -9,33 +9,41 @@ const talk = (): Said[] => [
 ]
 
 test('the table shows each epic with its pieces in order, their stage, next step, worker and why', async ({ company, page }, info) => {
+  const table = company.answers['page.table']!
+  const [shop, bus] = table.epics
+  Object.assign(shop!.rows[0]!, { comments: 2, unseen: 1 })
+  // A cancelled piece, as co sends one, and the count of it.
+  shop!.rows.push({ ...shop!.rows[3]!, key: 'T-0001/Labels', id: 'Labels', label: 'Labels', place: 5, global: null, cancelled: { at: '2026-05-04T09:00:00+00:00', word: 'W-0009' } })
+  table.sum.cancelled = 1
   await company.open('/table.html')
   const epics = page.locator('.epic')
-  await expect(epics).toHaveCount(3)
-  await expect(epics.locator('.epic-head')).toHaveText([/^▾ 1\. Garden shop4 pieces, 10 points/, /^▾ 2\. Bus times/, /^▾ 3\. Library cards0 pieces/])
-  const shop = epics.first().locator('.piece')
+  await expect(epics.locator('.epic-head')).toHaveText([/^▾ 1\. Garden shop4 pieces, 10 points/, /^▾ 2\. Bus times4 pieces, 17 points/])
+  const pieces = epics.first().locator('.piece')
   // The cancelled one stays out until asked for.
-  await expect(shop.locator('.what')).toHaveText([
-    'Customers see which days have no delivery and cannot choose them.', /./, 'Receipt', 'Search',
+  await expect(pieces.locator('.what')).toHaveText([
+    'Customers see which days have no delivery and cannot choose them.', 'A customer types how many grams of a seed they want.', 'Receipt', 'Search',
   ])
-  const calendar = shop.first()
+  const calendar = pieces.first()
   await expect(calendar.locator('.stage .tag')).toHaveText('in review')
   await expect(calendar.locator('.next').first()).toHaveText('approves by architect')
   await expect(calendar.locator('.who')).toContainText('dev-1')
   await expect(calendar.locator('.why')).toHaveText([/^Why: Three orders came/, /^Gives us: No more calls/])
   await expect(calendar.locator('.talked')).toHaveText('2 comments, 1 new answer')
-  await expect(shop.nth(3).locator('.who')).toContainText('free for a developer')
-  await expect(page.locator('.piece', { hasText: 'Maps' }).locator('.tag')).toHaveText('not read yet')
-  await expect(page.locator('#sum')).toHaveText('3 epics, 9 pieces, 28 points, 1 cancelled')
+  // A plain line nobody wrote stays out.
+  await expect(page.locator('.piece', { hasText: 'next three buses' }).locator('.why')).toHaveText([/^Why: People waited/])
+  await expect(pieces.nth(3).locator('.who')).toContainText('free for a developer')
+  await expect(page.locator('.piece', { hasText: 'Fares' }).locator('.tag')).toHaveText('not read yet')
+  await expect(page.locator('#sum')).toHaveText('2 epics, 8 pieces, 27 points, 1 cancelled')
+  expect(bus!.rows).toHaveLength(4)
   const wider = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
   expect(wider).toBe(false)
   await page.screenshot({ path: info.outputPath('table.png'), fullPage: true })
 
   await page.getByLabel('Cancelled ones').check()
-  await expect(shop).toHaveCount(5)
-  await expect(shop.last().locator('.tag')).toHaveText('cancelled')
-  await page.getByLabel('Filter').fill('dev-3')
-  await expect(page.locator('.piece .what')).toHaveText(['Fares', 'Maps'])
+  await expect(pieces).toHaveCount(5)
+  await expect(pieces.last().locator('.tag')).toHaveText('cancelled')
+  await page.getByLabel('Filter').fill('dev-2')
+  await expect(page.locator('.piece .what')).toHaveText(['A customer types how many grams of a seed they want.', 'Routes', 'Fares'])
 })
 
 test('an epic closes, and stays closed when the page is loaded again', async ({ company, page }) => {
@@ -88,13 +96,21 @@ test('the table reads again when a mark moves, and says when it got no answer', 
   await expect(page.locator('.piece')).not.toHaveCount(0)
 })
 
-test('the table loads none of the space, and the page links to it', async ({ company, page }) => {
+test('the table loads none of the space, and opens from "More" or from the row once chosen', async ({ company, page }) => {
   const asked: string[] = []
   page.on('request', (request) => asked.push(new URL(request.url()).pathname))
   await company.open('/table.html')
-  await expect(page.locator('.epic')).toHaveCount(3)
+  await expect(page.locator('.epic')).toHaveCount(2)
   expect(asked.filter((path) => /space|planet|three|main\.js|\.webp/.test(path))).toEqual([])
+  // Under "More" until the owner chooses it for the row.
   await page.goto('http://page.test/')
+  await expect(page.locator('#to-table')).toBeHidden()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.locator('#under').getByRole('link', { name: 'Table' }).click()
+  await expect(page).toHaveURL('http://page.test/table.html')
+  await page.evaluate(() => localStorage.setItem('menu', '["shape","table"]'))
+  await page.goto('http://page.test/')
+  await expect(page.locator('#to-table')).toBeVisible()
   await expect(page.locator('#to-table')).toHaveAttribute('href', '/table.html')
 })
 
@@ -107,6 +123,6 @@ test.describe('in the space', () => {
     await page.getByRole('button', { name: 'View', exact: true }).click()
     await page.locator('#sight').getByRole('link', { name: 'Table' }).click()
     await expect(page).toHaveURL('http://page.test/table.html')
-    await expect(page.locator('.epic')).toHaveCount(3)
+    await expect(page.locator('.epic')).toHaveCount(2)
   })
 })

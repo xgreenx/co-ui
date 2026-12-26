@@ -25,6 +25,8 @@ export const VIEWS = /** @type {const} */ ([
   ['roles', 'to-roles'],
   ['disk', 'to-disk'],
 ])
+/** The tabs of the menu: the views, then the table, which is a page of its own. */
+const TABS = /** @type {const} */ ([...VIEWS, ['table', 'to-table']])
 /** Those that stand in for the space. */
 const LISTS = /** @type {const} */ (['waits', 'priorities'])
 /** A script whose style comes beside it. @template T @param {Promise<T>} script @param {string} href */
@@ -175,7 +177,7 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
   let chosen = FIRST
   try {
     // Only this browser keeps them.
-    const kept = JSON.parse(localStorage.getItem('menu') ?? '[]').filter((/** @type {string} */ name) => VIEWS.some(([one]) => one === name))
+    const kept = JSON.parse(localStorage.getItem('menu') ?? '[]').filter((/** @type {string} */ name) => TABS.some(([one]) => one === name))
     if (kept.length) chosen = kept
   } catch {
     // What is no choice is none.
@@ -183,13 +185,13 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
   /** Puts the tabs in his order. */
   function arrange() {
     const tabs = byId('to-tasks').parentElement
-    for (const name of chosen) for (const [one, link] of VIEWS) if (one === name) tabs?.append(byId(link))
-    for (const [name, link] of VIEWS) if (!chosen.includes(name)) tabs?.append(byId(link))
+    for (const name of chosen) for (const [one, link] of TABS) if (one === name) tabs?.append(byId(link))
+    for (const [name, link] of TABS) if (!chosen.includes(name)) tabs?.append(byId(link))
     tuck()
   }
   /** The open view has its tab, chosen or not. */
   function tuck() {
-    for (const [name, link] of VIEWS) byId(link).hidden = name !== view && !chosen.includes(name)
+    for (const [name, link] of TABS) byId(link).hidden = name !== view && !chosen.includes(name)
   }
   const panel = byId('under')
   /** Whether the style of both windows is there: the first that opens waits for it. */
@@ -209,7 +211,7 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
     if (event.defaultPrevented || /** @type {ToggleEvent} */ (event).newState !== 'open') return
     panel.style.setProperty('--at', `${byId('more').offsetLeft}px`)
     menu ??= styled(import('./menu.js'), 'menu.css').then(({ menu }) =>
-      menu(byId('views'), VIEWS.map(([name, link]) => ({ name, tab: byId(link) })), FIRST, chosen, (names) => {
+      menu(byId('views'), TABS.map(([name, link]) => ({ name, tab: byId(link) })), FIRST, chosen, (names) => {
         chosen = names
         arrange()
       }))
