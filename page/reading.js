@@ -14,6 +14,22 @@ const PARTS = /** @type {const} */ ([
   ['traffic', 'msg.traffic', ['mail']],
   ['switches', 'page.switches', ['store', 'quiet']],
 ])
+/**
+ * What is read while its view is open alone: its route and the marks that move with it. No mark tells of new versions,
+ * so an open view asks for them each minute.
+ */
+const BESIDE = /** @type {const} */ ({
+  versions: ['versions.read', []],
+  notes: ['page.notes', ['store']],
+  gripes: ['page.gripes', ['store']],
+  wishes: ['page.wishes', ['store']],
+  disk: ['disk.look', ['disk']],
+  roles: ['page.roles', ['staff']],
+  // The title and the owner of a tested request come from its task.
+  runs: ['page.runs', ['runs', 'store']],
+  merges: ['page.merges', ['store', 'mail', 'prs']],
+})
+const MINUTE_MS = 60_000
 /** The tasks are long and move with every write. The first change is read at once; what follows it waits, longer behind another window. */
 const PACE_MS = 10_000
 const BEHIND_MS = 60_000
@@ -181,32 +197,26 @@ export function reader(page) {
   }
 
   /**
-   * Reads what is asked for only when its view is open. The roles are long, so they are read when their view opens and
-   * when the staff has changed since.
+   * Reads what is asked for only when its view is open: as it opens, and once a mark of its own moved.
    * @param {boolean} [opens]
    */
   function readOpened(opens = false) {
     page.tell()
-    if (page.view() === 'versions') readBeside('versions', 'versions.read')
-    if (page.view() === 'notes') readBeside('notes', 'page.notes')
-    if (page.view() === 'gripes') readBeside('gripes', 'page.gripes')
-    if (page.view() === 'merges') {
-      readBeside('merges', 'page.merges')
-      takeTitles()
+    const open = Object.entries(BESIDE).find(([part]) => part === page.view())
+    if (open) {
+      const [part, [route, on]] = /** @type {[keyof typeof BESIDE, typeof BESIDE[keyof typeof BESIDE]]} */ (open)
+      if (opens || !parts[part] || askedAt.get(part) !== at(on)) readBeside(part, route)
     }
-    if (page.view() === 'runs') readBeside('runs', 'page.runs')
-    if (page.view() === 'wishes') readBeside('wishes', 'page.wishes')
-    if (page.view() === 'disk' && (opens || !parts.disk || told?.disk !== diskAsked)) readBeside('disk', 'disk.look')
-    if (page.view() === 'roles' && (opens || !parts.roles || told?.staff !== staffAsked)) readBeside('roles', 'page.roles')
+    if (page.view() === 'merges' && (opens || !parts.titles || askedAt.get('titles') !== at(['store', 'prs']))) takeTitles()
     if (page.view() === 'missed' && !parts.missed) void readMissed()
   }
 
   /** The newest marks, whose parts may still be on their way. @type {Marks | undefined} */
   let told
-  /** The staff's mark when the roles were last asked. @type {Marks['staff'] | undefined} */
-  let staffAsked
-  /** The disk's mark when the disk was last asked. @type {Marks['disk'] | undefined} */
-  let diskAsked
+  /** The marks of each part beside the others when it was last asked for. @type {Map<keyof Parts, string>} */
+  const askedAt = new Map()
+  /** @param {readonly (keyof Marks)[]} on */
+  const at = (on) => on.map((mark) => told?.[mark]).join()
   /** When a part beside the others is asked for again that got no answer. @type {ReturnType<typeof setTimeout> | undefined} */
   let later
   function besideAgain() {
@@ -217,9 +227,9 @@ export function reader(page) {
   let asked
 
   /**
-   * Reads a part beside the others, since the daemon may look at GitHub first. No mark tells of a new one, so an open
-   * view asks along with the others, and the daemon keeps its answer. An ask for the same part that is under way stays.
-   * @param {keyof Parts} part
+   * Reads a part beside the others, since the daemon may look at GitHub first. An ask for the same part that is under
+   * way stays.
+   * @param {keyof typeof BESIDE} part
    * @param {keyof Routes} route
    * @param {Record<string, string>} [fields] of its ask
    * @returns {Promise<void>} settled once its answer is drawn, or none comes
@@ -231,16 +241,14 @@ export function reader(page) {
     const mine = { part, stop, signal: AbortSignal.any([stop.signal, running.signal]) }
     const then = told
     asked = mine
-    if (part === 'roles') staffAsked = told?.staff
-    if (part === 'disk') diskAsked = told?.disk
+    askedAt.set(part, at(BESIDE[part][1]))
     return take(part, route, mine.signal, fields)
       .catch(() => true)
       .then((came) => {
         if (asked !== mine) return
         asked = undefined
         if (!came) {
-          if (part === 'roles') staffAsked = undefined
-          if (part === 'disk') diskAsked = undefined
+          askedAt.delete(part)
           return besideAgain()
         }
         // What a mark told of while the answer was on its way may not be in it.
@@ -256,6 +264,7 @@ export function reader(page) {
     if (!running) return
     titling?.abort()
     titling = new AbortController()
+    askedAt.set('titles', at(['store', 'prs']))
     take('titles', 'page.merge_titles', AbortSignal.any([titling.signal, running.signal])).catch(() => {})
   }
 
@@ -356,7 +365,10 @@ export function reader(page) {
       looking = new AbortController()
       void take('disk', 'disk.look', AbortSignal.any([looking.signal, signal])).catch(() => {})
     }
-    const minutely = setInterval(room, 60_000)
+    const minutely = setInterval(() => {
+      room()
+      if (page.view() === 'versions') readBeside('versions', 'versions.read')
+    }, MINUTE_MS)
     signal.addEventListener('abort', () => clearInterval(minutely))
     room()
     while (!signal.aborted) {
@@ -370,7 +382,8 @@ export function reader(page) {
         // stands stays until each answer comes.
         const starts = !!before && before.started !== next.started
         if (starts) {
-          marks = settled = staffAsked = diskAsked = undefined
+          marks = settled = undefined
+          askedAt.clear()
           renamed = true
           paced = -Infinity
           if (parts.missed) void readMissed()
@@ -453,7 +466,7 @@ export function reader(page) {
 
   /** Looks at the disk again where its view is open, though its mark stands. */
   function diskAgain() {
-    diskAsked = undefined
+    askedAt.delete('disk')
     readOpened()
   }
 

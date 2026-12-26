@@ -201,3 +201,17 @@ test('what did not change does not come again', async ({ page }) => {
     server.close()
   }
 })
+
+// Breaks: read an open view again at every change in the company; or never.
+test('an open view is read again once something of its own changed', async ({ company, page }) => {
+  await company.open('/#notes')
+  await expect(page.locator('#notes li').first()).toBeVisible()
+  await expect(page.locator('#read')).toContainText('Read at')
+  company.reads()
+  company.move('waits', 'staff', 'runs')
+  await expect.poll(() => company.reads()).toContain('page.waits')
+  company.answers['page.notes']!.notes.splice(1)
+  company.move('store')
+  await expect(page.locator('#notes li')).toHaveCount(1)
+  expect(company.reads().filter((name) => name === 'page.notes')).toEqual(['page.notes'])
+})
