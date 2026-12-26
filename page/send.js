@@ -21,7 +21,7 @@ async function counted(sends) {
   }
 }
 
-/** @import { AskedWord, Switched, Switching, DockerAsked, DockerWish, Freeing, ListSent, Press, PressedList, Picked, Refused, SaidWord, Sent, Stand, Stored, Word, WordSent } from './answers.js' */
+/** @import { AskedWord, Switched, Switching, DockerAsked, DockerWish, Freeing, ListSent, Measuring, Press, PressedList, Picked, Refused, SaidWord, Sent, Stand, Stored, Word, WordSent } from './answers.js' */
 
 /**
  * Sends `sent` to `path` with the browser's pass.
@@ -94,6 +94,9 @@ export const pressList = (sent, passkey) => send(sent, passkey)
 
 /** Deletes the kinds with these marks from the disk. @param {string[]} marks @returns {Promise<Freeing | Refused>} */
 export const freeDisk = (marks) => send({ send: 'free_disk', marks })
+
+/** Has the disk measured anew. @returns {Promise<Measuring | Refused>} */
+export const measureDisk = () => send({ send: 'measure_disk' })
 
 /** @param {DockerWish['wish']} wish @returns {Promise<DockerAsked | Refused>} */
 export const wishDocker = (wish) => send({ send: 'docker', wish })
