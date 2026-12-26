@@ -36,7 +36,7 @@ test('the places stand under the names that the report gives them', async ({ com
 
 // Break: leave them out of what each minute asks for.
 test('versions are read when their view opens, and each minute while it is open', async ({ company, page }) => {
-  await page.clock.install({ time: '2026-05-04T10:20:00Z' })
+  await page.clock.install({ time: '2026-05-05T10:20:00Z' })
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
   expect(company.reads()).not.toContain('versions.read')
