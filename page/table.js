@@ -51,16 +51,30 @@ const sections = new Map()
 const pieces = new Map()
 
 /**
- * Makes `nodes` the children of `place`, in their order. A node that is there already and keeps its place is not touched,
- * so a marked text, the keyboard and a press on it outlive the read.
+ * Makes `nodes` the children of `place`, in their order. Those that leave go first, so a node that is there already and
+ * keeps its order is not touched: a marked text, the keyboard and a press on it outlive the read.
  * @param {HTMLElement} place @param {Element[]} nodes
  */
 function settle(place, nodes) {
+  const kept = new Set(nodes)
+  for (const child of [...place.children]) if (!kept.has(child)) child.remove()
   nodes.forEach((node, i) => {
     const here = place.children[i]
     if (here !== node) place.insertBefore(node, here ?? null)
   })
-  while (place.children.length > nodes.length) place.lastElementChild?.remove()
+}
+
+/**
+ * Where the keyboard is in a piece, to give it back once the piece is drawn anew: the piece's key, and the control as
+ * its kind, its first class and its place among those alike.
+ * @returns {{ key: string, like: string, nth: number } | undefined}
+ */
+function held() {
+  const on = document.activeElement
+  const piece = on instanceof HTMLElement ? on.closest('.piece') : null
+  if (!(on instanceof HTMLElement) || !(piece instanceof HTMLElement) || !piece.dataset.key) return undefined
+  const like = on.localName + (on.classList[0] ? `.${on.classList[0]}` : '')
+  return { key: piece.dataset.key, like, nth: [...piece.querySelectorAll(like)].indexOf(on) }
 }
 
 /** Whether an answer came while he was writing: it is drawn once he leaves the field, so nothing jumps under him. */
@@ -247,6 +261,7 @@ function draw() {
   const seen = [...list.querySelectorAll('.piece')].find((piece) => piece.getBoundingClientRect().bottom > 0)
   const key = seen instanceof HTMLElement ? seen.dataset.key : undefined
   const top = seen?.getBoundingClientRect().top
+  const keyboard = held()
   const words = find.value.toLowerCase().trim()
   const epics = table.epics
     .map((epic) => /** @type {const} */ ([epic, epic.rows.filter((row) => shows(epic, row, words))]))
@@ -257,6 +272,10 @@ function draw() {
     (sum.cancelled ? `, ${sum.cancelled} cancelled` : '') +
     (table.hidden ? `, ${table.hidden} not shown` : '') +
     (table.unread_in.length ? `. Not read: ${table.unread_in.join(', ')}` : '')
+  // A piece drawn anew takes the keyboard back on the control that had it.
+  const back = keyboard && !list.contains(document.activeElement) ? pieces.get(keyboard.key)?.node : undefined
+  const control = back?.isConnected ? back.querySelectorAll(keyboard?.like ?? '')[keyboard?.nth ?? 0] : undefined
+  if (control instanceof HTMLElement) control.focus({ preventScroll: true })
   const now = key && pieces.get(key)?.node
   if (now && now.isConnected && top !== undefined) scrollBy(0, now.getBoundingClientRect().top - top)
 }

@@ -201,6 +201,31 @@ test('a marked text outlives a new read', async ({ company, page }) => {
   expect(await page.evaluate(() => getSelection()!.toString())).toBe(marked)
 })
 
+// Break: build an opened piece anew without giving its button the keyboard back.
+test('a row opened with the keyboard keeps it', async ({ company, page }) => {
+  await company.open('/table.html')
+  const what = page.locator('.piece .what').first()
+  await what.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.piece').first().locator('.open')).toHaveCount(1)
+  await expect(page.locator('.piece .what').first()).toBeFocused()
+})
+
+// Break: set each node in by its place, so that the ones after a piece that left are moved.
+test('a piece that leaves takes the keyboard from none after it', async ({ company, page }) => {
+  await company.open('/table.html')
+  const [shop] = company.answers['page.table']!.epics
+  const second = page.locator(`.piece[data-key="${shop!.rows[1]!.key}"] .what`)
+  await second.focus()
+  shop!.rows.shift()
+  const read = page.waitForResponse(/answers\/page\.table/)
+  company.move('store')
+  await read
+  await expect(page.locator(`.piece[data-key="${company.answers['page.table']!.epics[0]!.rows[0]!.key}"]`)).toHaveCount(1)
+  await expect(page.locator('.piece')).toHaveCount(7)
+  await expect(second).toBeFocused()
+})
+
 // Break: show a name or a place that co leaves out as it comes.
 test('a name or place co leaves out stands as the id, or as no number', async ({ company, page }) => {
   const [epic] = company.answers['page.table']!.epics
