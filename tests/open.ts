@@ -6,6 +6,7 @@ import { test as base, type Page } from '@playwright/test'
 import type { AskedWord, AtDoor, Changes, DockerAsked, Freeing, Moves, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, StreamTopic, Stumbles, Switched, Table, TopicChange } from '../page/answers.js'
 import list from '../page/page.json' with { type: 'json' }
 import { keyOf } from '../page/stream.js'
+import { sent } from '../size.js'
 import { type Answers, marks, said, sample, table, told } from './answers.js'
 
 const TYPES: Record<string, string> = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp' }
@@ -36,7 +37,7 @@ export class Company {
   marks = { ...marks }
   /** The sum of the server's files. */
   sum = 'a'.repeat(64)
-  /** The bytes of the page's own files that the browser asked for. */
+  /** The bytes that `co` would send for the page's own files that the browser asked for. */
   bytes = 0
   /** A file of the page that does not come, and whether the browser hears that. */
   missing: { file: string; told: boolean } | null = null
@@ -205,7 +206,8 @@ export class Company {
       const file = asked.startsWith('door/') || !seen ? list.stranger : asked || list.owner
       const read = await readFile(new URL(`../page/${file}`, import.meta.url))
       const body = extname(file) === '.css' ? Buffer.from(this.styled(read.toString())) : read
-      this.bytes += body.length
+      const bytes = await sent(file, body)
+      this.bytes += bytes
       return route.fulfill({ body, contentType: TYPES[extname(file)] })
     })
     if (!this.deep) await this.page.addInitScript(noDepth)

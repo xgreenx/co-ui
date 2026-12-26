@@ -27,7 +27,8 @@ npx playwright install chromium webkit firefox
 npm test
 ```
 
-`npm run check` checks the types, and that the page opens with fewer than 150,000 bytes.
+`npm run check` checks the types, and that the page opens with fewer than 64,000 bytes over the line,
+packed as `co` sends them.
 
 **For a newer `co`:** write its commit into `package.json`, then take over its samples with `npm run samples -- <clone of co>`.
 
