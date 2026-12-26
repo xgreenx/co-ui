@@ -2,9 +2,8 @@
 
 import { docker } from './docker.js'
 import { button, el, moment, style } from './dom.js'
-import { read } from './source.js'
 
-/** @import { DiskKind, DiskLook, DiskRun, DockerAsked, DockerWish, Freeing, Parts, Refused } from './answers.js' */
+/** @import { DiskKind, DiskLook, DiskRun, DockerAsked, DockerWish, Freeing, Measuring, Parts, Refused } from './answers.js' */
 
 // The style comes with the script.
 await style('disk.css')
@@ -54,9 +53,10 @@ function ran({ began, ended, free_before, free_after, went, stays, docker }, kin
  * @param {HTMLElement} place
  * @param {Pick<ReturnType<typeof import('./reading.js').reader>, 'answered' | 'look'>} reading
  * @param {(marks: string[]) => Promise<Freeing | Refused>} press
+ * @param {() => Promise<Measuring | Refused>} anew has the disk measured
  * @param {(wish: DockerWish['wish']) => Promise<DockerAsked | Refused>} wish
  */
-export function disk(place, reading, press, wish) {
+export function disk(place, reading, press, anew, wish) {
   /** The answer that is drawn. @type {DiskLook | null | undefined} */
   let now
   /** What the owner ticked or unticked; every other kind stands as the answer has it. @type {Map<string, boolean>} */
@@ -113,8 +113,14 @@ export function disk(place, reading, press, wish) {
   /** Has the disk measured anew, until the daemon has said so; the stream tells when that is done. */
   async function measure() {
     asks = true
+    note = ''
     draw()
-    await reading.answered(read('disk.look', new AbortController().signal, { again: 'true' })).catch(() => {})
+    try {
+      const answer = await anew()
+      if ('refused' in answer) note = `The disk is not measured: ${answer.refused}`
+    } catch {
+      note = 'No answer came. It may be measured already.'
+    }
     await reading.look()
     asks = false
     draw()
@@ -134,10 +140,11 @@ export function disk(place, reading, press, wish) {
     if (now === undefined) return [el('p', 'none quiet', 'Reading the disk…')]
     const measures = asks || !!now?.looking
     const again = act('look-again', measures ? 'Measuring…' : 'Look again', () => void measure(), busy || runs() || measures)
-    if (now === null) return [el('p', 'none quiet', 'The disk can’t be read right now.'), el('p', 'buttons', again)]
+    const told = note ? [el('p', 'late', note)] : []
+    if (now === null) return [el('p', 'none quiet', 'The disk can’t be read right now.'), el('p', 'buttons', again), ...told]
     const { looked_at, looking, failed, kinds, freeing, run, run_failed, docker_off, by_settings } = now
     const missed = failed && !looking ? [el('p', 'late', `The last measurement failed: ${failed}.`)] : []
-    if (!looked_at) return looking ? [el('p', 'none quiet', 'Measuring the disk for the first time. That takes minutes.')] : [...(missed.length ? missed : [el('p', 'none quiet', 'Nobody has measured the disk yet.')]), el('p', 'buttons', again)]
+    if (!looked_at) return looking ? [el('p', 'none quiet', 'Measuring the disk for the first time. That takes minutes.')] : [...(missed.length ? missed : [el('p', 'none quiet', 'Nobody has measured the disk yet.')]), el('p', 'buttons', again), ...told]
     const all = chosen()
     return [
       el('h2', '', `${size(now.free)} free`),
@@ -150,7 +157,7 @@ export function disk(place, reading, press, wish) {
       el('p', 'quiet', docker_off ? 'Docker gave no answer. We can’t tell what its containers use, so every folder is kept.' : by_settings ? 'Docker is off, so its images and the folders it may need are kept.' : 'Docker then gives its unused space back to the computer. Containers and volumes hold data and are always kept.'),
       ...(all.length ? [el('p', '', `One press deletes ${all.map((one) => `${one.name.toLowerCase()} (${one.things})`).join(', ')}.`)] : []),
       el('p', 'buttons', act('free-disk', runs() || busy ? 'It is running' : all.length ? `Delete these, frees ${held(all)}` : 'Choose something first', () => void free(), busy || runs() || !all.length), again),
-      ...(note ? [el('p', 'late', note)] : []),
+      ...told,
     ]
   }
 
