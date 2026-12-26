@@ -147,6 +147,19 @@ test('the keys lead to the next and back, and close', async ({ company, page }) 
   await expect(bar(page)).toBeHidden()
 })
 
+/** Break: wait for the browser to say that the card before has folded away. */
+test('the next card comes in its time though the browser draws no picture', async ({ company, page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Animation.prototype, 'finished', { get: () => new Promise(() => {}) })
+  })
+  await company.open()
+  await edge(page).click()
+  await expect(bar(page)).toContainText('1 of 5')
+  await next(page).click()
+  await next(page).click()
+  await expect(card(page).getByRole('heading', { name: 'Bus times' })).toBeVisible()
+})
+
 /** Break: go on after `leave()` in `turn` though another press came. */
 test('of two presses on the bar while a page of the card closes, the last alone moves', async ({ company, page }) => {
   await company.open()

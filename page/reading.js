@@ -243,7 +243,8 @@ export function reader(page) {
     const open = Object.entries(BESIDE).find(([part]) => part === page.view())
     if (open) {
       const [part, [route, on]] = /** @type {[keyof typeof BESIDE, typeof BESIDE[keyof typeof BESIDE]]} */ (open)
-      if (opens || !parts[part] || askedAt.get(part) !== at(on)) readBeside(part, route)
+      // One that the hidden page broke off may not have ended yet.
+      if (opens || !parts[part] || askedAt.get(part) !== at(on) || asked?.signal.aborted) readBeside(part, route)
     }
     if (page.view() === 'merges' && (opens || !parts.titles || askedAt.get('titles') !== at(['prs']))) takeTitles()
     if (page.view() === 'missed' && !parts.missed) void readMissed()
@@ -265,8 +266,7 @@ export function reader(page) {
   let asked
 
   /**
-   * Reads a part beside the others, since the daemon may look at GitHub first. An ask for the same part that is under
-   * way stays.
+   * Reads a part beside the others, since the daemon may look at GitHub first. An ask for it that is under way stays.
    * @param {keyof typeof BESIDE} part
    * @param {keyof Routes} route
    * @returns {Promise<void>} settled once its answer is drawn, or none comes
@@ -285,17 +285,17 @@ export function reader(page) {
         if (asked !== mine) return
         asked = undefined
         if (!came) askedAt.delete(part)
-        // One that was ended, as when the page is hidden, goes again once the page is back.
+        // One that was ended goes again once the page is back.
         if (came === false) return besideAgain()
         // What a mark told of while the answer was on its way may not be in it.
         if (told !== then) readOpened()
       })
   }
 
-  /** The last ask for the titles of the requests that merge. @type {AbortController | undefined} */
+  /** The last ask for the titles of the merges. @type {AbortController | undefined} */
   let titling
 
-  /** Reads those titles in an ask of their own, so that the list never waits for GitHub. A new ask ends the one before. */
+  /** Reads them in an ask of their own, so that the list never waits for GitHub. A new ask ends the one before. */
   function takeTitles() {
     if (!running) return
     titling?.abort()
@@ -319,7 +319,7 @@ export function reader(page) {
   /** The mark of the newest write that the page knows of. */
   const stored = () => told && `${told.started} ${told.store}`
 
-  /** Has what is read beside the parts read: at once as the page begins, soon for a first move of the store, together for what follows and never later than that. */
+  /** Has what is read beside the parts read: at once as the page begins, soon for a first move, then together. */
   function tellStored() {
     clearTimeout(tells)
     const now = performance.now()
@@ -420,8 +420,7 @@ export function reader(page) {
         told = next
         offline = false
         page.tell()
-        // Another server counts from its own start, so its marks say nothing beside those held: all is read anew, and what
-        // stands stays until each answer comes.
+        // Another server counts from its own start: all is read anew, and what stands stays until each answer comes.
         const starts = !!before && before.started !== next.started
         if (starts) {
           marks = settled = undefined
