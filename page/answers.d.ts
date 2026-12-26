@@ -656,6 +656,10 @@ export interface LiveNote {
   question: { topic: string; question: string } | null
   /** What a program would do in its place. */
   program: string | null
+  /** Where its writer worked when it learned it: a repository or a folder. */
+  learned_in: string | null
+  /** What says that it is true: a link, or the id of a decision; none where only the members can read it. */
+  source: string | null
   /** How often it was shown by itself. */
   shown: { times: number; members: number; last: string | null }
 }
