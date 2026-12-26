@@ -94,19 +94,18 @@ test('the runs come while their view is open, each that changed alone', async ({
   await expect(runs.getByRole('listitem').first()).toBeVisible()
   expect(topics()).toBe('table,staff,runs')
   company.streamed = []
-  const run = company.answers['page.runs']!.here!.find(({ started, ended }) => started && !ended)!
+  const run = company.answers.runs!.here!.find(({ started, ended }) => started && !ended)!
   run.ended = { at: '2026-05-04T10:20:00+00:00', how: 'failed' }
   company.move('runs')
   await expect.poll(() => company.streamed).toEqual([[`{"run":${run.id}}`]])
   await page.evaluate(() => { location.hash = '#merges' })
   await expect(page.getByRole('heading', { name: /^On hold/ })).toBeVisible()
   await expect.poll(topics).toBe('table,staff,merges')
-  expect(company.reads().filter((name) => name === 'page.runs' || name === 'page.merges')).toEqual([])
 })
 
 // Break: draw the holds in the order in which they came.
 test('the holds stand by their age, however they came, and one that ended goes', async ({ company, page }) => {
-  const merges = company.answers['page.merges']!
+  const merges = company.answers.merges!
   const [first] = merges.holds
   merges.holds.unshift({ ...first!, pr: { ...first!.pr, number: 1 }, since: '2026-05-04T09:59:00+00:00', reason: 'The newest.' })
   await company.open('/#merges')

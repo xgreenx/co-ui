@@ -1,32 +1,40 @@
 // The sample company's answers, as each test starts with them.
 
-import type { Routes, StreamEntries, StreamTopic, Table, TopicChange } from '../page/answers.js'
+import type { Merges, Routes, StreamEntries, StreamTopic, Table, TestRuns, TopicChange } from '../page/answers.js'
 import { Things } from '../page/stream.js'
 import { summed } from '../page/summed.js'
 import { samples } from './samples.js'
 
-/** The routes that answer with a sample; the test speaks for the others. */
-export type Answers = Omit<Routes, 'page.follow' | 'page.stream' | 'page.stream.by_topic'>
+/** The routes that answer with a sample, and the topics that no other route has; the test speaks for the others. */
+export type Answers = Omit<Routes, 'page.follow' | 'page.stream' | 'page.stream.by_topic'> & { runs: TestRuns; merges: Merges }
 
-export const sample = (): Answers => structuredClone(samples)
-
-/** The table of the sample company. */
-export function table(): Table {
+/** All that the sample company's stream says. */
+function things() {
   const things = new Things()
   things.put(structuredClone(samples['page.stream.by_topic']))
-  return summed(things)!
+  return things
 }
+
+export function sample(): Answers {
+  const all = things()
+  // The page leaves out what ended hours ago, by a clock that only a test's page has.
+  const here = samples['page.stream.by_topic'].topics.runs!.set.flatMap((entry) => ('run' in entry ? [entry.run] : []))
+  return structuredClone({ ...samples, runs: { ...all.runs()!, here }, merges: all.merges()! })
+}
+
+/** The table of the sample company. */
+export const table = (): Table => summed(things())!
 
 /** What co says at first of each topic, by the answer that a test gives it; the table's own page has its table. */
 export const said = {
   staff: ({ 'page.members': crew }) => crew && [{ staff: crew.members.map(({ name }) => name) }, ...crew.members.map((member) => ({ member }))],
-  runs: ({ 'page.runs': runs }) => runs && [
+  runs: ({ runs }) => runs && [
     { runs: { hours: 3, queue: !!runs.here } },
     { tests_read: runs.requests.map(({ pr, read }) => ({ pr, read })) },
     ...runs.requests.map(({ read: _, ...tested }) => ({ tested })),
     ...(runs.here ?? []).map((run) => ({ run })),
   ],
-  merges({ 'page.merges': merges }) {
+  merges({ merges }) {
     if (!merges) return
     const { holds, merged, ...head } = merges
     return [{ merges: head }, ...holds.map((hold) => ({ hold })), ...merged.map((merged) => ({ merged }))]

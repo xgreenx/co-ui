@@ -43,8 +43,8 @@ export const bakery = (): Answers => ({
   'msg.traffic': { asks: [], messages: [], more: false } as unknown as Answers['msg.traffic'],
   'page.day': { events: [], titles: {}, next: null, unread: 0 },
   'disk.look': { looked_at: AT, looking: false, failed: null, free: 90_000_000_000, kinds: [], docker_off: true },
-  'page.merges': { switched: null, repos: null, holds: [], hidden: 0, merged: [], merged_days: 7, merged_more: 0, merged_hidden: 0 },
-  'page.runs': { since: AT, requests: [], here: null },
+  merges: { switched: null, repos: null, holds: [], hidden: 0, merged: [], merged_days: 7, merged_more: 0, merged_hidden: 0 },
+  runs: { since: AT, requests: [], here: null },
   'page.merge_titles': { titles: [] },
   'page.deploys': { deploys: [] },
 })

@@ -5,7 +5,7 @@ import { type Company, expect, test } from './open.js'
 const view = (page: Page) => page.getByRole('region', { name: 'Merges' })
 const button = (page: Page, name: string) => view(page).getByRole('button', { name })
 /** Has the company answer `change` in place of what the sample says. */
-const says = (company: Company, change: Partial<Merges>) => Object.assign(company.answers['page.merges']!, change)
+const says = (company: Company, change: Partial<Merges>) => Object.assign(company.answers.merges!, change)
 const at = '2026-05-04T09:00:00Z'
 
 test('it says how merging by itself stands and what is on hold', async ({ company, page }, info) => {
