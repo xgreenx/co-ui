@@ -131,6 +131,8 @@ export class Company {
           return route.fulfill({ json: this.marks, headers: this.headers() }).catch(() => {})
         }
         if (name === 'page.stream') {
+          // Without the word co answers in a form that this page does not read.
+          if (!url.searchParams.has('by_topic')) return route.fulfill({ status: 503 })
           const anew = url.searchParams.has('anew')
           const topics = url.searchParams.get('topics')!.split(',') as StreamTopic[]
           let changes = this.changes(url.searchParams) ?? (anew ? this.nothing(topics) : undefined)
