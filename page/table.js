@@ -783,14 +783,26 @@ function draw() {
   steady()
 }
 
+/** Ends the waits for a change once the page is hidden. */
+let looks = new AbortController()
+document.addEventListener('visibilitychange', () => document.hidden && looks.abort())
+
+/** The signal of a wait for a change, as soon as the page is in view: co works out nothing for a page that nobody sees. */
+async function inView() {
+  while (document.hidden) await new Promise((done) => document.addEventListener('visibilitychange', done, { once: true }))
+  if (looks.signal.aborted) looks = new AbortController()
+  return looks.signal
+}
+
 /** Draws the table, then again with each change that co tells. */
 async function run() {
   const things = new Things()
   /** Whether the page says that it did not load. */
   let failed = false
   for (;;) {
+    const signal = await inView()
     try {
-      const news = await things.next(['table'], new AbortController().signal)
+      const news = await things.next(['table'], signal)
       if (things.unread('table')) throw new Error('co can’t read the table')
       if (!news && !failed) continue
       failed = false
@@ -800,6 +812,7 @@ async function run() {
       if (moving?.arrows && moving.landed() === undefined) continue
       draw()
     } catch {
+      if (signal.aborted) continue
       failed = true
       tellRead('The table did not load; it tries again by itself', true)
       await again()
@@ -815,12 +828,13 @@ async function hear() {
   /** @type {Marks | undefined} */
   let marks
   while (opened.size) {
+    const signal = await inView()
     try {
-      const next = await follow(marks, new AbortController().signal)
+      const next = await follow(marks, signal)
       if (!marks || TALKS.some((mark) => next[mark] !== marks?.[mark])) for (const key of opened.keys()) void talkOf(key)
       marks = next
     } catch {
-      await again()
+      if (!signal.aborted) await again()
     }
   }
   hearing = false

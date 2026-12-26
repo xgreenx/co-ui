@@ -5,16 +5,11 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { Page } from '@playwright/test'
-import { expect, hurry, test } from './open.js'
+import { expect, hide, hurry, test } from './open.js'
 
 const garden = /^Garden shop/
 const lost = (page: Page) => page.locator('#lost')
 const never = new Promise<void>(() => {})
-const hide = (page: Page, hidden: boolean) =>
-  page.evaluate((hidden) => {
-    Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })
-    document.dispatchEvent(new Event('visibilitychange'))
-  }, hidden)
 
 // Break: give a read no end, and the page says "Reading the tasks…" for good; or let it not ask again, and it stays without them.
 test('a read that hangs ends, says so, and is made again by itself', async ({ company, page }) => {

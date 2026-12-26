@@ -283,6 +283,13 @@ export class Company {
   }
 }
 
+/** Hides the page as another tab in front of it does, or shows it again. */
+export const hide = (page: Page, hidden: boolean) =>
+  page.evaluate((hidden) => {
+    Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
+
 /** Takes the 3D from the browser. Runs in the page. */
 const noDepth = () => {
   const real = HTMLCanvasElement.prototype.getContext

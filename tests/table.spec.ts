@@ -2,7 +2,7 @@ import type { Locator } from '@playwright/test'
 import type { Said, Sent, Table } from '../page/answers.js'
 import { SETTLES } from '../page/dom.js'
 import { AGAIN_MS } from '../page/source.js'
-import { type Company, expect, test } from './open.js'
+import { type Company, expect, hide, test } from './open.js'
 
 /** The talk co answers for the calendar row: its word and the answer to it. */
 const talk = (): Said[] => [
@@ -96,6 +96,36 @@ test('a row opened is told to co as seen down to its newest entry, once', async 
     { send: 'seen', task: 'T-0001', row: 'Calendar', place: '2' },
     { send: 'seen', task: 'T-0001', row: 'Calendar', place: '3' },
   ])
+})
+
+// Breaks: go on asking while nobody sees the page; ask on for an opened row's talk; or read all anew once it is seen.
+test('a hidden table asks for nothing, and once seen again it takes what changed', async ({ company, page }) => {
+  company.answers['page.talk'] = { entries: talk(), next: null, hidden: 0 }
+  const waits: string[] = []
+  page.on('request', (request) => {
+    const name = new URL(request.url()).pathname.split('/').pop()!
+    if (name === 'page.stream' || name === 'page.follow') waits.push(name)
+  })
+  await company.open('/table.html')
+  const first = page.locator('.piece').first()
+  await first.locator('.what').click()
+  await expect(first.locator('.said')).toHaveCount(2)
+  // Each has its first answer and waits for a change.
+  await expect.poll(() => waits.toSorted()).toEqual(['page.follow', 'page.follow', 'page.stream', 'page.stream'])
+  const ended = [page.waitForEvent('requestfailed', (one) => one.url().includes('page.stream')), page.waitForEvent('requestfailed', (one) => one.url().includes('page.follow'))]
+  await hide(page, true)
+  await Promise.all(ended)
+  waits.length = 0
+  company.table!.epics[0]!.rows[0]!.plain!.what = 'A customer picks the day.'
+  company.move('store')
+  // Longer than the page waits after an ask that got no answer.
+  await page.waitForTimeout(AGAIN_MS + 500)
+  expect(waits).toEqual([])
+  await expect(page.locator('#lost')).toBeHidden()
+  company.streamed = []
+  await hide(page, false)
+  await expect(first.locator('.what')).toHaveText('A customer picks the day.')
+  expect(company.streamed.map((keys) => keys.length)).toEqual([1])
 })
 
 // Break: show the stars of a bold word as they came.
