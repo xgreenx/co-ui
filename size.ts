@@ -11,10 +11,9 @@ export const MOST = 64_000
 const file = (path: string) => new URL(`page/${path}`, import.meta.url).pathname
 const packed = promisify(gzip)
 
-/** The bytes that `co` sends for a file: it packs text alone. */
-async function sent(path: string): Promise<number> {
-  const bytes = await readFile(file(path))
-  return /\.(html|css|js)$/.test(path) ? (await packed(bytes)).length : bytes.length
+/** The bytes that `co` sends for the file at `path` that holds `body`: it packs text alone. */
+export async function sent(path: string, body: Buffer): Promise<number> {
+  return /\.(html|css|js)$/.test(path) ? (await packed(body)).length : body.length
 }
 
 /** Follows the static imports; what is imported once a view opens is left out. */
@@ -33,7 +32,7 @@ export async function opening(): Promise<number> {
   for (const path of files)
     for (const { path: next, kind } of metafile.inputs[path]?.imports ?? [])
       if (kind === 'import-statement') files.add(next)
-  const sizes = await Promise.all([...files].map(sent))
+  const sizes = await Promise.all([...files].map(async (path) => sent(path, await readFile(file(path)))))
   return sizes.reduce((all, size) => all + size, 0)
 }
 
