@@ -52,7 +52,7 @@ jobs:
 
       - name: Read the code
         working-directory: code
-        run: npx scip-typescript index --no-progress-bar --output "$RUNNER_TEMP/code.scip"
+        run: node_modules/.bin/scip-typescript index --no-progress-bar --output "$RUNNER_TEMP/code.scip"
 
       - name: Build the program
         # rust-toolchain.toml names the version.
