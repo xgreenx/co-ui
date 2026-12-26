@@ -11,6 +11,8 @@ import packed from './package.json' with { type: 'json' }
 const THERE = 'crates/co-web/answers/'
 const HERE = 'page/answers/'
 const TYPED = 'tests/samples.ts'
+/** The answer without `by_topic`, which the page never asks for. */
+const UNASKED = 'page.stream'
 
 const { values, positionals } = parseArgs({ options: { check: { type: 'boolean', default: false } }, allowPositionals: true })
 const [clone] = positionals
@@ -26,6 +28,7 @@ const samples = git('ls-tree', '--name-only', packed.co, THERE)
   .split('\n')
   .filter(Boolean)
   .map((path) => ({ route: basename(path, '.json'), text: git('show', `${packed.co}:${path}`) }))
+  .filter(({ route }) => route !== UNASKED)
 if (!samples.length) throw new Error(`no samples in ${THERE} at ${packed.co}`)
 
 const typed = `// \`npm run samples\` writes this file from ${HERE}.
@@ -33,7 +36,7 @@ const typed = `// \`npm run samples\` writes this file from ${HERE}.
 import type { Routes } from '../page/answers.js'
 
 /** A sample for each route the page asks, and for those of co that it does not. */
-export const samples: Routes & Record<string, unknown> = {
+export const samples: Omit<Routes, '${UNASKED}'> & Record<string, unknown> = {
 ${samples.map(({ route, text }) => `'${route}': ${text.trimEnd()},\n`).join('')}}
 `
 

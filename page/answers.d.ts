@@ -870,8 +870,8 @@ export interface Routes {
   'page.runs': TestRuns
   'page.merge_titles': MergeTitles
   'page.deploys': Deploys
-  /** In the form of an ask without `by_topic`, which this page never makes. */
-  'page.stream': unknown
+  /** Asked with `by_topic`, whose sample has a name of its own. */
+  'page.stream': Changes
   'page.stream.by_topic': Changes
 }
 
