@@ -28,7 +28,7 @@ test('the table shows each epic with its pieces in order, their stage, next step
   ])
   const calendar = pieces.first()
   await expect(calendar.locator('.stage .tag')).toHaveText('in review')
-  await expect(calendar.locator('.next').first()).toHaveText('waits for the approval of architect')
+  await expect(calendar.locator('.next').first()).toHaveText('waits for the approval of an architect')
   await expect(calendar.locator('.who')).toContainText('dev-1')
   await expect(calendar.locator('.why')).toHaveText([/^Why: Three orders came/, /^Gives us: No more calls/])
   await expect(calendar.locator('.talked')).toHaveText('2 comments, 1 new answer')
