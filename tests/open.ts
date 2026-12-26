@@ -125,8 +125,11 @@ export class Company {
           return route.fulfill({ json: this.marks, headers: this.headers() }).catch(() => {})
         }
         if (name === 'page.stream') {
-          let changes
-          while (!(changes = this.changes(url.searchParams))) await this.moved.promise
+          let changes = this.changes(url.searchParams)
+          if (!changes) {
+            await this.moved.promise
+            changes = this.changes(url.searchParams) ?? this.nothing(url.searchParams)
+          }
           if (changes.held.topics.includes('staff')) await this.held['page.members']
           const answer = this.table || !changes.held.topics.includes('table') ? { json: changes, headers: this.headers() } : { status: 503 }
           return route.fulfill(answer).catch(() => {})
@@ -220,6 +223,12 @@ export class Company {
     this.told.set(asked, { change, entries })
     this.streamed.push(set.map((entry) => JSON.stringify(keyOf(entry))))
     return { held: { started: this.marks.started, change, topics }, whole, set, gone }
+  }
+
+  /** The answer once the server's wait ends without a change. */
+  private nothing(known: URLSearchParams): Changes {
+    const held = { started: known.get('started')!, change: Number(known.get('change')), topics: known.get('of')!.split(',') as StreamTopic[] }
+    return { held, whole: false, set: [], gone: [] }
   }
 
   /** Moves marks as a write in the company does. */
