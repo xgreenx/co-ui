@@ -55,7 +55,7 @@ for (const [name, make, orbits] of [
       await page.evaluate(() => { location.hash = 'task/T-0001' })
       const card = page.locator('#card')
       await expect(card).toBeVisible()
-      await expect(card).toContainText(make()['page.tasks'].tasks[0]!.title!)
+      await expect(card).toContainText(make().tasks.tasks[0]!.title!)
       expect.soft(await card.innerText(), 'card').not.toMatch(FOREIGN)
       await expect.soft.poll(() => page.evaluate(outside), `card at ${width}`).toEqual([])
     }

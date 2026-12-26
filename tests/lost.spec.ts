@@ -9,8 +9,8 @@ test.beforeEach(({}, info) => test.skip(info.project.name === 'android', 'its fi
 
 /** One more thing waits for him, above all others. */
 function another(company: Company) {
-  const waits = company.answers['page.waits']!
-  company.answers['page.waits'] = { ...waits, items: [{ ...structuredClone(waits.items[0]!), n: 77, what: 'Open on Mondays too?' }, ...waits.items] }
+  const waits = company.answers.waits!
+  company.answers.waits = { ...waits, items: [{ ...structuredClone(waits.items[0]!), n: 77, what: 'Open on Mondays too?' }, ...waits.items] }
   company.move('waits')
 }
 

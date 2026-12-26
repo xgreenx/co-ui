@@ -80,7 +80,7 @@ test('versions that take long hold nothing else up, and do not come after the li
   await company.open('/#versions')
   await expect(page.locator('#read')).toContainText('Read at')
   await expect(page.locator('#versions')).toHaveText('Reading the versions…')
-  company.answers['page.waits']!.items.shift()
+  company.answers.waits!.items.shift()
   company.move('waits')
   await expect(page.locator('#count b')).toHaveText('4')
 

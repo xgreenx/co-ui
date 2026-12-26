@@ -30,7 +30,7 @@ test('the roles are read once, when their view opens', async ({ company, page })
   await expect(page.locator('#roles article')).toContainText('You build the shop.')
   await page.getByRole('link', { name: 'Reviewer' }).click()
   await page.goBack()
-  company.answers['page.waits']!.hidden = 2
+  company.answers.waits!.hidden = 2
   company.move('waits')
   await expect(page.locator('#count')).toContainText('6things wait for you')
   expect(company.reads().filter((name) => name === 'page.roles')).toHaveLength(1)
@@ -41,7 +41,7 @@ test('a new answer elsewhere leaves the prompt that is being read', async ({ com
   const text = page.locator('#roles .text').first()
   await expect(text).toContainText('You build the shop.')
   const node = (await text.elementHandle())!
-  company.answers['page.waits']!.hidden = 2
+  company.answers.waits!.hidden = 2
   company.move('waits')
   await expect(page.locator('#count')).toContainText('6things wait for you')
   expect(await node.evaluate((one) => one.isConnected)).toBe(true)
@@ -100,7 +100,7 @@ test('a slow answer comes though the company moves on, and is asked again where 
   await company.open('/#roles')
   await expect.poll(() => company.reads()).toContain('page.roles')
   company.answers['page.roles']!.roles[0]!.members = [{ name: 'dev-9', current: true }]
-  company.answers['page.waits']!.hidden = 2
+  company.answers.waits!.hidden = 2
   company.move('staff')
   company.move('waits')
   await expect(page.locator('#count')).toContainText('6things wait for you')

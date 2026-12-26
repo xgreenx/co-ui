@@ -34,7 +34,7 @@ test('all that waits stands on one page, and one opens in full', async ({ compan
 
 /** Break: hand `held` no items. */
 test('a question that another one waits for names it', async ({ company, page }) => {
-  const [asked, other] = company.answers['page.waits']!.items
+  const [asked, other] = company.answers.waits!.items
   asked.details!.holds = [{ wait: other.n }, { wait: 99 }]
   await company.open('/#waits/1')
   await expect(page.locator('#waits details[open]')).toContainText(`What waits for your answer“${other.what}”, another question.`)
@@ -42,7 +42,7 @@ test('a question that another one waits for names it', async ({ company, page })
 
 /** Break: leave out what the answer ends, or what that decision kept for the owner. */
 test('an answer that ends a decision says which', async ({ company, page }) => {
-  const [asked] = company.answers['page.waits']!.items
+  const [asked] = company.answers.waits!.items
   const [first, second] = asked.details!.choices
   first.ends = { decision: { id: 'P-0007', settles: 'No delivery on Sundays.', keeps: 'each new delivery day' } }
   second.ends = 'earlier'
@@ -56,7 +56,7 @@ test('an answer that ends a decision says which', async ({ company, page }) => {
 
 /** Break: leave out why it came to the owner. */
 test('a question that is the owner\'s to decide says why', async ({ company, page }) => {
-  const [first, second] = company.answers['page.waits']!.items.filter(({ details }) => details)
+  const [first, second] = company.answers.waits!.items.filter(({ details }) => details)
   first.details!.his = { decision: { id: 'P-0007', keeps: 'each new delivery day' } }
   second.details!.his = { topic: 'deploy' }
   await company.open('/#waits/1')
@@ -68,7 +68,7 @@ test('a question that is the owner\'s to decide says why', async ({ company, pag
 
 /** Breaks: leave out whose act it is; or say so before a whole sentence too. */
 test('an act that is the owner\'s to do says what it is', async ({ company, page }) => {
-  const [first, second] = company.answers['page.waits']!.items.filter(({ details }) => details)
+  const [first, second] = company.answers.waits!.items.filter(({ details }) => details)
   first.details!.his = { act: 'merge a change of the contracts' }
   second.details!.his = { act: 'It changes src/pay.rs. That always needs your yes.' }
   await company.open('/#waits/1')
@@ -80,7 +80,7 @@ test('an act that is the owner\'s to do says what it is', async ({ company, page
 
 /** Break: put what is answered last. */
 test('what is answered keeps its words and its place, and waits no more', async ({ company, page }, info) => {
-  const [asked] = company.answers['page.waits']!.items
+  const [asked] = company.answers.waits!.items
   asked.answered = { at: '2026-05-04T10:00:00Z', words: 'Yes, from June.' }
   await company.open()
   await expect(page.locator('#count')).toHaveText(/^4things? wait/)
@@ -98,7 +98,7 @@ test('what is answered keeps its words and its place, and waits no more', async 
 })
 
 test('what could not be read is said, and a question without advice says so', async ({ company, page }) => {
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   waits.unread = 2
   waits.blockers[0].recommend = null
   await company.open('/#waits/T-0002-B1')
@@ -109,8 +109,8 @@ test('what could not be read is said, and a question without advice says so', as
 })
 
 test('one opens at a time, and its steps link to GitHub alone', async ({ company, page }) => {
-  company.answers['page.waits']!.items[1].stand = null
-  company.answers['page.waits']!.items[1].details!.act.push('Not https://github.com.evil.example/acme')
+  company.answers.waits!.items[1].stand = null
+  company.answers.waits!.items[1].details!.act.push('Not https://github.com.evil.example/acme')
   await company.open('/#waits')
   await page.getByText('Offer delivery on Sundays?').click()
   await page.getByText('Merge the calendar').click()
@@ -122,7 +122,7 @@ test('one opens at a time, and its steps link to GitHub alone', async ({ company
 })
 
 test('a link opens the page that its words name', async ({ company, page }) => {
-  company.answers['page.waits']!.items[0].details!.act = [
+  company.answers.waits!.items[0].details!.act = [
     'https://github.com/acme/site/pull/12/../../../other/site/pull/12',
     'https://github.com/acme/site/pull/12/%2e%2e/13',
     'https://github.com/acme/site\\\\pull',
@@ -135,7 +135,7 @@ test('a link opens the page that its words name', async ({ company, page }) => {
 
 test('marks around an address are not part of it', async ({ company, page }) => {
   const to = (n: number) => `https://github.com/acme/site/pull/${n}`
-  company.answers['page.waits']!.items[0].details!.act = [
+  company.answers.waits!.items[0].details!.act = [
     `Read \`${to(1)}\`.`,
     `Open "${to(2)}", then **${to(3)}**`,
     `See [this](${to(4)}): is it \u201c${to(5)}\u201d?`,
@@ -156,14 +156,14 @@ test('an answered question leaves, and the open one and its focus stay', async (
   const button = page.locator('#waits').getByRole('button', { name: 'Merge' })
   await button.focus()
   await expect(page.locator('#read')).toContainText('Read at')
-  company.answers['page.waits']!.items.shift()
+  company.answers.waits!.items.shift()
   company.move('waits')
   await expect(page.locator('#waits details')).toHaveCount(3)
   await expect(button).toBeFocused()
 })
 
 test('a link that leads elsewhere now is drawn anew', async ({ company, page }) => {
-  const [, item] = company.answers['page.waits']!.items
+  const [, item] = company.answers.waits!.items
   item.link = undefined
   item.details!.act = ['Approve https://github.com/acme/site/actions/runs/5']
   await company.open('/#waits/2')
@@ -177,7 +177,7 @@ test('a link that leads elsewhere now is drawn anew', async ({ company, page }) 
 
 test('what is put off lies closed below, in no count, and comes back by itself', async ({ company, page }, info) => {
   await page.clock.install({ time: '2026-05-04T12:00:00Z' })
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const [sundays, , paper] = waits.items
   waits.items.splice(2, 1)
   waits.items.shift()
@@ -226,7 +226,7 @@ test('a tap on an answer sends nothing when the words above it grow and the merg
   // The page's clock stands from here on, so a slow machine taps as soon as a fast one.
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
   // A line above is cut at two rows, so it is the open one itself that grows.
-  const above = company.answers['page.waits']!.items.find(({ n }) => n === 2)!.details!
+  const above = company.answers.waits!.items.find(({ n }) => n === 2)!.details!
   await expect(async () => {
     above.why += ' In each town that has a driver.'
     const grown = above.why
@@ -283,7 +283,7 @@ for (const name of ['Another answer', 'Later'])
 /** Breaks: let a button that was not there before take a tap at once; remember one that has gone. */
 test('a merge that comes into an open item, or back into it, takes no tap in its first moment', async ({ company, page }) => {
   await page.clock.install({ time: '2026-05-04T08:15:00Z' })
-  const item = company.answers['page.waits']!.items.find(({ n }) => n === 2)!
+  const item = company.answers.waits!.items.find(({ n }) => n === 2)!
   const ready: typeof item.stand = item.stand
   const away: typeof ready = { is: 'listed', list: 1 }
   item.stand = away

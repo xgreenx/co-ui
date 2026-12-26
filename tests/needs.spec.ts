@@ -9,7 +9,7 @@ const next = (page: Page) => bar(page).getByRole('button', { name: 'The next one
 
 /** Takes what the list holds of these off it, as the company does once it is settled. */
 function settle(company: Company, ...whats: string[]) {
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   waits.items = waits.items.filter(({ what }) => !whats.includes(what))
   waits.blockers = waits.blockers.filter(({ what }) => !whats.includes(what))
   company.move('waits')
@@ -18,7 +18,7 @@ function settle(company: Company, ...whats: string[]) {
 /** Break: count a question as one without a task while the tasks are still read. */
 test('pressed before the tasks are read, the number leads to the first question on its task', async ({ company, page }) => {
   let come = () => {}
-  company.held['page.tasks'] = new Promise<void>((done) => (come = done))
+  company.held.tasks = new Promise<void>((done) => (come = done))
   await company.open()
   await edge(page).click()
   await expect(card(page)).toContainText('Reading the task…')
@@ -30,7 +30,7 @@ test('pressed before the tasks are read, the number leads to the first question 
 
 /** Every question belongs to a task that the page does not show. */
 function hide(company: Company) {
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   for (const { details } of waits.items) if (details) details.task = 'T-9999'
   for (const one of waits.blockers) one.blocker.task = 'T-9999'
   waits.items = waits.items.filter(({ details }) => details?.task)
@@ -41,7 +41,7 @@ function hide(company: Company) {
 test('pressed before the tasks are read, a question of a task that is not shown is found all the same', async ({ company, page }) => {
   hide(company)
   let come = () => {}
-  company.held['page.tasks'] = new Promise<void>((done) => (come = done))
+  company.held.tasks = new Promise<void>((done) => (come = done))
   await company.open()
   await edge(page).click()
   await expect(card(page)).toContainText('Reading the task…')
@@ -58,7 +58,7 @@ test('loaded anew, the card without a task stands however late the tasks come', 
   await edge(page).click()
   await expect(card(page).getByRole('heading', { name: 'Without a task' })).toBeVisible()
   let come = () => {}
-  company.held['page.tasks'] = new Promise<void>((done) => (come = done))
+  company.held.tasks = new Promise<void>((done) => (come = done))
   await page.clock.install()
   await page.reload()
   await expect(card(page).getByRole('heading', { name: 'Without a task' })).toBeVisible()
@@ -78,7 +78,7 @@ test('an answered card stays, and the bar leads on until nothing waits', async (
     if (sent.send === 'ask') return { ask: { sentence: 'Item 1: yes', mark: 'c4' } }
     if (sent.send === 'word') return { said: { id: 'W-0001', sentence: 'Item 1: yes', undoable: false } }
   }
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   waits.hidden = 0
   waits.items = waits.items.filter(({ n }) => n !== 2)
   await company.open()
@@ -208,13 +208,13 @@ test('the card stays while he reads a page of it, and while nobody knows what wa
   await company.open()
   await edge(page).click()
   await expect(bar(page)).toContainText('1 of 5')
-  const { ['page.waits']: waits } = company.answers
-  delete company.answers['page.waits']
+  const { waits } = company.answers
+  delete company.answers.waits
   company.move('waits')
   await expect(page.locator('#lost')).toHaveText('What waits for you can’t be updated right now. You see the last state.')
   await page.clock.runFor(5_000)
   await expect(card(page).getByRole('heading', { name: 'Garden shop' })).toBeVisible()
-  company.answers['page.waits'] = waits
+  company.answers.waits = waits
   company.move('waits')
   await card(page).getByRole('button', { name: 'Open Status' }).click({ position: { x: 20, y: 12 } })
   settle(company, 'Offer delivery on Sundays?', 'Merge the calendar')
@@ -231,7 +231,7 @@ test('the card stays while he reads a page of it, and while nobody knows what wa
 
 /** Break: take the bar's room from the card, or let the button lie over the end of a view. */
 test('the walk shows all answers of a question at once, and its button covers nothing', async ({ company, page, isMobile }, info) => {
-  company.answers['page.waits']!.items.splice(1, 1)
+  company.answers.waits!.items.splice(1, 1)
   for (const [width, height] of isMobile ? [[390, 664], [393, 659]] : [[1280, 800], [1440, 900], [1512, 860]]) {
     await page.setViewportSize({ width, height })
     await company.open()
@@ -251,7 +251,7 @@ test('the walk shows all answers of a question at once, and its button covers no
 
 /** Two questions of one task that sound the same, with sentences between and after them. */
 function alike(company: Company) {
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const [first] = waits.items
   const second = structuredClone(first!)
   Object.assign(second, { n: 9, mark: 'e9', what: 'Offer delivery on Mondays?', since: '2026-05-04T10:00:00Z' })
@@ -351,7 +351,7 @@ test('a chat that is read anew stands at the same question, on the bar too', asy
 /** Break: forget the question where the tasks are read before what waits. */
 test('a chat stands at the same question where what waits is read last', async ({ company, page }) => {
   alike(company)
-  Object.assign(company.answers['page.tasks']!, { unread: 2, unread_in: ['T-0008', 'T-0009'] })
+  Object.assign(company.answers.tasks!, { unread: 2, unread_in: ['T-0008', 'T-0009'] })
   await company.open()
   await edge(page).click()
   await next(page).click()
@@ -359,7 +359,7 @@ test('a chat stands at the same question where what waits is read last', async (
   await stepsTo(page, MONDAYS)
   const old = await page.$('#card .page')
   const late = Promise.withResolvers<void>()
-  company.held['page.waits'] = late.promise
+  company.held.waits = late.promise
   company.move('unnamed')
   await expect.poll(() => old!.evaluate((one) => one.isConnected)).toBe(false)
   await expect(page.locator('#unread')).toHaveText('2 tasks can’t be read whole: T-0008, T-0009')

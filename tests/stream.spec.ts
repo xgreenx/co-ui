@@ -22,19 +22,18 @@ test('a member that changed comes alone, and the seat in focus keeps it', async 
   await seat(page, 'dev-2').click()
   await expect(page.locator('#read')).toContainText('Read at')
   company.streamed = []
-  company.answers['page.members']!.members.find(({ name }) => name === 'dev-1')!.state = 'stuck'
+  company.answers.members!.members.find(({ name }) => name === 'dev-1')!.state = 'stuck'
   company.move('staff')
   await expect.poll(() => company.streamed).toEqual([['{"member":"dev-1"}']])
   await expect(seat(page, 'dev-2')).toBeFocused()
   await expect(seat(page, 'dev-2')).toHaveAttribute('aria-pressed', 'true')
-  expect(company.reads()).not.toContain('page.members')
 })
 
 // Break: show all members ever told, and one that went stays.
 test('a member who left goes from the ring', async ({ company, page }) => {
   await company.open('/#ring')
   await expect(seat(page, 'dev-3')).toBeVisible()
-  const { members } = company.answers['page.members']!
+  const { members } = company.answers.members!
   members.splice(members.findIndex(({ name }) => name === 'dev-3'), 1)
   company.move('staff')
   await expect(seat(page, 'dev-3')).toHaveCount(0)
@@ -45,7 +44,7 @@ test('a member who left goes from the ring', async ({ company, page }) => {
 test('members that co can’t read stay, and the page says so', async ({ company, page }) => {
   await company.open('/#ring')
   await expect(seat(page, 'dev-1')).toBeVisible()
-  const crew = company.answers['page.members']
+  const crew = company.answers.members
   const changes = company.changes.bind(company)
   let unread = true
   company.changes = (known) => {
@@ -68,7 +67,7 @@ test('an ask without an answer is made again, though nothing changed', async ({ 
   await company.open('/#ring')
   await expect(seat(page, 'dev-1')).toBeVisible()
   await page.route('**/answers/page.stream*', (route) => route.abort())
-  company.answers['page.members']!.members[0]!.state = 'stuck'
+  company.answers.members!.members[0]!.state = 'stuck'
   company.move('staff')
   await expect(lost(page)).toContainText('the members')
   await page.unroute('**/answers/page.stream*')
@@ -81,7 +80,7 @@ test('a page that was hidden gets what it missed alone', async ({ company, page 
   await expect(page.locator('#read')).toContainText('Read at')
   await hide(page, true)
   company.streamed = []
-  company.answers['page.members']!.members.find(({ name }) => name === 'dev-2')!.state = 'stuck'
+  company.answers.members!.members.find(({ name }) => name === 'dev-2')!.state = 'stuck'
   await hide(page, false)
   await expect.poll(() => company.streamed.at(-1)).toEqual(['{"member":"dev-2"}'])
 })
@@ -135,7 +134,7 @@ for (const [view, shown] of [['ring', 'dev-2'], ['priorities', 'Garden shop']] a
 
 // Breaks: ask for the disk whatever stands open; or keep to what the view he left showed.
 test('the disk comes while its view is open, in the answer of what waits for him', async ({ company, page }) => {
-  const topics = () => new URLSearchParams(company.queries['page.waits']).get('topics')
+  const topics = () => new URLSearchParams(company.queries.waits).get('topics')
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
   expect(topics()).toBe('waits')

@@ -62,7 +62,7 @@ test('each kind has colours, and none is that of a sign', () => {
 
 // Break: say a member's key where they have a name.
 test('a planet tells a voice its share, its orbit, its people and what waits', () => {
-  const tasks = sample()['page.tasks']!.tasks
+  const tasks = sample().tasks!.tasks
   learn({ ...sample()['page.look']!, names: { 'dev-1': 'Ada' } })
   expect(spoken(tasks[0]!, 2)).toBe('Garden shop, 72 percent done, being built, on Now, on it: Ada, dev-2, rev-1, 2 wait for you')
   expect(spoken(tasks[4]!, 0)).toBe('Choir plan, no plan to count, being looked into, not placed yet')
@@ -70,7 +70,7 @@ test('a planet tells a voice its share, its orbit, its people and what waits', (
 
 // Breaks, each in turn: let a pause, what waits on the owner or a blocker go unsaid.
 test('the second line of a card says whom a task waits for, or whether it moves, and its step', () => {
-  const [garden, , recipes, maps] = sample()['page.tasks']!.tasks as [Task, Task, Task, Task]
+  const [garden, , recipes, maps] = sample().tasks!.tasks as [Task, Task, Task, Task]
   learn({ ...sample()['page.look']!, names: { 'dev-1': 'Ada' } })
   const blocker = { id: null, by: null, what: null, since: '2026-05-04T10:00:00Z' }
   const said = [
@@ -93,7 +93,7 @@ test('the second line of a card says whom a task waits for, or whether it moves,
 
 // Break: leave out what waits on the owner.
 test('only a planet that nobody and nothing moves stands still', () => {
-  const [garden, buses, , maps] = sample()['page.tasks']!.tasks
+  const [garden, buses, , maps] = sample().tasks!.tasks
   for (const task of [garden!, buses!]) for (const row of task.rows) row.owners = []
   garden!.prs = []
   // It waits on the owner; its pull request is read; nothing of either.

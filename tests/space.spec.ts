@@ -46,7 +46,7 @@ test('the space shows every task and counts what waits', async ({ company, page 
 
 // Break: let `marked()` in marks.js look at `asks` alone, or `past()` answer 0: a mark then takes its planet's name away.
 test('a red mark stands beside what waits on the owner and what is blocked', async ({ company, page }, info) => {
-  const [, , , fourth] = company.answers['page.tasks']!.tasks
+  const [, , , fourth] = company.answers.tasks!.tasks
   fourth!.blockers = [{ id: 'B1', by: 'dev-1', what: 'The key', to: 'dev-2', since: '2026-05-04T10:35:00Z' }]
   await company.open()
   await enter(page)
@@ -54,7 +54,7 @@ test('a red mark stands beside what waits on the owner and what is blocked', asy
   const mark = page.getByRole('img', { name: 'Blocked' })
   await expect(mark).toBeVisible()
   await expect(mark).not.toHaveClass(/space-unseen/)
-  for (const { id } of company.answers['page.tasks']!.tasks) await expect(seen(page, id)).toBeVisible()
+  for (const { id } of company.answers.tasks!.tasks) await expect(seen(page, id)).toBeVisible()
   // The planet stands between its sign and its card.
   const [at, card] = [(await mark.boundingBox())!, (await title(page, fourth!.id).boundingBox())!]
   expect(card.x - at.x - at.width).toBeGreaterThan(0)
@@ -65,7 +65,7 @@ test('a red mark stands beside what waits on the owner and what is blocked', asy
 
 // Break: count in `asksOf` or in `all` of waiting.js what he has just pressed.
 test('a press takes the sign off its planet and one off the sun before the list knows of it', async ({ company, page }) => {
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   waits.items = waits.items.filter(({ n }) => n !== 1)
   company.press = () => ({ is: 'pressed', at: '2026-05-04T11:00:00Z', link: null })
   await company.open()
@@ -87,7 +87,7 @@ test('a press takes the sign off its planet and one off the sun before the list 
 test('Enter on a big task shows at its planet that the pieces are on their way, until they stand', async ({ company, page }, info) => {
   let come = () => {}
   company.held['page.rows'] = new Promise((done) => { come = done })
-  company.answers['page.mail'] = { ...company.answers['page.mail']!, tasks: [{ task: 'T-0004', unread: 2 }] }
+  company.answers.mail = { ...company.answers.mail!, tasks: [{ task: 'T-0004', unread: 2 }] }
   await company.open()
   await enter(page, true)
   const sign = page.getByRole('img', { name: 'Its pieces are on their way' })
@@ -168,7 +168,7 @@ test.describe('at two dots a pixel', () => {
     await company.open()
     await enter(page, true)
     expect(await page.evaluate(() => devicePixelRatio)).toBe(2)
-    for (const { id } of company.answers['page.tasks']!.tasks) await expect(seen(page, id)).toBeVisible()
+    for (const { id } of company.answers.tasks!.tasks) await expect(seen(page, id)).toBeVisible()
     const { x, y } = await planet(page, 'T-0001')
     await page.mouse.click(x, y)
     await expect(page.getByRole('dialog', { name: 'Garden shop' })).toBeVisible()
@@ -287,7 +287,7 @@ test('the space stands before its planets, whose lights stand for them meanwhile
     const after = shown.filter(({ visible }) => visible).length
     shape.close()
     return { before, after: after > 0 }
-  }, company.answers['page.tasks'])
+  }, company.answers.tasks)
   expect(seen).toEqual({ before: { drawn: 0, lights: 5 }, after: true })
 })
 
@@ -383,7 +383,7 @@ test('"back" closes a card that was opened from the whole, and then shows the wh
 // Break: in systems.js, hand `returned` on as it is.
 test('the way into a big task is one step, which "back" and Escape each undo', async ({ company, page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  const [task] = company.answers['page.tasks']!.tasks
+  const [task] = company.answers.tasks!.tasks
   task!.filled = { done: 0, all: 30 }
   await company.open()
   await page.evaluate(drawNothing)
@@ -400,7 +400,7 @@ test('the way into a big task is one step, which "back" and Escape each undo', a
 // Breaks: in inner.js, tell of the way in once the pieces came; or in main.js, leave `shape.whole` out of `popstate`.
 test('"back" before the pieces of a big task come stays in the space, and they open nothing later', async ({ company, page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  const [task] = company.answers['page.tasks']!.tasks
+  const [task] = company.answers.tasks!.tasks
   task!.filled = { done: 0, all: 30 }
   let come = () => {}
   company.held['page.rows'] = new Promise((done) => { come = done })
@@ -426,7 +426,7 @@ test('"back" before the pieces of a big task come stays in the space, and they o
 test('a page loaded anew in another view leads back into the big task he was in', async ({ company, page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(drawNothing)
-  const [task] = company.answers['page.tasks']!.tasks
+  const [task] = company.answers.tasks!.tasks
   task!.filled = { done: 0, all: 30 }
   const pieces = page.locator(`.space-title[data-task^="${task!.id}/"]`)
   await company.open()
@@ -448,7 +448,7 @@ test('a page loaded anew in another view leads back into the big task he was in'
 // Breaks: in `popstate`, leave out `shape.into`; or `history.back()` after it.
 test('"forward" leads into the big task again, and to a planet it adds no step', async ({ company, page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  const [task] = company.answers['page.tasks']!.tasks
+  const [task] = company.answers.tasks!.tasks
   task!.filled = { done: 0, all: 30 }
   const pieces = page.locator(`.space-title[data-task^="${task!.id}/"]`)
   await company.open('/#waits')
@@ -479,7 +479,7 @@ test('"forward" leads into the big task again, and to a planet it adds no step',
 
 // Break: in `popstate`, ask `shape.away` in place of `far`: on the flight home he still stands elsewhere.
 test('"forward" on the flight back to the whole leads into the big task again', async ({ company, page }) => {
-  const [task] = company.answers['page.tasks']!.tasks
+  const [task] = company.answers.tasks!.tasks
   task!.filled = { done: 0, all: 30 }
   const pieces = page.locator(`.space-title[data-task^="${task!.id}/"]`)
   await company.open()
@@ -634,7 +634,7 @@ test('a card beside the space that closes leaves the view where Tab brought it',
 test('a card says how its task stands where that has room, and the one under the pointer always does', async ({ company, page }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 1440, height: 900 })
-  const { tasks } = company.answers['page.tasks']!
+  const { tasks } = company.answers.tasks!
   const [one] = tasks
   // Short names, so that each finds room for its card, whatever the letters of the machine.
   tasks.push(...Array.from({ length: 35 }, (_, i) => ({ ...one!, id: `T-${1000 + i}`, title: `${i}`, orbit: (['now', 'next', 'later'] as const)[i % 3]! })))
@@ -776,8 +776,8 @@ test('two fingers zoom also where the first lies on the sun\'s number, and one a
 
 test('with nothing that waits Tab reaches every task, and Enter opens it', async ({ company, page }) => {
   plain(company)
-  company.answers['page.waits']!.items = []
-  company.answers['page.waits']!.blockers = []
+  company.answers.waits!.items = []
+  company.answers.waits!.blockers = []
   await company.open()
   await enter(page)
   await title(page, 'T-0001').focus()
@@ -829,7 +829,7 @@ test('a window that is dragged wider is measured once, when it holds still, or a
 // Breaks, each in turn, in space.js: put the cards of `first` before `spots`; make `ASIDE` `[0]`; or, in titles.js, leave
 // `whole` out of what a measure is kept for.
 test('the card of the planet he points at covers no sign of another', async ({ company, page }) => {
-  const answer = company.answers['page.tasks']!
+  const answer = company.answers.tasks!
   const blockers = answer.tasks.find(({ blockers }) => blockers.length)!.blockers
   answer.tasks = Array.from({ length: 40 }, (_, i) => ({ ...answer.tasks[i % 5]!, id: `T-${1000 + i}`, blockers }))
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -861,9 +861,9 @@ test('the card of the planet he points at covers no sign of another', async ({ c
 
 // Breaks, each in turn: leave `waits`, `store` or `mail` out of `letters` in reading.js; leave `one.asks` out of `unread` in space.js.
 test('a letter stands at a planet with something unread, until he has read it or something waits on him there', async ({ company, page }) => {
-  const mail = (...tasks: string[]) => { company.answers['page.mail'] = { tasks: tasks.map((task) => ({ task, unread: 2 })) } }
-  const asks = new Set(waiting(company.answers['page.waits']).map(({ task }) => task))
-  const all = company.answers['page.tasks']!.tasks.map(({ id }) => id)
+  const mail = (...tasks: string[]) => { company.answers.mail = { tasks: tasks.map((task) => ({ task, unread: 2 })) } }
+  const asks = new Set(waiting(company.answers.waits).map(({ task }) => task))
+  const all = company.answers.tasks!.tasks.map(({ id }) => id)
   const red = all.find((id) => asks.has(id))!
   const [one, other] = all.filter((id) => !asks.has(id))
   mail(red, one!, other!)
@@ -886,8 +886,8 @@ test('a letter stands at a planet with something unread, until he has read it or
 test('a new answer changes a planet and leaves the view', async ({ company, page }) => {
   await company.open()
   await enter(page)
-  company.answers['page.tasks']!.tasks[0].filled = { done: 19, all: 25 }
-  company.answers['page.tasks']!.tasks.pop()
+  company.answers.tasks!.tasks[0].filled = { done: 19, all: 25 }
+  company.answers.tasks!.tasks.pop()
   company.move('prs')
   await expect(title(page, 'T-0001')).toHaveAccessibleName(/76 percent done/)
   await expect(title(page, 'T-0005')).toHaveCount(0)
@@ -912,7 +912,7 @@ test('a planet that went and came back is painted again', async ({ company, page
     }
     shape.close()
     return after
-  }, company.answers['page.tasks'])
+  }, company.answers.tasks)
   expect(painted).toEqual([5, 5, 5, 10])
 })
 
@@ -939,7 +939,7 @@ test('the way into a system and out of it paints no planet anew', async ({ compa
     }
     shape.close()
     return { after, left: painted - closed }
-  }, company.answers['page.tasks'])
+  }, company.answers.tasks)
   // A task that ended while he was in the system lets go of its planet.
   expect(seen).toEqual({ after: [[5, 0], [7, 0], [7, 0], [7, 0], [7, 1], [8, 1]], left: 0 })
 })
@@ -980,7 +980,7 @@ test('five systems later the space keeps the planets of the company and of one s
     await show({ tasks: company(60) })
     shape.close()
     return { after, same, drawn, open }
-  }, company.answers['page.tasks'])
+  }, company.answers.tasks)
   // Straight from one system into the next he may still turn back.
   expect(seen).toEqual({ after: [5, 7, 9, 9, 9, 9, 7, 7, 7], same: [30], drawn: [30, 60], open: 0 })
 })
@@ -1091,7 +1091,7 @@ test('the members have their names while the cards are asked for, and those at a
   const names = page.locator('.space-name')
   await expect(page.locator('.space-name:not(.space-unseen)').first()).toBeVisible()
   await expect(page.locator('.space-sign').first()).toBeAttached()
-  const planets = await Promise.all(company.answers['page.tasks']!.tasks.map(({ id }) => planet(page, id)))
+  const planets = await Promise.all(company.answers.tasks!.tasks.map(({ id }) => planet(page, id)))
   await page.keyboard.up('v')
   await expect(names).toHaveCount(0)
   // Attached, not seen: a name may find no room.
@@ -1107,7 +1107,7 @@ test('the members have their names while the cards are asked for, and those at a
 
 test('a member flies to the task whose row it takes', async ({ company, page }) => {
   await company.open()
-  const { 'page.tasks': tasks, 'page.members': members } = company.answers
+  const { tasks: tasks, members: members } = company.answers
   const states = await page.evaluate(async (parts) => {
     const files = ['/space/space.js', '/space/look/plain.js', '/three/three.js']
     const [{ space }, { plain }, { Group }] = await Promise.all(files.map((file) => import(file)))
@@ -1158,7 +1158,7 @@ test('at rest the whole space moves in at most 12 pictures a second, and a touch
   test.slow()
   await company.open()
   await page.locator('.space').waitFor()
-  const { 'page.tasks': tasks, 'page.members': members, 'page.look': look } = company.answers
+  const { tasks: tasks, members: members, 'page.look': look } = company.answers
   const [touched, rest, again] = await page.evaluate(async (parts) => {
     const files = ['/space/space.js', '/space/look/plain.js']
     const [{ space }, { plain }] = await Promise.all(files.map((file) => import(file)))
@@ -1218,7 +1218,7 @@ test('at rest the whole space moves in at most 12 pictures a second, and a touch
 test('behind another window the space draws nothing once it stands', async ({ company, page }) => {
   company.answers['page.decisions'] = { decisions: decided, next: null, unread: 0 }
   await company.open()
-  const { 'page.tasks': tasks, 'page.waits': waits, 'page.look': look } = company.answers
+  const { tasks: tasks, waits: waits, 'page.look': look } = company.answers
   const still = await page.evaluate(async (parts) => {
     const files = ['/space/space.js', '/space/look/plain.js']
     const [{ space }, { plain }] = await Promise.all(files.map((file) => import(file)))
@@ -1270,7 +1270,7 @@ test('behind another window the space draws nothing once it stands', async ({ co
 test('the members start at their tasks also when their answer comes first', async ({ company, page }) => {
   test.slow()
   await company.open()
-  const { 'page.tasks': tasks, 'page.members': members } = company.answers
+  const { tasks: tasks, members: members } = company.answers
   const states = await page.evaluate(async ({ tasks, members }) => {
     const files = ['/space/space.js', '/space/look/plain.js', '/three/three.js']
     const [{ space }, { plain }, { Group }] = await Promise.all(files.map((file) => import(file)))
@@ -1488,7 +1488,7 @@ for (const { kept, gold } of [
 // Breaks: in space.js leave the company's sun visible beside the star of a system; draw no star; or keep the star on the
 // way out.
 test('a system has its own star in its middle, and the way out brings the usual sun back', async ({ company, page }) => {
-  const [task] = company.answers['page.tasks']!.tasks
+  const [task] = company.answers.tasks!.tasks
   task!.filled = { done: 0, all: 30 }
   await page.addInitScript((id) => localStorage.setItem('suns', JSON.stringify({ [id]: 'redGiant' })), task!.id)
   await company.open()

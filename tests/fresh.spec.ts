@@ -276,7 +276,7 @@ test('what he gave up holds nothing back: a line whose question is answered, and
 for (const [how, elsewhere] of [
   ['answered on another device', (waits) => { waits.items[0]!.answered = { at: '2026-05-04T08:20:00Z', words: 'yes' } }],
   ['gone from the list', (waits) => { waits.items.shift() }],
-] as [string, (waits: NonNullable<Company['answers']['page.waits']>) => void][])
+] as [string, (waits: NonNullable<Company['answers']['waits']>) => void][])
   test(`what he typed holds nothing back once its question is ${how}`, async ({ company, page }) => {
     await company.open('/#waits/1')
     await page.locator('#waits details[open]').getByRole('button', { name: 'Another answer' }).click()
@@ -287,21 +287,21 @@ for (const [how, elsewhere] of [
     installs(company)
     await holds(page)
     // A list that has no answer says nothing of his question.
-    const waits = company.answers['page.waits']!
-    delete company.answers['page.waits']
+    const waits = company.answers.waits!
+    delete company.answers.waits
     company.move('waits')
     await expect(page.locator('#lost')).toContainText('You see the last state.')
     await holds(page)
     // Nor does one that lacks it while a task can't be read, or once he has put it off.
     const [item, ...others] = waits.items
     for (const [part, says] of [[{ unread: 1 }, 'can’t be read'], [{ later: [{ ...item!, until: '2026-05-05T08:00:00Z' }] }, 'put off']] as const) {
-      company.answers['page.waits'] = { ...waits, items: others, ...part } as typeof waits
+      company.answers.waits = { ...waits, items: others, ...part } as typeof waits
       company.move('waits')
       await expect(page.locator('#waits')).toContainText(says)
       await holds(page)
     }
     elsewhere(waits)
-    company.answers['page.waits'] = waits
+    company.answers.waits = waits
     company.move('waits')
     await loads(page)
   })
@@ -315,20 +315,20 @@ test('what he typed to a task holds nothing back once the task has ended', async
   await page.keyboard.press('Escape')
   await expect(page.locator('dialog.card')).toBeHidden()
   installs(company)
-  const tasks = company.answers['page.tasks']!
+  const tasks = company.answers.tasks!
   const others = tasks.tasks.filter(({ id }) => id !== 'T-0001')
   const rows = page.locator('#priorities .orbits select')
   const count = await rows.count()
   // A list without an answer says nothing of his task, nor does one that lacks a task it couldn't read.
-  delete company.answers['page.tasks']
+  delete company.answers.tasks
   company.move('store')
   await expect(page.locator('#lost')).toContainText('tasks')
   await holds(page)
-  company.answers['page.tasks'] = { ...tasks, tasks: others, unread: 1 }
+  company.answers.tasks = { ...tasks, tasks: others, unread: 1 }
   company.move('store')
   await expect(rows).toHaveCount(count - 1, { timeout: 15_000 })
   await holds(page)
-  company.answers['page.tasks'] = { ...tasks, tasks: others, unread: 0 }
+  company.answers.tasks = { ...tasks, tasks: others, unread: 0 }
   company.move('store')
   await loads(page)
 })
@@ -336,7 +336,7 @@ test('what he typed to a task holds nothing back once the task has ended', async
 // Break: count only the two calls to the server in send.js.
 test('a press whose passkey is still asked for holds the new page back', async ({ company, page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'credentials', { value: { get: () => new Promise(() => {}) } }))
-  const { stand } = company.answers['page.waits']!.items[1]!
+  const { stand } = company.answers.waits!.items[1]!
   ;(stand as Ready).shown.passkey = true
   company.challenge = () => 'AQID'
   await company.open('/#waits/2')
@@ -370,7 +370,7 @@ test.describe('in the space', () => {
     await page.locator('.space-sky').focus()
     await page.keyboard.press('z')
     // More tasks make the whole wider, and the view stays: nothing is lost there.
-    const { tasks } = company.answers['page.tasks']!
+    const { tasks } = company.answers.tasks!
     while (tasks.length < 30) tasks.push({ ...structuredClone(tasks[tasks.length % 5]!), id: `T-1${tasks.length}` })
     company.move('store')
     await expect(page.locator('.space-title[data-task]')).toHaveCount(30, { timeout: 15_000 })

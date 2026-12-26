@@ -149,7 +149,7 @@ test('a note written while the notes are read stands there once they come', asyn
   await company.see('What we know')
   await expect.poll(() => company.reads()).toContain('page.notes')
   company.answers['page.notes']!.waiting = 7
-  company.answers['page.waits']!.hidden = 2
+  company.answers.waits!.hidden = 2
   company.move('store', 'waits')
   await expect(page.locator('#count')).toContainText('6things wait for you')
   slow.resolve()

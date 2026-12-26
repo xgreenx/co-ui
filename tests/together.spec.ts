@@ -22,7 +22,7 @@ const READY: Record<number, Ready> = { 1: start('testnet', 'aa'), 2: start('main
 
 /** Three items that can be pressed. */
 function three(company: Company) {
-  const { items } = company.answers['page.waits']!
+  const { items } = company.answers.waits!
   for (const item of items) item.stand = { is: 'ready', ...READY[item.n] }
 }
 
@@ -37,7 +37,7 @@ const done: Stand = { is: 'done', at: AT, link: RUN }
 
 const several = (page: Page) => page.locator('.several')
 const lists = (company: Company, ...now: PressedList[]) => {
-  company.answers['page.waits']!.lists = now
+  company.answers.waits!.lists = now
   company.move('waits')
 }
 
@@ -94,7 +94,7 @@ test('a button that a tick names anew takes the press at once, however late the 
 test('a tick does not free a merge that a read brought a moment before', async ({ company, page }) => {
   await page.clock.install({ time: '2026-05-04T08:15:00Z' })
   three(company)
-  const item = company.answers['page.waits']!.items.find(({ n }) => n === 3)!
+  const item = company.answers.waits!.items.find(({ n }) => n === 3)!
   item.stand = { is: 'listed', list: 1 }
   await company.open('/#waits/3')
   const merge = page.locator('#waits details[open]').getByRole('button', { name: 'Start the workflow', exact: true })
@@ -123,7 +123,7 @@ test('a read that changes nothing here leaves the boxes and buttons in place', a
   await company.open('/#waits')
   await several(page).getByLabel('Order new paper').check()
   const press = await several(page).getByRole('button', { name: 'Do it' }).elementHandle()
-  company.answers['page.waits']!.hidden = 7
+  company.answers.waits!.hidden = 7
   company.move('waits')
   await expect(page.locator('#waits')).toContainText('7 more wait, hidden on this page.')
   expect(await press!.evaluate((button) => button.isConnected)).toBe(true)
@@ -133,7 +133,7 @@ test('a read between a press and its answer leaves no word of a change', async (
   three(company)
   const answer = Promise.withResolvers<PressedList>()
   company.press = () => {
-    for (const item of company.answers['page.waits']!.items) item.stand = listed
+    for (const item of company.answers.waits!.items) item.stand = listed
     company.move('waits')
     return answer.promise
   }
@@ -157,7 +157,7 @@ test('an item on its way in a list takes no press of its own, though it changes 
   await several(page).getByLabel('All of them').check()
   await several(page).getByRole('button', { name: 'Do all 3' }).click()
   await expect(item).toContainText('Sent. Waiting for the answer…')
-  company.answers['page.waits']!.items[0].stand = { is: 'ready', ...start('devnet', 'dd') }
+  company.answers.waits!.items[0].stand = { is: 'ready', ...start('devnet', 'dd') }
   company.move('waits')
   await expect(item).toContainText('Networkdevnet')
   await expect(item).toContainText('Sent. Waiting for the answer…')
@@ -203,7 +203,7 @@ test('some are chosen, in the order of the list; one that changes is chosen no l
   await several(page).getByLabel('Order new paper').check()
   await several(page).getByLabel('Offer delivery on Sundays?').check()
   await expect(several(page).locator('.chosen')).toHaveText([/^ Offer delivery/, /^ Order new paper/])
-  company.answers['page.waits']!.items[0].stand = { is: 'ready', ...start('testnet', 'dd') }
+  company.answers.waits!.items[0].stand = { is: 'ready', ...start('testnet', 'dd') }
   company.move('waits')
   await expect(several(page)).toContainText('Offer delivery on Sundays?: changed, and no longer chosen.')
   await expect(several(page).getByLabel('Offer delivery on Sundays?')).not.toBeChecked()
@@ -286,8 +286,8 @@ test('without an answer the items say what started, and only what did not is off
   await press.click()
   await expect(several(page)).toContainText('No answer came. What started stands here.')
   company.press = () => {
-    company.answers['page.waits']!.lists = [pressed({ is: 'runs' }, listed, listed, listed)]
-    for (const item of company.answers['page.waits']!.items) item.stand = listed
+    company.answers.waits!.lists = [pressed({ is: 'runs' }, listed, listed, listed)]
+    for (const item of company.answers.waits!.items) item.stand = listed
     return undefined
   }
   await rest(page)
@@ -301,7 +301,7 @@ test('what failed before says so where several are chosen', async ({ company, pa
   three(company)
   const again = start('testnet', 'dd')
   again.shown.failed = AT
-  company.answers['page.waits']!.items[0].stand = { is: 'ready', ...again }
+  company.answers.waits!.items[0].stand = { is: 'ready', ...again }
   await company.open('/#waits')
   await several(page).getByLabel('All of them').check()
   await expect(several(page).locator('.chosen').filter({ hasText: 'The last try failed, ' })).toHaveCount(1)
@@ -311,7 +311,7 @@ test('what failed before says so where several are chosen', async ({ company, pa
 test('a refused list says why, and what changed is chosen no longer', async ({ company, page }) => {
   three(company)
   company.press = () => {
-    company.answers['page.waits']!.items[1].stand = { is: 'ready', ...start('mainnet', 'dd') }
+    company.answers.waits!.items[1].stand = { is: 'ready', ...start('mainnet', 'dd') }
     return { refused: 'item 2 has changed since it was read' }
   }
   await company.open('/#waits')
@@ -328,8 +328,8 @@ test('what is chosen stays when one answer fails, and is not sent from the old l
   three(company)
   await company.open('/#waits')
   await several(page).getByLabel('Order new paper').check()
-  const answer = company.answers['page.waits']
-  delete company.answers['page.waits']
+  const answer = company.answers.waits
+  delete company.answers.waits
   company.move('waits')
   await expect(page.locator('#lost')).toContainText('You see the last state.')
   await expect(several(page).getByLabel('Order new paper')).toBeChecked()
@@ -340,7 +340,7 @@ test('what is chosen stays when one answer fails, and is not sent from the old l
   await all.press('Enter')
   await page.waitForTimeout(300)
   expect(company.sent).toEqual([])
-  company.answers['page.waits'] = answer
+  company.answers.waits = answer
   company.move('waits')
   await expect(several(page).getByLabel('Order new paper')).toBeChecked()
   await expect(several(page).getByRole('checkbox', { checked: true })).toHaveCount(1)
@@ -349,7 +349,7 @@ test('what is chosen stays when one answer fails, and is not sent from the old l
 test('a long word in what is chosen stays inside a phone', async ({ company, page }) => {
   await page.setViewportSize({ width: 360, height: 800 })
   three(company)
-  company.answers['page.waits']!.items[1].what = 'Publish .github/workflows/publish_release_to_production.yml?'
+  company.answers.waits!.items[1].what = 'Publish .github/workflows/publish_release_to_production.yml?'
   await company.open('/#waits')
   await several(page).getByLabel('All of them').check()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)

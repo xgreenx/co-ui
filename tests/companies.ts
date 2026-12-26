@@ -25,11 +25,11 @@ const task = (id: string, more: Partial<Task>): Task => ({
 
 /** A bakery of two with one task: it calls its orbits and roles its own way, draws no role, and has nothing on GitHub. */
 export const bakery = (): Answers => ({
-  'page.tasks': { tasks: [task('T-0001', { title: 'Bread for Sunday', orbit: 'now', placed: AT, rows: [{ id: 'Dough', label: 'Dough', says: null, owners: ['ana'], taken: AT, written: null, free_for: null, on_hold: null }] })], unread: 0 },
-  'page.members': { members: [{ name: 'ana', role: 'baker', state: 'working', since: AT }, { name: 'ben', role: 'manager', state: 'idle', since: AT }] },
+  tasks: { tasks: [task('T-0001', { title: 'Bread for Sunday', orbit: 'now', placed: AT, rows: [{ id: 'Dough', label: 'Dough', says: null, owners: ['ana'], taken: AT, written: null, free_for: null, on_hold: null }] })], unread: 0 },
+  members: { members: [{ name: 'ana', role: 'baker', state: 'working', since: AT }, { name: 'ben', role: 'manager', state: 'idle', since: AT }] },
   'page.look': { creatures: {}, sigils: {}, orbits: { now: 'Today', next: 'This week', later: 'Some day' }, names: { baker: 'Baker', manager: 'Head of the shop' } },
-  'page.waits': { items: [], blockers: [], lists: [], hidden: 0, later: [], later_hidden: 0, unread: 0 },
-  'page.mail': { tasks: [] },
+  waits: { items: [], blockers: [], lists: [], hidden: 0, later: [], later_hidden: 0, unread: 0 },
+  mail: { tasks: [] },
   'page.notes': { notes: [], waiting: 0, unread: 0 },
   'page.gripes': { gripes: [] },
   'page.roles': { roles: [], unread: 0 },
@@ -63,7 +63,7 @@ const CREW = ['Александра-Константиновна', '欧阳小明
 export function city(): Answers {
   const answers = bakery()
   const orbits = ['now', 'next', 'later', null] as const
-  answers['page.tasks'].tasks = Array.from({ length: 200 }, (_, i) => {
+  answers.tasks.tasks = Array.from({ length: 200 }, (_, i) => {
     const owner = CREW[i % CREW.length]!
     const id = `T-${String(i + 1).padStart(4, '0')}`
     return task(id, {
@@ -76,7 +76,7 @@ export function city(): Answers {
       prs: i % 3 ? [] : [{ owner: 'gorod', repo: 'mosty', number: i + 1, registered_by: owner, move: 'reviewers', since: null }],
     })
   })
-  answers['page.members'].members = CREW.map((name, i) => ({ name, role: i % 2 ? 'manager' : 'инженер', state: 'working', since: AT }))
+  answers.members.members = CREW.map((name, i) => ({ name, role: i % 2 ? 'manager' : 'инженер', state: 'working', since: AT }))
   answers['page.look'] = {
     creatures: { инженер: 'dart' },
     sigils: { инженер: 'code' },
@@ -86,7 +86,7 @@ export function city(): Answers {
   answers['page.roles'].roles = [
     { id: 'инженер', title: 'инженер', description: TITLES[0]!, model: 'opus', effort: 'high', tools: ['Read'], skills: [], opens: [], prompt: [{ depth: 0, title: null, text: TITLES[2]! }], members: [{ name: CREW[0]!, current: true }], reviews: [], changed: null },
   ]
-  answers['page.waits'].items = [{ n: 1, by: CREW[0]!, what: TITLES[0]!, recommend: 'да', since: AT, mark: 'a'.repeat(64), stand: null, details: { task: 'T-0001', step: TITLES[1]!, why: TITLES[2]!, act: [TITLES[0]!], because: TITLES[1]!, choices: [{ say: 'да', then: TITLES[2]! }, { say: 'нет', then: '修路' }], takes: '修路', undo: 'Мосты' } }]
+  answers.waits.items = [{ n: 1, by: CREW[0]!, what: TITLES[0]!, recommend: 'да', since: AT, mark: 'a'.repeat(64), stand: null, details: { task: 'T-0001', step: TITLES[1]!, why: TITLES[2]!, act: [TITLES[0]!], because: TITLES[1]!, choices: [{ say: 'да', then: TITLES[2]! }, { say: 'нет', then: '修路' }], takes: '修路', undo: 'Мосты' } }]
   answers['page.wishes'].wishes = [{ number: 1, kind: 'wish', section: 'Мосты', wish: TITLES[2]!, what: null, said: null, state: '修路', written: null, rows: [], lost: [], prs: [] }]
   answers['page.day'].events = [{ at: AT, task: 'T-0001', by: CREW[0]!, kind: 'moved', to: 'now' }, { at: AT, task: 'T-0002', by: CREW[1]!, kind: 'stepped', step: 'execution' }]
   return answers
