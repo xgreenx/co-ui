@@ -20,8 +20,12 @@ header p { margin: 0; }
   #count:not(:has(b)) { order: 3; flex: 1 0 100%; }
   #more { order: 2; margin: 0; }
   .switch a:not([aria-current]) span { width: 1px; padding: 0; overflow: hidden; top: 0; }
-  .rest { display: grid; gap: 0.75rem; justify-items: start; }
+  .rest { display: grid; grid-template-columns: minmax(0, max-content); gap: 0.75rem; justify-items: start; }
+  header .switch { container: switch / inline-size; }
 }
+/* The bar holds the open view's name whole, on two lines where one is too long, or its sign alone. */
+@container switch (max-width: 15rem) { .switch [aria-current] { max-width: 100cqi; gap: 0.3rem; padding: 0 0.5rem; line-height: 1.15; } }
+@container switch (max-width: 9rem) { .switch [aria-current] span { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); } }
 main { padding: 0 max(1.25rem, env(safe-area-inset-right)) 3rem max(1.25rem, env(safe-area-inset-left)); }
 /* The browser goes to the view that the address names: to the top of the page, not past its head. */
 main > section { scroll-margin-top: 100vh; }

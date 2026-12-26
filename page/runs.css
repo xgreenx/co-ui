@@ -38,6 +38,6 @@
 
 /* On a phone the times stand at the left and wrap early, clear of the button at the right edge. */
 @media (width < 40rem) {
-  #runs .pair, #runs .ended li { flex-direction: column; align-items: start; padding-right: 3rem; }
+  #runs .pair, #runs .ended li { flex-direction: column; align-items: start; padding-right: min(3rem, 12vw); }
   #runs .ended li > :first-child { flex: none; }
 }

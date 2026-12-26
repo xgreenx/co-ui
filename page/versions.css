@@ -1,5 +1,5 @@
 /* The version of each image, on testnet beside mainnet */
-#versions { max-width: 44rem; margin: 0 auto; }
+#versions { container: versions / inline-size; max-width: 44rem; margin: 0 auto; }
 #versions h2 { margin: 0 0 0.6rem; font-size: var(--t-ask); }
 #versions table { width: 100%; border-collapse: collapse; }
 #versions th, #versions td { padding: 0.7rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
@@ -7,4 +7,10 @@
 #versions td, #versions thead th:not(:first-child) { padding-left: 1rem; text-align: right; font-variant-numeric: tabular-nums; }
 #versions small { display: block; font-weight: 400; }
 #versions .apart td { font-weight: 700; }
-#versions a { color: inherit; }
+#versions a { color: inherit; overflow-wrap: anywhere; }
+/* With large letters the name takes a row of its own over its two versions. */
+@container versions (max-width: 14rem) {
+  #versions tr { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
+  #versions tr > :first-child { grid-column: 1 / -1; }
+  #versions tr > :is(*, th:not(:first-child)) { min-width: 0; padding: 0.3rem 0; border: 0; text-align: left; overflow-wrap: anywhere; }
+}

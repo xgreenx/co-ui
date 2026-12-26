@@ -20,5 +20,12 @@
 #roles .says { margin: 0 0 2rem; }
 @media (max-width: 37.5rem) {
   #roles:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
-  #roles nav { position: static; margin-bottom: 1.2rem; }
+  #roles nav a { overflow-wrap: anywhere; }
+  #roles nav { grid-template-columns: minmax(0, 1fr); position: static; margin-bottom: 1.2rem; }
+}
+/* With large letters a fact stands under its name. */
+#roles article { container: role / inline-size; min-width: 0; }
+@container role (max-width: 14rem) {
+  #roles dl { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
+  #roles dd { margin-bottom: 0.7rem; }
 }

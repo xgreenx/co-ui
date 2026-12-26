@@ -93,6 +93,7 @@ button.plain { cursor: pointer; }
 .unsure :is(.ask, .quick, .several, .tile.needs) button.button:not([data-opens], .read) { opacity: 0.35; cursor: default; }
 .button.later, .button:disabled { border: 1.3px dashed var(--quiet); background: none; color: var(--quiet); cursor: default; box-shadow: none; transform: none; }
 .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; }
+.buttons > * { max-width: 100%; }
 
 /* How far a task is */
 .bar { height: 0.44rem; margin: 0.9rem 0 0.4rem; border-radius: 1rem; background: var(--soft); overflow: hidden; }

@@ -153,7 +153,7 @@
 @keyframes comes { from { opacity: 0; transform: translateX(2.5rem); } }
 
 /* The light at an edge: only a turning layer moves. */
-.runs, .soft { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.deck :is(.runs, .soft) { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
 .soft { filter: blur(7px); }
 .edge { position: absolute; inset: -1px; overflow: hidden; padding: 2.5px; border-radius: 1.3rem; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .soft .edge { inset: -4px; padding: 7px; border-radius: 1.5rem; }
@@ -168,6 +168,8 @@
 .head { flex: none; display: flex; align-items: center; gap: 0.7rem; padding: 1rem 0.75rem 0.75rem; }
 .page h3 { font-size: 1.3rem; }
 .head h2 { flex: 1; }
+/* The way to the chat lies over the head, left of where the card has its "Close". */
+.head h3 { padding-right: 6.5rem; }
 .page .inside { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 1rem max(1rem, env(safe-area-inset-bottom)); }
 .page .inside > * + * { margin-top: 1.4rem; }
 .page .inside h3 { margin-bottom: 0.4rem; color: var(--quiet); font-size: var(--t-small); font-weight: 400; }
@@ -354,6 +356,31 @@
   .write { padding-top: 0.25rem; }
   .write fieldset { row-gap: 0; }
   .write textarea { max-height: var(--touch); }
+}
+/* With large letters one screen can't hold the card: the question stands first, and the rest is under it, whole. Signs keep their size. */
+@container deck (max-width: 15rem) {
+  .home, .home.calm, .home:has(.kinds > :nth-child(n)), .home[data-tight] { overflow-y: auto; overscroll-behavior: contain; align-content: start; grid-template: "top" max-content "needs" max-content "status" max-content "decisions" max-content "parts" max-content "team" max-content / minmax(0, 1fr); }
+  .round, .bubble, .drop { width: 44px; height: 44px; }
+  .deck :is(.round, .bubble, .drop) > svg { width: 24px; }
+  .bubble { right: calc(0.75rem + 52px); }
+  .drop { right: calc(0.75rem + 104px); }
+  .page:not([hidden]) ~ .bubble { right: 0.75rem; }
+  .ring { width: 44px; height: 44px; font-size: 12px; }
+  .top { flex-wrap: wrap; justify-content: space-between; }
+  .top > div:not(.ring) { order: 1; flex: 1 0 100%; margin: 0; }
+  .top .round { margin-top: 0; }
+  .bubble, .drop { top: 0.75rem; }
+  .head { align-items: start; padding-top: 0.75rem; }
+  .mark { min-width: 20px; font-size: 13px; line-height: 20px; }
+  .head h3 { padding-right: 52px; font-size: 1.1rem; }
+  .what { flex-wrap: wrap; white-space: normal; }
+  .tile > .body, .body > ul.some { display: block; flex: none; overflow: visible; }
+  .team > .body { container: none; }
+  .kinds { max-height: none; }
+  .kinds > span { height: auto; }
+  .mates li, .decided li { flex-wrap: wrap; }
+  .mates li > div { flex-basis: 7rem; }
+  .write fieldset { grid-template: "files files" "told told" "text text" "tools send" / minmax(0, 1fr) auto; }
 }
 /* What gives way to a question and its answers, one after the other: a line that has no room is left out whole. */
 @container deck (max-width: 35rem) {

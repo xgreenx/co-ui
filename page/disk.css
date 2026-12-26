@@ -7,7 +7,9 @@
 #disk ul { margin: 0; padding: 0; list-style: none; }
 #disk > ul > li { padding: 0.3rem 0; border-top: 1px solid var(--line); }
 #disk li { overflow-wrap: anywhere; }
-#disk label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.7rem; min-height: var(--touch); cursor: pointer; }
+#disk label { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.7rem; min-height: var(--touch); cursor: pointer; }
+/* Its size goes under the name where the line has no room for both. */
+#disk label strong { flex: 1 1 min(8rem, 70%); }
 #disk summary { display: flex; align-items: center; gap: 0.4rem; color: var(--quiet); }
 #disk summary::before { content: "\25b8" / ""; }
 #disk [open] > summary::before { content: "\25be" / ""; }
