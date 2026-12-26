@@ -355,7 +355,10 @@ export function reader(page) {
       void takeStaff(AbortSignal.any([telling.signal, signal]), whole)
     }
     // A page that is back gets what it missed before any mark moves. The first time the names of the roles come first.
-    if (parts.look) hear()
+    if (parts.look) {
+      hear()
+      readOpened()
+    }
     signal.addEventListener('abort', () => {
       stop()
       marks = settled
