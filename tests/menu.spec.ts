@@ -7,7 +7,7 @@ const panel = (page: Page) => page.locator('#under')
 const press = (page: Page, name: string) => panel(page).getByRole('button', { name, exact: true }).click()
 
 const FIRST = ['Table', 'Tasks', 'Waits for you', 'Missed', 'Priorities', 'Merges', 'Test runs', 'Interactions', 'Disk']
-const ALL = [...FIRST.slice(0, -1), 'What you asked for', 'Versions', 'What we know', 'Roles', 'Disk']
+const ALL = [...FIRST.slice(0, -1), 'What you asked for', 'Versions', 'What we know', 'What cost time', 'Roles', 'Disk']
 /** A view's name alone: the disk's has the room left behind it. */
 const names = (page: Page) => tabs(page).filter({ visible: true }).locator('span').evaluateAll((all) => all.map((one) => one.firstChild!.textContent))
 const shows = (page: Page, wanted: string[]) => expect.poll(() => names(page)).toEqual(wanted)
