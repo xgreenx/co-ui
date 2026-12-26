@@ -6,6 +6,8 @@ import { lifted } from './finger.js'
 const ANSWER_MS = 15_000
 /** The wait before a read that got no answer goes out again: nothing announces when one can come. */
 export const AGAIN_MS = 5_000
+/** The wait after an answer that brought the table changes: those that come meanwhile come in one. */
+export const REST_MS = 5_000
 /** The server ends its wait after 60 s; a longer one hangs on a network that is gone. */
 const LONGEST_WAIT_MS = 75_000
 
