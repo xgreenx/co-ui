@@ -25,8 +25,8 @@ export const VIEWS = /** @type {const} */ ([
   ['roles', 'to-roles'],
   ['disk', 'to-disk'],
 ])
-/** The tabs of the menu: the views, then the table, which is a page of its own. */
-const TABS = /** @type {const} */ ([...VIEWS, ['table', 'to-table']])
+/** The tabs of the menu: the table, which is a page of its own, then the views. */
+const TABS = /** @type {const} */ ([['table', 'to-table'], ...VIEWS])
 /** Kept once the table stands in the owner's choice of the menu. */
 const TABLE_ADDED = 'menu-table'
 /** Those that stand in for the space. */
@@ -174,7 +174,7 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
   }
 
   /** The views in the menu until the owner chooses: the table first. @type {string[]} */
-  const FIRST = ['table', ...VIEWS.slice(0, 8).map(([name]) => name)]
+  const FIRST = TABS.slice(0, 9).map(([name]) => name)
   /** Those he chose, in his order. A view that a later version brings is none of them, so it stands under "More". */
   let chosen = FIRST
   try {
