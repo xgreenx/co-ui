@@ -126,6 +126,7 @@ test('a press acts at once, and only the one that begins it asks for the passkey
   company.press = (sent) => {
     if (sent.send !== 'self_merge') return
     says(company, { switched: { to: sent.switch, by: 'owner', at } })
+    company.move('store')
     return { self_merge: sent.switch }
   }
   await company.open('/#merges')
@@ -151,6 +152,7 @@ test('both switches say at once that the press is on its way', async ({ company,
     company.press = async () => {
       await answer.promise
       says(company, { switched: { to, by: 'owner', at } })
+      company.move('store')
       return { self_merge: to }
     }
     await button(page, name).click()
