@@ -84,8 +84,8 @@ const NEARER: typeof HAPPENS = {
   },
 }
 
-// Breaks: make the change in `steady` alone, or let `lines` take the first two of `seen`; leave `under` out of `steady`;
-// scroll in `update` of waits.js or in `stay` of card.js; leave `minHeight` out of `steadies`; draw the page's head outside of it.
+// Breaks: make the change in `steady` alone; leave `under` out of `steady`;
+// scroll in `update` of waits.js or in `stay` of card.js; leave `minHeight` out of `steadies`.
 for (const rests of [false, true])
   for (const [where, { path, item }] of Object.entries(PLACES))
     for (const [what, happens] of Object.entries(rests ? { ...HAPPENS, ...NEARER } : HAPPENS))
@@ -99,18 +99,22 @@ for (const rests of [false, true])
         await stands()
       })
 
-// Break: leave the words out of `hold`.
+/** Which pieces of a card end while he reads. */
+const ENDS = { 'the first one ends': [0, 1], 'all that he sees above it end': [6, 14] } as const
+
+// Breaks: leave the words out of `hold`; let `lines` take the first two of `seen`.
 for (const rests of [false, true])
-  test(`the pieces of a card stand still as the first one ends${rests ? ', under his pointer' : ''}`, async ({ company, page }) => {
-    await company.open('/#task/T-0001')
-    await opens(page, 'Open Pieces')
-    const stands = await reads(page, page.locator('#card .page .pieces > li').filter({ hasText: 'Piece 22:' }), rests)
-    company.answers.tasks!.tasks[0]!.rows.shift()
-    company.streamed.length = 0
-    company.move('store')
-    await expect.poll(() => company.streamed.length).toBeGreaterThan(0)
-    await stands()
-  })
+  for (const [what, [from, many]] of Object.entries(ENDS))
+    test(`the pieces of a card stand still as ${what}${rests ? ', under his pointer' : ''}`, async ({ company, page }) => {
+      await company.open('/#task/T-0001')
+      await opens(page, 'Open Pieces')
+      const stands = await reads(page, page.locator('#card .page .pieces > li').filter({ hasText: 'Piece 22:' }), rests)
+      company.answers.tasks!.tasks[0]!.rows.splice(from, many)
+      company.streamed.length = 0
+      company.move('store')
+      await expect.poll(() => company.streamed.length).toBeGreaterThan(0)
+      await stands()
+    })
 
 // Break: leave `rested` out of source.js.
 test('news that comes while he scrolls waits until he rests', async ({ company, page }) => {
@@ -160,7 +164,7 @@ test('a question that he opens stays under his hand as the one above it folds', 
   await expect(line(5).locator('details').first()).not.toHaveAttribute('open')
 })
 
-// Break: leave out what takes the height away in views.js.
+// Break: leave out what takes the height away in `steadies`.
 test('the page keeps no height once all is read, also where he goes to another view meanwhile', async ({ company, page }) => {
   await company.open('/#waits')
   await expect(page.locator('#waits .waits-line').nth(38)).toBeAttached()
