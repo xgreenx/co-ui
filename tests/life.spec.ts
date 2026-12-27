@@ -12,7 +12,7 @@ const ask = (minute: number, from: string, to: string, more: Partial<OpenAsk> = 
 
 /** Break: let an open ask outrank work, take the first ask for the last, or let a parked one hold its member. */
 test('a member is at work, waits for the last it asked, or rests', () => {
-  const { tasks } = sample()['page.tasks']
+  const { tasks } = sample().tasks
   const [task] = tasks
   const row = { ...task.rows[0], owners: ['dev-1', 'dev-2', 'dev-3'] }
   const all = { tasks: [{ ...task, id: 'T-0004', rows: [row] }], unread: 0 }
@@ -25,7 +25,7 @@ test('a member is at work, waits for the last it asked, or rests', () => {
     ask(1, 'dev-2', 'dev-1'),
     ask(1, 'dev-3', 'rev-1', { state: 'parked' }),
   ]
-  expect(standings({ members }, all, { asks, messages: [], more: false }, Date.parse(at(1)))).toEqual([
+  expect(standings({ members }, all, asks, Date.parse(at(1)))).toEqual([
     { name: 'dev-1', role: 'developer', state: 'work', task: 'T-0004', to: null, meets: null },
     { name: 'dev-2', role: 'developer', state: 'wait', task: 'T-0001', to: 'rev-1', meets: null },
     { name: 'dev-3', role: 'developer', state: 'rest', task: 'T-0004', to: null, meets: null },
@@ -36,7 +36,7 @@ test('a member is at work, waits for the last it asked, or rests', () => {
 /** Breaks, each in turn: take the last ask of one whom nothing holds; send who waits to its first task in place of the one
  * it waits with; send the look of one that waits to the owner where nobody is named; let one that waits or can't work meet another. */
 test('what holds a member is what the daemon says, not its last ask', () => {
-  const { tasks } = sample()['page.tasks']
+  const { tasks } = sample().tasks
   const [task] = tasks
   const all = { tasks: [{ ...task, id: 'T-0004', rows: [{ ...task.rows[0], owners: ['ana', 'bo', 'cy', 'di', 'eve'] }] }], unread: 0 }
   const waits = { is: 'waits' as const, for: 'run' as const, task: null, row: null, whom: [], since: at(0) }
@@ -48,7 +48,7 @@ test('what holds a member is what the daemon says, not its last ask', () => {
     eve: { is: 'unable' as const, why: 'limit' as const },
   }).map(([name, stands]): Member => ({ name, role: null, state: 'idle', since: at(0), stands }))
   const asks = ['ana', 'eve'].flatMap((from) => [ask(1, from, 'bo'), ask(2, 'di', from)])
-  const now = standings({ members }, all, { asks, messages: [], more: false }, Date.parse(at(9)))
+  const now = standings({ members }, all, asks, Date.parse(at(9)))
   expect(now.map(({ name, state, task, to, stays, meets }) => [name, state, task, to, !!stays, meets?.whom])).toEqual([
     ['ana', 'rest', 'T-0004', undefined, false, 'di'],
     ['bo', 'wait', 'T-0004', undefined, true, undefined],
@@ -61,7 +61,7 @@ test('what holds a member is what the daemon says, not its last ask', () => {
 /** Breaks, each in turn: let a review, a parked ask or one of the last minute bring two together; pair the newest ask
  * first; or let one be in two meetings. */
 test('who asks and who is asked meet at the task of the first', () => {
-  const { tasks } = sample()['page.tasks']
+  const { tasks } = sample().tasks
   const [task] = tasks
   const rows = [{ ...task.rows[0], owners: ['dev-1'] }, { ...task.rows[0], owners: ['dev-3', 'dev-4'] }]
   const all = { tasks: [{ ...task, id: 'T-0004', rows }], unread: 0 }
@@ -69,7 +69,7 @@ test('who asks and who is asked meet at the task of the first', () => {
     .map((name): Member => ({ name, role: 'developer', state: 'working', since: at(0) }))
   /** Who meets whom after some minutes; a star marks who asked. */
   const met = (asks: OpenAsk[], minute = 4) =>
-    standings({ members }, all, { asks, messages: [], more: false }, Date.parse(at(minute)))
+    standings({ members }, all, asks, Date.parse(at(minute)))
       .flatMap(({ name, meets }) => (meets ? [`${name}${meets.hosts ? '*' : ''} ${meets.whom}`] : []))
   const first = ask(1, 'dev-1', 'dev-2')
   expect(met([first])).toEqual(['dev-1* dev-2', 'dev-2 dev-1'])

@@ -36,18 +36,23 @@ export function pace(V, still, sharp, { draw, resize }, signal) {
   /** @type {number[]} */
   let took = []
 
-  const travels = () => !still.matches && !document.hidden && (front || !!behind)
+  /** Whether another view hides the space. */
+  let hides = false
+
+  /** Whether anybody can see the space. */
+  const seen = () => !hides && !document.hidden
+  const travels = () => !still.matches && seen() && (front || !!behind)
 
   /** He has done something. */
   function moved() {
     touched = performance.now()
     ask()
   }
-  /** A closed space gets no more pictures: what was on its way for it may still ask. */
+  /** An unseen space and a closed one get no pictures: what was on its way for them may still ask. */
   function ask() {
     clearTimeout(timer)
     timer = 0
-    if (V.size.w && !document.hidden && !signal.aborted) frame ||= requestAnimationFrame(draw)
+    if (V.size.w && seen() && !signal.aborted) frame ||= requestAnimationFrame(draw)
   }
 
   /** A picture begins: how long after the one before, how many seconds of it count, and for how long he has done nothing. @param {number} now */
@@ -120,10 +125,18 @@ export function pace(V, still, sharp, { draw, resize }, signal) {
     ask,
     begins,
     ends,
-    rest,
-    /** The next picture counts from now on. */
-    anew() {
+    seen,
+    /** Another view hides the space: no picture comes until it shows again. */
+    hide() {
+      hides = true
+      rest()
+    },
+    /** The space shows, and the next picture counts from now on. @returns {boolean} whether another view hid it */
+    show() {
+      const hid = hides
+      hides = false
       last = performance.now()
+      return hid
     },
     /** Draws at once, in place of the picture on its way. */
     now() {

@@ -21,7 +21,7 @@ async function counted(sends) {
   }
 }
 
-/** @import { AskedWord, Switched, Switching, DockerAsked, DockerWish, Freeing, ListSent, Press, PressedList, Picked, Refused, SaidWord, Sent, Stand, Stored, Word, WordSent } from './answers.js' */
+/** @import { AskedWord, Switched, Switching, DockerAsked, DockerWish, Freeing, ListSent, Measuring, Press, PressedList, Picked, Refused, SaidWord, Sent, Stand, Stored, Word, WordSent } from './answers.js' */
 
 /**
  * Sends `sent` to `path` with the browser's pass.
@@ -66,8 +66,8 @@ const signs = () =>
     },
   ))
 
-/** Gets ready for a press that takes the passkey over the internet. @param {Sent} sent */
-export const expectPress = (sent) => void signs().then((touch) => touch.expect(sent), () => {})
+/** Gets ready for a press that takes the passkey over the internet, for as long as its button is `there`. @param {Sent} sent @param {() => boolean} there */
+export const expectPress = (sent, there) => void signs().then((touch) => touch.expect(sent, there), () => {})
 
 /** @param {Sent} sent @param {boolean} [passkey] whether it takes the passkey over the internet */
 const send = (sent, passkey = false) =>
@@ -102,6 +102,9 @@ export const pressList = (sent, passkey) => send(sent, passkey)
 /** Deletes the kinds with these marks from the disk. @param {string[]} marks @returns {Promise<Freeing | Refused>} */
 export const freeDisk = (marks) => send({ send: 'free_disk', marks })
 
+/** Has the disk measured anew. @returns {Promise<Measuring | Refused>} */
+export const measureDisk = () => send({ send: 'measure_disk' })
+
 /** @param {DockerWish['wish']} wish @returns {Promise<DockerAsked | Refused>} */
 export const wishDocker = (wish) => send({ send: 'docker', wish })
 
@@ -112,7 +115,7 @@ const switching = (to) => ({ send: 'self_merge', switch: to })
 export const switchMerges = (to) => send(switching(to), to === 'on')
 
 /** Gets ready to turn it on. */
-export const expectMerges = () => expectPress(switching('on'))
+export const expectMerges = () => expectPress(switching('on'), () => !!document.querySelector('#self-merge[data-to="on"]')?.getClientRects().length)
 
 /**
  * The sentence of a word. It goes as a body: an address is kept in more places than the owner's words belong in.
@@ -124,9 +127,12 @@ export const askWord = (word, files = []) => send({ send: 'ask', word, ...(files
 /** The owner's word, with the mark of its sentence. @param {WordSent} sent @returns {Promise<SaidWord>} */
 export const say = (sent) => send({ send: 'word', ...sent })
 
-/** How far he has seen the talk of a task: `place` is that of its newest entry. He only reads, so nothing sends him to the door. @param {string} task @param {string} place */
-export async function seen(task, place) {
-  const { ok, status } = await posted('/press', { send: 'seen', task, place })
+/**
+ * How far he has seen the talk of a task, or that at one row of its plan: `place` is that of its newest entry. He only reads, so nothing sends him to the door.
+ * @param {string} task @param {string} place @param {string} [row]
+ */
+export async function seen(task, place, row) {
+  const { ok, status } = await posted('/press', { send: 'seen', task, ...(row && { row }), place })
   if (!ok) throw new Error(`seen: ${status}`)
 }
 

@@ -155,25 +155,14 @@ export function ways({ send, button, turn }, draw, under, goes) {
       return [...(answer === undefined ? [] : said), ...asked, ...ends, all]
     },
     /**
-     * Yes and no on the line of one that waits, or the way to change what he answered. An answer that ends a decision is
+     * Yes and no on the line of one that waits. An answer that ends a decision is
      * given where that is told, and one that waits for its button where the button stands.
      * @param {Wait} wait
      * @param {Quick | undefined} act the button that says yes, where one does; while its press is on its way nothing else is said
-     * @param {() => void} unfold shows the whole of it, where its other answers stand
      * @returns {HTMLElement[]}
      */
-    quick(wait, act, unfold) {
+    quick(wait, act) {
       if (act?.goes) return []
-      const { answered: answer } = told(wait)
-      if (answer !== undefined && !changing.has(read(wait))) {
-        if (wait.question) return []
-        // It comes under the finger that gave the answer, so the second tap of a quick two is not for it.
-        return [plain('Change it', () => {
-          change(wait, true)
-          draw()
-          if (!this.quick(wait, act, unfold).length) unfold()
-        })]
-      }
       const { n, mark, details, recommend } = wait
       if (n === undefined || !mark) return []
       /** @param {string} text @returns {Word} */
