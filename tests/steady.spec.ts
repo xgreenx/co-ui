@@ -99,6 +99,28 @@ for (const rests of [false, true])
         await stands()
       })
 
+// Breaks: leave out of `hold` that one that sticks to an edge says nothing; let `lines` look into the first of `seen` alone.
+for (const rests of [false, true])
+  test(`what he reads of a role stands still as a part above it leaves${rests ? ', his pointer on the list that sticks beside it' : ''}`, async ({ company, page }, { project }) => {
+    const sticks = project.name !== 'android'
+    test.skip(rests && !sticks, 'On a phone the list stands above the text.')
+    const [role] = company.answers.roles!.roles
+    role!.prompt = Array.from({ length: 40 }, (_, i) => ({ depth: 1, title: `Part ${i + 1}`, text: `Text ${words(i + 1)}` }))
+    await company.open('/#roles')
+    const text = (n: number) => page.locator('#roles .text').filter({ hasText: `Text ${n}:` })
+    const stands = await reads(page, text(22))
+    const list = page.locator('#roles nav')
+    const top = () => list.evaluate((it) => it.getBoundingClientRect().top)
+    const stuck = await top()
+    if (sticks) expect(stuck).toBeGreaterThanOrEqual(0)
+    if (rests) await list.getByRole('link').first().hover()
+    role!.prompt.splice(4, 3)
+    company.move('staff')
+    await expect(text(5)).toHaveCount(0)
+    if (sticks) expect(await top()).toBe(stuck)
+    await stands()
+  })
+
 /** Which pieces of a card end while he reads. */
 const ENDS = { 'the first one ends': [0, 1], 'all that he sees above it end': [6, 14] } as const
 

@@ -116,6 +116,8 @@ export function speak(text, told, counts = () => true) {
   time.ariaHidden = 'true'
   const button = el('button', 'button speak', svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, picture), time)
   button.type = 'button'
+  // Its words change while he speaks, and it answers no question.
+  button.dataset.opens = ''
   button.addEventListener('keydown', once)
   /** @type {Recording | undefined} */
   let on
