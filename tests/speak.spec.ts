@@ -149,7 +149,6 @@ async function loads(page: Page) {
   await expect(page.locator('html[data-old]')).toHaveCount(0, { timeout: 15_000 })
 }
 
-// Break: leave `keeps` out of speak.js, and the page loads anew in the middle of a recording.
 // Break: focus the field whatever has the focus.
 test('the words leave the keyboard where he writes by the time they come', async ({ page }) => {
   const heard = await speaking(page, { text: 'Merge it.' })
@@ -166,6 +165,7 @@ test('the words leave the keyboard where he writes by the time they come', async
   await expect(page.getByRole('searchbox')).toBeFocused()
 })
 
+// Break: leave `keeps` out of speak.js, and the page loads anew in the middle of a recording.
 test('a recording holds the new page back until its text came', async ({ page }) => {
   await page.clock.install()
   await speaking(page, { text: 'Merge it.' })
