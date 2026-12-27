@@ -1842,7 +1842,7 @@ test('inside a task a member is put on the piece it is let go on, whatever kind 
     if (sent.send === 'ask') return { ask: { sentence: 'dev-2 for a piece', mark: 'c4' } }
     if (sent.send === 'word') return { said: { id: 'W-0001', sentence: 'dev-2 for a piece', undoable: false } }
   }
-  const [first, ...others] = company.answers['page.tasks']!.tasks
+  const [first, ...others] = company.answers.tasks!.tasks
   const piece = (id: string | null, state: PlanRow['state'], more: Partial<PlanRow> = {}): PlanRow =>
     ({ id, label: id && `The ${id}`, text: '', owners: [], taken: null, state, after: [], elsewhere: [], words: [], ...more })
   const rows = [
