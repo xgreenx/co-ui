@@ -1,7 +1,7 @@
 // The buttons of what waits on the owner: all that one does, and what became of a press.
 
-import { el, onGitHub, once, short, stands, takes } from './dom.js'
-import { page, request } from './request.js'
+import { el, onGitHub, once, page, short, stands, takes } from './dom.js'
+import { request } from './request.js'
 import { SENDING } from './say/words.js'
 import { became, facts, next, notes, parts, refusal, said, same } from './stands.js'
 
