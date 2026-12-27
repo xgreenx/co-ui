@@ -88,6 +88,20 @@ test('a promise nobody caught is told with its error\'s name and the page\'s scr
   ])
 })
 
+// Break: leave out the trace where the event names no script.
+test('an error whose event names no script is placed by its trace', async ({ company, page }) => {
+  await open(company, page)
+  await page.evaluate((typed) => {
+    const error = new TypeError(typed)
+    Object.defineProperty(error, 'stack', { value: `TypeError: ${typed}\n    at draw (http://page.test/space/hands.js:210:7)` })
+    dispatchEvent(new ErrorEvent('error', { error, message: typed }))
+  }, TYPED)
+  await turn(company, page, 1)
+  expect(company.stumbles[0].stumbles).toEqual([
+    { kind: 'error', name: 'TypeError', at: { file: 'space/hands.js', line: 210, column: 7 }, times: 1 },
+  ])
+})
+
 // Break: count each `error` event.
 test('a size that changes while sizes are told is no fault', async ({ company, page }) => {
   await open(company, page)
