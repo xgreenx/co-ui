@@ -5,6 +5,7 @@ test('the versions of both networks stand side by side', async ({ company, page 
   await company.see('Versions')
   const view = page.getByRole('region', { name: 'Versions' })
   await expect(view.getByRole('heading')).toHaveText('2 of 4 need a look, 1 not known')
+  await expect(view.locator('thead th')).toHaveText(['Image', 'Testnet', 'Mainnet'])
   await expect(view.locator('tbody tr')).toHaveText([
     'shop1.4.01.4.0',
     /^timetabletestnet is ahead by 2 releasesmay stay so until 1 Jun: the new stops open in June, dev-2 acme\/site\/pull\/92\.2\.02\.0\.0$/,
@@ -17,7 +18,25 @@ test('the versions of both networks stand side by side', async ({ company, page 
   await page.screenshot({ path: info.outputPath('versions.png'), fullPage: true })
 })
 
-test('versions are read when their view opens, and again while it is open', async ({ company, page }) => {
+test('the places stand under the names that the report gives them', async ({ company, page }) => {
+  const { report } = company.answers['versions.read']!
+  report!.places = ['staging', 'production']
+  report!.images.push({ ...report!.images[0]!, name: 'gate', state: 'mainnet_ahead', testnet: '1.0.0', mainnet: '1.1.0' })
+  await company.open('/#versions')
+  const view = page.locator('#versions')
+  await expect(view.locator('thead th')).toHaveText(['Image', 'Staging', 'Production'])
+  await expect(view.locator('tbody th small:first-of-type')).toHaveText([
+    'staging is ahead by 2 releases',
+    'not on production',
+    'version can’t be read',
+    'production is ahead',
+  ])
+  await expect(view).not.toContainText(/testnet|mainnet/i)
+})
+
+// Break: leave them out of what each minute asks for.
+test('versions are read when their view opens, and each minute while it is open', async ({ company, page }) => {
+  await page.clock.install({ time: '2026-05-05T10:20:00Z' })
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
   expect(company.reads()).not.toContain('versions.read')
@@ -25,7 +44,7 @@ test('versions are read when their view opens, and again while it is open', asyn
   await expect(page.locator('#versions table')).toBeVisible()
   expect(company.reads()).toEqual(['versions.read'])
   company.answers['versions.read']!.failed = { why: '/usr/bin/gh run list: no such run' }
-  company.move('store')
+  await page.clock.runFor(60_000)
   await expect(page.locator('#versions')).toContainText('The versions can’t be read right now. These are from 4 May, ')
   await expect(page.locator('#versions')).not.toContainText('gh run')
   await expect(page.locator('#versions table')).toBeVisible()
@@ -61,7 +80,7 @@ test('versions that take long hold nothing else up, and do not come after the li
   await company.open('/#versions')
   await expect(page.locator('#read')).toContainText('Read at')
   await expect(page.locator('#versions')).toHaveText('Reading the versions…')
-  company.answers['page.waits']!.items.shift()
+  company.answers.waits!.items.shift()
   company.move('waits')
   await expect(page.locator('#count b')).toHaveText('4')
 

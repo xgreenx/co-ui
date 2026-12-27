@@ -7,12 +7,13 @@ import { SETTLES, stands, takes } from './dom.js'
 const SLIP = 4
 
 /**
- * Guards the buttons inside `places`. A key goes to its button wherever that stands.
- * @param {HTMLElement[]} places
+ * Guards the buttons inside `places`. A key goes to its button wherever that stands. A button is known by its
+ * `data-name` where it has one, else by its words.
+ * @param {HTMLElement[]} places @param {string} [buttons] which of their elements are the buttons
  * @returns {(() => void) & { anew: () => void }} notes where they stand now: called whenever something may have moved them;
  *   `anew` where the page itself brought another part of them before his eyes: all of them came just now
  */
-export function still(places) {
+export function still(places, buttons = '.button') {
   /** @type {import('./dom.js').Shows<string>} */
   const spots = new Map()
   /** What each is known by, however often it is drawn. @type {WeakMap<Element, string>} */
@@ -25,7 +26,7 @@ export function still(places) {
       if (target instanceof HTMLInputElement && target.type === 'checkbox') look(true)
     })
     place.addEventListener('click', (event) => {
-      const button = event.target instanceof Element && /** @type {HTMLElement | null} */ (event.target.closest('.button'))
+      const button = event.target instanceof Element && /** @type {HTMLElement | null} */ (event.target.closest(buttons))
       const name = (button && names.get(button)) || ''
       if (!button || 'opens' in button.dataset || !event.detail || takes(spots, name)) return
       event.preventDefault()
@@ -49,8 +50,8 @@ export function still(places) {
     const seen = new Map()
     const gone = new Set(spots.keys())
     for (const place of places)
-      for (const button of /** @type {NodeListOf<HTMLElement>} */ (place.querySelectorAll('.button'))) {
-        const words = `${button.closest('[id]')?.id ?? ''} ${(button.querySelector('b') ?? button).textContent}`
+      for (const button of /** @type {NodeListOf<HTMLElement>} */ (place.querySelectorAll(buttons))) {
+        const words = `${button.closest('[id]')?.id ?? ''} ${button.dataset.name ?? (button.querySelector('b') ?? button).textContent}`
         const nth = (seen.get(words) ?? 0) + 1
         seen.set(words, nth)
         const name = `${words} ${nth}`

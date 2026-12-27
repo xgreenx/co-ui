@@ -5,6 +5,14 @@ import { CHANCE } from './chance.js'
 
 /** @import { Kind } from '../../planets.js' */
 
+/** Turns `v` by `r` round `a`. */
+export const ABOUT =
+  'vec3 about(vec3 v, vec3 a, float r) { return v * cos(r) + cross(a, v) * sin(r) + a * dot(a, v) * (1. - cos(r)); }'
+
+/** The rotation matrix turning a body round `spin.xyz` by `r`. */
+export const TURNED =
+  'mat3(about(vec3(1., 0., 0.), spin.xyz, r), about(vec3(0., 1., 0.), spin.xyz, r), about(vec3(0., 0., 1.), spin.xyz, r))'
+
 /** Soft noise, 0 to 1, and what is built of it. */
 export const NOISE = `
 ${CHANCE}

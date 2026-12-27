@@ -82,6 +82,8 @@ test('"back" closes "More", and the form that was opened from it', async ({ comp
   await company.open('/#priorities')
   await page.locator('#more').click()
   await expect(more(page)).toBeVisible()
+  // The step comes with the browser's word that it opened, a moment after it is seen.
+  await expect.poll(() => page.evaluate(() => 'window' in (history.state ?? {}))).toBe(true)
   await back(page)
   await expect(more(page)).toBeHidden()
   await expect(page).toHaveURL(/#priorities$/)

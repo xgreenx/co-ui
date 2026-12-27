@@ -1,11 +1,11 @@
 // What happened while the owner was away, played back in the space: beat after beat, each with its words.
 
-import { el, moment, plainButton } from './dom.js'
+import { called, el, moment, plainButton } from './dom.js'
 import { acts } from './life.js'
 import { change } from './missed.js'
 import { some } from './parts.js'
 
-/** @import { Act, Happened, Missed, Shape } from './answers.js' */
+/** @import { Act, Happened, Missed, Parts, Shape } from './answers.js' */
 
 /** The whole of it takes no longer, seconds, however much happened. */
 const WHOLE = 40
@@ -45,12 +45,14 @@ export function schedule(events, whole = WHOLE) {
  * @param {HTMLElement} place where the shape stands
  * @param {() => Shape} shape the one that stands there now
  * @param {Missed} missed
- * @param {(task: string) => string} called
+ * @param {Parts['tasks']} tasks the open ones, for their names
  * @param {(task: string) => void} look opens a task's card; none for an ended task
  * @param {() => Promise<void>} read ends once no card is open
  * @param {AbortSignal} signal
  */
-export async function playback(place, shape, missed, called, look, read, signal) {
+export async function playback(place, shape, missed, tasks, look, read, signal) {
+  const names = new Map(tasks?.tasks.map((task) => [task.id, called(task)]))
+  const name = (/** @type {string} */ id) => missed.titles[id] ?? names.get(id) ?? id
   const { beats, seconds, left } = schedule(missed.events)
   const off = new AbortController()
   const until = AbortSignal.any([off.signal, signal])
@@ -71,7 +73,7 @@ export async function playback(place, shape, missed, called, look, read, signal)
     for (const [i, beat] of beats.entries()) {
       task = beat.task
       when.textContent = `${i + 1} of ${beats.length} · ${moment(beat.at)}`
-      title.textContent = called(task)
+      title.textContent = name(task)
       what.textContent = beat.words.join(', ')
       bar.style.width = `${((i + 1) / beats.length) * 100}%`
       shape().tell?.(beat)

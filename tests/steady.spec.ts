@@ -10,13 +10,13 @@ const words = (n: number) => `${n}: ${WORDS.slice(0, 60 + (n * 37) % 90)}`
 
 test.beforeEach(({ company }) => {
   test.slow()
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const [one] = waits.items
   waits.items = Array.from({ length: 40 }, (_, i) => ({
     ...structuredClone(one!), n: i + 1, mark: `m${i}`, what: `Question ${words(i + 1)}`,
     details: { ...structuredClone(one!.details!), why: WORDS.repeat(1 + (i % 4)) },
   }))
-  const [task] = company.answers['page.tasks']!.tasks
+  const [task] = company.answers.tasks!.tasks
   task!.rows = Array.from({ length: 40 }, (_, i) => ({ ...structuredClone(task!.rows[0]!), id: `P${i + 1}`, label: `Piece ${words(i + 1)}` }))
 })
 
@@ -50,17 +50,20 @@ const PLACES = {
 
 /** What happens while he reads. */
 const HAPPENS: Record<string, (company: Company, page: Page) => unknown> = {
-  'the same answer comes': (company) => company.move('waits'),
-  'the first leaves': (company) => {
-    company.answers['page.waits']!.items.shift()
+  'the last one changes': (company) => {
+    company.answers.waits!.items.at(-1)!.what += WORDS
     company.move('waits')
   },
-  'all that he sees above it leave': (company) => {
-    company.answers['page.waits']!.items.splice(5, 16)
+  'the first leaves': (company) => {
+    company.answers.waits!.items.shift()
+    company.move('waits')
+  },
+  'many above the edge leave': (company) => {
+    company.answers.waits!.items.splice(5, 9)
     company.move('waits')
   },
   'the first grows': (company) => {
-    const [first] = company.answers['page.waits']!.items
+    const [first] = company.answers.waits!.items
     first!.what += WORDS.repeat(5)
     first!.details!.why += WORDS.repeat(9)
     company.move('waits')
@@ -68,7 +71,7 @@ const HAPPENS: Record<string, (company: Company, page: Page) => unknown> = {
   'what may be shown changes': (company) => company.move('unnamed'),
   'the server starts anew': (company) => company.starts(),
   'one read gets no answer': (company) => {
-    delete company.answers['page.waits']
+    delete company.answers.waits
     company.move('waits')
   },
 }
@@ -76,7 +79,7 @@ const HAPPENS: Record<string, (company: Company, page: Page) => unknown> = {
 /** What happens between the edge and the line that his pointer rests on. */
 const NEARER: typeof HAPPENS = {
   'the one above it grows': (company) => {
-    company.answers['page.waits']!.items[20]!.what += WORDS.repeat(3)
+    company.answers.waits!.items[20]!.what += WORDS.repeat(3)
     company.move('waits')
   },
 }
@@ -92,7 +95,7 @@ for (const rests of [false, true])
         const stands = await reads(page, page.locator(item).filter({ hasText: 'Question 22:' }), rests)
         company.reads()
         await happens(company, page)
-        await expect.poll(() => company.reads()).toContain('page.waits')
+        await expect.poll(() => company.reads()).toContain('waits')
         await stands()
       })
 
@@ -102,10 +105,10 @@ for (const rests of [false, true])
     await company.open('/#task/T-0001')
     await opens(page, 'Open Pieces')
     const stands = await reads(page, page.locator('#card .page .pieces > li').filter({ hasText: 'Piece 22:' }), rests)
-    company.answers['page.tasks']!.tasks[0]!.rows.shift()
-    company.reads()
+    company.answers.tasks!.tasks[0]!.rows.shift()
+    company.streamed.length = 0
     company.move('store')
-    await expect.poll(() => company.reads()).toContain('page.tasks')
+    await expect.poll(() => company.streamed.length).toBeGreaterThan(0)
     await stands()
   })
 
@@ -115,7 +118,7 @@ test('news that comes while he scrolls waits until he rests', async ({ company, 
   const item = page.locator('#waits .waits-line').filter({ hasText: 'Question 22:' })
   await reads(page, item)
   // He scrolls to and fro, so that no end of the list stops him.
-  const hand = await page.evaluateHandle(() => {
+  const hand = await page.evaluateHandle(async () => {
     const hand = { scrolls: true }
     let step = 1
     const go = () => {
@@ -123,18 +126,21 @@ test('news that comes while he scrolls waits until he rests', async ({ company, 
       scrollBy({ top: (step = -step), behavior: 'instant' })
       requestAnimationFrame(go)
     }
+    const begun = new Promise((done) => addEventListener('scroll', done, { once: true }))
     go()
+    await begun
     return hand
   })
-  company.answers['page.waits']!.items.splice(5, 5)
+  company.answers.waits!.items.splice(5, 5)
   const heard = page.waitForResponse((answer) => answer.url().includes('page.follow'))
   company.move('waits')
   await heard
   await rest(page)
-  const gone = page.locator('#waits .waits-line').filter({ hasText: 'Question 6:' })
-  await expect(gone).toHaveCount(1)
+  const sixth = page.locator('#waits .waits-line').filter({ hasText: 'Question 6:' })
+  const ended = 'It no longer waits for you.'
+  await expect(sixth).not.toContainText(ended)
   await hand.evaluate((hand) => { hand.scrolls = false })
-  await expect(gone).toHaveCount(0)
+  await expect(sixth).toContainText(ended)
 })
 
 // Break: let the browser open it by itself.

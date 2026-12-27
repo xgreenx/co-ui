@@ -3,29 +3,36 @@
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { test as base, type Page } from '@playwright/test'
-import type { AskedWord, AtDoor, DockerAsked, Freeing, Moves, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, Stumbles, Switched } from '../page/answers.js'
+import type { AskedWord, AtDoor, Changes, DockerAsked, Freeing, Measuring, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, StreamTopic, Stumbles, Switched, Table, TopicChange } from '../page/answers.js'
 import list from '../page/page.json' with { type: 'json' }
-import { type Answers, marks, sample } from './answers.js'
+import { keyOf } from '../page/stream.js'
+import { sent } from '../size.js'
+import { type Answers, marks, said, sample, table, told } from './answers.js'
 
 const TYPES: Record<string, string> = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp' }
 
 /** What a press is answered. */
-type Answer = Stand | PressedList | Freeing | DockerAsked | Switched | Refused | AskedWord | SaidWord | undefined
+type Answer = Stand | PressedList | Freeing | Measuring | DockerAsked | Switched | Refused | AskedWord | SaidWord | undefined
 
-/** What the server leaves of `moves` for a page that holds the messages up to `last`. */
-function follows(moves: Moves, last: string) {
-  const known = moves.asks.filter(({ state }) => state !== 'old')
-  moves.older = moves.asks.length - known.length
-  moves.asks = known
-  moves.messages = moves.messages.slice(moves.messages.findIndex(({ id }) => id === last) + 1)
-}
+/** The topics that a test speaks of as reads, each by the answer that it gives them. */
+const READS = { switches: 'switches', notes: 'notes', gripes: 'gripes', wishes: 'wishes', roles: 'roles', messages: 'traffic', day: 'page.day' } as const
 
 export class Company {
   answers: Partial<Answers> = sample()
+  /** The table that `page.stream` tells; without one it has no answer. */
+  table: Table | undefined = table()
+  /** Each entry of each topic by its key, none once it went, and the change that it came or went with. */
+  private told = new Map<string, Map<string, { entry?: TopicChange['set'][number]; change: number }>>()
+  /** How many changes there were. */
+  private change = 0
+  /** What co last said of each topic: it stays while the topic can't be read. */
+  private said = new Map<StreamTopic, TopicChange['set']>()
+  /** The keys that each answer of `page.stream` set. */
+  streamed: string[][] = []
   marks = { ...marks }
   /** The sum of the server's files. */
   sum = 'a'.repeat(64)
-  /** The bytes of the page's own files that the browser asked for. */
+  /** The bytes that `co` would send for the page's own files that the browser asked for. */
   bytes = 0
   /** A file of the page that does not come, and whether the browser hears that. */
   missing: { file: string; told: boolean } | null = null
@@ -110,7 +117,8 @@ export class Company {
       if (url.pathname.startsWith('/answers/')) {
         const name = url.pathname.slice('/answers/'.length)
         this.asked.push(name)
-        this.queries[name] = url.search
+        // What is the owner's alone is asked for by itself.
+        this.queries[url.searchParams.get('topics')?.startsWith('waits') ? 'waits' : name] = url.search
         if (!this.inside) return route.fulfill({ status: 403 })
         if (name === 'page.follow') {
           // The server answers at once when the caller holds other marks, else when one moves.
@@ -118,9 +126,35 @@ export class Company {
           if (held) await this.moved.promise
           return route.fulfill({ json: this.marks, headers: this.headers() }).catch(() => {})
         }
+        if (name === 'page.stream') {
+          // Without the word co answers in a form that this page does not read.
+          if (!url.searchParams.has('by_topic')) return route.fulfill({ status: 503 })
+          const anew = url.searchParams.has('anew')
+          const topics = url.searchParams.get('topics')!.split(',') as StreamTopic[]
+          let changes = this.changes(url.searchParams) ?? (anew ? this.nothing(topics) : undefined)
+          if (!changes) {
+            await this.moved.promise
+            changes = this.changes(url.searchParams) ?? this.nothing(topics)
+          }
+          if (changes.held.topics.includes('staff')) {
+            await this.held.tasks
+            await this.held.members
+          }
+          // A test speaks of each by the route that has it whole.
+          if (changes.held.topics.includes('waits')) {
+            if (changes.topics.waits || anew) this.asked.push('waits')
+            await this.held.waits
+          }
+          for (const [topic, answer] of Object.entries(READS) as [keyof typeof READS, keyof Answers][])
+            if (changes.topics[topic]) {
+              this.asked.push(topic)
+              await this.held[answer]
+            }
+          if (changes.held.topics.includes('disk')) await this.held['disk.look']
+          const answer = this.table || !changes.held.topics.includes('table') || changes.held.topics.length > 1 ? { json: changes, headers: this.headers() } : { status: 503 }
+          return route.fulfill(answer).catch(() => {})
+        }
         const json = structuredClone(this.answers[name as keyof Answers])
-        const after = url.searchParams.get('after')
-        if (name === 'msg.traffic' && json && after) follows(json as Moves, after)
         await this.held[name as keyof Answers]
         return (json ? route.fulfill({ json, headers: this.headers() }) : route.fulfill({ status: 503 })).catch(() => {})
       }
@@ -170,7 +204,8 @@ export class Company {
       const file = asked.startsWith('door/') || !seen ? list.stranger : asked || list.owner
       const read = await readFile(new URL(`../page/${file}`, import.meta.url))
       const body = extname(file) === '.css' ? Buffer.from(this.styled(read.toString())) : read
-      this.bytes += body.length
+      const bytes = await sent(file, body)
+      this.bytes += bytes
       return route.fulfill({ body, contentType: TYPES[extname(file)] })
     })
     if (!this.deep) await this.page.addInitScript(noDepth)
@@ -178,15 +213,60 @@ export class Company {
     // Safari's page is not loaded while a script it asked for is on its way.
     await this.page.goto(`http://page.test${path}`, { waitUntil: this.missing ? 'commit' : 'load' })
     // An open item moves its buttons while the page still loads.
-    if (/#waits\/\d/.test(path) && this.answers['page.waits']?.items.length) {
+    if (/#waits\/\d/.test(path) && this.answers.waits?.items.length) {
       await this.page.locator('#waits details[open] .button').first().waitFor({ timeout: 3_000 }).catch(() => {})
       await rest(this.page)
     }
   }
 
+  /** What co says of `topic` now; `alone` for the table's own page, which asks for nothing else. */
+  private entries(topic: keyof typeof said, alone: boolean): TopicChange['set'] {
+    if (alone && topic === 'table') return this.table ? told(this.table) : []
+    const now = said[topic](this.answers)
+    if (!now) return [...(this.said.get(topic) ?? []), { unread: topic }]
+    this.said.set(topic, structuredClone(now))
+    return now
+  }
+
+  /** What the page that asked with `known` lacks of its topics; none where it lacks nothing. */
+  changes(known: URLSearchParams): Changes | undefined {
+    const topics = known.get('topics')!.split(',') as StreamTopic[]
+    const alone = topics.join() === 'table'
+    const same = known.get('started') === this.marks.started
+    const [held, before] = [known.get('of')?.split(',') ?? [], Number(known.get('change'))]
+    const next = this.change + 1
+    const lacks: Changes['topics'] = {}
+    for (const topic of topics) {
+      const all = new Map(this.entries(topic, alone).map((entry) => [JSON.stringify(keyOf(entry)), entry]))
+      const name = alone ? 'alone' : topic
+      const told = this.told.get(name) ?? new Map<string, { entry?: TopicChange['set'][number]; change: number }>()
+      this.told.set(name, told)
+      for (const key of new Set([...told.keys(), ...all.keys()]))
+        if (JSON.stringify(told.get(key)?.entry) !== JSON.stringify(all.get(key))) {
+          told.set(key, { entry: structuredClone(all.get(key)), change: next })
+          this.change = next
+        }
+      const whole = !same || !held.includes(topic)
+      const changed = [...told].filter(([, { change }]) => whole || change > before)
+      const set = changed.flatMap(([, { entry }]) => entry ?? [])
+      const gone = whole ? [] : changed.filter(([, { entry }]) => !entry).map(([key]) => JSON.parse(key) as TopicChange['gone'][number])
+      if (whole || set.length || gone.length) lacks[topic] = { whole, set, gone }
+    }
+    const all = Object.values(lacks)
+    if (!all.length && (this.table || !alone)) return
+    this.streamed.push(all.flatMap(({ set }) => set.map((entry) => JSON.stringify(keyOf(entry)))))
+    return { ...this.nothing(topics), topics: lacks }
+  }
+
+  /** The answer once the server's wait ends without a change. */
+  private nothing(topics: StreamTopic[]): Changes {
+    return { held: { started: this.marks.started, change: this.change, topics }, topics: {} }
+  }
+
   /** Moves marks as a write in the company does. */
   move(...parts: Exclude<keyof typeof marks, 'started'>[]) {
     for (const part of parts) this.marks[part]++
+    if (parts.includes('unnamed')) this.said.clear()
     this.moved.resolve()
     this.moved = Promise.withResolvers()
   }
@@ -199,9 +279,16 @@ export class Company {
 
   /** The routes asked for since the last call, without the wait itself. */
   reads() {
-    return this.asked.splice(0).filter((name) => name !== 'page.follow')
+    return this.asked.splice(0).filter((name) => name !== 'page.follow' && name !== 'page.stream')
   }
 }
+
+/** Hides the page as another tab in front of it does, or shows it again. */
+export const hide = (page: Page, hidden: boolean) =>
+  page.evaluate((hidden) => {
+    Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
 
 /** Takes the 3D from the browser. Runs in the page. */
 const noDepth = () => {
@@ -279,7 +366,7 @@ export async function names(page: Page) {
 
 /** Turns each task into a planet, which a press opens: one with pieces is a system, and a press goes in. */
 export function plain(company: Company) {
-  for (const task of company.answers['page.tasks']!.tasks) task.filled = null
+  for (const task of company.answers.tasks!.tasks) task.filled = null
 }
 
 /** Goes on to the next link or button. Safari on a Mac passes them over unless Option is down. */

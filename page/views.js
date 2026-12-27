@@ -1,6 +1,7 @@
 // The views: which one the address names, their scripts, the tabs and the menu.
 
 import { byId, el, style } from './dom.js'
+import { stored, store } from './kept.js'
 import { readTo } from './visit.js'
 
 /** @import { DockerWish, Parts, Shape, Switching } from './answers.js' */
@@ -22,9 +23,14 @@ export const VIEWS = /** @type {const} */ ([
   ['wishes', 'to-wishes'],
   ['versions', 'to-versions'],
   ['notes', 'to-notes'],
+  ['gripes', 'to-gripes'],
   ['roles', 'to-roles'],
   ['disk', 'to-disk'],
 ])
+/** The tabs of the menu: the table, which is a page of its own, then the views. */
+const TABS = /** @type {const} */ ([['table', 'to-table'], ...VIEWS])
+/** Kept once the table stands in the owner's choice of the menu. */
+const TABLE_ADDED = 'menu-table'
 /** Those that stand in for the space. */
 const LISTS = /** @type {const} */ (['waits', 'priorities'])
 /** A script whose style comes beside it. @template T @param {Promise<T>} script @param {string} href */
@@ -56,11 +62,7 @@ export function again() {
 export function viewed({ reading, now, tools, sends, says, moves, sending, draw, card, replay, enlisted, shape, left }) {
   /** Asks for the machine that Docker runs in, or lets it go. @param {DockerWish['wish']} wish */
   async function wishMachine(wish) {
-    try {
-      return await (await sends()).wishDocker(wish)
-    } finally {
-      reading.diskAgain()
-    }
+    return reading.answered((await sends()).wishDocker(wish))
   }
 
   /** Turns merging by itself on or off. @param {Switching['switch']} to */
@@ -73,7 +75,9 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
   }
 
   /** Deletes from the disk. @param {string[]} marks */
-  const free = (marks) => reading.freed(async () => (await sends()).freeDisk(marks))
+  const free = async (marks) => reading.answered((await sends()).freeDisk(marks))
+  /** Has the disk measured anew. */
+  const measure = async () => reading.answered((await sends()).measureDisk())
 
   /**
    * The views whose scripts load when they are opened. One with a large style brings it along; the others' stand in the
@@ -105,6 +109,7 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
     missed: async (place) =>
       (await styled(import('./missed.js'), 'missed.css')).missed(place, card.open, reading.since, reading.missed, replay),
     notes: async (place) => (await import('./notes.js')).notes(place),
+    gripes: async (place) => (await styled(import('./gripes.js'), 'gripes.css')).gripes(place),
     roles: async (place) => {
       const [{ roles }, { machine }, hand] = await Promise.all([import('./roles.js'), import('./machine.js'), tools()])
       const list = roles(place, hand.says)
@@ -123,7 +128,7 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
       return merges(place, switchSelf, expectMerges)
     },
     runs: async (place) => (await styled(import('./runs.js'), 'runs.css')).runs(place, card.open),
-    disk: async (place) => (await Promise.all([import('./disk.js'), sends()]))[0].disk(place, reading.measure, free, wishMachine),
+    disk: async (place) => (await Promise.all([import('./disk.js'), sends()]))[0].disk(place, reading, free, measure, wishMachine),
   }
   /** Those of them that were opened, `null` until their files are there. @type {Map<string, View | null>} */
   const opened = new Map()
@@ -166,27 +171,30 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
     if (key) opened.get('waits')?.show?.(key)
   }
 
-  /** The views in the menu until the owner chooses. @type {string[]} */
-  const FIRST = [...VIEWS.slice(0, 8), ...VIEWS.slice(-1)].map(([name]) => name)
+  /** The views in the menu until the owner chooses, as many as the row holds: the table first, the disk with the room left last. @type {string[]} */
+  const FIRST = [...TABS.slice(0, 8), ...TABS.slice(-1)].map(([name]) => name)
   /** Those he chose, in his order. A view that a later version brings is none of them, so it stands under "More". */
   let chosen = FIRST
-  try {
-    // Only this browser keeps them.
-    const kept = JSON.parse(localStorage.getItem('menu') ?? '[]').filter((/** @type {string} */ name) => VIEWS.some(([one]) => one === name))
-    if (kept.length) chosen = kept
-  } catch {
-    // What is no choice is none.
+  // Only this browser keeps them.
+  const choice = stored('menu')
+  const kept = Array.isArray(choice) ? choice.filter((name) => TABS.some(([one]) => one === name)) : []
+  // A choice made before the table came gets it in front, once: taken out later, it stays out.
+  if (kept.length && !kept.includes('table') && !stored(TABLE_ADDED)) {
+    kept.unshift('table')
+    store('menu', kept)
   }
+  store(TABLE_ADDED, 1)
+  if (kept.length) chosen = kept
   /** Puts the tabs in his order. */
   function arrange() {
     const tabs = byId('to-tasks').parentElement
-    for (const name of chosen) for (const [one, link] of VIEWS) if (one === name) tabs?.append(byId(link))
-    for (const [name, link] of VIEWS) if (!chosen.includes(name)) tabs?.append(byId(link))
+    for (const name of chosen) for (const [one, link] of TABS) if (one === name) tabs?.append(byId(link))
+    for (const [name, link] of TABS) if (!chosen.includes(name)) tabs?.append(byId(link))
     tuck()
   }
   /** The open view has its tab, chosen or not. */
   function tuck() {
-    for (const [name, link] of VIEWS) byId(link).hidden = name !== view && !chosen.includes(name)
+    for (const [name, link] of TABS) byId(link).hidden = name !== view && !chosen.includes(name)
   }
   const panel = byId('under')
   /** Whether the style of both windows is there: the first that opens waits for it. */
@@ -206,7 +214,7 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
     if (event.defaultPrevented || /** @type {ToggleEvent} */ (event).newState !== 'open') return
     panel.style.setProperty('--at', `${byId('more').offsetLeft}px`)
     menu ??= styled(import('./menu.js'), 'menu.css').then(({ menu }) =>
-      menu(byId('views'), VIEWS.map(([name, link]) => ({ name, tab: byId(link) })), FIRST, chosen, (names) => {
+      menu(byId('views'), TABS.map(([name, link]) => ({ name, tab: byId(link) })), FIRST, chosen, (names) => {
         chosen = names
         arrange()
       }))
@@ -218,6 +226,29 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
   narrow.addEventListener('change', fold)
   fold()
   arrange()
+
+  /** Whether he scrolled the row of tabs himself since a tab opened: then it stays where he left it. */
+  let scrolled = false
+  /** In a narrow window the row of tabs is wider than the window: the open one stands a third into it, and whole. @param {HTMLElement} tab */
+  function inSight(tab) {
+    const row = tab.parentElement
+    if (!row) return
+    // By the boxes, not the whole pixels of offsets: the tab's last part of a pixel counts.
+    const [box, its] = [row.getBoundingClientRect(), tab.getBoundingClientRect()]
+    const at = its.left - box.left + row.scrollLeft
+    row.scrollTo({ left: Math.max(at - row.clientWidth / 3, Math.ceil(at + its.width - row.clientWidth)) })
+  }
+  // A tab that grows after the drawing, as the disk's once the room left is read, moves those after it, and the row
+  // narrows as what stands beside it in the head grows: the open one stays in sight. A row he scrolled himself stays
+  // where he left it, so that no tab moves under his finger.
+  const grows = new ResizeObserver(() => {
+    const tab = document.querySelector('.switch [aria-current]')
+    if (tab instanceof HTMLElement && !scrolled) inSight(tab)
+  })
+  for (const [, link] of TABS) grows.observe(byId(link))
+  const row = byId(TABS[0][1]).parentElement
+  if (row) grows.observe(row)
+  for (const kind of ['pointerdown', 'wheel']) row?.addEventListener(kind, () => (scrolled = true), { passive: true })
 
   /** Shows the view that the address names; a card opens over the view that stands. */
   function drawView() {
@@ -231,8 +262,10 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
       const tab = byId(link)
       const opens = place === view && !tab.ariaCurrent
       tab.ariaCurrent = place === view ? 'page' : null
-      // In a narrow window the row of tabs is wider than the window.
-      if (opens) tab.parentElement?.scrollTo({ left: tab.offsetLeft - tab.parentElement.offsetLeft - tab.parentElement.clientWidth / 3 })
+      if (opens) {
+        scrolled = false
+        inSight(tab)
+      }
     }
     void load(view)
     if (lists.length) for (const name of LISTS) void load(name)
