@@ -1,5 +1,5 @@
-import type { Page } from '@playwright/test'
-import { expect, test } from './open.js'
+import type { Locator, Page } from '@playwright/test'
+import { type Company, expect, rest, test } from './open.js'
 
 const tabs = (page: Page) => page.getByRole('navigation', { name: 'Views' }).getByRole('link')
 const more = (page: Page) => page.getByRole('button', { name: 'More', exact: true })
@@ -123,4 +123,72 @@ test('a kept text that is no choice changes nothing', async ({ company, page }) 
   await page.addInitScript(() => localStorage.setItem('menu', '{"shape":1}'))
   await company.open()
   await shows(page, FIRST)
+})
+
+/** Long lists of what waits and of the merges. */
+function long(company: Company) {
+  const waits = company.answers.waits!
+  const [first] = waits.items
+  waits.items = Array.from({ length: 24 }, (_, i) => ({ ...structuredClone(first!), n: 11 + i, mark: `${i % 10}`.repeat(64), what: `Offer delivery in town ${11 + i}?` }))
+  const merges = company.answers.merges!
+  const [hold] = merges.holds
+  merges.holds = Array.from({ length: 24 }, (_, i) => ({ ...structuredClone(hold!), reason: `Waits for town ${11 + i}.` }))
+}
+
+/** Brings `item` to the middle, with his own scroll at the end, and says how far it has moved since. */
+async function reads(page: Page, item: Locator) {
+  await expect(item).toBeAttached()
+  await rest(page)
+  await item.evaluate((one) => one.scrollIntoView({ block: 'center' }))
+  await rest(page)
+  const top = () => item.evaluate((one) => one.getBoundingClientRect().top)
+  const was = await top()
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(300)
+  return async () => {
+    await page.waitForTimeout(800)
+    expect(Math.abs((await top()) - was)).toBeLessThan(2)
+  }
+}
+
+const LISTS = { waits: '#waits .waits-line', merges: '#merges li' }
+
+// Break: leave out `scrollRestoration` of window.js, and the browser goes to the view that the address names.
+for (const [view, lines] of Object.entries(LISTS))
+  for (const by of ['a key', '"back"'])
+    test(`the list of ${view} stays where he reads it as a window over it closes by ${by}`, async ({ company, page }) => {
+      long(company)
+      await company.open(`/#${view}`)
+      const stands = await reads(page, page.locator(lines).filter({ hasText: 'town 28' }))
+      await page.locator('#more').evaluate((more: HTMLElement) => more.click())
+      const under = page.locator('#under')
+      await expect(under).toBeVisible()
+      await (by === 'a key' ? page.keyboard.press('Escape') : page.goBack())
+      await expect(under).toBeHidden()
+      await stands()
+      expect(await page.evaluate(() => history.scrollRestoration)).toBe('auto')
+    })
+
+/** The same break: another question's button lies under his pointer. */
+test('a question far down the list stays where it is as he answers it', async ({ company, page }) => {
+  company.press = ({ send }) => (send === 'ask' ? { ask: { sentence: 'An answer', mark: 'c4' } } : { said: { id: 'W-0001', sentence: 'An answer', undoable: false } })
+  long(company)
+  await company.open('/#waits')
+  const line = page.locator(LISTS.waits).filter({ hasText: 'town 28?' })
+  const stands = await reads(page, line)
+  await line.locator('.quick').getByRole('button', { name: 'no' }).click()
+  await expect.poll(() => company.sent.map(({ send }) => send).filter((send) => send !== 'seen')).toEqual(['ask', 'word'])
+  await stands()
+})
+
+test('the list stays where he reads it as a card over it closes', async ({ company, page }) => {
+  long(company)
+  await company.open('/#waits')
+  const stands = await reads(page, page.locator(LISTS.waits).filter({ hasText: 'town 28?' }))
+  await page.evaluate(() => { location.hash = '#task/T-0001' })
+  const card = page.locator('#card')
+  await expect(card).toBeVisible()
+  await page.waitForTimeout(800)
+  await page.goBack()
+  await expect(card).toBeHidden()
+  await stands()
 })

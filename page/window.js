@@ -10,8 +10,16 @@ let leaving = !!history.state?.window
 const late = []
 if (leaving) history.back()
 
+/** The browser moves the page again as a step leads back. As the window's own step goes it moves nothing, which it asks after all that hears of the step. */
+const places = () => void setTimeout(() => {
+  if (!shut && !leaving) history.scrollRestoration = 'auto'
+})
+
 const step = () => {
   at = location.href
+  // He stays where he is as the window closes: else the browser goes to the view that the address names, or to where he was
+  // as it opened.
+  history.scrollRestoration = 'manual'
   // One that opens out of another takes over its step.
   if (!history.state?.window) history.pushState({ ...history.state, window: true }, '')
 }
@@ -44,6 +52,7 @@ function free() {
 export function turned(state) {
   if (leaving) {
     leaving = false
+    places()
     if (shut) step()
     else free()
     return true
@@ -51,6 +60,7 @@ export function turned(state) {
   const close = shut
   if (close && !state?.window) {
     shut = undefined
+    places()
     close()
     free()
     return location.href === at
