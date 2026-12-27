@@ -55,7 +55,8 @@ function lines(box, within) {
       return drawn(child) && bottom > edge + 1 && top < end
     })
     all.unshift(...seen)
-    at = seen[0] && seen[0].getBoundingClientRect().top < edge ? seen[0] : undefined
+    // Of two side by side, one may stick there while the edge cuts the other.
+    at = seen.find((child) => child.getBoundingClientRect().top < edge)
   }
   return all
 }
