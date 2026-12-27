@@ -10,7 +10,7 @@ const counted = new Intl.NumberFormat('en-GB')
 export function request(one) {
   const { owner, repo, number, size } = one
   const link = away(page(one), '')
-  link.append(el('span', 'start', GITHUB), el('span', 'owner', `${owner}/`), el('span', '', `${repo}/pull/${number}`))
+  link.append(el('span', 'start', GITHUB), el('span', 'whose', `${owner}/`), el('span', '', `${repo}/pull/${number}`))
   const { files = 0, added = 0, removed = 0 } = size ?? {}
   const says = `${counted.format(files)} ${files === 1 ? 'file' : 'files'}, +${counted.format(added)} \u2212${counted.format(removed)}`
   return el('p', 'request', link, ...(size ? [el('span', 'size', says)] : []))
