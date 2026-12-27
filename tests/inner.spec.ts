@@ -91,6 +91,29 @@ test('a moved piece goes back once a plan read after a later write has it where 
   expect(moves.of(id)).toBeUndefined()
 })
 
+// Break: take in every plan that comes, whenever it was asked for.
+test('a plan asked for earlier that comes later changes nothing', async () => {
+  const tasks = company()
+  const task = large(tasks.tasks[0]!)
+  tasks.tasks = [task]
+  const answers: ((rows: ReturnType<typeof row>[]) => void)[] = []
+  let shown: Parts | undefined
+  const all = systems({ show: (parts) => { shown = parts }, read: () => new Promise((give) => answers.push(give)), open: () => {} })
+  await all.update({ tasks, stored: 'one' } as Parts)
+  const entered = all.press(task.id)
+  answers.shift()!([row('Walls', 'waiting')])
+  await entered
+  const later = { ...tasks }
+  const first = all.update({ tasks: later, stored: 'one' } as Parts)
+  const second = all.update({ tasks: later, stored: 'two' } as Parts)
+  const [old, fresh] = answers
+  fresh!([{ ...row('Walls', 'waiting'), orbit: 'later' }])
+  await second
+  old!([row('Walls', 'waiting')])
+  await first
+  expect(shown?.tasks?.tasks.map(({ orbit }) => orbit)).toEqual(['later'])
+})
+
 // Break: give each piece the number of its task, and all of them have one planet.
 test('the pieces of a task the company numbered have planets of their own', () => {
   const [task] = company().tasks

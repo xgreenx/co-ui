@@ -133,14 +133,29 @@ export function systems({ show, read, open, went, returned, comes, into, moves }
   let lit
   /** The planets of the pieces, made once for each answer. @type {{ of: Task, rows: PlanRow[], tasks: Tasks, steps: Chain['steps'] } | undefined} */
   let pieces
+  /** How many plans were asked for, and which of them was taken in last. */
+  let asked = 0
+  let taken = 0
 
   const tell = () => comes?.(rows ? undefined : inside)
 
-  /** Takes in the plan of the task he is in. @param {PlanRow[]} came @param {string} [stored] the mark of the last write that it was asked with */
-  function planned(came, stored) {
+  /**
+   * Reads the plan of the task he is in and takes it in. Null when it did not come; undefined when he is elsewhere by
+   * then, or a plan asked for later is in already.
+   * @param {string} id
+   */
+  async function planned(id) {
+    const mine = ++asked
+    const stored = company?.stored
+    const came = await read(id)
+    if (inside !== id || mine < taken) return undefined
+    if (!came) return null
+    taken = mine
     rows = came
-    const task = company?.tasks?.tasks.find(({ id }) => id === inside)
+    const task = company?.tasks?.tasks.find((one) => one.id === id)
+    // It says nothing of a write after the mark that it was asked with.
     if (task) moves?.read({ tasks: inner(task, came), unread: 0 }, stored)
+    return came
   }
 
   /** The chain of a planet inside, by planets. @param {string} planet @returns {Chain | undefined} */
@@ -173,17 +188,14 @@ export function systems({ show, read, open, went, returned, comes, into, moves }
     tell()
     // From the press on it is a step that "back" undoes.
     went?.(id)
-    const stored = company?.stored
-    const came = await read(id)
-    // He may have gone elsewhere while they came.
-    if (inside !== id) return
+    const came = await planned(id)
+    if (came === undefined) return
     if (!came) {
       inside = undefined
       tell()
       if (!again) open(id)
       return returned?.()
     }
-    planned(came, stored)
     draw()
   }
   /** Goes into the task he was in, once the tasks are there. */
@@ -206,10 +218,7 @@ export function systems({ show, read, open, went, returned, comes, into, moves }
         inside = rows = lit = undefined
         if (!came) returned?.()
       }
-      else if (task && rows && !same) {
-        const came = await read(task)
-        if (inside === task && came) planned(came, parts.stored)
-      }
+      else if (task && rows && !same) await planned(task)
       draw()
       await resume()
     },
