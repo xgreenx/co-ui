@@ -62,6 +62,17 @@ test("a task's card asks for it before the click too", async ({ company, page })
   await expect.poll(() => company.signed).toEqual([SIGNED])
 })
 
+// Break: leave the step before the passkey out, and the page says that no answer came.
+test('a press that the server cannot read says so before the passkey is asked', async ({ company, page }) => {
+  await device(page, true)
+  merge(company)
+  company.challenge = () => 'unfit'
+  await company.open('/#waits/2')
+  await button(page).click()
+  await expect(page.locator('#waits details[open]')).toContainText('Nothing was pressed: Our tool could not read what this page sent, so nothing went out.')
+  expect(company.sent).toEqual([])
+})
+
 test('without the passkey nothing is pressed, and the page says so', async ({ company, page }) => {
   await device(page, false)
   merge(company)
