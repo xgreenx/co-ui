@@ -150,8 +150,10 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
   const learned = crystals(sky, V, (q, finger) => by.meant(q, finger) || decided.has(q, finger), () => { location.hash = '#notes' }, moved)
   learned.show(chooser?.crystals?.() ?? true)
   scene.add(decided.object, learned.object)
-  /** The answer of the tasks with which the decisions were asked last. @type {Tasks | null | undefined} */
+  /** The mark of the store with which the decisions were asked last. @type {string | undefined} */
   let askedWith
+  /** The notes that the crystals show. @type {Parts['notes']} */
+  let notes
   /** What is shown. @type {Parts | undefined} */
   let laid
   moves.follow(() => {
@@ -237,7 +239,8 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
     V.limit.outer = Math.max(0, ...[...at.values()].map(({ distance }) => distance)) || 1
     deck.limits()
     if (planets.spread && !begun && V.size.w > 1) begin()
-    planets.travel(0)
+    // What moves while nobody sees it stands in its place at once.
+    planets.travel(pictures.seen() ? 0 : Infinity)
     // The first picture waits until it is known which planets there are.
     if (parts.tasks) paint.prepare(planets.order, planets.all)
   }
@@ -279,15 +282,11 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
     renderer.setSize(w, h)
     deck.settle()
   }
-  /** Whether another view hides the space, which then draws nothing. */
-  let hides = false
   const sized = new ResizeObserver(() => {
-    const back = hides && sky.clientWidth > 0
-    hides = !sky.clientWidth
-    if (hides) return pictures.rest()
+    if (!sky.clientWidth) return pictures.hide()
+    const back = pictures.show()
     resize()
     if (planets.order.length && !begun) begin()
-    pictures.anew()
     if (!back) return ask()
     // Before the browser paints: hidden, neither the cards nor what lies over the space had a size, so the cards stand
     // elsewhere until both are measured. This picture takes the place of the one on its way, the measure's own too.
@@ -318,17 +317,18 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
       if (tasks) planets.forget(system)
       if (other && begun) whole()
       crew.update(parts)
-      // One mark tells of tasks and decisions, and the page reads the tasks anew when it moves, not too often. With no
-      // tasks the page has put away all it read: what may be shown has changed.
-      if (tasks !== askedWith) {
-        askedWith = tasks
-        if (tasks) {
+      // The page tells when the store moved, not too often. Without its mark the page has put away all it read: what may
+      // be shown has changed.
+      if (parts.stored !== askedWith) {
+        askedWith = parts.stored
+        if (parts.stored) {
           decided.ask()
-          learned.ask()
-        } else {
-          decided.clear()
-          learned.clear()
-        }
+        } else decided.clear()
+      }
+      if (parts.notes !== notes) {
+        notes = parts.notes
+        if (notes) learned.lay(notes.notes)
+        else if (notes === undefined) learned.clear()
       }
       ask()
     },

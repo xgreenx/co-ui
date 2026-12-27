@@ -1,6 +1,7 @@
 // The only file that asks for data, but for the microphone's sound, which `say/speak.js` sends once a form opens.
 
 import { lifted } from './finger.js'
+import { rested } from './steady.js'
 
 /** The server gives an answer 10 s; a longer wait hangs on a network that is gone. */
 const ANSWER_MS = 15_000
@@ -9,7 +10,7 @@ export const AGAIN_MS = 5_000
 /** The server ends its wait after 60 s; a longer one hangs on a network that is gone. */
 const LONGEST_WAIT_MS = 75_000
 
-/** @import { Marks, Moves, Routes } from './answers.js' */
+/** @import { Held, Marks, Routes, StreamTopic } from './answers.js' */
 
 /** The sum of the server's files, as the first answer named it. @type {string | null} */
 let first = null
@@ -65,7 +66,7 @@ export async function read(route, signal, fields = {}, within = ANSWER_MS) {
   const tag = answer.headers.get('etag')
   const text = unchanged ? same.text : await answer.text()
   if (tag && !unchanged) held.set(route, { address, tag, text })
-  await lifted()
+  for (let still = lifted() ?? rested(); still; still = lifted() ?? rested()) await still
   return JSON.parse(text)
 }
 
@@ -138,26 +139,6 @@ export const history = (task, before, signal) => read('page.history', signal, { 
 /** The deployments of a task. @param {string} task @param {AbortSignal} signal */
 export const deploys = (task, signal) => read('page.deploys', signal, { task })
 
-/** How far back the messages between members are read. */
-const LATELY_MS = 30 * 60_000
-
-/**
- * The open asks and the messages of the last half hour, with the moment it began. Of the messages only those after the
- * last that `held` has are asked for.
- * @param {AbortSignal} signal
- * @param {Moves | null} [held] the answer before
- * @returns {Promise<Moves & { since: string }>}
- */
-export async function lately(signal, held) {
-  const from = Date.now() - LATELY_MS
-  const since = moment(from)
-  // Behind an answer that was cut short some may be missing.
-  const kept = held && !held.more ? held.messages.filter(({ at }) => Date.parse(at) >= from) : []
-  const last = kept.at(-1)
-  const next = await read('msg.traffic', signal, last ? { after: last.id } : { since })
-  return { ...next, messages: [...kept, ...next.messages], since }
-}
-
 /**
  * What was said about a task, the newest first.
  * @param {string} task
@@ -177,3 +158,20 @@ export function follow(held, signal) {
   const fields = Object.fromEntries(Object.entries(held ?? {}).map(([mark, at]) => [mark, `${at}`]))
   return read('page.follow', signal, fields, LONGEST_WAIT_MS)
 }
+
+/**
+ * What changed of `topics` since `held`, as soon as something did, or nothing when the server's wait ends; the whole of
+ * each that is not held.
+ * @param {StreamTopic[]} topics
+ * @param {Held | undefined} held
+ * @param {AbortSignal} signal
+ * @param {boolean} anew whether it has to be worked out after this ask; it then comes at once, also without a change
+ */
+export const stream = (topics, held, signal, anew) =>
+  read('page.stream', signal, {
+    topics: topics.join(),
+    by_topic: 'true',
+    ...(held && { started: held.started, change: `${held.change}`, of: held.topics.join() }),
+    ...(anew && { anew: 'true' }),
+    // The whole comes at once.
+  }, !anew && topics.every((topic) => held?.topics.includes(topic)) ? LONGEST_WAIT_MS : ANSWER_MS)

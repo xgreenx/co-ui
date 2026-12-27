@@ -102,6 +102,10 @@
 .needs > .what { color: #ff9ba7; }
 .needs > .what > svg { padding: 0.12rem; border-radius: 50%; background: var(--lid); color: #fff; stroke-width: 3.4; }
 .aside:empty { display: none; }
+/* Two stand further apart than a thumb's reach around each; without room the second line takes them. */
+.aside { display: flex; align-items: center; gap: 1rem; }
+.aside .buttons { margin: 0; }
+.needs > .what:has(.aside > .buttons) { flex-wrap: wrap; row-gap: 0.8rem; }
 .aside .button { min-height: 2rem; margin: -0.3rem 0; padding: 0 0.8rem; font-size: 0.875rem; color: var(--ink); }
 /* A thumb gets more than what shows. */
 .aside .button::before { content: ''; position: absolute; inset: -0.4rem -0.4rem; }

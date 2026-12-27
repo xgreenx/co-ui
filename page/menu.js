@@ -1,6 +1,7 @@
 // What stands under "More": every view with its icon and its name, and the choice of those in the menu, with their order.
 
 import { el, plainButton } from './dom.js'
+import { forget, store } from './kept.js'
 
 /** Its name alone, without what stands behind it. @param {HTMLElement} tab */
 const wordsOf = (tab) => tab.querySelector('span')?.firstChild?.textContent ?? ''
@@ -22,12 +23,8 @@ export function menu(place, all, first, names, chosen) {
   /** @param {string[]} next */
   function choose(next) {
     names = next
-    try {
-      if (next === first) localStorage.removeItem('menu')
-      else localStorage.setItem('menu', JSON.stringify(next))
-    } catch {
-      // It holds until the page is left.
-    }
+    if (next === first) forget('menu')
+    else store('menu', next)
     chosen(next)
   }
 

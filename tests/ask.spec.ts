@@ -4,14 +4,14 @@ const tile = '#card .tile.needs'
 
 /** The merge alone waits, as `change` has it. */
 function merge(company: Company, change: object = {}) {
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   waits.items = waits.items.filter(({ n }) => n === 2).map((item) => ({ ...item, ...change }))
 }
 
 // Breaks: leave out what follows an answer; or shorten it.
 test('each answer of a question says what follows it', async ({ company, page }) => {
   const long = 'The calendar opens Sundays from June, in each town that has a driver, and stays open until somebody closes it again. '.repeat(2).trim()
-  company.answers['page.waits']!.items[0]!.details!.choices[1]!.then = long
+  company.answers.waits!.items[0]!.details!.choices[1]!.then = long
   await company.open('/#task/T-0001')
   await expect(page.locator(tile).locator('.say')).toHaveText('Offer delivery on Sundays?')
   await expect(page.locator(tile).locator('.why')).toHaveText('One in five orders asks for a Sunday.')
@@ -37,7 +37,7 @@ test('beside the button of a merge "no" is an answer in words', async ({ company
 // Break: put what the asker wrote on the button that merges.
 test('the button that merges says only that, whatever the asker wrote of a "yes"', async ({ company, page }) => {
   merge(company)
-  company.answers['page.waits']!.items[0]!.details!.choices[0]!.then = 'It waits for the review.'
+  company.answers.waits!.items[0]!.details!.choices[0]!.then = 'It waits for the review.'
   await company.open('/#task/T-0001')
   await expect(page.locator(tile).locator('.press')).toHaveText('Merge advised')
   const then = page.locator(tile).getByText('If yes: It waits for the review.', { exact: true })
@@ -50,7 +50,7 @@ test('the button that merges says only that, whatever the asker wrote of a "yes"
 // Break: take each answer that begins with "yes" for the button's own.
 test('a "yes" that says more than the button does stays an answer beside it', async ({ company, page }) => {
   merge(company)
-  const [item] = company.answers['page.waits']!.items
+  const [item] = company.answers.waits!.items
   item!.details!.choices = [{ say: 'yes to both', then: 'Both go out.' }, { say: 'yes, only the first', then: 'The second waits.' }]
   await company.open('/#task/T-0001')
   await expect(page.locator(tile).locator('.acts .button')).toHaveText(['Merge', 'yes to both Both go out.', 'yes, only the first The second waits.', 'Another answer'])
@@ -79,7 +79,7 @@ test('a tap on "no" sends nothing when the question grows and the merge moves un
   const under = () => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.textContent, point)
   // The page's clock stands from here on, so a slow machine taps as soon as a fast one.
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
-  const [item] = company.answers['page.waits']!.items
+  const [item] = company.answers.waits!.items
   // It grows line by line until the merge stands where "no" did.
   await expect(async () => {
     item!.what += ' It has the days without delivery.'
@@ -104,7 +104,7 @@ test('a tap on "no" sends nothing when the question grows and the merge moves un
 // Break: say only of the answers in words which decision they end.
 test('a merge says which decision it ends', async ({ company, page }) => {
   merge(company)
-  company.answers['page.waits']!.items[0]!.details!.choices[0]!.ends = { decision: { id: 'P-0007', settles: 'No calendar on the site.' } }
+  company.answers.waits!.items[0]!.details!.choices[0]!.ends = { decision: { id: 'P-0007', settles: 'No calendar on the site.' } }
   await company.open('/#task/T-0001')
   await expect(page.locator(tile)).toContainText('\u201cyes\u201d ends a decision of yours: No calendar on the site. P-0007')
 })
@@ -123,7 +123,7 @@ for (const [kind, width, height, less] of [['question', 390, 844, false], ['merg
     test.skip(isMobile && width > 1000, 'no phone is as wide')
     if (kind === 'merge') merge(company)
     await page.setViewportSize({ width, height })
-    const [item] = company.answers['page.waits']!.items
+    const [item] = company.answers.waits!.items
     item!.what = 'Say yes or no to a second shop window, for tools, on the web page only. Prices stay the same; it tries our order form before the spring sale, in each town that has a driver.'
     item!.details!.why = 'The window shows the tools beside the seeds. Its orders go to the same driver as before. None is sold before you have seen the page yourself.'
     item!.details!.choices[0]!.then = 'The window opens on Monday, in every town that has a driver, and the seeds stay where they are until the sale is over.'
@@ -144,7 +144,7 @@ for (const [kind, width, height, less] of [['question', 390, 844, false], ['merg
 for (const [width, height, letters, cut] of [[390, 664, 280, false], [393, 740, 380, false], [390, 664, 640, true]] as const)
   test(`a question of ${letters} letters at ${width} by ${height} takes the empty room before it is cut`, async ({ company, page }, info) => {
     await page.setViewportSize({ width, height })
-    const [item] = company.answers['page.waits']!.items
+    const [item] = company.answers.waits!.items
     item!.what = `${'Seeds are sold by weight in every shop and the bill names it. '.repeat(12).slice(0, letters - 1).trim()}?`
     await company.open('/#task/T-0001')
     const card = page.locator('#card')
@@ -168,7 +168,7 @@ for (const [width, height, camera] of [[667, 375, false], [734, 343, true], [844
     // Only Chromium can be told of a camera at the edge.
     const edge = camera && browserName === 'chromium' ? { left: 59, right: 59, bottom: 21 } : { left: 0, right: 0, bottom: 0 }
     if (edge.left) await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: edge })
-    const { items } = company.answers['page.waits']!
+    const { items } = company.answers.waits!
     const long = `${'Decide whether the ten shops get the new calendar on the same Sunday in June, '.repeat(3)} or not?`
     items.splice(1, items.length, { ...structuredClone(items[0]!), n: 7, mark: 'e7', what: long })
     await company.open()
@@ -218,7 +218,7 @@ for (const [width, height, camera] of [[667, 375, false], [734, 343, true], [844
 for (const [width, height, letters, cut] of [[390, 844, 200, false], [360, 640, 440, true]] as const)
   test(`at ${width} by ${height} an answer stands on the tile only beside the whole question`, async ({ company, page }, info) => {
     await page.setViewportSize({ width, height })
-    const waits = company.answers['page.waits']!
+    const waits = company.answers.waits!
     const [first] = waits.items
     const what = `${'Decide whether the ten shops get the new calendar on the same Sunday in June, '.repeat(6).slice(0, letters - 8)} or not?`
     expect(what).toHaveLength(letters)
@@ -248,7 +248,7 @@ for (const [width, height, letters, cut] of [[390, 844, 200, false], [360, 640, 
 
 // Break: draw an empty line where nothing says what follows.
 test('an answer whose sentence is missing stands with its words alone', async ({ company, page }) => {
-  company.answers['page.waits']!.items[0]!.details!.choices[1]!.then = ''
+  company.answers.waits!.items[0]!.details!.choices[1]!.then = ''
   await company.open('/#task/T-0001')
   await expect(page.locator(tile).locator('.says .button').nth(1)).toHaveText('no')
   await expect(page.locator(tile).locator('.says .button > span')).toHaveCount(1)

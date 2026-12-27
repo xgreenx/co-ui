@@ -53,5 +53,6 @@ test('a history that does not come says so, shows none of another task, and is r
   await expect(past(page).locator('li')).toHaveCount(0)
   company.answers['page.history'] = before
   await past(page).getByRole('button', { name: 'Read again' }).click()
-  await expect(past(page).locator('li')).toHaveCount(3)
+  // The press scrolls the card, and nothing new is drawn before that rests: the clock that stands goes on until then.
+  await expect.poll(async () => { await page.clock.runFor(50); return past(page).locator('li').count() }, { intervals: [20] }).toBe(3)
 })

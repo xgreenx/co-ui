@@ -1,6 +1,7 @@
 // The stars that a small system can have as its sun. Each draws on a plate of the system's own width, `v` from -1 to 1,
 // and answers light and cover. None has the red or the mail colour of a sign.
 
+import { store, stored } from '../../kept.js'
 import { numberOf } from '../../planets.js'
 import { NOISE } from './grounds.js'
 
@@ -136,12 +137,7 @@ const KEPT = 'suns'
 const STARS = Object.keys(SUNS)
 
 /** What this browser has given out: a task keeps its star while it grows. @type {Record<string, string>} */
-let given = {}
-try {
-  given = JSON.parse(localStorage.getItem(KEPT) ?? '{}') ?? {}
-} catch {
-  // What can't be read is given out anew.
-}
+const given = /** @type {Record<string, string>} */ (stored(KEPT) ?? {})
 
 /** @param {{ id: string, seed: number, pieces: number }} of */
 export function sunOf({ id, seed, pieces }) {
@@ -152,10 +148,6 @@ export function sunOf({ id, seed, pieces }) {
   const { stars } = BY_SIZE.find(({ most }) => pieces <= most) ?? BY_SIZE[0]
   const star = stars[seed % stars.length]
   given[id] = star
-  try {
-    localStorage.setItem(KEPT, JSON.stringify(given))
-  } catch {
-    // Without a store it holds until the page is closed.
-  }
+  store(KEPT, given)
   return star
 }
