@@ -238,6 +238,44 @@ test('some are chosen, in the order of the list; one that changes is chosen no l
   expect(company.sent).toEqual([{ send: 'press_list', items }])
 })
 
+/** Break: leave the marks of the chosen ones off the button for them. */
+test('the button for several takes no press that was meant for others than it stands for now', async ({ company, page, isMobile }) => {
+  test.skip(isMobile, 'A finger rests nowhere before it presses.')
+  three(company)
+  company.press = () => pressed({ is: 'runs' }, listed, listed)
+  await company.open('/#waits')
+  const box = (what: string) => several(page).getByLabel(what)
+  await box('Offer delivery on Sundays?').check()
+  const [, second] = company.answers.waits!.items
+  await box(second!.what).check()
+  const all = several(page).getByRole('button', { name: 'Do all 2' })
+  await all.scrollIntoViewIfNeeded()
+  await rest(page)
+  const over = async () => {
+    const { x, y, width, height } = (await all.boundingBox())!
+    await page.mouse.move(x + width / 2, y + height / 2, { steps: 4 })
+  }
+  await over()
+  company.answers.waits!.items[0]!.stand = { is: 'ready', ...start('testnet', 'dd') }
+  company.move('waits')
+  await expect(box('Offer delivery on Sundays?')).not.toBeChecked()
+  await box('Order new paper').press('Space')
+  await expect(all).toBeVisible()
+  await rest(page)
+  // The same words stand under the pointer, for other items.
+  expect(await all.evaluate((one) => one.matches(':hover'))).toBe(true)
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(page.getByText('Nothing was sent: another button came here by itself.')).toBeVisible()
+  expect(company.sent).toEqual([])
+  await page.mouse.move(1, 1, { steps: 4 })
+  await over()
+  await page.mouse.down()
+  await page.mouse.up()
+  const items = [{ item: 2, mark: 'bb' }, { item: 3, mark: 'cc' }]
+  await expect.poll(() => company.sent).toEqual([{ send: 'press_list', items }])
+})
+
 test('a list that stopped offers what its item allows, each way names the item, and none takes a press at once', async ({ company, page }, info) => {
   await page.clock.install({ time: new Date(AT) })
   three(company)
