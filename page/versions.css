@@ -1,4 +1,4 @@
-/* The version of each image, on testnet beside mainnet */
+/* The version of each image, on one place beside the other */
 #versions { max-width: 44rem; margin: 0 auto; }
 #versions h2 { margin: 0 0 0.6rem; font-size: var(--t-ask); }
 #versions table { width: 100%; border-collapse: collapse; }

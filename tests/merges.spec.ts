@@ -5,11 +5,12 @@ import { type Company, expect, test } from './open.js'
 const view = (page: Page) => page.getByRole('region', { name: 'Merges' })
 const button = (page: Page, name: string) => view(page).getByRole('button', { name })
 /** Has the company answer `change` in place of what the sample says. */
-const says = (company: Company, change: Partial<Merges>) => Object.assign(company.answers['page.merges']!, change)
+const says = (company: Company, change: Partial<Merges>) => Object.assign(company.answers.merges!, change)
 const at = '2026-05-04T09:00:00Z'
 
 test('it says how merging by itself stands and what is on hold', async ({ company, page }, info) => {
   says(company, { hidden: 1 })
+  company.answers.merges!.holds[0]!.pr.size = { files: 4, added: 23, removed: 1 }
   await company.open('/#merges')
   await expect(view(page).getByRole('heading').first()).toHaveText('Finished pull requests merge by themselves')
   await expect(view(page)).toContainText('Checks passed, every review in, nothing on hold.')
@@ -17,9 +18,11 @@ test('it says how merging by itself stands and what is on hold', async ({ compan
   await expect(view(page)).toContainText('lead-1 turned it on, ')
   await expect(view(page).getByRole('heading', { name: 'On hold: 3' })).toBeVisible()
   const held = view(page).getByRole('listitem').first()
-  await expect(held.getByRole('link', { name: 'Print the menu for summer' })).toHaveAttribute('href', 'https://github.com/acme/site/pull/31')
+  await expect(held.locator('strong')).toHaveText('Print the menu for summer')
+  await expect(held.locator('.request')).toHaveText('https://github.com/acme/site/pull/314 files, +23 −1')
+  await expect(held.locator('.request a')).toHaveAttribute('href', 'https://github.com/acme/site/pull/31')
   await expect(held).toContainText('The menu shows last year\'s prices.')
-  await expect(held).toContainText('31 of site, put on hold by dev-1, ')
+  await expect(held).toContainText('Put on hold by dev-1, ')
   await expect(view(page)).toContainText('1 of them hidden on this page')
   await expect(view(page).getByRole('heading', { name: 'Merges by itself, last 7 days' })).toBeVisible()
   const merged = view(page).getByRole('listitem').filter({ hasText: 'Merged ' })
@@ -27,7 +30,7 @@ test('it says how merging by itself stands and what is on hold', async ({ compan
   const commit = merged.getByRole('link', { name: 'the commit' })
   await expect(commit).toHaveAttribute('href', `https://github.com/acme/site/commit/${'5'.repeat(40)}`)
   await expect(commit).toHaveAttribute('title', '5'.repeat(40))
-  await expect(merged).toContainText('28 of site, approved by rev-1 and lead-1')
+  await expect(merged).toContainText('Approved by rev-1 and lead-1')
   await expect(view(page)).toContainText('Didn’t merge, ')
   await expect(view(page)).toContainText('GitHub asks for one more approval.')
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
@@ -41,16 +44,16 @@ test('the list never waits for the titles, and keeps them when a read fails', as
   company.held['page.merge_titles'] = told.promise
   await company.open('/#merges')
   const held = view(page).getByRole('listitem').first()
-  await expect(held.getByRole('link', { name: 'Pull request 31 of site' })).toBeVisible()
+  await expect(held.getByRole('link', { name: 'site/pull/31' })).toBeVisible()
   await expect(held).toContainText('Put on hold by dev-1, ')
   told.resolve()
-  const titled = view(page).getByRole('link', { name: 'Print the menu for summer' })
+  const titled = view(page).getByText('Print the menu for summer')
   await expect(titled).toBeVisible()
-  await expect(view(page).getByRole('link', { name: 'Pull request 34 of site' })).toBeVisible()
+  await expect(view(page).getByRole('link', { name: 'site/pull/34' })).toBeVisible()
   delete company.answers['page.merge_titles']
   says(company, { hidden: 1 })
   const failed = page.waitForResponse('**/answers/page.merge_titles')
-  company.move('waits')
+  company.move('prs')
   expect((await failed).status()).toBe(503)
   await expect(view(page).getByRole('heading', { name: 'On hold: 3' })).toBeVisible()
   await expect(titled).toBeVisible()
@@ -59,11 +62,11 @@ test('the list never waits for the titles, and keeps them when a read fails', as
 // Break: keep the titles whatever the page forgets.
 test('a title goes once what may be shown has changed', async ({ company, page }) => {
   await company.open('/#merges')
-  const titled = view(page).getByRole('link', { name: 'Print the menu for summer' })
+  const titled = view(page).getByText('Print the menu for summer')
   await expect(titled).toBeVisible()
   delete company.answers['page.merge_titles']
   company.move('unnamed')
-  await expect(view(page).getByRole('link', { name: 'Pull request 31 of site' })).toBeVisible()
+  await expect(view(page).getByRole('link', { name: 'site/pull/31' })).toBeVisible()
   await expect(titled).toHaveCount(0)
 })
 
@@ -84,7 +87,7 @@ test('where nothing merged by itself it says nothing of it', async ({ company, p
   await expect(view(page).getByRole('heading', { name: 'On hold: 2' })).toBeVisible()
   await expect(view(page)).not.toContainText('Merges by itself')
   says(company, { merged_hidden: 2 })
-  company.move('waits')
+  company.move('prs')
   await expect(view(page)).toContainText('2 more hidden on this page')
 })
 
@@ -97,15 +100,15 @@ test('while it is off it says who ended it, or that nobody ever began', async ({
   await expect(view(page)).toContainText('You turned it off, ')
   await expect(view(page)).not.toContainText('A person or a member merges each one.')
   says(company, off({ co: { owner: 'acme', repo: 'site', number: 31 } }))
-  company.move('waits')
+  company.move('prs')
   await expect(view(page)).toContainText('It turned itself off, ')
   const ended = view(page).getByText('a merge ended differently than planned').getByRole('link')
   await expect(ended).toHaveAttribute('href', 'https://github.com/acme/site/pull/31')
   says(company, off({ co: null }))
-  company.move('waits')
+  company.move('prs')
   await expect(view(page)).toContainText('than planned: one that is hidden on this page.')
   says(company, { switched: null })
-  company.move('waits')
+  company.move('prs')
   await expect(view(page)).toContainText('A person or a member merges each one.')
 })
 
@@ -116,7 +119,7 @@ test('it can end whatever the settings say, and begins only where a repository i
   await expect(view(page)).toContainText('Which repositories it works for can’t be read now.')
   await expect(button(page, 'Stop merging by itself')).toBeEnabled()
   says(company, { switched: null, repos: [] })
-  company.move('waits')
+  company.move('prs')
   await expect(view(page)).toContainText('No repository is set up for it.')
   await expect(view(page).getByRole('button')).toHaveCount(0)
 })
@@ -126,6 +129,7 @@ test('a press acts at once, and only the one that begins it asks for the passkey
   company.press = (sent) => {
     if (sent.send !== 'self_merge') return
     says(company, { switched: { to: sent.switch, by: 'owner', at } })
+    company.move('store')
     return { self_merge: sent.switch }
   }
   await company.open('/#merges')
@@ -151,6 +155,7 @@ test('both switches say at once that the press is on its way', async ({ company,
     company.press = async () => {
       await answer.promise
       says(company, { switched: { to, by: 'owner', at } })
+      company.move('store')
       return { self_merge: to }
     }
     await button(page, name).click()
@@ -168,10 +173,10 @@ test('what it says of a press goes once the switch moved', async ({ company, pag
   await company.open('/#merges')
   await button(page, 'Stop merging by itself').click()
   await expect(view(page)).toContainText('Nothing changed: ')
-  company.move('waits')
+  company.move('prs')
   await expect(view(page)).toContainText('Nothing changed: ')
   says(company, { switched: { to: 'off', by: 'owner', at } })
-  company.move('waits')
+  company.move('prs')
   await expect(view(page)).toContainText('You turned it off, ')
   await expect(view(page)).not.toContainText('Nothing changed: ')
 })

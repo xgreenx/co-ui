@@ -1,6 +1,6 @@
 // What the daemon's routes answer, field for field.
 
-/** `page.tasks`. What the page may not show is none. */
+/** The open tasks, as the page puts them together from the stream. What it may not show is none. */
 export interface Tasks {
   /** The open tasks by orbit, the longest placed first, those on none last. */
   tasks: Task[]
@@ -8,6 +8,8 @@ export interface Tasks {
   unread: number
   /** Those tasks, by id, where the daemon names them. */
   unread_in?: string[]
+  /** How many times each order over all tasks was written: the board's of the tasks, and the rows set to a place of their own. None from an older co. */
+  bases?: { board: number; global: number }
 }
 
 export interface Task {
@@ -22,6 +24,12 @@ export interface Task {
   paused: string | null
   /** Whether its pull requests merge without the owner. */
   merges_without_owner: boolean
+  /** Its place on the board, counted from 1 over every open task, those the page leaves out too. */
+  place?: number | null
+  /** Whether it came after the board's order was written, and so stands behind all it names. */
+  new?: boolean
+  /** Which order of its rows their places are of. */
+  base?: number
   /** Its priority; none until somebody has placed it. */
   orbit: Orbit | null
   /** Since when it is on that orbit. */
@@ -29,6 +37,8 @@ export interface Task {
   rows: Row[]
   /** How many rows of its plan are done; none for a plan without rows. */
   filled: { done: number; all: number } | null
+  /** How much work its plan is: the open and the done rows' points, and how many of each say none. */
+  points?: { open: number; done: number; open_without: number; done_without: number }
   prs: TaskPr[]
   /** The task's own that hold, the newest first. */
   decisions: Decision[]
@@ -71,6 +81,19 @@ export interface Row {
   free_for: string | null
   /** What it waits for. */
   on_hold: string | null
+  /** How the orders name it, `T-0001/Menu`; none for a second open row of the same first word. */
+  key?: string | null
+  /** Its place in its task, counted from 1. */
+  place?: number | null
+  /** Whether it came after the order of its task was written. */
+  new?: boolean
+  /** Its place among the open rows of all tasks, counted from 1: work is offered in this order. */
+  global?: number | null
+  /** Whether it was set to that place, whatever the place of its task. */
+  set?: boolean
+  /** How much work it is; none where its plan says not. */
+  points?: number | null
+  state?: 'open' | 'taken' | 'waits' | 'held' | 'in_review' | 'other'
 }
 
 /** `page.rows`: the rows of a task's plan, in its order. */
@@ -90,6 +113,12 @@ export interface PlanRow {
   /** Since when the member that took it holds it; none where the plan names its owner itself. */
   taken: string | null
   state: 'waiting' | 'held' | 'done' | 'dropped'
+  /** How much work it is; none where its plan says not. */
+  points?: number | null
+  /** The features it serves, by their names, `T-0002/Talk` for one of another task; none from an older co. */
+  features?: string[]
+  /** The orbit it was placed on; none where it stands as the plan has it, and none once it is closed. */
+  orbit?: Orbit | null
   /** The ids of the rows of this plan that come first. */
   after: string[]
   /** The rows of other tasks that come first. */
@@ -98,17 +127,31 @@ export interface PlanRow {
   words: string[]
 }
 
-/** An open pull request of a task. */
-export interface TaskPr {
+/** How much a pull request changes at the head that would merge, as GitHub counts it. */
+export interface RequestSize {
+  files: number
+  added: number
+  removed: number
+}
+
+/** A pull request, with its size once GitHub has told it. */
+export interface SizedRequest {
   owner: string
   repo: string
   number: number
+  size?: RequestSize | null
+}
+
+/** An open pull request of a task. */
+export interface TaskPr extends SizedRequest {
   /** The member who linked it. */
   registered_by: string | null
   /** Who moves next. */
   move: 'author' | 'reviewers' | 'merge'
-  /** Since when. */
-  since: string
+  /** co tells none. */
+  since: null
+  /** The plan rows it is for, by their ids, in the order named; none from an older co. */
+  rows?: string[]
 }
 
 /** A feature of a task, in its final form; a text that the page does not show is null. */
@@ -157,7 +200,7 @@ export interface Blocker {
   since: string
 }
 
-/** `page.waits`: what waits on the owner. */
+/** What waits on the owner. */
 export interface Waits {
   items: Item[]
   blockers: OwnersBlocker[]
@@ -189,6 +232,8 @@ export interface Item {
   since: string
   /** The page of what ends it: a pull request or a workflow run. */
   link?: string
+  /** The pull requests that it merges or asks about; an older server names none. */
+  requests?: SizedRequest[]
   details?: Details
   /** The digest of the item as it is now: an answer in words to one that was written anew carries another. */
   mark: string
@@ -281,6 +326,8 @@ export type Sent =
   | { send: 'take_back'; item: number }
   | ListSent
   | ({ send: 'free_disk' } & FreeDisk)
+  /** Measure the disk anew. */
+  | { send: 'measure_disk' }
   | ({ send: 'docker' } & DockerWish)
   | ({ send: 'self_merge' } & Switching)
 
@@ -297,7 +344,7 @@ export type ListSent =
   /** Start no more of a list. */
   | { send: 'end'; list: number }
   /** The owner was shown the talk of a task down to the entry at `place`. */
-  | { send: 'seen'; task: string; place: string }
+  | { send: 'seen'; task: string; row?: string; place: string }
 
 /** What the owner says with a form. */
 export type Word =
@@ -307,7 +354,7 @@ export type Word =
   | { says: 'task'; text: string }
   | { says: 'line'; to: string; text: string }
   /** Something about a task: its team lead gets it, and the manager a copy. */
-  | { says: 'about'; task: string; text: string }
+  | { says: 'about'; task: string; row?: string; text: string }
   | { says: 'staff'; role: string; more: boolean }
   /** `row` names one of the task's pieces. */
   | { says: 'assign'; member: string; task: string; row?: string }
@@ -323,6 +370,16 @@ export type Word =
   | { says: 'quiet'; on: boolean }
   /** Sets back what stood there before the named word. */
   | { says: 'undo'; word: string }
+  /** Drops a row of a task's plan; one with an open request is refused. */
+  | { says: 'cancel'; task: string; row: string }
+  /** Puts a task at a place among the open ones, the first being 1, as the order `base` stood when it was read. */
+  | { says: 'place_task'; task: string; at: number; base: number }
+  /** Puts a row at a place among its task's open ones, as the task's order `base` stood. */
+  | { says: 'place_row'; task: string; row: string; at: number; base: number }
+  /** Gives a row a place of its own among all tasks' rows, as the global list `base` stood. */
+  | { says: 'set_row'; task: string; row: string; at: number; base: number }
+  /** Takes a row's place of its own back, so that its task's place counts again. */
+  | { says: 'unset_row'; task: string; row: string; base: number }
 
 /** A file that went with a word or with the answer to one. */
 export interface Attached extends Stored {
@@ -425,15 +482,23 @@ export type Owned = 'earlier' | { act: string } | { topic: string } | { decision
 
 export type Hold = { member: string } | { row: { task: string; row: string } } | { wait: number }
 
-/** `versions.read`: what testnet and mainnet pin. */
+/** `versions.read`: what each of the two places pins. */
 export interface Versions {
   /** The newest report read; none before the first. */
-  report: { run: string; at: string; images: Image[] } | null
+  report: Report | null
   /** Set where the last look brought none. */
   failed: { why: string | null } | null
 }
 
-/** An image on both networks. */
+export interface Report {
+  run: string
+  at: string
+  /** The names of the two places, the one that a new version reaches first before the other; testnet and mainnet without it. */
+  places?: [string, string]
+  images: Image[]
+}
+
+/** An image on both places: `testnet` stands for the one that a new version reaches first, `mainnet` for the other. */
 export interface Image {
   name: string
   state: 'same' | 'testnet_ahead' | 'testnet_only' | 'mainnet_ahead' | 'digest' | 'older' | 'unparsed'
@@ -446,7 +511,7 @@ export interface Image {
   releases: string[]
 }
 
-/** `page.members`: the standing members, by role then name. */
+/** The standing members, by role then name. */
 export interface Members {
   members: Member[]
 }
@@ -476,7 +541,7 @@ export type Still =
     }
   | { is: 'unable'; why: 'off' | 'limit' | 'question' | 'down' }
 
-/** `page.switches`: what the owner turned off for the whole company. */
+/** The topic `switches` of `page.stream`, laid together: what the owner turned off for the whole company. */
 export interface Switches {
   /** Since when all work stands still; none while it goes on. */
   stopped: string | null
@@ -484,7 +549,7 @@ export interface Switches {
   quiet: { since: string | null } | null
 }
 
-/** `page.runs`: GitHub's checks of the open requests, and the queue of the machine that the company runs on. */
+/** The topic `runs` of `page.stream`, laid together: GitHub's checks of the open requests, and the queue of the machine that the company runs on. */
 export interface TestRuns {
   /** How far back it goes. */
   since: string
@@ -525,7 +590,7 @@ export interface QueuedRun {
   ended: { at: string; how: 'passed' | 'failed' | 'answered' | 'not_run' } | null
 }
 
-/** `page.merges`: whether complete requests merge by themselves, and the requests on hold. */
+/** The topic `merges` of `page.stream`, laid together: whether complete requests merge by themselves, and the requests on hold. */
 export interface Merges {
   /**
    * The last switch, by whom and when; none before the first, and then it is off. A member without a name is `null`. `co`
@@ -547,14 +612,14 @@ export interface Merges {
   merged_hidden: number
 }
 
-/** `page.merge_titles`: the titles of the requests in `page.merges`, each that is known and may be shown. */
+/** `page.merge_titles`: the titles of the requests in `Merges`, each that is known and may be shown. */
 export interface MergeTitles {
   titles: { pr: HeldRequest['pr']; title: string }[]
 }
 
 /** A request whose merge `co` started by itself. */
 export interface MergedRequest {
-  pr: { owner: string; repo: string; number: number }
+  pr: SizedRequest
   /** When the merge ended, or started where its end is not known. */
   at: string
   /**
@@ -570,7 +635,7 @@ export interface MergedRequest {
 
 /** A member keeps a request from merging. */
 export interface HeldRequest {
-  pr: { owner: string; repo: string; number: number }
+  pr: SizedRequest
   /** None for a member without a name. */
   by: string | null
   since: string
@@ -588,7 +653,7 @@ export interface Switched {
   self_merge: Switching['switch']
 }
 
-/** `page.notes`: what the members learned. */
+/** The topic `notes` of `page.stream`, laid together: what the members learned. */
 export interface Notes {
   /** The notes in use, in the order they were written. */
   notes: LiveNote[]
@@ -613,6 +678,10 @@ export interface LiveNote {
   question: { topic: string; question: string } | null
   /** What a program would do in its place. */
   program: string | null
+  /** Where its writer worked when it learned it: a repository or a folder. */
+  learned_in: string | null
+  /** What says that it is true: a link, or the id of a decision; none where only the members can read it. */
+  source: string | null
   /** How often it was shown by itself. */
   shown: { times: number; members: number; last: string | null }
 }
@@ -627,6 +696,30 @@ export interface Trigger {
   command: string[][]
 }
 
+/** The topic `gripes` of `page.stream`, laid together: what cost the members time, the dearest first. */
+export interface Gripes {
+  gripes: Gripe[]
+}
+
+export interface Gripe {
+  id: string
+  /** In the words of whoever named it first. */
+  text: string
+  /** How often it was named. */
+  times: number
+  /** Who named it, each once. */
+  by: string[]
+  /** The minutes it cost all who said so; 0 where nobody did. */
+  lost: number
+  /** Since when it is open. */
+  since: string
+  stands:
+    | { is: 'open' }
+    | { is: 'mending' | 'mended'; task: string; row: string }
+    | { is: 'decided'; decision: string }
+    | { is: 'no'; reason: string }
+}
+
 /** `page.day`: what happened in the tasks, oldest first. */
 export interface Day {
   events: Happened[]
@@ -637,6 +730,9 @@ export interface Day {
   /** How many tasks have a log that cannot be read. */
   unread: number
 }
+
+/** The topic `day` of `page.stream`, laid together: the last minute. */
+export type RecentDay = Omit<Day, 'next'>
 
 /** The days of one absence as one, read up to `until`. */
 export type Missed = Day & { until: string }
@@ -654,13 +750,13 @@ export type Happened = { at: string; task: string; by: string | null } & (
   | { kind: 'blocked'; to: string | null }
 )
 
-/** `msg.traffic`: who waits for whom, and who wrote to whom. */
+/** The topic `messages` of `page.stream`, laid together: who wrote to whom in the last half hour, the oldest first. */
 export interface Moves {
-  asks: OpenAsk[]
-  /** How many old asks an answer to `after` leaves out of `asks`; an older server lists them all. */
-  older?: number
   messages: Moved[]
+  /** Whether there were more than co tells of, so that the newest are missing. */
   more: boolean
+  /** Since when they are counted. */
+  since: string
 }
 
 export interface OpenAsk {
@@ -776,28 +872,250 @@ export interface Marks {
  * `crates/co-web/src/question.rs` names it too.
  */
 export interface Routes {
-  'page.tasks': Tasks
-  'page.waits': Waits
-  'page.members': Members
-  'page.mail': Mail
-  'page.notes': Notes
-  'page.roles': Roles
   'page.rows': Rows
   'page.talk': Talk
   'page.history': Past
   'page.decisions': Decisions
-  'page.switches': Switches
-  'page.wishes': Wishes
   'page.look': PageLook
   'versions.read': Versions
-  'msg.traffic': Moves
   'page.day': Day
   'page.follow': Marks
   'disk.look': DiskLook
-  'page.merges': Merges
-  'page.runs': TestRuns
   'page.merge_titles': MergeTitles
   'page.deploys': Deploys
+  /** Asked with `by_topic`, whose sample has a name of its own. */
+  'page.stream': Changes
+  'page.stream.by_topic': Changes
+}
+
+/** Which state of co's a page holds. */
+export interface Held {
+  /** When co started: another start counts anew. */
+  started: string
+  /** The number of the last change in it. */
+  change: number
+  /** What it is about. */
+  topics: StreamTopic[]
+}
+
+/** What a page may ask co to tell it of. */
+export type StreamTopic = 'table' | 'staff' | 'runs' | 'merges' | 'mail' | 'waits' | 'disk' | 'switches' | 'notes' | 'gripes' | 'wishes' | 'roles' | 'messages' | 'day'
+
+/** `page.stream` asked with `by_topic`: what to put into the state a page holds, by topic; one without a change is left out. */
+export interface Changes {
+  held: Held
+  topics: Partial<Record<StreamTopic, TopicChange>>
+}
+
+export interface TopicChange {
+  /** Whether it is the whole topic: whatever else the page holds of it goes. */
+  whole: boolean
+  set: { [K in keyof StreamEntries]: Pick<StreamEntries, K> }[keyof StreamEntries][]
+  gone: (
+    | 'table' | 'order' | 'staff' | 'runs' | 'tests_read' | 'merges' | 'waits' | 'disk'
+    | { epic: string } | { row: string } | { last: string } | { decided: string } | { requests: string } | { member: string } | { tested: PrLink } | { run: number }
+    | { hold: [PrLink, string, string | null] } | { merged: [PrLink, string] } | { mail: string } | { ask: [string, string] }
+    | 'switches' | 'notes' | { note: string } | 'gripes' | { gripe: string } | 'wishes' | { wish: WishKey } | 'roles' | { role: string }
+    | 'messages' | { message: string } | 'day' | { happened: [string, string, number] }
+    | { item: number } | { blocker: OwnersBlocker['blocker'] } | { pressed: number } | { disk_kind: string } | { unread: StreamTopic }
+  )[]
+}
+
+/** What names a wish: where it stands in the list, and its words. */
+export type WishKey = Pick<Wish, 'section' | 'number' | 'wish'>
+
+/** Each kind of thing in the state. In an order, one the page never shows is null, so each stands at its place. */
+export interface StreamEntries {
+  table: Pick<Table, 'bases' | 'unread_in' | 'hidden'> & {
+    epics: (string | null)[]
+    /** The tasks that lack a part, since a file can't be read. */
+    partly_in?: string[]
+  }
+  /** All open rows as work is offered. */
+  order: (string | null)[]
+  /** `more` is what only the task's own page shows; none where the task came or went between co's two reads. */
+  epic: Omit<TableEpic, 'place' | 'sum' | 'rows'> & {
+    rows: (string | null)[]
+    more: Pick<Task, 'goal' | 'orbit' | 'placed' | 'merges_without_owner' | 'filled' | 'spec' | 'blockers'> | null
+  }
+  /** The same of its row. */
+  row: Omit<TableRow, 'place' | 'global'> & { more: Pick<Row, 'says' | 'taken' | 'written' | 'on_hold' | 'state'> | null }
+  /** When a task's log last grew: it does with each event. */
+  last: { task: string; last: string }
+  /** What the owner decided on a task. */
+  decided: { task: string; decisions: Task['decisions'] }
+  /** Its open requests. */
+  requests: { task: string; prs: Task['prs'] }
+  /** The names of the standing members, by role then name. */
+  staff: string[]
+  member: Member
+  /** How many hours back the runs go, and whether the machine's queue reads. */
+  runs: { hours: number; queue: boolean }
+  /** When GitHub was last asked for each tested request, in their order. */
+  tests_read: { pr: PrLink; read: string }[]
+  tested: Omit<TestedRequest, 'read'>
+  /** One that ended longer ago than the hours of `runs` may stay until another moves. */
+  run: QueuedRun
+  merges: Omit<Merges, 'holds' | 'merged'>
+  hold: HeldRequest
+  merged: MergedRequest
+  /** A task in which he has not read all. */
+  mail: Mail['tasks'][number]
+  /** One entry for each member that owes the answer. */
+  ask: OpenAsk
+  /** What waits for him, by number and name in its order. */
+  waits: Omit<Waits, 'items' | 'blockers' | 'lists' | 'later'> & {
+    items: number[]
+    blockers: OwnersBlocker['blocker'][]
+    lists: number[]
+    later: { item: number; until: string }[]
+  }
+  /** Also one that is put off. */
+  item: Item
+  blocker: OwnersBlocker
+  pressed: PressedList
+  disk: Omit<DiskLook, 'kinds'>
+  disk_kind: DiskKind
+  switches: Switches
+  /** What holds for all notes, with their ids in their order. */
+  notes: Omit<Notes, 'notes'> & { notes: string[] }
+  note: LiveNote
+  /** Their ids in their order. */
+  gripes: string[]
+  gripe: Gripe
+  wishes: Omit<Wishes, 'wishes'> & { wishes: WishKey[] }
+  wish: Wish
+  roles: Omit<Roles, 'roles'> & { roles: string[] }
+  role: RoleSetup
+  messages: Pick<Moves, 'more'>
+  message: Moved
+  /** `more` says that more happened than co tells of, so that the newest are missing. */
+  day: Omit<RecentDay, 'events'> & { more: boolean }
+  /** `n` is its place among those of its task at its moment. */
+  happened: Happened & { n: number }
+  /** What co could not read: what a page holds of it is old, or missing. */
+  unread: StreamTopic
+}
+
+/** Where a row stands: none while a request of it is not read yet. */
+export type TableStage =
+  | 'stopped' | 'waiting' | 'not_started' | 'working' | 'in_review' | 'ready_to_merge' | 'unreleased' | 'merged' | 'live'
+
+/** What the rows of one place count; cancelled ones count only in `cancelled`. */
+export interface TableSum {
+  rows: number
+  points: number
+  without_points: number
+  stages: Partial<Record<TableStage, number>>
+}
+
+/** Every open epic in the owner's order, each with its pieces in theirs. */
+export interface Table {
+  epics: TableEpic[]
+  sum: TableSum
+  /** The orders' versions, for a move. */
+  bases: { board: number; global: number }
+  /** The tasks whose files can't be read, by id: they are missing from `epics`. */
+  unread_in: string[]
+  /** How many rows the page never shows. */
+  hidden: number
+}
+
+export interface TableEpic {
+  id: string
+  /** None where the page may not show it. */
+  title: string | null
+  /** On the board, counted from 1. */
+  place: number
+  new: boolean
+  base: number
+  step: string
+  paused: string | null
+  sum: TableSum
+  rows: TableRow[]
+  /** The rows the owner cancelled and can take back, the last one first; they count in no sum. */
+  cancelled: TableCancelled[]
+}
+
+/** A row the owner cancelled. */
+export interface TableCancelled {
+  key: string
+  id: string
+  label: string | null
+  points: number | null
+  plain: TableRow['plain']
+  at: string
+  /** The word that cancelled it, which an undo names. */
+  word: string
+}
+
+/** What a piece waits for: another piece, by its key and its plain words; a request; the answer to a question; a release, a draft one without a tag; or a run. */
+export type Awaited = { /** Whether it never comes as things stand. */ never: boolean } & (
+  | { kind: 'piece'; key: string; /** None where no open plan has it. */ name: string | null }
+  | ({ kind: 'request' } & Pick<TaskPr, 'owner' | 'repo' | 'number'>)
+  | { kind: 'question'; id: string; /** None where the page may not show it. */ what: string | null; to: string | null }
+  | { kind: 'release'; repo: string; tag: string | null }
+  | { kind: 'run'; id: number }
+)
+
+export interface TableRow {
+  key: string
+  id: string
+  /** None where the page may not show it. */
+  label: string | null
+  /** In its epic, counted from 1. */
+  place: number
+  new: boolean
+  /** Among all pieces; none for a cancelled one. */
+  global: number | null
+  /** Whether the global place was set by hand. */
+  set: boolean
+  points: number | null
+  owners: string[]
+  free_for: string | null
+  after: string[]
+  stage: TableStage | null
+  /** Whether that and what follows from it is what was last known, as GitHub has not told of its requests anew yet. */
+  last_known: boolean
+  /** Where `waits` is a list, a sentence that the list ends. */
+  next: string | null
+  /** What it waits for, less what the page never shows; none where its plan names nothing, or in the answer of an older co. */
+  waits?: Awaited[] | null
+  steps: { done: number; all: number } | null
+  moved: string | null
+  /** Its time in minutes, what that went to, and the wait since its last merge; none for one that nobody took or whose points give no time. */
+  time?: TimeUsed
+  /** The newest answer in its talk to why its time ran out. */
+  late?: LateAnswer
+  requests: (Pick<TaskPr, 'owner' | 'repo' | 'number'> & { state: 'draft' | 'open' | 'merged' })[]
+  plain: { what: string | null; why: string | null; gives: string | null } | null
+  /** The owner's words at the row, and the answers to them that he has not seen. */
+  comments: number
+  unseen: number
+}
+
+/** A part of a row's time. */
+export type TimePart = 'work' | 'reviews' | 'queues'
+
+/** The minutes a row has and what it used of them, from its take to its last merge, as moments: the page counts on from `at`. */
+export interface TimeUsed {
+  given: number
+  /** What it went to until `at`. */
+  parts: { work: number; reviews: number; queue: number }
+  /** When it last turned to another part, or its last merge. */
+  at: string
+  /** The part that grows since `at`; none while nothing does. */
+  runs: TimePart | null
+  /** When its requests all merged; none before. */
+  merged: string | null
+}
+
+/** A member's answer in a row's talk to why its time ran out. */
+export interface LateAnswer {
+  part: TimePart
+  /** What it says, on one line. */
+  text: string
+  at: string
 }
 
 /** The open tasks with something in their talk that the owner has not read, and how much. */
@@ -820,12 +1138,16 @@ export interface Parts {
   waits?: Asked | null
   members?: Members | null
   mail?: Mail | null
-  /** The messages, and since when they are counted. */
-  traffic?: (Moves & { since: string }) | null
+  traffic?: Moves | null
+  /** What happened to the tasks in the last minute, for a shape that shows the members. */
+  day?: RecentDay | null
+  /** The open asks between members. */
+  asks?: OpenAsk[] | null
   versions?: Versions | null
   /** What happened since the visit before this one. */
   missed?: Missed | null
   notes?: Notes | null
+  gripes?: Gripes | null
   roles?: Roles | null
   wishes?: Wishes | null
   disk?: DiskLook | null
@@ -833,6 +1155,8 @@ export interface Parts {
   runs?: TestRuns | null
   titles?: MergeTitles | null
   look?: PageLook | null
+  /** The mark of the tasks and the decisions: what is read beside the parts is read again once it moved. */
+  stored?: string
 }
 
 /** A piece of a plan, those it waits for or holds up, the whole way, and each step from one to the one after it. */
@@ -850,6 +1174,11 @@ export interface FreeDisk {
 /** A run that began, or that went on already. */
 export interface Freeing {
   freeing: string
+}
+
+/** It is measured anew, which takes minutes: `disk.look` says when that is done. */
+export interface Measuring {
+  measuring: 'disk'
 }
 
 /** The owner holds the machine that Docker runs in, or needs it no more. */
@@ -935,7 +1264,7 @@ export interface DiskRun {
   docker?: { bytes: number } | { nothing: string } | null
 }
 
-/** `page.wishes`: what the owner wished for, in the list's order. */
+/** The topic `wishes` of `page.stream`, laid together: what the owner wished for, in the list's order. */
 export interface Wishes {
   wishes: Wish[]
   /** How many plans that a wish names can't be read; such a wish keeps its written state. */
@@ -1009,13 +1338,13 @@ export interface Talk {
 /** One thing said. `place` is its key in the order; `at` is none where only the day was written down. */
 export type Said = { place: string; day: string; at: string | null } & (
   /** A sentence or a press of the owner's on the page. */
-  | { kind: 'word'; id: string; text: string; files?: Attached[]; task: string | null; readers: WordReader[]; stands?: Stands; settled: Settled[] }
+  | { kind: 'word'; id: string; text: string; files?: Attached[]; task: string | null; row?: string | null; readers: WordReader[]; stands?: Stands; settled: Settled[] }
   /** What the owner said elsewhere. */
   | { kind: 'said'; text: string; settled: Settled[] }
   /** An answer to a word. */
   | { kind: 'answer'; to: string; by: string | null; text: string | null; files?: Attached[] }
   /** What a member tells him unasked. */
-  | { kind: 'note'; by: string | null; text: string | null; files?: Attached[] }
+  | { kind: 'note'; by: string | null; text: string | null; files?: Attached[]; /** What it answers: why that row's time ran out, and which part took it. */ late?: { row: string; part: TimePart } }
   /** One that waits on him: `n` is its number on his list, which it leaves once it ends. */
   | { kind: 'question'; n: number; by: string | null; text: string | null }
   /** What was merged that day. */
@@ -1050,7 +1379,7 @@ export interface Settled {
   replaced_by: string | null
 }
 
-/** `page.roles`: how each role is set up, in the company's order. */
+/** The topic `roles` of `page.stream`, laid together: how each role is set up, in the company's order. */
 export interface Roles {
   roles: RoleSetup[]
   /** How many could not be read. */
@@ -1103,7 +1432,7 @@ export interface RoleReview {
 
 /** What the members do now: the day goes back a minute, the messages half an hour. */
 export interface Life {
-  day?: Day | null
+  day?: RecentDay | null
   moves?: Moves | null
 }
 
