@@ -70,9 +70,9 @@ for (const [how, reducedMotion] of [['at once', 'reduce'], ['rolling', 'no-prefe
     await expect(talk.getByText('Sentence 60', { exact: true })).toBeInViewport()
     // Above the end, where what comes stands out of sight.
     await talk.locator('.asked').first().evaluate((one) => one.scrollIntoView({ block: 'start' }))
-    const waits = company.answers['page.waits']!
+    const waits = company.answers.waits!
     const late = { ...structuredClone(waits.items[0]!), n: 77, what: 'Open on Mondays too?', since: '2026-05-04T11:30:00+00:00' }
-    company.answers['page.waits'] = { ...waits, items: [...waits.items, late] }
+    company.answers.waits = { ...waits, items: [...waits.items, late] }
     company.move('waits')
     const more = talk.getByRole('button', { name: '1 new below' })
     await expect(more).toBeVisible()
@@ -112,8 +112,8 @@ async function long(company: Company, tab: Page) {
   const top = (words: string) => log.getByText(words, { exact: true }).evaluate((one) => Math.round(one.getBoundingClientRect().top))
   /** Another way to say the first question, of many lines. */
   const grows = (words: string) => {
-    company.answers['page.waits']!.items[0].details!.because = words
-    company.answers['page.waits']!.items[0].what = words
+    company.answers.waits!.items[0].details!.because = words
+    company.answers.waits!.items[0].what = words
     company.move('waits')
   }
   return { place, log, top, grows, says: (n: number) => (talk.entries.unshift(at(n, '11:30')), company.move('mail')) }
@@ -147,7 +147,7 @@ test('what comes while the chat still opens is new below, and moves nothing', as
   await tab.addInitScript(() => addEventListener('animationstart', ({ target }) => {
     if (target instanceof Element && target.matches('.page')) for (const one of target.getAnimations()) one.playbackRate = 0.1
   }, true))
-  Object.assign(company.answers['page.waits']!, { items: [], blockers: [] })
+  Object.assign(company.answers.waits!, { items: [], blockers: [] })
   company.answers['page.talk'] = page(60, 1)
   const place = await opened(company, tab)
   const log = place.locator('.log')
@@ -311,7 +311,7 @@ test('what is cut above and drawn anew, or goes, leaves the rest under his eyes'
 /** Breaks: name a question by its element where he left the chat, since a card that is read anew draws its questions anew; or clear the chat without a last look, as WebKit tells late of a scroll. */
 test('when the program starts anew a chat that holds questions alone stands where it stood', async ({ company, page: tab }) => {
   company.answers['page.talk'] = { entries: [], next: null, hidden: 0 }
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const [first] = waits.items
   waits.items = Array.from({ length: 9 }, (_, i) => ({ ...structuredClone(first!), n: 70 + i, what: `Question ${i}? ${'It has many words. '.repeat(12)}` }))
   const log = (await opened(company, tab)).locator('.log')
@@ -334,7 +334,7 @@ test('when the program starts anew a chat that holds questions alone stands wher
 /** Break: use a line again by the question's key alone, and it holds the old question. */
 test('a question that goes and comes back while he scrolls stands as it is now', async ({ company, page: tab }) => {
   const { log } = await read(company, tab, 60)
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const { items } = waits
   const first = items.find(({ details }) => details?.task === 'T-0001')!
   await expect(log.locator('.asked', { hasText: first.what })).toBeAttached()
@@ -381,7 +381,7 @@ test('when the program starts anew no question flashes by, and the card keeps it
   await go(20)
   const box = await place.boundingBox()
   const [answers, talks] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
-  company.held['page.tasks'] = answers.promise
+  company.held.tasks = answers.promise
   company.held['page.talk'] = talks.promise
   company.move('unnamed')
   const ground = tab.locator('#card .page', { hasText: 'Reading the task…' })
@@ -399,7 +399,7 @@ test('only his own scroll, press and sentence move the chat', async ({ company, 
   // Safari keeps no place by itself.
   await tab.addInitScript(() => addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '* { overflow-anchor: none !important }' }))))
   const { place, log, stands, go, says } = await read(company, tab, 60)
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const question = log.locator('.asked').first()
   // It opens at its end, though a question waits far above.
   await expect(log.getByText('60. ')).toBeInViewport()
@@ -560,7 +560,7 @@ for (const how of ['yes', 'no', 'Another answer', 'Later'])
 test('what comes just as another window covers the page counts as seen once he is back', async ({ company, page: tab }) => {
   const talk = page(3, 1)
   company.answers['page.talk'] = talk
-  company.answers['page.waits']!.items = []
+  company.answers.waits!.items = []
   const place = await opened(company, tab)
   await expect.poll(() => company.seen.at(-1)?.place).toBe('p3')
   const covered = (hidden: boolean) =>

@@ -11,6 +11,7 @@ const PLACES: [string, number][] = [
   ['#wishes', 8],
   ['#versions', 3],
   ['#notes', 3],
+  ['#gripes', 3],
   ['#roles', 6],
   ['#disk', 5],
   ['#task/T-0001', 11],

@@ -117,6 +117,7 @@ export function merges(place, press, expect) {
     if (!on) expect()
     const made = button(on ? 'Stop merging by itself' : 'Let finished pull requests merge by themselves', () => void send(on ? 'off' : 'on'), !on)
     made.id = 'self-merge'
+    made.dataset.to = on ? 'off' : 'on'
     made.disabled = busy
     return [el('p', 'buttons', made)]
   }

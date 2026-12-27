@@ -32,7 +32,7 @@ async function enter(page: Page, company: Company) {
 // Breaks: leave the window's edge out of what `write` covers in space.js: names reach past the right edge. Let
 // `CARD.narrow` in seats.js be 28: some show one letter.
 test('a held eye names the planets in sight, cuts none at the edge and counts the others', async ({ company, page }) => {
-  const { tasks } = company.answers['page.tasks']!
+  const { tasks } = company.answers.tasks!
   const few = tasks.length
   while (tasks.length < 39) tasks.push({ ...structuredClone(tasks[tasks.length % few]!), id: `T-1${tasks.length}` })
   await enter(page, company)
@@ -89,7 +89,7 @@ test('the red numbers lead from one planet that waits to the next, and "The whol
 
 // Break: give the one pointed out in space.js its place at the right alone: long words run off the window.
 test('the words of the planet that waits stand whole in the window', async ({ company, page }) => {
-  for (const task of company.answers['page.tasks']!.tasks) task.title = 'Every request over the network has a limit of its own'
+  for (const task of company.answers.tasks!.tasks) task.title = 'Every request over the network has a limit of its own'
   await enter(page, company)
   const { width } = page.viewportSize()!
   const seen = new Set<string | null>()
@@ -147,7 +147,7 @@ test('"The whole" takes the step of the way closer away', async ({ company, page
 // Break: leave `if (state?.card) return` and the step below a card out of main.js: the whole comes with the card's end.
 test('"back" closes a card first, and leads out of the space after it', async ({ company, page }) => {
   // Without pieces a press on a planet opens its card.
-  for (const task of company.answers['page.tasks']!.tasks) task.filled = null
+  for (const task of company.answers.tasks!.tasks) task.filled = null
   await enter(page, company)
   await page.locator('.space-sun').tap()
   await expect(named(page)).toHaveCount(1)

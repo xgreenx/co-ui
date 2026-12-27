@@ -5,7 +5,7 @@ import {
   ShaderMaterial, SphereGeometry, Vector3,
 } from '../../three/three.js'
 import { numbers } from '../numbers.js'
-import { NOISE } from './grounds.js'
+import { ABOUT, NOISE, TURNED } from './grounds.js'
 import { tint } from './tint.js'
 
 const STONES = 900
@@ -76,13 +76,13 @@ attribute vec3 tone;
 varying vec3 own, w, shade;
 varying float seed;
 varying mat3 turned;
-vec3 about(vec3 v, vec3 a, float r) { return v * cos(r) + cross(a, v) * sin(r) + a * dot(a, v) * (1. - cos(r)); }
+${ABOUT}
 void main() {
   float r = spin.w * time + place.x * 40.;
   own = position;
   seed = place.x * 57.;
   shade = tone;
-  turned = mat3(about(vec3(1., 0., 0.), spin.xyz, r), about(vec3(0., 1., 0.), spin.xyz, r), about(vec3(0., 0., 1.), spin.xyz, r));
+  turned = ${TURNED};
   vec3 mid = round_();
   // One right before the eye would show its few corners, and hide what is behind.
   w = mid + turned * position * min(place.w, distance(cameraPosition, mid) * .035);

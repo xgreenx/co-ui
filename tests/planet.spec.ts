@@ -62,7 +62,7 @@ test('each kind has colours, and none is that of a sign', () => {
 
 // Break: say a member's key where they have a name.
 test('a planet tells a voice its share, its orbit, its people and what waits', () => {
-  const tasks = sample()['page.tasks']!.tasks
+  const tasks = sample().tasks!.tasks
   learn({ ...sample()['page.look']!, names: { 'dev-1': 'Ada' } })
   expect(spoken(tasks[0]!, 2)).toBe('Garden shop, 72 percent done, being built, on Now, on it: Ada, dev-2, rev-1, 2 wait for you')
   expect(spoken(tasks[4]!, 0)).toBe('Choir plan, no plan to count, being looked into, not placed yet')
@@ -70,7 +70,7 @@ test('a planet tells a voice its share, its orbit, its people and what waits', (
 
 // Breaks, each in turn: let a pause, what waits on the owner or a blocker go unsaid.
 test('the second line of a card says whom a task waits for, or whether it moves, and its step', () => {
-  const [garden, , recipes, maps] = sample()['page.tasks']!.tasks as [Task, Task, Task, Task]
+  const [garden, , recipes, maps] = sample().tasks!.tasks as [Task, Task, Task, Task]
   learn({ ...sample()['page.look']!, names: { 'dev-1': 'Ada' } })
   const blocker = { id: null, by: null, what: null, since: '2026-05-04T10:00:00Z' }
   const said = [
@@ -93,7 +93,7 @@ test('the second line of a card says whom a task waits for, or whether it moves,
 
 // Break: leave out what waits on the owner.
 test('only a planet that nobody and nothing moves stands still', () => {
-  const [garden, buses, , maps] = sample()['page.tasks']!.tasks
+  const [garden, buses, , maps] = sample().tasks!.tasks
   for (const task of [garden!, buses!]) for (const row of task.rows) row.owners = []
   garden!.prs = []
   // It waits on the owner; its pull request is read; nothing of either.
@@ -119,6 +119,29 @@ test('a card whose picture does not load has its colours', async ({ company, pag
   await expect(page.locator('#card .deck')).toHaveCSS('background-color', BASE)
   await expect(page.locator('#card .planet')).not.toHaveClass(/there/)
   await expect(page.locator('#card .status .now')).toBeVisible()
+})
+
+// Break: read or write the glass past kept.js: a closed store throws as the slider is drawn and at each change.
+test('the glass opens and moves with a closed store, and a kept number from before still reads', async ({ company, page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.addInitScript(() => localStorage.setItem('glass', '35'))
+  await company.open('/#task/T-0001')
+  const slider = page.getByRole('slider', { name: 'How solid the glass is' })
+  await page.getByRole('button', { name: 'Glass' }).click()
+  await expect(slider).toHaveValue('35')
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => {
+    const closed = () => {
+      throw new DOMException('The store is closed', 'SecurityError')
+    }
+    Storage.prototype.getItem = closed
+    Storage.prototype.setItem = closed
+  })
+  await page.getByRole('button', { name: 'Glass' }).click()
+  await slider.fill('60')
+  await expect(page.locator('html')).toHaveCSS('--firm', '0.6')
+  expect(errors).toEqual([])
 })
 
 // Breaks: keep the choice for this card alone; or let Escape close the card while the slider is open.

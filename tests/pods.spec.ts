@@ -19,7 +19,7 @@ function space() {
   return {
     planets,
     hear: (...events: Happened[]) =>
-      all.live({ day: { events, titles: {}, next: null, unread: 0 }, moves: { asks: [], messages: [], more: false } }, true),
+      all.live({ day: { events, titles: {}, unread: 0 }, moves: { messages: [], more: false, since: '2026-05-04T09:50:00Z' } }, true),
     again: all.again,
     at(seconds: number, still = false) {
       const { flies } = all.frame(0, still, [], eye, 900, seconds)
