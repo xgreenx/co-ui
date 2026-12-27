@@ -1,7 +1,7 @@
 // How a task stands: whether somebody works on it, its deployments, what holds it up, and what the owner can do with it.
 
 import { deployments } from '../deploys.js'
-import { el, moment, prLink, quietSince, swap } from '../dom.js'
+import { day, el, moment, prLink, swap } from '../dom.js'
 import { STEPS } from '../map/planet.js'
 import { nameOf } from '../named.js'
 import { past } from '../past.js'
@@ -16,6 +16,15 @@ import { SHOWN, edge, part } from './tile.js'
 
 /** Who moves next on a pull request, in words. */
 const MOVES = { author: 'its author works on it', reviewers: 'waits for its reviewers', merge: 'ready to merge' }
+
+const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long' })
+const DAY = 86_400_000
+
+/** The day since which nothing happened: its name within a week, then its date; nothing in the first 24 hours. @param {string} at */
+function quietSince(at) {
+  const long = Date.now() - Date.parse(at)
+  return long < DAY ? '' : long < 6 * DAY ? weekday.format(new Date(at)) : day(at)
+}
 
 /** @param {ReturnType<typeof tile>} status @param {ReturnType<typeof ways>} says @param {HTMLElement} back gets the focus of a button that is gone */
 export function standing(status, says, back) {

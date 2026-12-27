@@ -5,9 +5,13 @@ import { byId, el, SETTLES } from './dom.js'
 import { gentle } from './gentle.js'
 import { nextCard, REST, stops } from './needs.js'
 import './sight.js'
+import { gone } from './window.js'
 
 /** @import { Parts, Shape } from './answers.js' */
 /** @typedef {{ acts: ReturnType<typeof import('./press.js').buttons>, says: ReturnType<typeof import('./say/ways.js').ways> }} Hand */
+
+/** How long a card folds away, ms. */
+const FOLDS = 220
 
 /**
  * @param {object} page
@@ -30,7 +34,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   const cards = async () => (await Promise.all([import('./card.js'), tools()]))[0]
   /** Where the card stands in its window. */
   const stage = el('div', 'stage')
-  /** Leads from one question that waits to the next, while the address was reached by their button. @type {ReturnType<typeof import('./walk.js').walk> | undefined} */
+  /** Leads from one question to the next, while the address was reached by their button. @type {ReturnType<typeof import('./walk.js').walk> | undefined} */
   let round
   dialog.append(stage)
   /** Where the card stands: beside the space, or over the view. @type {ReturnType<typeof import('./card.js').beside> | undefined} */
@@ -46,8 +50,6 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   const here = () => location.hash.match(/^#task\/([^/]*)/)?.[1] ?? REST
   const inRound = () => !!history.state?.round
   const waits = () => stops(now())
-  /** When the card where nothing waits any more makes room for the next. @type {ReturnType<typeof setTimeout> | undefined} */
-  let passes
   /** How many cards came up so far. */
   let turns = 0
 
@@ -56,9 +58,11 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   function asks() {
     const [first] = waits()
     if (first === undefined) return nothing()
-    history.pushState({ ...over(), round: true }, '', `#task/${first.at}`)
     stage.inert = true
-    void drawCard().then(() => {
+    void (gone() ?? Promise.resolve()).then(() => {
+      history.pushState({ ...over(), round: true }, '', `#task/${first.at}`)
+      return drawCard()
+    }).then(() => {
       // The window gives it to its first open button, the arrow back.
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       settle(++turns)
@@ -90,57 +94,48 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   }
 
   /**
-   * The card folds away and that of `stop` comes up; without one, the walk is over. By his own hand it leaves to one side
-   * and the other comes from the other side.
-   * @param {ReturnType<typeof waits>[number]} [stop] @param {1 | -1} [way] @param {number} [from] how far beside its place it stands, px
+   * The card folds away and that of `stop` comes up; by his own hand to one side and from the other.
+   * @param {ReturnType<typeof waits>[number]} stop @param {1 | -1} [way] @param {number} [from] how far beside its place it stands, px
    */
   async function turn(stop, way, from = 0) {
-    stay()
     const mine = ++turns
     const calm = gentle.matches
     stage.inert = true
     const leaves = way ? [{ translate: `${from}px` }, { translate: `${-100 * way}%` }] : [{}, { opacity: 0, transform: 'translateY(-12%) scale(0.86)' }]
     const comes = way ? { translate: `${100 * way}%` } : { opacity: 0, transform: 'translateY(14%) scale(0.94)' }
-    const folds = calm ? undefined : stage.animate(leaves, { duration: 220, easing: 'ease-in', fill: 'forwards' })
-    // A window that closes meanwhile cancels it.
-    await folds?.finished.catch(() => {})
+    const folds = calm ? undefined : stage.animate(leaves, { duration: FOLDS, easing: 'ease-in', fill: 'forwards' })
+    // A closing window cancels it; a browser that draws no picture never ends it.
+    if (folds) await Promise.race([folds.finished.catch(() => {}), new Promise((done) => setTimeout(done, FOLDS))])
     if (mine === turns) await leave()
     // Another press came meanwhile, and turns to where it leads.
     if (mine !== turns) return folds?.cancel()
     if (inRound()) {
-      if (stop === undefined) {
-        close()
-        nothing()
-      } else {
-        history.replaceState(history.state, '', `#task/${stop.at}`)
-        await drawCard()
-        if (stop.key) shown?.ask(stop.key)
-        if (!calm) stage.animate([comes, {}], { duration: 260, easing: 'ease-out' })
-      }
+      history.replaceState(history.state, '', `#task/${stop.at}`)
+      await drawCard()
+      if (stop.key) shown?.ask(stop.key)
+      if (!calm) stage.animate([comes, {}], { duration: 260, easing: 'ease-out' })
     }
     folds?.cancel()
     settle(mine)
   }
 
-  /** The card that stands stays. */
-  function stay() {
-    clearTimeout(passes)
-    passes = undefined
+  /** The way to a question on another card, on the walk where one waits there. */
+  function on() {
+    const to = inRound() ? round?.after() ?? waits().find(({ at }) => at !== here()) : undefined
+    return to && (() => void turn(to))
   }
 
-  /** Shows how far he is; once nothing waits at this stop any more, the next one comes, unless he reads a page of the card. */
-  function pass() {
+  /** Shows how far he is. The next card comes by his own press alone. */
+  function far() {
     if (!inRound() || !round) return round?.hide()
     // Without an answer nobody knows what still waits, nor where before the tasks are read.
     const { tasks, waits: list } = reading.parts()
-    if (!list || tasks === undefined) return stay()
-    const all = waits()
-    round.show(all, here(), shown?.asks())
-    if (all.some(({ at }) => at === here()) || shown?.reads()) stay()
-    else passes ??= setTimeout(() => void turn(round?.after()), made?.STAYS)
+    if (list && tasks !== undefined) round.show(waits(), here(), shown?.asks())
   }
   /** The one that stands open. @type {ReturnType<typeof import('./card.js').card> | undefined} */
   let shown
+  /** Its task as it was read last: the card stays when the task leaves the list. @type {import('./answers.js').Task | undefined} */
+  let had
   /** The page that was open in it when what may be shown changed: read anew, it stands there again. @type {ReturnType<ReturnType<typeof import('./card.js').card>['stands']>} */
   let stands
   /** The card of what waits without a task, while it stands. @type {ReturnType<typeof import('./card.js').rest> | undefined} */
@@ -150,7 +145,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   async function drawCard() {
     const named = () => {
       const id = location.hash.match(/^#task\/([^/]+)/)?.[1]
-      return reading.parts().tasks?.tasks.find((one) => one.id === id)
+      return reading.parts().tasks?.tasks.find((one) => one.id === id) ?? (shown && had?.id === id ? had : undefined)
     }
     const { tasks, waits: list } = reading.parts()
     // While the tasks are read the card's files load, and no card stands with what may no longer be shown. One that stood
@@ -163,7 +158,6 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
         rests?.clear()
         shown = rests = undefined
         stood = ''
-        stay()
         const waits = el('p', 'none quiet', 'Reading the task…')
         const page = el('section', 'page glass', waits)
         page.style.animation = 'none'
@@ -210,8 +204,6 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
             void turn(to, way, from)
           })
         },
-        held: stay,
-        free: pass,
       })
       side.turns(() => void drawCard())
     }
@@ -226,19 +218,19 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
       rests = undefined
     }
     if (made && hand && task) {
-      shown ??= made.card(stage, hand.acts, hand.says, close, pass, { open: toPage, shut: () => void leave() })
+      shown ??= made.card(stage, hand.acts, hand.says, close, far, { open: toPage, shut: () => void leave(), on })
+      had = task
       shown.show(task, reading.parts())
       if (stands) shown.stay(stands)
       stands = undefined
-      // The last question may have been answered elsewhere while its page was open. While they are read nobody knows.
+      // A step forward may lead to a page where nothing waits any more. While they are read nobody knows.
       if (!shown.turn(history.state?.page) && reading.parts().waits !== undefined) void leave()
-      pass()
+      far()
     } else if (made && hand && last()) {
       rests ??= made.rest(stage, hand.acts, hand.says, close)
       rests.show(reading.parts())
-      pass()
+      far()
     } else {
-      stay()
       round?.hide()
       stood = ''
       if (side) side.hide()
@@ -258,6 +250,8 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
 
   /** Opens a page of the card by a step, so that "back" closes it first; from another page it takes that one's step. @param {import('./card.js').Name} page */
   function toPage(page) {
+    const wait = gone()
+    if (wait) return void wait.then(() => toPage(page))
     const state = { ...history.state, page }
     if (history.state?.page) history.replaceState(state, '')
     else history.pushState(state, '')
@@ -267,8 +261,11 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   /** Whether that step is on its way out: what closes next is the card. */
   let leaving = false
   /** Takes the step of the open page away, as "back" does; done once the page has heard of it. @returns {Promise<void>} */
-  const leave = () =>
-    new Promise((done) => {
+  const leave = async () => {
+    const wait = gone()
+    // Else it goes at once: a second quick "back" has to find it on its way.
+    if (wait) await wait
+    await new Promise((/** @type {(value?: unknown) => void} */ done) => {
       if (!history.state?.page) return done()
       addEventListener('popstate', () => {
         leaving = false
@@ -277,9 +274,12 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
       if (!leaving) history.back()
       leaving = true
     })
+  }
 
   /** Opens a card, at its question where that is asked for. @param {string} task @param {'needs'} [page] */
   function open(task, page) {
+    const wait = gone()
+    if (wait) return void wait.then(() => open(task, page))
     if (history.state?.page) return void leave().then(() => open(task, page))
     const address = `#task/${task}${page ? `/${page}` : ''}`
     // One card takes the place of another, so that one step back leaves both.
@@ -294,6 +294,8 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
 
   /** Closes the card as "back" does, or in place when the page was opened at it. */
   function close() {
+    const wait = gone()
+    if (wait) return void wait.then(close)
     if (history.state?.page) return void leave().then(close)
     if (history.state?.card) return history.back()
     history.replaceState(null, '', location.pathname)

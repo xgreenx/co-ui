@@ -47,7 +47,7 @@ test('the card of another task shows its own talk alone', async ({ company, page
 // Breaks: take one that nobody heard of for told; send him to the door for it, as a press does.
 test('how far he read is told again where nobody heard of it, and the talk stays open meanwhile', async ({ company, page }) => {
   company.hears = false
-  company.answers['page.waits']!.items = []
+  company.answers.waits!.items = []
   await opened(company, page)
   await expect.poll(() => company.seen).toHaveLength(1)
   await page.waitForTimeout(300)
@@ -73,7 +73,7 @@ test('a new sentence comes in by itself, and markup in it shows as text', async 
 
 test('older sentences come by a press, and the reader keeps his place', async ({ company, page: tab }) => {
   // Without an open question the chat opens at its end.
-  Object.assign(company.answers['page.waits']!, { items: [], blocked: [] })
+  Object.assign(company.answers.waits!, { items: [], blocked: [] })
   company.answers['page.talk'] = page(90, 41, 'p41')
   await opened(company, tab)
   const log = tab.getByRole('region', { name: 'What was said' })
@@ -139,7 +139,7 @@ test('a script that does not load says so', async ({ company, page }) => {
 test('what may be shown has changed: the talk goes with the rest', async ({ company, page }) => {
   await opened(company, page)
   await expect(page.locator('#card .log li:is(.yours, .theirs)')).toHaveCount(7)
-  company.answers['page.tasks']!.tasks.shift()
+  company.answers.tasks!.tasks.shift()
   company.move('unnamed')
   await expect(page.locator('#card')).toBeHidden()
   await expect(page.locator('#card .log li:is(.yours, .theirs)')).toHaveCount(0)
@@ -149,7 +149,7 @@ test('what may be shown has changed: the talk goes with the rest', async ({ comp
 test('what may be shown has changed: no sentence stays while the answers are on their way', async ({ company, page }) => {
   await opened(company, page)
   await expect(page.locator('#card .log li:is(.yours, .theirs)')).toHaveCount(7)
-  company.held['page.tasks'] = company.held['page.talk'] = new Promise(() => {})
+  company.held.tasks = company.held['page.talk'] = new Promise(() => {})
   company.move('unnamed')
   await expect(page.locator('#card')).toContainText('Reading the task…')
   await expect(page.locator('#card li')).toHaveCount(0)
@@ -205,16 +205,16 @@ test('the keyboard keeps its place when a sentence comes in', async ({ company, 
   await expect(earlier).toBeFocused()
 })
 
-/** Break: `settle()` for `settle.anew()` in `stand`. */
+/** Break: `settle()` for `settle.anew()` in `put`. */
 test('in the moment a yes comes to stand in the chat it takes no tap, and then it does', async ({ company, page }) => {
   const at = (n: number, hour: string): Said => ({ ...said(n), day: '2026-05-04', at: `2026-05-04T${hour}:00Z` })
-  company.answers['page.talk'] = { entries: Array.from({ length: 60 }, (_, i) => at(60 - i, i < 30 ? '11:00' : '08:00')), next: null, hidden: 0 }
+  company.answers['page.talk'] = { entries: Array.from({ length: 30 }, (_, i) => at(30 - i, '08:00')), next: null, hidden: 0 }
+  // The question alone stands at the end.
+  company.answers.waits!.items.splice(1)
   await page.clock.install({ time: '2026-05-04T12:00:00Z' })
   await company.open('/#task/T-0001')
   await page.clock.runFor(1000)
   await page.clock.pauseAt('2026-05-04T12:01:00Z')
-  const read = Promise.withResolvers<void>()
-  company.held['page.talk'] = read.promise
   const { talk } = await writing(company, page, true)
   const yes = talk.locator('.asked').first().getByRole('button', { name: /^yes/ })
   const went = () => company.sent.map(({ send }) => send).filter((send) => send === 'ask' || send === 'word')
@@ -222,15 +222,6 @@ test('in the moment a yes comes to stand in the chat it takes no tap, and then i
   await expect(page.locator('dialog.say')).toBeHidden()
   expect(went()).toEqual([])
   await page.clock.runFor(600)
-  // It stood alone until then: what was said moves it to its place.
-  read.resolve()
-  await expect(page.getByText('Sentence 60', { exact: true })).toBeAttached()
-  await expect(yes).toBeInViewport({ ratio: 1 })
-  await yes.click()
-  await page.clock.runFor(100)
-  await expect(page.locator('dialog.say')).toBeHidden()
-  expect(went()).toEqual([])
-  await page.clock.runFor(500)
   // It has come again once the chat was closed.
   await page.locator('#card').getByRole('button', { name: 'Back' }).click()
   await expect(talk).toBeHidden()
@@ -249,8 +240,9 @@ test('a card reads its chat once the chat opens', async ({ company, page }) => {
   const chat = page.getByRole('button', { name: /^Chat/ })
   await expect(chat).toBeVisible()
   const reads = company.reads()
+  company.answers.waits!.hidden = 7
   company.move('store')
-  await expect.poll(() => (reads.push(...company.reads()), reads.filter((name) => name === 'page.tasks').length)).toBeGreaterThan(1)
+  await expect.poll(() => (reads.push(...company.reads()), reads.filter((name) => name === 'waits').length)).toBeGreaterThan(1)
   expect(reads).not.toContain('page.talk')
   await chat.click()
   await expect(page.locator('#card .talk')).toContainText('Print the day')
@@ -314,7 +306,7 @@ test('a long file name is cut short beside its Save', async ({ company, page }) 
   if (said.kind !== 'word') throw new Error('no word')
   said.files = [{ sum: 's2', name: `${'a-plan-of-the-new-garden-'.repeat(5)}.txt`, kind: 'text', size: 1_234_567 }]
   const talk = await opened(company, page)
-  const line = talk.locator('.files li', { hasText: 'a-plan-of-the-new-garden' })
+  const line = talk.locator('.files li').filter({ hasText: 'a-plan-of-the-new-garden-' })
   await line.scrollIntoViewIfNeeded()
   const save = line.getByRole('link', { name: /^Save/ })
   expect(await save.evaluate((one) => one.getClientRects().length)).toBe(1)

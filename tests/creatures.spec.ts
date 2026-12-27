@@ -144,7 +144,7 @@ test('a role is drawn as the creature the company gives it, and its name knows h
   }
   const drawnAs = (kind: string) => {
     all.update({ tasks: { tasks: [], unread: 0 }, members: { members }, look: { creatures: { cook: kind }, sigils: {}, orbits: {}, names: {} } })
-    all.live({ moves: { asks: [ask], messages: [], more: false } }, false)
+    all.live({ moves: { messages: [], more: false, since: at } }, false)
     const {
       drawn: [ada],
     } = all.frame(1, true, [], eye(from(40)), HEIGHT, 1)

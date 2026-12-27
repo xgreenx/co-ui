@@ -25,17 +25,18 @@ test('an entry of a kind that the page does not know is left out, and all others
   await expect(talk).toContainText('Print the day on the bill too.')
 })
 
-// Break: leave a kind out of `KINDS`, or draw the question, and it stands there twice.
+// Breaks: leave a kind out of `KINDS`, or draw the question, and it stands there twice; or leave out what a note answers.
 test('what a member tells him and what was merged stand in the talk, a question only with its buttons', async ({ company, page }) => {
   const at = { day: '2026-05-04', at: '2026-05-04T09:30:00+00:00' }
   company.answers['page.talk']!.entries.unshift(
     { ...at, place: '2026-05-04T09:30:00/4', kind: 'note', by: 'dev-1', text: null },
     { ...at, place: '2026-05-04T09:30:00/3', kind: 'note', by: 'dev-1', text: 'The bill prints twice as fast.' },
+    { ...at, place: '2026-05-04T09:30:00/3b', kind: 'note', by: 'dev-1', text: 'Two reviews came after lunch.', late: { row: 'Bill', part: 'reviews' } },
     { ...at, place: '2026-05-04T09:30:00/2', kind: 'merged', prs: ['https://github.com/acme/site/pull/12', 'https://github.com/acme/site/pull/14'] },
     { ...at, place: '2026-05-04T09:30:00/1', kind: 'question', n: 5, by: 'lead-1', text: 'Offer delivery on Sundays?' },
   )
   const talk = await opened(company, page)
-  await expect(talk.locator('.theirs')).toContainText([/The calendar is ready/, /^acme\/site\/pull\/12 acme\/site\/pull\/14Merged · /, /^The bill prints twice as fast\.dev-1 · /, /^A note that is hidden on this page/])
+  await expect(talk.locator('.theirs')).toContainText([/The calendar is ready/, /^acme\/site\/pull\/12 acme\/site\/pull\/14Merged · /, /^Why Bill ran over, reviews: Two reviews came after lunch\.dev-1 · /, /^The bill prints twice as fast\.dev-1 · /, /^A note that is hidden on this page/])
   await expect(talk.getByText('Offer delivery on Sundays?')).toHaveCount(1)
 })
 

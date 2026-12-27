@@ -6,11 +6,11 @@ import { type Company, expect, hurry, rest, test } from './open.js'
 const AT = '2026-05-04T11:00:00Z'
 const RUN = 'https://github.com/acme/site/actions/runs/7'
 /** The mark of the merge on the list. */
-const MARK = (sample()['page.waits']!.items[1]!.stand as Ready).mark
+const MARK = (sample().waits!.items[1]!.stand as Ready).mark
 const pressed: Stand = { is: 'pressed', at: AT, link: null }
 
 /** The merge on the list, as it can be pressed. */
-const merge = (company: Company) => company.answers['page.waits']!.items[1]
+const merge = (company: Company) => company.answers.waits!.items[1]
 const ready = (company: Company) => merge(company).stand as Ready
 /** What he reads of a press: all but how GitHub joins the commits. */
 const told = (company: Company) => ready(company).shown.facts.filter(({ name }) => name !== 'Merged')
@@ -152,7 +152,7 @@ test('a press sends the newest mark, though all that he reads stays the same', a
   await company.open('/#waits/2')
   await expect(button(page)).toHaveText('Merge')
   await page.clock.pauseAt(new Date('2026-05-04T11:01:00Z'))
-  const told = page.waitForResponse((response) => response.url().includes('/answers/page.waits'))
+  const told = page.waitForResponse((response) => response.url().includes('topics=waits'))
   stand(company, { is: 'ready', ...structuredClone(ready(company)), mark: 'a902' })
   await (await told).finished()
   await expect(button(page)).toHaveAttribute('data-mark', 'a902')
@@ -275,7 +275,7 @@ test('a press without an answer asks the list, and only what did not start is of
   company.reads()
   await button(page).click()
   await expect(open(page)).toContainText('No answer came. It may still start: wait a moment before you press again.')
-  expect(company.reads()).toEqual(['page.waits'])
+  expect(company.reads()).toEqual(['waits'])
   company.press = () => {
     merge(company).stand = pressed
     return undefined
@@ -290,20 +290,22 @@ test('a list from before a press says nothing about it, however late it comes', 
   await company.open('/#waits/2')
   await expect(button(page)).toHaveText('Merge')
   const before = Promise.withResolvers<void>()
-  company.held['page.waits'] = before.promise
+  company.held.waits = before.promise
   company.reads()
+  company.answers.waits!.hidden = 7
   company.move('waits')
-  await expect.poll(() => company.reads()).toContain('page.waits')
-  delete company.held['page.waits']
+  await expect.poll(() => company.reads()).toContain('waits')
+  delete company.held.waits
   company.press = () => {
     merge(company).stand = pressed
     return undefined
   }
   await button(page).click()
   await expect(open(page)).toContainText('It is on its way.')
-  company.reads()
   before.resolve()
-  await expect.poll(() => company.reads()).toContain('page.waits')
+  company.answers.waits!.hidden = 8
+  company.move('waits')
+  await expect.poll(() => company.reads().length).toBeGreaterThan(0)
   await expect(open(page)).toContainText('It is on its way.')
   await expect(button(page)).toHaveCount(0)
 })
@@ -329,10 +331,13 @@ test('while the list has no answer either, nothing can be pressed again', async 
   await company.open('/#waits/2')
   await expect(button(page)).toHaveText('Merge')
   const list = Promise.withResolvers<void>()
-  company.held['page.waits'] = list.promise
+  company.held.waits = list.promise
   await button(page).click()
-  await expect(page.locator('#waits')).toContainText('What waits for you can’t be read right now.', { timeout: 15_000 })
-  await expect(button(page)).toHaveCount(0)
+  await expect(page.locator('#lost')).toHaveText('What waits for you can’t be updated right now. You see the last state.', { timeout: 15_000 })
+  await expect(button(page)).toHaveCSS('opacity', '0.35')
+  await rest(page)
+  await button(page).click()
+  await button(page).press('Enter')
   expect(company.sent).toHaveLength(1)
   merge(company).stand = pressed
   list.resolve()
@@ -458,7 +463,7 @@ test('what changed while a card was open is marked on it, whatever the list show
 
 /** The merge stands first on the card, a second one after it. */
 function two(company: Company) {
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const first = merge(company)
   const second = { ...structuredClone(first), n: 7, what: 'Merge the bill', link: 'https://github.com/acme/site/pull/14' }
   if (second.stand?.is === 'ready') second.stand.mark = 'c3d4'
@@ -466,7 +471,7 @@ function two(company: Company) {
   return { first, second }
 }
 
-test('the red tile merges at once beside its link, then the next one takes its place', async ({ company, page }, info) => {
+test('the red tile merges at once beside its link, and stays there', async ({ company, page }, info) => {
   await page.clock.install({ time: '2026-05-04T12:00:00Z' })
   two(company)
   company.press = () => pressed
@@ -481,32 +486,25 @@ test('the red tile merges at once beside its link, then the next one takes its p
   await expect(tile).toContainText('You pressed')
   await expect(page.getByRole('button', { name: 'Chat, 1 question waits for you' })).toBeVisible()
   await page.screenshot({ path: info.outputPath('pressed.png') })
-  await page.clock.runFor(1_600)
-  await expect(tile).toContainText('Merge the bill')
-  await expect(tile).not.toContainText('more')
-  // A press meant for the one before it falls on nothing.
-  await expect(tile.locator('.acts')).toHaveAttribute('inert')
-  await page.clock.runFor(500)
-  await tile.locator('.press').click()
-  await expect(tile).toContainText('It is on its way.')
-  expect(company.sent.map((sent) => sent.send === 'press' && [sent.item, sent.mark])).toEqual([[2, MARK], [7, 'c3d4']])
+  await page.clock.runFor(5_000)
+  await expect(tile).toContainText('Merge the calendar')
+  await expect(tile.locator('.press')).toHaveCount(0)
+  expect(company.sent.map((sent) => sent.send === 'press' && [sent.item, sent.mark])).toEqual([[2, MARK]])
 })
 
-test('one that is answered elsewhere gives its place to the next, which takes no press at first', async ({ company, page }) => {
+test('one that is answered elsewhere stays as over, and nothing takes its place', async ({ company, page }) => {
   await page.clock.install({ time: '2026-05-04T12:00:00Z' })
   const { second } = two(company)
   await company.open('/#task/T-0001')
   const tile = page.locator('#card .needs')
   await expect(tile).toContainText('Merge the calendar')
   await page.clock.pauseAt('2026-05-04T12:01:00Z')
-  company.answers['page.waits']!.items = [second]
+  company.answers.waits!.items = [second]
   company.move('waits')
-  await expect(tile).toContainText('Merge the bill')
-  await expect(tile.locator('.acts')).toHaveAttribute('inert')
-  await page.clock.runFor(500)
-  await expect(tile.locator('.acts')).not.toHaveAttribute('inert')
-  company.answers['page.waits']!.items = []
+  await expect(tile).toContainText('It no longer waits for you.')
+  await expect(tile).toContainText('Merge the calendar')
+  await expect(tile.locator('.press')).toHaveCount(0)
+  company.answers.waits!.items = []
   company.move('waits')
-  await expect(tile).toBeHidden()
   await expect(page.getByRole('button', { name: 'Chat', exact: true })).toBeVisible()
 })

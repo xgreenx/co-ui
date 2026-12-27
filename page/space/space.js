@@ -12,7 +12,7 @@ import { crowd } from './crowd.js'
 import { crystals } from './crystals.js'
 import { flight } from './flight.js'
 import { ground } from './ground.js'
-import { FULL, GONE } from './look.js'
+import { FULL, GONE, NEAR as WHOLE, NEARS } from './look.js'
 import { chipless } from './look/chip.js'
 import { plain } from './look/plain.js'
 import { beat } from './marks.js'
@@ -69,10 +69,12 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
   const scene = new Scene()
   const heaven = look.sky({ radius: SUN })
   const small = look.far()
+  const plainly = look.balls?.()
   const floor = ground()
   const crew = crowd(look.flock(), look.pods(), (task) => (task === null ? sun : planets.all.get(task)))
   const lines = chained()
   scene.add(heaven.behind, heaven.sun, floor.group, lines.object, small.object)
+  if (plainly) scene.add(plainly.object)
   renderer.setClearColor('#05070c')
 
   const { sunTitle, coming, layer, none, says } = above((event) => {
@@ -132,7 +134,7 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
       trip.leaves(one)
     },
   })
-  const deck = cards(V, { sky, over, sun, sunTitle, bodies: planets.all, beside, crewNames, ask, lap: LAP, near: NEAR }, () => ({
+  const deck = cards(V, { sky, over, sun, sunTitle, bodies: planets.all, beside, crewNames, ask, lap: LAP, near: NEAR }, () => ({ inside: system !== undefined,
     named: by.named, turned: pictures.turned, pointed: by.pointed, told, came: trip.came, chain, order: planets.order, spread: planets.spread,
     // With no planet the eye stays where it stands.
     begun: begun || !planets.order.length, drawn: paint.settled(),
@@ -150,8 +152,10 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
   const learned = crystals(sky, V, (q, finger) => by.meant(q, finger) || decided.has(q, finger), () => { location.hash = '#notes' }, moved)
   learned.show(chooser?.crystals?.() ?? true)
   scene.add(decided.object, learned.object)
-  /** The answer of the tasks with which the decisions were asked last. @type {Tasks | null | undefined} */
+  /** The mark of the store with which the decisions were asked last. @type {string | undefined} */
   let askedWith
+  /** The notes that the crystals show. @type {Parts['notes']} */
+  let notes
   /** What is shown. @type {Parts | undefined} */
   let laid
   for (const all of [moves, pieces]) {
@@ -190,17 +194,22 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
     const recolours = chooser?.step(dt, still.matches)
     let lively = flies || by.hand.busy() || !!recolours
     look2d(sun)
+    const dots = renderer.getPixelRatio()
+    /** The radius of its ball in dots; a system has none. @param {Body} one */
+    const ball = ({ planet, px }) => (plainly && planet.size ? px * dots * planet.size / planet.radius : Infinity)
+    /** Whether it is more than a plain ball. @param {Body} one */
+    const rich = (one) => !one.planet.over && ball(one) >= NEARS
     for (const one of planets.order) {
       one.seenAt.copy(one.at).add(one.touch.at)
       one.deep = look2d(one)
       const drawn = one.ready && one.seen && one.px >= FULL
-      one.planet.group.visible = drawn
+      one.planet.group.visible = drawn && rich(one)
       // A light too follows the hand.
       if (!drawn && !one.touch.lively()) continue
-      if (travels() || lively || one.touch.lively()) one.touch.step(dt * calm, one.awake)
+      if (one.touch.lively() || (!one.planet.over && (travels() || lively))) one.touch.step(dt * calm, one.awake)
       one.seenAt.copy(one.at).add(one.touch.at)
       if (one.touch.lively()) lively = true
-      if (!drawn) continue
+      if (!drawn || !rich(one)) continue
       one.planet.group.position.copy(one.seenAt)
       one.planet.group.updateMatrixWorld()
       one.planet.move(one.touch.state)
@@ -211,6 +220,8 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
     floor.frame(V.at, renderer.getPixelRatio(), company && { x: company.at.x, z: company.at.z, wide: company.radius * company.reach })
     const lights = planets.order.filter((one) => one.seen).map((one) => ({ at: one.seenAt, px: one.ready ? one.px : Math.min(one.px, FULL), tone: one.planet.tone, light: light(one), least: crew.visited().has(one.id) ? SEEN : undefined }))
     small.frame(lights, V.eye, V.size.h, clock)
+    plainly?.frame(planets.order.filter((one) => one.ready && one.seen && one.px >= FULL && (one.planet.over || ball(one) < WHOLE))
+      .map((one) => ({ at: one.seenAt, size: one.planet.size ?? one.radius, tone: one.planet.tone, light: light(one), over: one.planet.over ? seedOf(one.id) : undefined })), renderer, ask)
     const balls = [sun, ...planets.order.filter((one) => one.seen && one.px >= FULL)]
     const members = crew.frame(travels() ? dt : 0, still.matches, balls, V.eye, V.size.h, clock)
     deck.write(members.drawn)
@@ -220,7 +231,7 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
     if (decided.frame(clock, renderer.getPixelRatio(), sun, deck.written())) lively = true
     if (learned.frame(clock)) lively = true
     if (paint.ready()) renderer.render(scene, V.eye)
-    pictures.ends(picture, { lively, flies: members.flies, close: () => planets.order.some((one) => one.seen && one.px > NEAR) })
+    pictures.ends(picture, { lively, flies: members.flies, close: () => planets.order.some((one) => one.seen && !one.planet.over && one.px > NEAR) })
   }
 
   /** @param {Parts} parts */
@@ -232,7 +243,8 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
     V.limit.outer = Math.max(0, ...[...at.values()].map(({ distance }) => distance)) || 1
     deck.limits()
     if (planets.spread && !begun && V.size.w > 1) begin()
-    planets.travel(0)
+    // What moves while nobody sees it stands in its place at once.
+    planets.travel(pictures.seen() ? 0 : Infinity)
     // The first picture waits until it is known which planets there are.
     if (parts.tasks) paint.prepare(planets.order, planets.all)
   }
@@ -274,15 +286,11 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
     renderer.setSize(w, h)
     deck.settle()
   }
-  /** Whether another view hides the space, which then draws nothing. */
-  let hides = false
   const sized = new ResizeObserver(() => {
-    const back = hides && sky.clientWidth > 0
-    hides = !sky.clientWidth
-    if (hides) return pictures.rest()
+    if (!sky.clientWidth) return pictures.hide()
+    const back = pictures.show()
     resize()
     if (planets.order.length && !begun) begin()
-    pictures.anew()
     if (!back) return ask()
     // Before the browser paints: hidden, neither the cards nor what lies over the space had a size, so the cards stand
     // elsewhere until both are measured. This picture takes the place of the one on its way, the measure's own too.
@@ -313,17 +321,18 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
       if (tasks) planets.forget(system)
       if (other && begun) whole()
       crew.update(parts)
-      // One mark tells of tasks and decisions, and the page reads the tasks anew when it moves, not too often. With no
-      // tasks the page has put away all it read: what may be shown has changed.
-      if (tasks !== askedWith) {
-        askedWith = tasks
-        if (tasks) {
+      // The page tells when the store moved, not too often. Without its mark the page has put away all it read: what may
+      // be shown has changed.
+      if (parts.stored !== askedWith) {
+        askedWith = parts.stored
+        if (parts.stored) {
           decided.ask()
-          learned.ask()
-        } else {
-          decided.clear()
-          learned.clear()
-        }
+        } else decided.clear()
+      }
+      if (parts.notes !== notes) {
+        notes = parts.notes
+        if (notes) learned.lay(notes.notes)
+        else if (notes === undefined) learned.clear()
       }
       ask()
     },
@@ -375,6 +384,7 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
       heaven.close()
       star?.close()
       small.close()
+      plainly?.close()
       decided.close()
       learned.close()
       by.carried.close()

@@ -2,6 +2,7 @@
 
 import { day, el, linked, style } from './dom.js'
 import { nameOf } from './named.js'
+import { absent, some } from './parts.js'
 
 /** @import { LiveNote, Parts, Trigger } from './answers.js' */
 
@@ -28,9 +29,6 @@ const EVENTS = {
 const ALL = 'All notes'
 const EVERYWHERE = 'Notes for every repository'
 
-/** @param {number} n @param {string} one */
-const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
-
 /** Words of which each is there in one of its forms. @param {string[][]} words */
 const said = (words) => words.map((forms) => forms.map((form) => `\u201c${form}\u201d`).join(' or ')).join(' and ')
 
@@ -52,16 +50,18 @@ function when({ on, words, lacks, command }) {
 function count({ event, shown }) {
   if (!shown.times) return event ? 'never shown' : ''
   const last = shown.last ? `, last on ${day(shown.last)}` : ''
-  return `shown ${many(shown.times, 'time')} to ${many(shown.members, 'member')}${last}`
+  return `shown ${some(shown.times, 'time')} to ${some(shown.members, 'member')}${last}`
 }
 
 /** @param {LiveNote} note */
 function drawn(note) {
-  const { id, text, by, since, repositories, roles, event, question, program } = note
+  const { id, text, by, since, repositories, roles, event, question, program, learned_in, source } = note
   const how = [
     ...(event ? [when(event)] : []),
     ...(question ? [`Asked: ${question.question}`] : []),
     ...(program ? [`A program could do it: ${program}`] : []),
+    ...(learned_in ? [`Learned in ${learned_in}`] : []),
+    ...(source ? [`It rests on ${source}`] : []),
     `${by ? `Written by ${nameOf(by)}, valid` : 'Valid'} since ${day(since)}`,
   ]
   const facts = [repositories.join(', ') || 'every repository', roles.map(nameOf).join(', ') || 'every role', count(note)]
@@ -145,13 +145,11 @@ export function notes(place) {
       all = notes ? notes.notes.toSorted(newest) : []
       label.hidden = !all.length
       said.textContent = notes
-        ? `${many(notes.notes.length, 'note')} the members can use`
-        : notes === null
-          ? 'The notes can’t be read right now.'
-          : 'Reading the notes\u2026'
+        ? `${some(notes.notes.length, 'note')} the members can use`
+        : absent(notes, 'the notes')
       missing.textContent = [
-        ...(notes?.waiting ? [`${many(notes.waiting, 'more note')} still to be read by a second member.`] : []),
-        ...(notes?.unread ? [`${many(notes.unread, 'line')} of the record can\u2019t be read.`] : []),
+        ...(notes?.waiting ? [`${some(notes.waiting, 'more note')} still to be read by a second member.`] : []),
+        ...(notes?.unread ? [`${some(notes.unread, 'line')} of the record can\u2019t be read.`] : []),
       ].join(' ')
       const places = [ALL, EVERYWHERE, ...new Set(all.flatMap(({ repositories }) => repositories).toSorted())]
       const at = places.includes(chosen) ? chosen : ALL

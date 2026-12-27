@@ -3,14 +3,18 @@
 import { byId, called, clock, el, swap } from './dom.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
-import { back, fresh, keeps } from './fresh.js'
+import { finger } from './finger.js'
+import { meant } from './meant.js'
+import { fresh, looks } from './fresh.js'
 import { underWay } from './orbits.js'
 import { reader } from './reading.js'
+import { steadies } from './steady.js'
 import { heed } from './stumble.js'
 import { onOtherFiles } from './source.js'
 import { staged } from './stage.js'
 import { again, styled, viewed, VIEWS } from './views.js'
 import { all, asked, known, opens } from './waiting.js'
+import { closed, gone, opened, turned } from './window.js'
 
 heed()
 
@@ -19,8 +23,8 @@ heed()
 
 /** What a part is called where it got no answer; the others show that themselves. @type {Partial<Record<keyof Parts, string>>} */
 const NAMES = {
-  tasks: 'the tasks', members: 'the members', traffic: 'the messages', versions: 'the versions', missed: 'what changed',
-  notes: 'the notes', roles: 'the roles', wishes: 'what you asked for', merges: 'the merges', runs: 'the test runs', disk: 'the disk',
+  waits: 'what waits for you', tasks: 'the tasks', members: 'the members', traffic: 'the messages', asks: 'who waits for an answer', versions: 'the versions', missed: 'what changed',
+  notes: 'the notes', gripes: 'what cost time', roles: 'the roles', wishes: 'what you asked for', merges: 'the merges', runs: 'the test runs', disk: 'the disk',
 }
 /** The button at the edge, with how many things wait. */
 const needs = byId('needs')
@@ -32,7 +36,7 @@ let shape = NOTHING
 /** Whether the lists stand in place of the space. */
 let enlisted = false
 /** The tasks on their way to another orbit, for the space and the list. */
-const moves = underWay()
+const moves = underWay(() => reading.stored())
 const NO_DEPTH = 'This browser draws no 3D'
 /** The items with a press on its way, alone or in a list: none takes another. @type {Set<number>} */
 const sending = new Set()
@@ -42,6 +46,8 @@ const says = forms(async () => {
   const [{ sending }, { askWord, say }] = await Promise.all([import('./say/sending.js'), sends()])
   return sending(askWord, (sent) => reading.answered(say(sent)))
 }, (key) => asked(reading.parts().waits, key))
+/** Loads what sends his words, and the forms, once what he looks at is drawn: a line that breaks later would leave them out. */
+const ready = () => requestAnimationFrame(() => setTimeout(says.ready))
 /** The buttons about the whole company. */
 const whole = company(byId('say'), says)
 /** The buttons and the forms at what waits, once a card or a list has loaded them. @type {Hand | undefined} */
@@ -58,15 +64,13 @@ async function tools() {
   const [{ buttons }, { ways }, { press, takeBack, expectPress }] = await Promise.all([import('./press.js'), import('./say/ways.js'), sends()])
   if (hand) return hand
   const acts = buttons(
-    { press: (sent, passkey) => reading.answered(press(sent, passkey)), takeBack: (n) => reading.answered(takeBack(n)), expect: (sent) => expectPress({ send: 'press', ...sent }) },
+    { press: (sent, passkey) => reading.answered(press(sent, passkey)), takeBack: (n) => reading.answered(takeBack(n)), expect: (sent) => expectPress({ send: 'press', ...sent }, () => !!document.querySelector(`.press[data-item="${sent.item}"][data-mark="${sent.mark}"]`)) },
     reading.look,
     draw,
     sending,
   )
   acts.update(reading.parts().waits?.items ?? [])
-  // Once the card or list that waited for these is drawn: a line that breaks before his first word or form would leave
-  // it nothing to go out with.
-  setTimeout(says.ready)
+  ready()
   return (hand = { acts, says: ways(says, draw, moves, lasts) })
 }
 
@@ -82,13 +86,24 @@ const reading = reader({
 /** Says what the page shows from before, since no answer came. A view that has nothing to show says so itself. */
 function tell() {
   const parts = reading.parts()
-  const beside = (/** @type {keyof Parts} */ part) => part !== views.view() && VIEWS.some(([name]) => name === part)
+  // What waits stands in every view: its number, and its buttons on the cards.
+  const beside = (/** @type {keyof Parts} */ part) => part !== 'waits' && part !== views.view() && VIEWS.some(([name]) => name === part)
   const names = reading.lost().filter((part) => parts[part] && !beside(part)).flatMap((part) => NAMES[part] ?? [])
   const those = new Intl.ListFormat('en').format(names)
   byId('lost').textContent = reading.offline()
     ? 'No connection. Trying again.'
     : names.length ? `${those.charAt(0).toUpperCase()}${those.slice(1)} can’t be updated right now. You see the last state.` : ''
 }
+
+/** The buttons that answer or press what waits: none of a calm form. */
+const SENDS = ':is(.ask:not(.calm), .quick, .several, .tile.needs) button.button:not([data-opens], .read)'
+/** Whether the list of what waits is an old one, since its last read got no answer: it may show what is done by now. */
+const unsure = () => !!reading.parts().waits && reading.lost().includes('waits')
+document.addEventListener('click', (event) => {
+  if (!unsure() || !(event.target instanceof Element && event.target.closest(SENDS))) return
+  event.preventDefault()
+  event.stopPropagation()
+}, { capture: true })
 
 /** What was read, and what he answered or pressed here since. @returns {Parts} */
 function now() {
@@ -119,7 +134,12 @@ function unread(tasks) {
 }
 
 function draw() {
+  steadies(byId('shape').parentElement ?? document.body, now(), drawAll)
+}
+
+function drawAll() {
   tell()
+  document.body.classList.toggle('unsure', unsure())
   hand?.acts.update(reading.parts().waits?.items ?? [])
   const parts = now()
   const { waits } = parts
@@ -142,7 +162,7 @@ function draw() {
   const room = parts.disk && `${Math.round(parts.disk.free / 1e9)} GB`
   byId('room').textContent = room ?? ''
   byId('free').textContent = room ? `, ${room} free` : ''
-  moves.read(parts.tasks)
+  moves.read(parts.tasks, parts.stored)
   shape.update(parts)
   whole.update(parts)
   views.update(parts)
@@ -179,6 +199,7 @@ async function enter() {
   shape.update(now())
   card.again()
   reading.space()
+  ready()
 }
 
 /** Puts a member on a task, as the form of the task's card does. @type {import('./space/carry.js').Put} */
@@ -194,6 +215,7 @@ function enlist(why, ...way) {
   enlisted = true
   byId('shape').replaceChildren(el('p', 'none', `${why}, so what waits for you and the tasks stand here as lists; a task’s card has its chat.`), ...way)
   views.draw()
+  ready()
 }
 
 /** The lists stand in until the browser gives the space its 3D back. @param {HTMLCanvasElement} canvas */
@@ -223,6 +245,30 @@ const views = viewed({
   left: () => playing?.abort(),
 })
 
+const under = byId('under')
+const shut = () => under.hidePopover()
+under.addEventListener('toggle', () => (under.matches(':popover-open') ? opened(shut) : closed(shut)))
+// A link in the window takes over its step; one beside it closes the window and waits until the step is gone.
+addEventListener('click', (event) => {
+  const link = event.target instanceof Element && event.target.closest('a')
+  const to = link ? link.getAttribute('href') : undefined
+  if (!link || !to?.startsWith('#') || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey) return
+  const inside = under.contains(link)
+  const wait = inside ? undefined : gone()
+  if (!inside && !wait) return
+  event.preventDefault()
+  if (wait) {
+    // A key on the link leaves the window open.
+    shut()
+    void wait.then(() => (location.hash = to))
+  } else if (link.hash === location.hash) shut()
+  else {
+    // WebKit keeps the state of the step that is replaced.
+    history.replaceState(null, '')
+    location.replace(to)
+  }
+})
+
 /** Whether he is closer to something in the space, by a step that "back" undoes. */
 let inside = !!history.state?.inside
 /** The big task he is in. Its step names it, so that a page loaded anew finds the way in again. @type {string | undefined} */
@@ -240,6 +286,8 @@ let owed = false
 /** Going closer in the space is a step, so that "back" shows the whole again and doesn't leave the page. @param {string} [task] the one he goes into */
 function went(task) {
   if (views.view() !== 'shape') return
+  const wait = gone()
+  if (wait) return void wait.then(() => went(task))
   inside = true
   far = false
   // Closer to a piece he is still in its task.
@@ -262,6 +310,8 @@ function went(task) {
 
 /** The whole is in sight again by another way, so "back" has nothing to undo; or he is in no task any more, but still closer to something. @param {boolean} [still] */
 function returned(still) {
+  const wait = gone()
+  if (wait) return void wait.then(() => returned(still))
   within = undefined
   far = !still
   if (!inside) return
@@ -279,6 +329,7 @@ function returned(still) {
 }
 
 addEventListener('popstate', ({ state }) => {
+  if (turned(state)) return
   const before = views.view()
   views.draw()
   views.role()
@@ -330,9 +381,7 @@ async function playBack() {
   playing?.abort()
   const { signal } = (playing = new AbortController())
   const { playback } = await styled(import('./playback.js'), 'playback.css')
-  const names = new Map(tasks?.tasks.map((task) => [task.id, called(task)]))
-  const name = (/** @type {string} */ task) => missed.titles[task] ?? names.get(task) ?? task
-  await playback(byId('shape'), () => shape, missed, name, cardOf, card.closed, signal)
+  await playback(byId('shape'), () => shape, missed, tasks, cardOf, card.closed, signal)
   if (playing?.signal === signal) playing = undefined
 }
 
@@ -342,10 +391,10 @@ function cardOf(task) {
 }
 
 document.addEventListener('visibilitychange', reading.visible)
-// A tab behind another one shows him no place in the space that a load could take.
-keeps(() => !!playing || (!document.hidden && !!shape.away?.()))
+looks(() => !!playing || !!shape.away?.())
+meant()
+finger()
 onOtherFiles(fresh())
-back()
 draw()
 if (deep) void enter()
 else enlist(NO_DEPTH)

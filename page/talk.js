@@ -28,11 +28,6 @@ export function talk(send, goes, seen) {
   log.role = 'region'
   log.ariaLabel = 'What was said'
   const foot = el('div', 'write')
-  /** Leads to what came below while he read. */
-  const sign = el('button', 'button advise')
-  sign.type = 'button'
-  sign.hidden = true
-  const place = el('section', 'talk', log, el('div', 'fresh', sign), foot)
   /** How far he has seen each talk, as last told. @type {Map<string, string>} */
   const told = new Map()
   /** The talks where nobody heard of it: told once more when they are read again. @type {Set<string>} */
@@ -47,7 +42,8 @@ export function talk(send, goes, seen) {
   }
   const write = writing(send, goes, wrote)
 
-  const where = stays(log, sign, () => id && tell(id, held?.entries[0]?.place))
+  const where = stays(log, () => id && tell(id, held?.entries[0]?.place))
+  const place = el('section', 'talk', log, el('div', 'fresh', ...where.signs), foot)
 
   /** Which talk stands here. @type {string | undefined} */
   let id
@@ -71,7 +67,7 @@ export function talk(send, goes, seen) {
   earlier.dataset.opens = ''
   earlier.addEventListener('click', () => void older())
   /** Reads the newest entries. What was read stays when a later answer does not come. */
-  const newest = reads((signal) => /** @type {Read} */ (read)(undefined, signal), (answer) => where.rested(() => put(held ? joined(answer, held) : answer)), () => where.rested(() => put(held ?? null)))
+  const newest = reads((signal) => /** @type {Read} */ (read)(undefined, signal), (answer) => put(held ? joined(answer, held) : answer), () => put(held ?? null))
   /** The read of older entries that is on its way. @type {AbortController | undefined} */
   let digs
   /** Whether the last read of older entries got no answer. */
@@ -108,8 +104,7 @@ export function talk(send, goes, seen) {
       log.replaceChildren(
         el('p', 'none quiet', held === null ? 'The talk can’t be read right now.' : 'Reading the talk…'),
         ...(held === null ? [again] : []),
-        // On the way back to where he left the talk no question comes in between.
-        ...(asks.length && (held === null || !id || !where.knows(id)) ? [el('ul', '', ...asks.map(waits))] : []),
+        ...(asks.length && held === null ? [el('ul', '', ...asks.map(waits))] : []),
       )
       refocus()
       return stands([])
@@ -146,7 +141,7 @@ export function talk(send, goes, seen) {
     }
     clearTimeout(ages)
     const soon = entries.map(patience).filter((ms) => ms !== undefined && ms > 0)
-    if (soon.length) ages = setTimeout(() => where.rested(draw), Math.min(...soon.map(Number)) + 50)
+    if (soon.length) ages = setTimeout(draw, Math.min(...soon.map(Number)) + 50)
     const order = [...drawn.keys()]
     const last = Math.max(...[...lines.keys()].map((key) => order.indexOf(key)))
     /** What came at the end. */
@@ -193,13 +188,11 @@ export function talk(send, goes, seen) {
     draw()
     const answer = await read(before, mine.signal).catch(() => null)
     if (mine.signal.aborted) return
-    where.rested(() => {
-      digs = undefined
-      failed = !answer
-      // Many new ones may have moved the end meanwhile: then the older ones are asked for again.
-      if (answer && held) held = deeper(held, before, answer)
-      draw()
-    })
+    digs = undefined
+    failed = !answer
+    // Many new ones may have moved the end meanwhile: then the older ones are asked for again.
+    if (answer && held) held = deeper(held, before, answer)
+    draw()
   }
 
   return {
@@ -214,7 +207,8 @@ export function talk(send, goes, seen) {
       const same = sorted.length === asks.length && sorted.every(({ place }, i) => place === asks[i]?.place)
       if (name === id) {
         asks = sorted
-        return same ? undefined : where.rested(draw)
+        // One that stays may have grown or been answered.
+        return same ? stands([]) : draw()
       }
       this.clear()
       asks = sorted
@@ -223,9 +217,9 @@ export function talk(send, goes, seen) {
       foot.replaceChildren(...write(name, word))
       draw()
     },
-    /** Reads it, and stands at the question of the card, else where `stand` says. @param {string} [key] */
-    opened(key) {
-      if (!where.opened(now(), key)) void older()
+    /** Reads it. @param {{ key?: string, anew?: boolean }} [how] as `opened` of its place */
+    opened(how = {}) {
+      if (!where.opened(now(), how)) void older()
       if (begun) return
       begun = true
       newest.again()

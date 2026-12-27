@@ -1,26 +1,30 @@
-// The version of each image on testnet and on mainnet, side by side.
+// The version of each image on two places, such as testnet and mainnet, side by side.
 
 import { clock, day, el, linked, moment, style, swap } from './dom.js'
+import { absent, some } from './parts.js'
 
-/** @import { Image, Parts } from './answers.js' */
+/** @import { Image, Parts, Report } from './answers.js' */
 
 // The style comes with the script.
 await style('versions.css')
 
+/** @typedef {NonNullable<Report['places']>} Places */
+
 /**
  * What the two pins say together; nothing when they are the same.
  * @param {Image} image
+ * @param {Places} places
  */
-function gap({ state, releases }) {
+function gap({ state, releases }, [first, second]) {
   switch (state) {
     case 'same':
       return ''
     case 'testnet_ahead':
-      return `testnet is ahead${releases.length ? ` by ${releases.length} ${releases.length === 1 ? 'release' : 'releases'}` : ''}`
+      return `${first} is ahead${releases.length ? ` by ${some(releases.length, 'release')}` : ''}`
     case 'mainnet_ahead':
-      return 'mainnet is ahead'
+      return `${second} is ahead`
     case 'testnet_only':
-      return 'not on mainnet'
+      return `not on ${second}`
     case 'digest':
       return 'same version, built twice'
     case 'older':
@@ -39,15 +43,18 @@ function sum(images) {
   const differ = images.filter(apart).length
   const unknown = images.filter(({ state }) => state === 'unparsed').length
   return [
-    differ ? `${differ} of ${images.length} ${differ === 1 ? 'needs' : 'need'} a look` : `${images.length - unknown} shown ${images.length - unknown === 1 ? 'is' : 'are'} the same`,
+    differ ? `${differ} of ${images.length} ${differ === 1 ? 'needs' : 'need'} a look` : `${some(images.length - unknown, 'shown is', 'shown are')} the same`,
     ...(unknown ? [`${unknown} not known`] : []),
   ].join(', ')
 }
 
-/** @param {Image} image */
-function row(image) {
+/**
+ * @param {Image} image
+ * @param {Places} places
+ */
+function row(image, places) {
   const { name, testnet, mainnet, state, hold } = image
-  const said = gap(image)
+  const said = gap(image, places)
   const first = el('th', '', name, ...(said ? [el('small', 'quiet', said)] : []))
   first.scope = 'row'
   if (hold) {
@@ -66,23 +73,21 @@ export function versions(place) {
   return {
     /** @param {Parts} parts */
     update({ versions }) {
-      if (!versions) {
-        const words = versions === null ? 'The versions can’t be read right now.' : 'Reading the versions…'
-        return swap(place, el('div', '', el('p', 'none quiet', words)))
-      }
+      if (!versions) return swap(place, el('div', '', el('p', 'none quiet', absent(versions, 'the versions'))))
       const { report, failed } = versions
       const since = report ? ` These are from ${moment(report.at)}.` : ''
       const late = failed ? [el('p', 'late', `The versions can’t be read right now.${since}`)] : []
       if (!report) return swap(place, el('div', '', ...late, el('p', 'none quiet', 'No report yet.')))
-      const head = ['Image', 'Testnet', 'Mainnet'].map((words) => {
-        const cell = el('th', 'quiet', words)
+      const { places = ['testnet', 'mainnet'] } = report
+      const head = ['image', ...places].map((name) => {
+        const cell = el('th', 'quiet', name.charAt(0).toUpperCase() + name.slice(1))
         cell.scope = 'col'
         return cell
       })
       swap(place, el('div', '',
         el('h2', '', sum(report.images)),
         ...late,
-        el('table', '', el('thead', '', el('tr', '', ...head)), el('tbody', '', ...report.images.map(row))),
+        el('table', '', el('thead', '', el('tr', '', ...head)), el('tbody', '', ...report.images.map((image) => row(image, places)))),
         el('p', 'quiet', `As of ${day(report.at)}, ${clock(new Date(report.at))}. `, ...linked(report.run)),
       ))
     },

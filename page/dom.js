@@ -1,5 +1,7 @@
 // Elements and words that every view uses. Text enters the page as text, never as markup.
 
+import { still } from './steady.js'
+
 /** @import { Task, TaskPr } from './answers.js' */
 
 /** @param {string} id */
@@ -24,12 +26,22 @@ const styles = new Map()
 /** Loads the style of a script that the page starts without, once. @param {string} href @returns {Promise<void>} */
 export function style(href) {
   const one = styles.get(href) ?? new Promise((done, failed) => {
+    // Chromium asks for a sheet that doesn't count yet last of all; asked for ahead, it comes at once.
+    const ahead = el('link', '')
+    ahead.rel = 'preload'
+    ahead.as = 'style'
+    ahead.href = href
     const sheet = el('link', '')
     sheet.rel = 'stylesheet'
     sheet.href = href
-    sheet.addEventListener('load', () => done())
+    // While a sheet that counts is on its way, Safari takes the keyboard from a button that is drawn anew.
+    sheet.media = 'print'
+    sheet.addEventListener('load', () => {
+      if (sheet.sheet) sheet.sheet.media.mediaText = 'all'
+      done()
+    })
     sheet.addEventListener('error', failed)
-    document.head.append(sheet)
+    document.head.append(ahead, sheet)
   })
   styles.set(href, one)
   one.catch(() => styles.delete(href))
@@ -72,12 +84,11 @@ export function swap(body, fresh, calm = null) {
   const here = drawnAt.get(body) === turned
   drawnAt.set(body, turned)
   if (here && had.length === has.length && [...has].every((one, i) => one.isEqualNode(had[i]))) return
-  redraw(body, () => body.replaceChildren(...fresh.childNodes), (had) => (had.matches('.press') ? body.querySelector('button.press') : null) ?? calm)
+  redraw(body, () => still(body, () => body.replaceChildren(...fresh.childNodes)), (had) => (had.matches('.press') ? body.querySelector('button.press') : null) ?? calm)
 }
 
 const clockTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
 const dayMonth = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
-const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long' })
 
 /** @param {Date} at */
 export const clock = (at) => clockTime.format(at)
@@ -90,14 +101,6 @@ export function moment(at) {
   const then = new Date(at)
   const today = then.toDateString() === new Date().toDateString()
   return today ? clock(then) : `${dayMonth.format(then)}, ${clock(then)}`
-}
-
-const DAY = 86_400_000
-
-/** The day since which nothing happened: its name within a week, then its date; nothing in the first 24 hours. @param {string} at */
-export function quietSince(at) {
-  const long = Date.now() - Date.parse(at)
-  return long < DAY ? '' : long < 6 * DAY ? weekday.format(new Date(at)) : day(at)
 }
 
 /** The start of every address outside the page that it links. */
@@ -131,6 +134,9 @@ export function commitLink({ owner, repo }, commit) {
 /** An address on GitHub in a text, without the marks that close a quote, a bracket or a sentence behind it. */
 const ADDRESS = /(https:\/\/github\.com\/[^\s,;()[\]<>"'`*“”‘’]*[^\s,;()[\]<>"'`*“”‘’.:!?])/
 
+/** The moment at which an address shows a file of the default branch. */
+const MOMENT = /(?<=\/blob\/HEAD)@%7B[^/]*%7D(?=\/)/
+
 /**
  * What a task is called; its id when its title may not be shown.
  * @param {Pick<Task, 'id' | 'title'>} task
@@ -139,14 +145,14 @@ export const called = (task) => task.title ?? task.id
 
 /**
  * A text with each address on GitHub in it as a link; any other address stays text. The link's words are the address,
- * since a member wrote it: the owner sees whose repository it opens. One that the browser would read as another
- * address, by `..` in it, stays text.
+ * since a member wrote it: the owner sees whose repository it opens. Only a file's moment is left out. One
+ * that the browser would read as another address, by `..` in it, stays text.
  * @param {string} text
  */
 export function linked(text) {
   return text
     .split(ADDRESS)
-    .map((part, i) => (i % 2 && new URL(part).href === part ? away(part, part.slice(GITHUB.length)) : part))
+    .map((part, i) => (i % 2 && new URL(part).href === part ? away(part, part.slice(GITHUB.length).replace(MOMENT, '')) : part))
 }
 
 /**
@@ -177,12 +183,18 @@ export function once(event) {
   if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
 }
 
+/** A button that takes every click. @param {string} className @param {(event: MouseEvent) => void} press @param {...(Node | string)} children */
+export function plainButton(className, press, ...children) {
+  const made = el('button', className, ...children)
+  made.type = 'button'
+  made.addEventListener('click', press)
+  return made
+}
+
 /** The second of two quick presses, or a key held down, would fall on what stands here by then. @param {string} words @param {() => void} press */
 export function button(words, press, advise = false) {
-  const made = el('button', advise ? 'button advise' : 'button', words)
-  made.type = 'button'
+  const made = plainButton(advise ? 'button advise' : 'button', ({ detail }) => detail < 2 && press(), words)
   made.addEventListener('keydown', once)
-  made.addEventListener('click', ({ detail }) => detail < 2 && press())
   return made
 }
 

@@ -1,8 +1,9 @@
 // Who works with whom: the members in a ring, a line for each ask that waits, a faint one where two wrote.
 
-import { called, el, moment, style } from '../dom.js'
+import { called, el, moment, plainButton, style } from '../dom.js'
 import { doing } from '../doing.js'
 import { nameOf } from '../named.js'
+import { some, taskOf } from '../parts.js'
 import { line, send } from './lines.js'
 import { links, ties } from './links.js'
 import { load, order, seats } from './seats.js'
@@ -17,9 +18,6 @@ await style('ring/ring.css')
 
 /** The most lights sent at once. */
 const MOST_SENT = 12
-
-/** @type {(count: number, one: string, many: string) => string} */
-const some = (count, one, many) => `${count} ${count === 1 ? one : many}`
 
 /** @type {(kind: string, head: string, words: string) => HTMLElement} */
 const key = (kind, head, words) => el('li', kind, el('i', ''), el('span', '', el('b', '', head), words))
@@ -61,12 +59,10 @@ export function ring(place, open) {
 
   /** @param {string} name */
   function button(name) {
-    const made = el('button', 'seat', el('i', 'ball'), el('span', '', nameOf(name)))
-    made.type = 'button'
-    made.addEventListener('click', () => {
+    const made = plainButton('seat', () => {
       pressed = pressed === name ? undefined : name
       point()
-    })
+    }, el('i', 'ball'), el('span', '', nameOf(name)))
     made.addEventListener('pointerenter', (event) => {
       if (event.pointerType !== 'mouse') return
       under = name
@@ -84,12 +80,9 @@ export function ring(place, open) {
   function tell(name, { members, asks, pairs, onOwner }) {
     /** @type {(words: string, task: string | null) => HTMLElement} */
     const entry = (words, task) => {
-      const about = parts.tasks?.tasks.find(({ id }) => id === task)
+      const about = taskOf(parts, task)
       if (!about) return el('li', '', words)
-      const go = el('button', 'about plain', called(about))
-      go.type = 'button'
-      go.addEventListener('click', () => open(about.id))
-      return el('li', '', `${words}: `, go)
+      return el('li', '', `${words}: `, plainButton('about plain', () => open(about.id), called(about)))
     }
     const all = [
       ...(onOwner.includes(name) ? [entry('waits for you', null)] : []),

@@ -2,6 +2,7 @@
 
 import { el, moment, prLink, style } from './dom.js'
 import { nameOf, titleOf } from './named.js'
+import { absent, some } from './parts.js'
 
 /** @import { Parts, PromptPart, RoleReview, RoleSetup } from './answers.js' */
 /** @import { ways } from './say/ways.js' */
@@ -87,11 +88,9 @@ export function roles(place, says) {
       const role = named ? all.find(({ id }) => id === named) : all[0]
       const unread = roles?.unread ?? 0
       note.textContent = !roles
-        ? roles === null
-          ? 'The roles can’t be read right now.'
-          : 'Reading the roles…'
+        ? absent(roles, 'the roles')
         : unread
-          ? `${unread} ${unread === 1 ? 'role' : 'roles'} can’t be read.`
+          ? `${some(unread, 'role')} can’t be read.`
           : all.length
             ? ''
             : 'No role is shown.'
@@ -103,7 +102,7 @@ export function roles(place, says) {
           const title = titleOf(one)
           const link = el('a', '', title, el('small', 'quiet', `${members.length}`))
           link.href = `#roles/${id}`
-          link.ariaLabel = `${title}, ${members.length} ${members.length === 1 ? 'member' : 'members'}`
+          link.ariaLabel = `${title}, ${some(members.length, 'member')}`
           link.ariaCurrent = id === role?.id ? 'true' : null
           return link
         }),

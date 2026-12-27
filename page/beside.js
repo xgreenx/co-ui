@@ -2,8 +2,9 @@
 // In a narrow window the card takes the whole window. A swipe leads to the next card that needs him or to the one before;
 // where there is none before, a swipe to the right closes the card.
 
-import { el } from './dom.js'
+import { el, plainButton } from './dom.js'
 import { gentle } from './gentle.js'
+import { store, stored } from './kept.js'
 
 /** @import { Stop } from './needs.js' */
 
@@ -22,13 +23,8 @@ const MEANT = 12
 
 /** @returns {Stand} */
 function kept() {
-  try {
-    const { side, share } = JSON.parse(localStorage.getItem(KEPT) ?? '')
-    if (side === 'left' || side === 'right') return { side, share: within(share) }
-  } catch {
-    // Nothing was kept, or nothing that reads.
-  }
-  return { side: 'right', share: 0.5 }
+  const { side, share } = /** @type {{ side?: unknown, share?: unknown }} */ (stored(KEPT) ?? {})
+  return side === 'left' || side === 'right' ? { side, share: within(Number(share)) } : { side: 'right', share: 0.5 }
 }
 
 /** @param {number} share */
@@ -44,10 +40,8 @@ const within = (share) => Math.min(MOST, Math.max(LEAST, Number(share) || 0.5))
  * @param {(way: 1 | -1) => Stop | undefined} walk.step what the next one asks, or the one before
  * @param {(to: Stop) => Stop | undefined} walk.still the same card, while it needs him
  * @param {(to: Stop, way: 1 | -1, from: number) => void} walk.go the card leaves from so many px beside its place
- * @param {() => void} walk.held a finger moves the card
- * @param {() => void} walk.free it was let go, and stays
  */
-export function beside(dialog, head, cover, close, { stage, step, still: waits, go, held, free }) {
+export function beside(dialog, head, cover, close, { stage, step, still: waits, go }) {
   const wide = matchMedia('(min-width: 60rem)')
   const root = document.documentElement
   const edge = el('div', 'edge-grip')
@@ -55,8 +49,11 @@ export function beside(dialog, head, cover, close, { stage, step, still: waits, 
   edge.tabIndex = 0
   edge.ariaLabel = 'Width of the card'
   edge.ariaOrientation = 'vertical'
-  const over = el('button', 'edge-over', '⇄')
-  over.type = 'button'
+  const over = plainButton('edge-over', () => {
+    side = side === 'right' ? 'left' : 'right'
+    draw()
+    keep()
+  }, '⇄')
   over.ariaLabel = over.title = 'To the other side'
   const place = el('div', 'edge-of-card', edge, over)
   place.hidden = true
@@ -74,7 +71,7 @@ export function beside(dialog, head, cover, close, { stage, step, still: waits, 
     cover({ left: 0, right: 0, [side]: px }, held)
   }
   function keep() {
-    localStorage.setItem(KEPT, JSON.stringify({ side, share }))
+    store(KEPT, { side, share })
   }
   const sized = new ResizeObserver(() => draw())
 
@@ -94,11 +91,6 @@ export function beside(dialog, head, cover, close, { stage, step, still: waits, 
     if (!way) return
     event.preventDefault()
     share = within(share + way * STEP * (side === 'right' ? -1 : 1))
-    draw()
-    keep()
-  })
-  over.addEventListener('click', () => {
-    side = side === 'right' ? 'left' : 'right'
     draw()
     keep()
   })
@@ -132,7 +124,6 @@ export function beside(dialog, head, cover, close, { stage, step, still: waits, 
       down.swipes = true
       // The next finger takes the card from the glide.
       for (const glide of glides) glide.cancel()
-      held()
     }
     // To another card this one alone moves, and the bar under it stays; the whole window leaves as it closes.
     const led = down.led.has(way)
@@ -157,7 +148,6 @@ export function beside(dialog, head, cover, close, { stage, step, still: waits, 
       })
       if (goes && to) go(to, way, right)
       else if (goes && right > 0) close()
-      else free()
     })
   dialog.addEventListener('keydown', (event) => {
     const way = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0

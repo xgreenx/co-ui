@@ -116,7 +116,7 @@ test('the list is read again up to now, and an answer that changes none of it le
   const view = page.locator('#missed')
   await expect(view.getByRole('heading')).toContainText('4 tasks changed')
   const first = await view.locator('li').first().elementHandle()
-  company.answers['page.waits']!.hidden = 2
+  company.answers.waits!.hidden = 2
   company.move('waits')
   await expect(page.locator('#count')).toContainText('6things wait for you')
   expect(await first!.evaluate((row) => row.isConnected)).toBe(true)

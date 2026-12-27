@@ -8,7 +8,7 @@ const view = (page: Page) => page.getByRole('region', { name: 'Test runs' })
 /** The line that names `text`. */
 const line = (page: Page, text: string | RegExp) => view(page).getByRole('listitem').filter({ hasText: text })
 /** Has the company answer `change` in place of what the sample says. */
-const says = (company: Company, change: Partial<TestRuns>) => Object.assign(company.answers['page.runs']!, change)
+const says = (company: Company, change: Partial<TestRuns>) => Object.assign(company.answers.runs!, change)
 
 test.beforeEach(({ page }) => page.clock.install({ time: '2026-05-04T10:20:00Z' }))
 
@@ -41,7 +41,7 @@ test('it tells what goes, what waits, and how the last ones ended', async ({ com
 
 // Break: write the task or the command that the answer left out, or a time at the right edge of a phone.
 test('a run for a hidden task says only that it goes, and the button covers no time', async ({ company, page }) => {
-  const { here } = company.answers['page.runs']!
+  const { here } = company.answers.runs!
   says(company, { here: here!.map((run, n) => ({ ...run, what: n === here!.length - 1 ? { ...run.what!, holds: false, command: null } : null })) })
   await company.open('/#runs')
   await expect(view(page).getByRole('list').nth(1).getByRole('listitem').first()).toHaveText(/dev-1\s*runs 15 min\s*for a task that is hidden on this page$/)

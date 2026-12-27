@@ -1,6 +1,6 @@
 // The forms the owner speaks with, and what opens one.
 
-import { el, once } from '../dom.js'
+import { button, plainButton } from '../dom.js'
 
 /** @import { Word } from '../answers.js' */
 /** @import { sending } from './sending.js' */
@@ -38,16 +38,11 @@ export function forms(load, find) {
   }
 
   /** @param {string} words @param {(form: ReturnType<typeof fields>) => void} press */
-  function button(words, press) {
-    const it = el('button', 'button', words)
-    it.type = 'button'
-    it.addEventListener('keydown', once)
-    it.addEventListener('click', async ({ detail }) => {
-      if (detail > 1 || (await reach(press))) return
+  function opens(words, press) {
+    const it = button(words, async () => {
+      if (await reach(press)) return
       // A browser keeps a file that failed as failed until the page is loaded again.
-      const again = el('button', 'button', 'The form did not load. Load the page again')
-      again.type = 'button'
-      again.addEventListener('click', () => location.reload())
+      const again = plainButton('button', () => location.reload(), 'The form did not load. Load the page again')
       it.replaceWith(again)
       again.focus()
     })
@@ -55,11 +50,11 @@ export function forms(load, find) {
   }
 
   /** A form that turns something on or off. @param {string} words @param {string} note @param {Word} word */
-  const turn = (words, note, word) => button(words, ({ open }) => open({ title: words, note, make: () => word }))
+  const turn = (words, note, word) => opens(words, ({ open }) => open({ title: words, note, make: () => word }))
 
   return {
     send,
-    button,
+    button: opens,
     reach,
     turn,
     /** Fetches the forms and what sends before the first press needs them. */

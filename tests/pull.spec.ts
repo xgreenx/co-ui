@@ -53,7 +53,7 @@ test('from wherever a planet stands, each other orbit is in reach, and a nudge t
 // Breaks: leave the words as they were while the view moves; let a hand that went less than 16 px on the screen mean an
 // orbit, however far that is on the plane.
 test('the line at the hand names the orbit the task goes to, also where the view moved under a hand that rests', () => {
-  const [task] = sample()['page.tasks']!.tasks
+  const [task] = sample().tasks!.tasks
   const did: string[] = []
   let far = 1000
   const V = { aim: () => ({ intersectPlane: (_: unknown, spot: { set(x: number, y: number, z: number): unknown }) => spot.set(far, 0, 0) }) }
@@ -198,7 +198,7 @@ test.describe('in the space', () => {
     const piece = (id: string, state: PlanRow['state']): PlanRow =>
       ({ id, label: `The ${id}`, text: id, owners: [], taken: null, state, after: [], elsewhere: [], words: [] })
     const rows = [piece('Walls', 'waiting'), piece('Roof', 'waiting'), piece('Survey', 'done')]
-    company.answers['page.tasks']!.tasks[0]!.filled = { done: 1, all: rows.length }
+    company.answers.tasks!.tasks[0]!.filled = { done: 1, all: rows.length }
     company.answers['page.rows'] = { rows }
     await company.open()
     await enter(page)
@@ -241,7 +241,7 @@ test.describe('in the space', () => {
       // Each planet stays where it was measured until the hand presses there.
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.setViewportSize({ width: 1440, height: 900 })
-      const { tasks } = company.answers['page.tasks']!
+      const { tasks } = company.answers.tasks!
       // Short names, so that each of the 40 finds room for its card, whatever the letters of the machine.
       tasks.push(...Array.from({ length: more }, (_, i) => ({ ...tasks[0]!, id: `T-${1000 + i}`, title: `${i}`, orbit: (['now', 'next', 'later'] as const)[i % 3]! })))
       await company.open()
@@ -251,18 +251,29 @@ test.describe('in the space', () => {
       const ids = await cards.evaluateAll((all) => all.map((card) => (card as HTMLElement).dataset.task!))
       const said: string[] = []
       for (const id of ids) {
-        const box = (await page.locator(`.space-title[data-task="${id}"]`).boundingBox())!
-        const at = { x: box.x - 12, y: box.y + box.height / 2 }
+        // In a crowd a card stands a little over or under its planet, and right beside it once it is the only one.
+        const card = page.locator(`.space-title[data-task="${id}"]`)
+        const crowded = (await card.boundingBox())!
+        await page.mouse.move(crowded.x + crowded.width / 2, crowded.y + crowded.height / 2)
+        await expect(card).toHaveClass(/space-all/)
+        await page.keyboard.up('v')
+        await expect(cards).toHaveCount(1)
+        const alone = (await card.boundingBox())!
+        const at = { x: crowded.x - 12, y: alone.y + alone.height / 2 }
         await page.mouse.move(at.x, at.y)
         await page.mouse.down()
+        const words: string[] = []
         for (const [x, y] of [[14, 0], [-14, 0], [0, 14], [0, -14]] as const) {
           await page.mouse.move(at.x + x, at.y + y)
-          if (await line(page).isVisible()) said.push((await line(page).textContent())!)
+          if (await line(page).isVisible()) words.push((await line(page).textContent())!)
         }
+        expect(words.length, `the hand has ${id} at each nudge`).toBe(4)
+        said.push(...words)
         await page.keyboard.press('Escape')
         await page.mouse.up()
+        await names(page)
+        await expect(cards).toHaveCount(5 + more)
       }
-      expect(said.length).toBeGreaterThan(2 * (5 + more))
       expect(said.filter((words) => words.startsWith('To '))).toEqual([])
     })
   }
@@ -271,7 +282,7 @@ test.describe('in the space', () => {
   test('a task on no orbit is pulled to Later, and a long name takes one line at the hand', async ({ company, page }, info) => {
     writes(company)
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    const [one] = company.answers['page.tasks']!.tasks
+    const [one] = company.answers.tasks!.tasks
     one!.orbit = null
     one!.title = 'A garden shop that sells more kinds of seeds than any other one in town'
     await company.open()
@@ -336,8 +347,8 @@ test.describe('in the space', () => {
     // A card that was hidden has its height, and so its place, only with the next picture.
     await rest(page)
     const { from: there } = await ends(page)
-    company.answers['page.tasks']!.tasks[0]!.orbit = 'next'
-    company.answers['page.tasks']!.tasks[0]!.title = 'Garden shop, read anew'
+    company.answers.tasks!.tasks[0]!.orbit = 'next'
+    company.answers.tasks!.tasks[0]!.title = 'Garden shop, read anew'
     company.move('store')
     await expect(page.locator('.space-title[data-task="T-0001"]')).toContainText('read anew')
     await rest(page)
@@ -353,7 +364,7 @@ test.describe('in the space', () => {
     await page.evaluate(() => (location.hash = '#priorities'))
     await expect(card).toBeHidden()
     // What comes meanwhile is laid out without a size.
-    company.answers['page.tasks']!.tasks[0]!.title = 'Garden shop, read anew'
+    company.answers.tasks!.tasks[0]!.title = 'Garden shop, read anew'
     company.move('store')
     await expect(page.locator('#priorities')).toContainText('read anew')
     await rest(page)
@@ -369,6 +380,44 @@ test.describe('in the space', () => {
     await rest(page)
     const { x, y } = (await card.boundingBox())!
     expect(Math.hypot(x - first.x, y - first.y)).toBeLessThan(1)
+  })
+
+  // Breaks: ask for pictures while another view hides the space, in pace.js; or lay a planet that changes its orbit
+  // meanwhile on its way there, in space.js.
+  test('behind another view the space draws nothing, and comes back as the tasks are by then', async ({ company, page }) => {
+    await company.open()
+    await enter(page)
+    const card = page.locator('.space-title[data-task="T-0001"]')
+    await page.evaluate(() => (location.hash = '#priorities'))
+    await expect(card).toBeHidden()
+    await rest(page)
+    await page.evaluate(() => {
+      const counted = Object.assign(window, { asked: 0 })
+      const real = requestAnimationFrame.bind(window)
+      window.requestAnimationFrame = (draws) => {
+        counted.asked++
+        return real(draws)
+      }
+    })
+    Object.assign(company.answers.tasks!.tasks[0]!, { title: 'Garden shop, read anew', orbit: 'later' })
+    company.move('store')
+    await expect(page.locator('#priorities')).toContainText('read anew')
+    await page.waitForTimeout(1000)
+    expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(0)
+    const speed = await card.evaluate(async (one) => {
+      const painted = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+      const stands = () => ({ at: performance.now(), ...one.getBoundingClientRect().toJSON() })
+      location.hash = ''
+      do await painted()
+      while (!one.getClientRects().length)
+      const first = stands()
+      // Long enough for a planet on its way to come there, however slowly the pictures come.
+      for (let n = 0; n < 15 || performance.now() < first.at + 1000; n++) await painted()
+      const last = stands()
+      return Math.hypot(last.x - first.x, last.y - first.y) / ((last.at - first.at) / 1000)
+    })
+    // It goes round the sun with all the others, some 2 px a second.
+    expect(speed).toBeLessThan(10)
   })
 
   // Break: let `now` in pace.js draw without taking back the picture on its way.
@@ -473,7 +522,7 @@ test.describe('in the space', () => {
       return said
     }, [from, to, still, begins] as const)
     expect(said).toBe('')
-    await expect(page.locator('dialog.say')).toHaveCount(0)
+    await expect(page.locator('dialog.say')).toBeHidden()
     expect(sent(company)).toEqual([])
   })
 

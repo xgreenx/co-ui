@@ -1,7 +1,7 @@
 // The microphone beside a field: a press starts a recording, the next ends it, and the text the server heard joins the
 // field's own, to be read and changed. Nothing is sent by itself.
 
-import { el, once } from '../dom.js'
+import { el, once, plainButton } from '../dom.js'
 import { keeps } from '../fresh.js'
 import { svg } from '../svg.js'
 
@@ -116,6 +116,8 @@ export function speak(text, told, counts = () => true) {
   time.ariaHidden = 'true'
   const button = el('button', 'button speak', svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, picture), time)
   button.type = 'button'
+  // Its words change while he speaks, and it answers no question.
+  button.dataset.opens = ''
   button.addEventListener('keydown', once)
   /** @type {Recording | undefined} */
   let on
@@ -137,13 +139,11 @@ export function speak(text, told, counts = () => true) {
   }
   /** The text that came of a part of the kept sound: the whole one takes its place. */
   let part = ''
-  const drop = el('button', 'button', 'Drop it')
-  drop.type = 'button'
-  drop.addEventListener('click', () => {
+  const drop = plainButton('button', () => {
     forget()
     told.textContent = ''
     shows('Speak')
-  })
+  }, 'Drop it')
   // The kept sound lives as long as its "Drop it" stands in the field: a field cleared takes both. A closed card takes
   // the field out of the page with both in it, as a draft.
   const offered = () => drop.parentNode === told
@@ -198,7 +198,8 @@ export function speak(text, told, counts = () => true) {
     const before = from && !/\s$/.test(value.slice(0, from)) ? ' ' : ''
     text.setRangeText(before + words, from, to, 'end')
     text.dispatchEvent(new Event('input', { bubbles: true }))
-    text.focus()
+    // He may be writing somewhere else by the time that the words come.
+    if (document.activeElement === document.body || text.form?.contains(document.activeElement)) text.focus()
   }
 
   /**

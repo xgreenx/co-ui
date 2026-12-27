@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'" />
+    <title>Table</title>
+    <link rel="stylesheet" href="/look.css" />
+    <link rel="stylesheet" href="/table.css" />
+    <script type="module" src="/table.js"></script>
+  </head>
+  <body class="table-page">
+    <header class="table-head">
+      <a class="button" href="/">Back to the page</a>
+      <h1>Table</h1>
+      <p class="quiet" id="sum" role="status"></p>
+    </header>
+    <!-- What stays in sight as the table scrolls. -->
+    <div class="table-bar">
+      <input id="find" type="search" placeholder="Filter: words, stage, member" aria-label="Filter" />
+      <button class="button" id="all" type="button">Close all</button>
+      <label class="quiet"><input id="gone" type="checkbox" /> Cancelled</label>
+      <label class="quiet"><input id="stopped" type="checkbox" checked /> Stopped</label>
+      <div class="pressed">
+        <p class="quiet" id="read" role="status"></p>
+        <div class="refused" hidden>
+          <p id="lost" role="status"></p>
+          <button class="button" id="unlost" type="button" aria-label="Close the message">✕</button>
+        </div>
+      </div>
+    </div>
+    <main id="epics" aria-label="Epics and their pieces"></main>
+  </body>
+</html>

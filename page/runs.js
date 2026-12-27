@@ -1,8 +1,9 @@
 // The test runs on one line of time: GitHub's checks of the open requests, then this computer's queue, and how the last ones
 // ended.
 
-import { called, clock, el, moment, prLink, swap } from './dom.js'
+import { called, clock, el, moment, plainButton, prLink, swap } from './dom.js'
 import { nameOf } from './named.js'
+import { absent, some, taskOf } from './parts.js'
 import { sigil } from './sigils.js'
 
 /** @import { Parts, QueuedRun, TestCheck, TestedRequest, TestRuns } from './answers.js' */
@@ -161,12 +162,8 @@ export function runs(place, open) {
 
   /** A button that opens the task `id`; none where the page doesn't know it. @param {string | null | undefined} id */
   function task(id) {
-    const known = parts.tasks?.tasks.find((task) => task.id === id)
-    if (!known) return []
-    const link = el('button', 'link', called(known))
-    link.type = 'button'
-    link.addEventListener('click', () => open(known.id))
-    return [' · ', link]
+    const known = taskOf(parts, id)
+    return known ? [' · ', plainButton('link', () => open(known.id), called(known))] : []
   }
 
   /** Who opened a request, and for what. @param {TestedRequest} request */
@@ -235,11 +232,11 @@ export function runs(place, open) {
       ...queue.map(({ added }) => added),
     ].map((at) => Date.parse(at))
     const span = { from: Math.max(Date.parse(since), Math.min(now - SHOWN_MS, ...starts)), now }
-    const said = going ? `${going} ${going === 1 ? 'test is' : 'tests are'} running` : 'No test is running'
+    const said = going ? `${some(going, 'test is', 'tests are')} running` : 'No test is running'
     const lines = [...requests.flatMap(through), ...(here ?? []).flatMap(over)]
     const free = requests.filter((one) => one.through && one.checks.some(isOpen))
     return [
-      el('h2', '', waiting ? `${said}, ${waiting} ${waiting === 1 ? 'waits' : 'wait'}` : said),
+      el('h2', '', waiting ? `${said}, ${some(waiting, 'waits', 'wait')}` : said),
       ...(starts.length ? [axis(span)] : []),
       ...(open.length ? [el('h3', '', 'On GitHub'), el('ol', '', ...open.map((one) => tested(one, whose(one), span)))] : []),
       ...(queue.length
@@ -257,9 +254,7 @@ export function runs(place, open) {
   }
 
   function says() {
-    if (parts.runs) return drawn(parts.runs)
-    const none = parts.runs === undefined ? 'Reading the test runs…' : 'The test runs can’t be read right now.'
-    return [el('p', 'none quiet', none)]
+    return parts.runs ? drawn(parts.runs) : [el('p', 'none quiet', absent(parts.runs, 'the test runs'))]
   }
 
   function draw() {

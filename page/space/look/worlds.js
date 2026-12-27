@@ -20,6 +20,7 @@ import { COLOURS } from '../../planets/colours.js'
 import { chipless, rested } from './chip.js'
 import { FORMS, TONES } from './forms.js'
 import { GROUNDS, MIST, NOISE } from './grounds.js'
+import { NEAR, NEARS } from '../look.js'
 import { MIXED, square, unstretch } from './square.js'
 import { tint } from './tint.js'
 
@@ -36,15 +37,21 @@ const COARSE = 48
 /** How often a ray through the cloud looks at it. */
 const STEPS = 9
 
+/** Where a corner of a plate that faces the viewer stands, wide enough for a ball of `size` with what reaches round it. */
+export const CORNER = `
+vec3 corner(vec3 mid, float size, float reach, vec2 at) {
+  vec3 to = cameraPosition - mid;
+  float far = length(to), wide = min(.96, reach * size / far);
+  vec3 z = to / far, x = normalize(cross(vec3(0., 1., 0.), z)), y = cross(z, x);
+  return mid + (x * at.x + y * at.y) * reach * size / sqrt(1. - wide * wide);
+}`
 const PLATE = `
 uniform vec3 mid;
 uniform float size, reach;
 varying vec3 w;
+${CORNER}
 void main() {
-  vec3 to = cameraPosition - mid;
-  float far = length(to), wide = min(.96, reach * size / far);
-  vec3 z = to / far, x = normalize(cross(vec3(0., 1., 0.), z)), y = cross(z, x);
-  w = mid + (x * position.x + y * position.y) * reach * size / sqrt(1. - wide * wide);
+  w = corner(mid, size, reach, position.xy);
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
 }`
 
@@ -235,18 +242,18 @@ void main() {
   ${tail ? TAIL(tail) : ''}
   if (max(c.a, max(c.r, max(c.g, c.b))) < .002) discard;
   c.rgb *= 1. - smoothstep(reach * .94, reach, off);
-  gl_FragColor = vec4((1. - exp(-c.rgb * 1.25)) * mix(.15, 1., awake), min(c.a, 1.));
+  gl_FragColor = vec4((1. - exp(-c.rgb * 1.25)) * mix(.15, 1., awake), min(c.a, 1.)) * smoothstep(${NEARS.toFixed(1)}, ${NEAR.toFixed(1)}, size / length(dFdx(w)));
   #include <colorspace_fragment>
 }`
 }
 
-/** @typedef {{ cube: WebGLCubeRenderTarget, users: number, painted: Promise<void> }} Skin */
+/** @typedef {{ cube: WebGLCubeRenderTarget, users: number, painted: Promise<void>, take: () => () => Promise<void> }} Skin take: one more uses it, until it calls what it gets */
 
 /** A kind is painted once for all its planets, the mist once for all. @type {WeakMap<WebGLRenderer, Map<Kind | 'mist', Skin>>} */
 const skins = new WeakMap()
 
 /** @param {WebGLRenderer} renderer @param {Kind | 'mist'} kind @returns {Skin} */
-function skin(renderer, kind) {
+export function skin(renderer, kind) {
   const all = skins.get(renderer) ?? new Map()
   skins.set(renderer, all)
   const known = all.get(kind)
@@ -257,7 +264,22 @@ function skin(renderer, kind) {
     magFilter: LinearFilter,
     depthBuffer: false,
   })
-  const made = { cube, users: 0, painted: paint(renderer, kind, cube) }
+  /** @type {Skin} */
+  const made = {
+    cube,
+    users: 0,
+    painted: paint(renderer, kind, cube),
+    take() {
+      made.users++
+      return async () => {
+        // A painting that still runs would fill the picture again.
+        await made.painted
+        if (--made.users) return
+        cube.dispose()
+        all.delete(kind)
+      }
+    },
+  }
   all.set(kind, made)
   return made
 }
@@ -337,6 +359,7 @@ export function worlds({ id, seed, kind = kindOf(id), radius = 40 }) {
   return {
     group,
     radius,
+    size: radius * share,
     reach: reach * share,
     tone: COLOURS[kind].bright,
     part(done) {
@@ -350,17 +373,8 @@ export function worlds({ id, seed, kind = kindOf(id), radius = 40 }) {
       if (closed) return
       const mine = skin(renderer, kind)
       const mist = skin(renderer, 'mist')
-      const both = /** @type {const} */ ([[kind, mine], ['mist', mist]])
-      for (const [, one] of both) one.users++
-      // A painting that still runs would fill the picture again.
-      letGo = async () => {
-        for (const [name, one] of both) {
-          await one.painted
-          if (--one.users) continue
-          one.cube.dispose()
-          skins.get(renderer)?.delete(name)
-        }
-      }
+      const both = [mine.take(), mist.take()]
+      letGo = () => both.forEach((one) => one())
       uniforms.skin.value = mine.cube.texture
       uniforms.mist.value = mist.cube.texture
       if (chipless(renderer)) uniforms.steps.value = 3

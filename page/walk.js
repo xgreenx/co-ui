@@ -1,16 +1,14 @@
 // The bar under a card, which leads from one question that waits to the next and back.
 
-import { el } from './dom.js'
+import { el, plainButton } from './dom.js'
 import { nextCard, REST } from './needs.js'
 
 /** @import { Stop } from './needs.js' */
 
 /** @param {string} label @param {string} sign @param {() => void} press */
 function arrow(label, sign, press) {
-  const made = el('button', 'button', sign)
-  made.type = 'button'
+  const made = plainButton('button', press, sign)
   made.ariaLabel = label
-  made.addEventListener('click', press)
   return made
 }
 

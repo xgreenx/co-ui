@@ -1,7 +1,8 @@
 // What happened while the owner was away: what each task changed, those that wait on the owner first.
 
-import { called, el, moment } from './dom.js'
+import { called, el, moment, plainButton } from './dom.js'
 import { orbitOf } from './named.js'
+import { absent, some } from './parts.js'
 import { moment as asked, read } from './source.js'
 import { waiting } from './waiting.js'
 
@@ -32,9 +33,6 @@ export async function happened(since, signal) {
 }
 
 /** @typedef {{ task: string, at: string, waits: boolean, fresh: boolean, merged: number, words: string[] }} Change */
-
-/** @param {number} n @param {string} one */
-const some = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 /**
  * What each task changed, those that wait on the owner first, then the ones with the most merged, then the latest.
@@ -116,13 +114,7 @@ export function missed(place, open, since, again, play) {
     return el('li', waits ? 'you' : '', name, el('small', 'quiet', moment(at)), el('small', '', words.join(', ')))
   }
 
-  /** @param {string} words @param {() => void} press */
-  function button(words, press) {
-    const button = el('button', 'button', words)
-    button.addEventListener('click', press)
-    return button
-  }
-  const anew = () => button('Read again', again)
+  const anew = () => plainButton('button', again, 'Read again')
 
   return {
     /**
@@ -145,15 +137,14 @@ export function missed(place, open, since, again, play) {
           el('p', 'none quiet', 'This is your first visit. Next time you see here what changed since now.'),
         )
       if (!missed) {
-        const words = missed === null ? 'What changed can’t be read right now.' : 'Reading what changed…'
-        return place.replaceChildren(el('p', 'none quiet', words), ...(missed === null ? [anew()] : []))
+        return place.replaceChildren(el('p', 'none quiet', absent(missed, 'what changed')), ...(missed === null ? [anew()] : []))
       }
       const lines = rows.map(({ one, title, opens }) => row(one, title, opens))
       const more = rows.length - SHOWN
       place.replaceChildren(
         el('h2', '', all.length ? sum(all) : 'Nothing changed'),
         el('p', 'quiet', `From ${moment(from)} to ${moment(missed.next ?? missed.until)}`),
-        ...(all.length && play ? [button('Play it back', play)] : []),
+        ...(all.length && play ? [plainButton('button', play, 'Play it back')] : []),
         el('ul', '', ...lines.slice(0, SHOWN)),
         ...(more > 0
           ? [el('details', '', el('summary', '', `${some(more, 'more task')}`), el('ul', '', ...lines.slice(SHOWN)))]

@@ -102,6 +102,10 @@
 .needs > .what { color: #ff9ba7; }
 .needs > .what > svg { padding: 0.12rem; border-radius: 50%; background: var(--lid); color: #fff; stroke-width: 3.4; }
 .aside:empty { display: none; }
+/* Two stand further apart than a thumb's reach around each; without room the second line takes them. */
+.aside { display: flex; align-items: center; gap: 1rem; }
+.aside .buttons { margin: 0; }
+.needs > .what:has(.aside > .buttons) { flex-wrap: wrap; row-gap: 0.8rem; }
 .aside .button { min-height: 2rem; margin: -0.3rem 0; padding: 0 0.8rem; font-size: 0.875rem; color: var(--ink); }
 /* A thumb gets more than what shows. */
 .aside .button::before { content: ''; position: absolute; inset: -0.4rem -0.4rem; }
@@ -114,6 +118,8 @@
 /* The words open the page of the tile; what can be pressed lies over that. */
 .tile :is(.button, a) { position: relative; z-index: 1; }
 .acts { margin-top: 0.5rem; }
+/* A press where the answers stood doesn't reach the tile under it. */
+.acts.over { position: relative; z-index: 1; }
 .acts .act { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; }
 .acts :is(h4, li, section > p, .advice) { font-size: var(--t-small); font-weight: 500; }
 .acts :is(.act, ul) > :is(p, li), .acts ul { flex: 1 0 100%; }
@@ -223,8 +229,11 @@
 .page .talk { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 /* talk.js keeps the reader's place, since Safari does not. */
 .log { flex: 1; min-height: 0; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; padding-right: 1rem; }
-.fresh { position: relative; z-index: 1; height: 0; }
-.fresh > .button { position: absolute; bottom: 0.5rem; left: 50%; transform: translateX(-50%); min-height: 2.25rem; padding: 0 1rem; font-size: var(--t-small); white-space: nowrap; box-shadow: 0 0.3rem 1rem #0009; }
+/* Each sign has a half of its own, so that none moves under the finger as the other comes. */
+.fresh { position: relative; z-index: 1; height: 0; display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 0.5rem; }
+.fresh > .button { grid-row: 1; grid-column: 1; justify-self: end; min-height: 2.25rem; margin-bottom: 0.5rem; padding: 0 1rem; font-size: var(--t-small); white-space: nowrap; box-shadow: 0 0.3rem 1rem #0009; }
+/* What is new below. */
+.fresh > :last-child { grid-column: 2; justify-self: start; }
 .log > .button { display: block; margin: 0 auto 0.8rem; }
 .log > h3 { margin: 1rem 0 0.6rem; text-align: center; }
 .log > ul { display: grid; gap: 0.8rem; }
