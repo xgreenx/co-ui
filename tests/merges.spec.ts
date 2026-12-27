@@ -10,7 +10,7 @@ const at = '2026-05-04T09:00:00Z'
 
 test('it says how merging by itself stands and what is on hold', async ({ company, page }, info) => {
   says(company, { hidden: 1 })
-  company.answers['page.merges']!.holds[0]!.pr.size = { files: 4, added: 23, removed: 1 }
+  company.answers.merges!.holds[0]!.pr.size = { files: 4, added: 23, removed: 1 }
   await company.open('/#merges')
   await expect(view(page).getByRole('heading').first()).toHaveText('Finished pull requests merge by themselves')
   await expect(view(page)).toContainText('Checks passed, every review in, nothing on hold.')

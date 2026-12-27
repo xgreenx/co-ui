@@ -8,10 +8,10 @@ const SAYS = '4 files, +1,523 −160'
 
 /** The item that asks for the merge names `requests`. */
 const names = (company: Company, ...requests: SizedRequest[]) => {
-  const item = company.answers['page.waits']!.items.find(({ link }) => link)!
+  const item = company.answers.waits!.items.find(({ link }) => link)!
   item.requests = requests
   // The tile shows the first that waits.
-  company.answers['page.waits']!.items.sort((one) => (one === item ? -1 : 1))
+  company.answers.waits!.items.sort((one) => (one === item ? -1 : 1))
   return item
 }
 const lines = (page: Page, where: string) => page.locator(where).locator('.request').filter({ visible: true })
