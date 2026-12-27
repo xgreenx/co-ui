@@ -69,7 +69,7 @@ test('a moved piece stays where he put it until the plan is read again', async (
   expect(moves.of(id)).toBeUndefined()
 })
 
-// Break: leave the mark of the last write out of what the moves hear.
+// Breaks: leave the mark of the last write out of what the moves hear; or read the plan anew with the tasks alone.
 test('a moved piece goes back once a plan read after a later write has it where it was', async () => {
   const tasks = company()
   const task = large(tasks.tasks[0]!)
@@ -82,11 +82,12 @@ test('a moved piece goes back once a plan read after a later write has it where 
   await all.press(task.id)
   moves.written(moves.start(id, 'later'))
   // A plan that is as old as the move says nothing of it.
-  await all.update({ tasks: { ...tasks }, stored } as Parts)
+  const later = { ...tasks }
+  await all.update({ tasks: later, stored } as Parts)
   expect(moves.of(id)?.to).toBe('later')
-  // He took it back before any plan had it.
+  // He took it back before any plan had it; the mark comes after the tasks.
   stored = 'two'
-  await all.update({ tasks: { ...tasks }, stored } as Parts)
+  await all.update({ tasks: later, stored } as Parts)
   expect(moves.of(id)).toBeUndefined()
 })
 

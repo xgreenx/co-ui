@@ -136,11 +136,11 @@ export function systems({ show, read, open, went, returned, comes, into, moves }
 
   const tell = () => comes?.(rows ? undefined : inside)
 
-  /** Takes in the plan of the task he is in. @param {PlanRow[]} came */
-  function planned(came) {
+  /** Takes in the plan of the task he is in. @param {PlanRow[]} came @param {string} [stored] the mark of the last write that it was asked with */
+  function planned(came, stored) {
     rows = came
     const task = company?.tasks?.tasks.find(({ id }) => id === inside)
-    if (task) moves?.read({ tasks: inner(task, came), unread: 0 }, company?.stored)
+    if (task) moves?.read({ tasks: inner(task, came), unread: 0 }, stored)
   }
 
   /** The chain of a planet inside, by planets. @param {string} planet @returns {Chain | undefined} */
@@ -173,6 +173,7 @@ export function systems({ show, read, open, went, returned, comes, into, moves }
     tell()
     // From the press on it is a step that "back" undoes.
     went?.(id)
+    const stored = company?.stored
     const came = await read(id)
     // He may have gone elsewhere while they came.
     if (inside !== id) return
@@ -182,7 +183,7 @@ export function systems({ show, read, open, went, returned, comes, into, moves }
       if (!again) open(id)
       return returned?.()
     }
-    planned(came)
+    planned(came, stored)
     draw()
   }
   /** Goes into the task he was in, once the tasks are there. */
@@ -196,7 +197,8 @@ export function systems({ show, read, open, went, returned, comes, into, moves }
   return {
     /** @param {Parts} parts */
     async update(parts) {
-      const same = company?.tasks === parts.tasks
+      // The mark comes after the tasks, and a plan read before it may lack the write.
+      const same = company?.tasks === parts.tasks && company?.stored === parts.stored
       company = parts
       const task = inside
       if (task && !parts.tasks?.tasks.some(({ id }) => id === task)) {
@@ -206,7 +208,7 @@ export function systems({ show, read, open, went, returned, comes, into, moves }
       }
       else if (task && rows && !same) {
         const came = await read(task)
-        if (inside === task && came) planned(came)
+        if (inside === task && came) planned(came, parts.stored)
       }
       draw()
       await resume()
