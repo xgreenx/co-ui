@@ -113,22 +113,20 @@ export function asks(acts, says, title) {
     /** @param {Wait[]} own @param {Parts} parts */
     show(own, parts) {
       const now = new Map(own.map((wait) => [wait.key, wait]))
-      // Each keeps its place, and a new one comes last. One that is off the list stays too where he can see it.
-      for (const wait of own) if (!all.has(wait.key)) all.set(wait.key, { ...ask(acts, says, title), since: wait.since })
-      return [...all].flatMap(([key, one]) => {
+      const stood = new Map(all)
+      // Where he sees none of them they are as they were read. Else each keeps its place, one that is off the list too,
+      // and a new one comes last.
+      if (![...stood.values()].some(({ place }) => place.offsetHeight)) this.clear()
+      for (const wait of own) if (!all.has(wait.key)) all.set(wait.key, stood.get(wait.key) ?? { ...ask(acts, says, title), since: wait.since })
+      return [...all].map(([key, one]) => {
         const wait = now.get(key)
-        if (!wait && !one.place.offsetHeight) {
-          all.delete(key)
-          gone.delete(key)
-          return []
-        }
         if (wait) one.fill(wait, parts)
         else {
           one.over()
           gone.add(key)
         }
         if (wait) gone.delete(key)
-        return [{ key, place: one.place, since: one.since, open: !!wait && open(wait) }]
+        return { key, place: one.place, since: one.since, open: !!wait && open(wait) }
       })
     },
     /** He left the page: those that are off the list go, and each takes its own height. */
