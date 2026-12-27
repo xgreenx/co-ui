@@ -101,6 +101,8 @@ export function together(place, sends, look, redraw, sending, standOf) {
     for (const { n, what } of open) rows.set(n, what)
     // One that he pressed with others stands in their list.
     for (const { item } of standing().flatMap(({ items }) => items)) if (!open.some(({ n }) => n === item)) rows.delete(item)
+    // Where he cannot see them, those that ended go.
+    if (!place.offsetHeight) for (const n of rows.keys()) if (!open.some((one) => one.n === n)) rows.delete(n)
     if (!rows.size) return []
     /** @param {string} id @param {string} words @param {boolean} on @param {(on: boolean) => void} set */
     const box = (id, words, on, set) => {
@@ -121,6 +123,7 @@ export function together(place, sends, look, redraw, sending, standOf) {
     const many = chosen.size
     const press = act('press-chosen', many ? (many === 1 ? 'Do it' : `Do all ${many}`) : 'Choose some first', () => void go(all(), takesPasskey()), true)
     if (many && takesPasskey() && !busy) sends.expect(all())
+    press.dataset.mark = [...chosen.values()].join(' ')
     press.disabled ||= !many || many > MOST || [...chosen.keys()].some((n) => sending.has(n))
     return [
       el('h2', '', 'Do several at once'),

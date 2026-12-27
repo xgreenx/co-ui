@@ -153,6 +153,20 @@ for (const opened of [false, true])
     await expect(page.locator('#waits .waits-line').first()).toContainText('town 9')
   })
 
+// Break: keep each line that is off the list, also where he did not see it.
+test('a line that left the list while he was elsewhere is gone when he comes back', async ({ company, page }) => {
+  await company.open('/#waits')
+  await expect(line(page, 'Offer delivery')).toBeVisible()
+  await page.evaluate(() => { location.hash = 'priorities' })
+  await expect(line(page, 'Offer delivery')).toBeHidden()
+  const waits = company.answers['page.waits']!
+  waits.items = waits.items.slice(1)
+  company.move('waits')
+  await expect(line(page, 'Offer delivery')).toHaveCount(0)
+  await page.evaluate(() => { location.hash = 'waits' })
+  await expect(line(page, 'Merge the calendar')).toBeVisible()
+})
+
 // Break: draw the list without looking at what lies under the pointer.
 test('the button under the pointer stays there when a line above it grows', async ({ company, page }) => {
   await page.setViewportSize({ width: 1000, height: 500 })
