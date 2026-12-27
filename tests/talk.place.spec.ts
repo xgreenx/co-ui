@@ -453,7 +453,7 @@ test('only his own scroll, press and sentence move the chat', async ({ company, 
   await expect(field).toBeFocused()
   // A press leads to what waits.
   await sign.click()
-  await expect(log.locator('.asked').first()).toBeInViewport()
+  await expect(log.locator('.asked .ask:not(.over)').first()).toBeInViewport()
 })
 
 test('when the program starts anew while he reads far up, the earlier sentences are read again', async ({ company, page: tab }) => {
