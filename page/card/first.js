@@ -122,8 +122,8 @@ export function urgent(one, home, acts, says, turned, on) {
     /** The key of the one that stands. */
     asks: () => at,
     ask,
-    /** @param {Wait[]} waits */
-    show(waits) {
+    /** @param {Wait[]} waits @param {boolean} read whether they could be read */
+    show(waits, read) {
       const lands = stood && (!own.includes(stood) || !open(stood))
       own = waits
       const here = own.find(({ key }) => key === at)
@@ -135,10 +135,10 @@ export function urgent(one, home, acts, says, turned, on) {
         at = stood?.key
       }
       one.place.hidden = !stood
+      // The tiles have their places before `fit` measures them.
+      home.classList.toggle('calm', !stood && read)
       draw()
     },
-    /** Whether one stands, over or not. */
-    stands: () => !!stood,
     clear() {
       at = stood = undefined
       own = []

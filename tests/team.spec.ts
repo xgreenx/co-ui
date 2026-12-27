@@ -1,5 +1,5 @@
 import type { Company } from './open.js'
-import { expect, test } from './open.js'
+import { expect, rest, test } from './open.js'
 import { SIGILS } from '../page/sigils.js'
 
 const NOW = '2026-05-04T12:00:00Z'
@@ -235,6 +235,40 @@ for (const [width, height, named] of [[360, 560, 0], [393, 659, 4]] as const) {
     }
   })
 }
+
+// Break: take `calm` off the card only after `draw` in first.js.
+test('the team keeps its lines from the first moment that a question stands on an open card', async ({ company, page }) => {
+  await page.setViewportSize({ width: 360, height: 560 })
+  const { answers } = company
+  const roles = Object.keys(SIGILS).slice(0, 6)
+  answers['page.look']!.sigils = Object.fromEntries(roles.map((name) => [name, name]))
+  answers.members!.members = roles.map((role) => ({ name: `${role}-1`, role, state: 'idle' as const, since: NOW }))
+  answers.tasks!.tasks[0].rows = roles.map((role) => ({ id: role, label: null, owners: [`${role}-1`], says: null, taken: null, written: null, free_for: null, on_hold: null }))
+  const { promise, resolve } = Promise.withResolvers<void>()
+  company.held.waits = promise
+  await company.open('/#task/T-0001')
+  const team = page.locator('#card .team')
+  await expect(team.locator('.kinds > span')).toHaveCount(6)
+  const needs = page.locator('#card .needs')
+  await expect(needs).toBeHidden()
+  // It hears of the change before the browser measures or draws it.
+  const first = await team.evaluateHandle((tile) => {
+    const seen = { high: 0 }
+    const needs = document.querySelector<HTMLElement>('#card .needs')!
+    new MutationObserver((_, all) => {
+      if (needs.hidden) return
+      seen.high = tile.getBoundingClientRect().height
+      all.disconnect()
+    }).observe(needs, { attributes: true })
+    return seen
+  })
+  resolve()
+  await expect(needs).toBeVisible()
+  await rest(page)
+  const high = (await team.boundingBox())!.height
+  expect(high).toBeGreaterThan(60)
+  expect(await first.evaluate(({ high }) => high)).toBeCloseTo(high, 0)
+})
 
 // Break: give the last row of the wide card one height, whatever it holds.
 for (const width of [1280, 700]) {

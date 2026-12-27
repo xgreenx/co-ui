@@ -185,14 +185,13 @@ export function card(place, acts, says, close, turned, step) {
     const own = listed(waits).filter((wait) => wait.task === task.id)
     const on = [...new Set(task.rows.flatMap((row) => row.owners))]
     const busy = new Set(on.filter((name) => members?.members.find((member) => member.name === name)?.state === 'working'))
-    first.show(own)
+    unread.hidden = waits !== null
+    first.show(own, waits !== null)
     const left = first.left()
     stands.show(task, parts, own, left, busy)
     mark.textContent = left ? `${left}` : ''
     mark.hidden = !left
     chat.ariaLabel = left ? `Chat, ${left} ${left === 1 ? 'question waits' : 'questions wait'} for you` : 'Chat'
-    unread.hidden = waits !== null
-    home.classList.toggle('calm', !first.stands() && waits !== null)
     asking.show(own, parts)
     waiting = own.length
 
