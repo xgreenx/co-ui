@@ -196,7 +196,8 @@ export function speak(text, told, counts = () => true) {
     const before = from && !/\s$/.test(value.slice(0, from)) ? ' ' : ''
     text.setRangeText(before + words, from, to, 'end')
     text.dispatchEvent(new Event('input', { bubbles: true }))
-    text.focus()
+    // He may be writing somewhere else by the time that the words come.
+    if (document.activeElement === document.body || text.form?.contains(document.activeElement)) text.focus()
   }
 
   /**

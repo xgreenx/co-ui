@@ -1,5 +1,7 @@
 // Elements and words that every view uses. Text enters the page as text, never as markup.
 
+import { still } from './steady.js'
+
 /** @import { Task, TaskPr } from './answers.js' */
 
 /** @param {string} id */
@@ -82,7 +84,7 @@ export function swap(body, fresh, calm = null) {
   const here = drawnAt.get(body) === turned
   drawnAt.set(body, turned)
   if (here && had.length === has.length && [...has].every((one, i) => one.isEqualNode(had[i]))) return
-  redraw(body, () => body.replaceChildren(...fresh.childNodes), (had) => (had.matches('.press') ? body.querySelector('button.press') : null) ?? calm)
+  redraw(body, () => still(body, () => body.replaceChildren(...fresh.childNodes)), (had) => (had.matches('.press') ? body.querySelector('button.press') : null) ?? calm)
 }
 
 const clockTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })

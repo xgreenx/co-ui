@@ -1,6 +1,7 @@
 // The only file that asks for data, but for the microphone's sound, which `say/speak.js` sends once a form opens.
 
 import { lifted } from './finger.js'
+import { rested } from './steady.js'
 
 /** The server gives an answer 10 s; a longer wait hangs on a network that is gone. */
 const ANSWER_MS = 15_000
@@ -65,7 +66,7 @@ export async function read(route, signal, fields = {}, within = ANSWER_MS) {
   const tag = answer.headers.get('etag')
   const text = unchanged ? same.text : await answer.text()
   if (tag && !unchanged) held.set(route, { address, tag, text })
-  await lifted()
+  for (let still = lifted() ?? rested(); still; still = lifted() ?? rested()) await still
   return JSON.parse(text)
 }
 
