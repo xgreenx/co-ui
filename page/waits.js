@@ -2,6 +2,7 @@
 
 import { called, el, moment, once, style, swap } from './dom.js'
 import { single } from './links.js'
+import { request } from './request.js'
 import { hold } from './steady.js'
 import { holds, still } from './still.js'
 import { answer, listed, missing, opens, waiting, whole } from './waiting.js'
@@ -21,7 +22,7 @@ await style('ask.css')
  */
 export function waits(view, acts, above, says) {
   const place = el('div', '')
-  /** @type {Map<string, { item: HTMLDetailsElement, line: HTMLElement, quick: HTMLElement, told: HTMLElement, what: HTMLElement, task: HTMLElement, body: HTMLElement, again: HTMLElement, wait: Wait | undefined }>} */
+  /** @type {Map<string, { item: HTMLDetailsElement, line: HTMLElement, quick: HTMLElement, requests: HTMLElement, told: HTMLElement, what: HTMLElement, task: HTMLElement, body: HTMLElement, again: HTMLElement, wait: Wait | undefined }>} */
   const drawn = new Map()
   const note = el('p', 'none quiet')
   const list = el('div', '')
@@ -120,10 +121,11 @@ export function waits(view, acts, above, says) {
     const told = el('div', 'became')
     told.setAttribute('role', 'status')
     const again = el('div', 'again')
-    const line = el('div', 'waits-line', item, quick, told, again)
+    const requests = el('div', 'requests')
+    const line = el('div', 'waits-line', item, quick, requests, told, again)
     item.id = `waits-${key}`
     line.id = `line-${key}`
-    const made = { item, line, quick, told, what, task, body, again, wait: /** @type {Wait | undefined} */ (undefined) }
+    const made = { item, line, quick, requests, told, what, task, body, again, wait: /** @type {Wait | undefined} */ (undefined) }
     item.addEventListener('toggle', () => {
       name()
       holds(line, false)
@@ -169,7 +171,7 @@ export function waits(view, acts, above, says) {
     else for (const key of drawn.keys()) if (!keys.has(key)) over(key)
     for (const wait of all) {
       const made = drawn.get(wait.key) ?? make(wait.key)
-      const { item, line, quick, told, what, task, body, again } = made
+      const { item, line, quick, requests, told, what, task, body, again } = made
       const act = wait.n === undefined ? undefined : acts.quick(wait.n)
       // One that runs in a list pressed above keeps its other answers.
       const still = (opens(acts, says)(wait) && !act?.goes) || (wait.n !== undefined && acts.stand(wait.n)?.is === 'listed')
@@ -180,6 +182,7 @@ export function waits(view, acts, above, says) {
       task.textContent = [...(its ? [called(its)] : []), ...(wait.answered ? ['answered'] : [])].join(' · ')
       item.classList.toggle('answered', says.answered(wait))
       swap(told, el('div', '', ...(act?.told ?? [])))
+      swap(requests, el('div', '', ...(wait.requests ?? []).map(request)))
       // Under the hand that answered nothing takes a press: what can still be done stands under the line.
       if (!still && quick.childElementCount) quick.style.minWidth = `${quick.offsetWidth}px`
       else if (still) quick.style.removeProperty('min-width')

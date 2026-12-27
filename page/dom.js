@@ -104,13 +104,13 @@ export function moment(at) {
 }
 
 /** The start of every address outside the page that it links. */
-const GITHUB = 'https://github.com/'
+export const GITHUB = 'https://github.com/'
 
 /**
  * @param {string} href
  * @param {string} words
  */
-function away(href, words) {
+export function away(href, words) {
   const link = el('a', '', words)
   link.href = href
   link.target = '_blank'
@@ -118,11 +118,11 @@ function away(href, words) {
   return link
 }
 
+/** The page of a pull request on GitHub. @param {Pick<TaskPr, 'owner' | 'repo' | 'number'>} pr */
+export const page = ({ owner, repo, number }) => `${GITHUB}${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pull/${number}`
+
 /** @param {Pick<TaskPr, 'owner' | 'repo' | 'number'>} pr @param {string} [title] what it is called */
-export function prLink({ owner, repo, number }, title) {
-  const path = `${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pull/${number}`
-  return away(GITHUB + path, title ?? `Pull request ${number} of ${repo}`)
-}
+export const prLink = (pr, title) => away(page(pr), title ?? `Pull request ${pr.number} of ${pr.repo}`)
 
 /** @param {Pick<TaskPr, 'owner' | 'repo'>} pr @param {string} commit */
 export function commitLink({ owner, repo }, commit) {
