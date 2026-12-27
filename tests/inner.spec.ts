@@ -69,6 +69,27 @@ test('a moved piece stays where he put it until the plan is read again', async (
   expect(moves.of(id)).toBeUndefined()
 })
 
+// Break: leave the mark of the last write out of what the moves hear.
+test('a moved piece goes back once a plan read after a later write has it where it was', async () => {
+  const tasks = company()
+  const task = large(tasks.tasks[0]!)
+  tasks.tasks = [task]
+  let stored = 'one'
+  const moves = underWay(() => stored)
+  const all = systems({ show: () => {}, read: async () => [row('Walls', 'waiting')], open: () => {}, moves })
+  const id = `${task.id}/Walls`
+  await all.update({ tasks, stored } as Parts)
+  await all.press(task.id)
+  moves.written(moves.start(id, 'later'))
+  // A plan that is as old as the move says nothing of it.
+  await all.update({ tasks: { ...tasks }, stored } as Parts)
+  expect(moves.of(id)?.to).toBe('later')
+  // He took it back before any plan had it.
+  stored = 'two'
+  await all.update({ tasks: { ...tasks }, stored } as Parts)
+  expect(moves.of(id)).toBeUndefined()
+})
+
 // Break: give each piece the number of its task, and all of them have one planet.
 test('the pieces of a task the company numbered have planets of their own', () => {
   const [task] = company().tasks

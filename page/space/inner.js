@@ -140,7 +140,7 @@ export function systems({ show, read, open, went, returned, comes, into, moves }
   function planned(came) {
     rows = came
     const task = company?.tasks?.tasks.find(({ id }) => id === inside)
-    if (task) moves?.read({ tasks: inner(task, came), unread: 0 })
+    if (task) moves?.read({ tasks: inner(task, came), unread: 0 }, company?.stored)
   }
 
   /** The chain of a planet inside, by planets. @param {string} planet @returns {Chain | undefined} */

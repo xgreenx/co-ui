@@ -10,7 +10,7 @@ import { space as drawn } from './space.js'
 /** @type {typeof drawn} */
 export function space(place, open, head, lost, look) {
   const off = new AbortController()
-  const pieces = underWay()
+  const { pieces = underWay() } = head
   const all = systems({
     show: (parts) => shape.update(parts),
     read: async (task) => (await plan(task, off.signal).catch(() => null))?.rows ?? null,
