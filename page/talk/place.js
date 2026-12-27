@@ -37,8 +37,6 @@ export function stays(log, ended) {
   let rolls
   /** The height of his pointer while it rests over the log. @type {number | undefined} */
   let points
-  /** The line that is kept from sliding up under it. @type {HTMLElement | undefined} */
-  let held
 
   // A press on a sign sends nothing.
   const fresh = button('', () => goes([...now.lines].find(([key]) => unseen.has(key))?.[1].line))
@@ -92,13 +90,6 @@ export function stays(log, ended) {
     if (part !== first.one) marks.unshift({ one: part, key: '', at: top(part) })
   }
 
-  /** Nothing is kept from sliding any more. */
-  function free() {
-    if (held) held.style.marginTop = ''
-    held = undefined
-    log.style.paddingBottom = ''
-  }
-
   /** Keeps under his eyes what he sees, however much changed above it. */
   function keep() {
     if (!log.clientHeight || !now.read) return
@@ -115,17 +106,6 @@ export function stays(log, ended) {
       // The browser has cut a log that shrank under him to its new end already.
       const from = scrollHeight < tall && scrollHeight - clientHeight - scrollTop < 1 ? Math.max(scrollTop, stood) : scrollTop
       const moved = top(first.stands) - first.at
-      if (hand !== undefined) {
-        const next = there.find(({ key, at }) => key && at > hand)
-        const slid = next ? next.at - first.at - (top(next.stands) - top(first.stands)) : 0
-        if (next && slid >= 2) {
-          free()
-          held = next.stands
-          held.style.marginTop = `${slid}px`
-        }
-        const short = from + moved - (log.scrollHeight - log.clientHeight)
-        if (short >= 2) log.style.paddingBottom = `${short + Number.parseFloat(getComputedStyle(log).paddingBottom)}px`
-      }
       // Less is what rounding leaves, and Safari ends a scroll that goes on at any write.
       if (Math.abs(moved) >= 2) log.scrollTop = from + moved
     }
@@ -169,12 +149,7 @@ export function stays(log, ended) {
     if (pointerType === 'touch') return
     points = clientY
   }, { passive: true })
-  log.addEventListener('pointerleave', () => {
-    points = undefined
-    if (!held && !log.style.paddingBottom) return
-    free()
-    keep()
-  })
+  log.addEventListener('pointerleave', () => { points = undefined })
   const grows = new ResizeObserver(keep)
   grows.observe(log)
 
@@ -225,7 +200,6 @@ export function stays(log, ended) {
       now = { name: undefined, lines: new Map(), entries: [], asks: [], read: false, more: false }
       marks = []
       goal = sentence = rolls = undefined
-      free()
       unseen.clear()
       fresh.hidden = asks.hidden = true
     },

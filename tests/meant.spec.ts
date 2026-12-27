@@ -233,8 +233,8 @@ test('a question that the page puts under the pointer just after he scrolled tak
   expect(sent(company)).toEqual([])
 })
 
-/** Break: leave out `marginTop`. */
-test('in the chat no other question comes under the pointer as one is answered or goes', async ({ company, page, isMobile }) => {
+/** Break: keep the first line that he sees in its place, and not the one under his pointer. */
+test('in the chat no other question comes under the pointer as one grows, is answered or goes', async ({ company, page, isMobile }) => {
   test.skip(isMobile, 'A finger rests nowhere before it presses.')
   const waits = company.answers.waits!
   const [asked] = waits.items
@@ -248,8 +248,18 @@ test('in the chat no other question comes under the pointer as one is answered o
   await page.mouse.move(at.x, at.y)
   const third = () => talk.locator('.asked', { hasText: 'Question 93?' }).evaluate((one) => one.getBoundingClientRect().top)
   const stood = await third()
+  // The one above it is asked anew, in more words.
+  const longer = { ...alike(91), mark: 'n91', what: `Question 91? ${'It takes more than one line now. '.repeat(8)}` }
+  const first = talk.locator('.asked', { hasText: 'Question 91?' })
+  const low = (await first.boundingBox())!.height
+  waits.items = [longer, ...[92, 93, 94].map(alike)]
+  company.move('waits')
+  await expect(first).toContainText('more than one line')
+  await page.evaluate(() => new Promise(requestAnimationFrame))
+  expect((await first.boundingBox())!.height).toBeGreaterThan(low + 10)
+  expect(Math.abs((await third()) - stood)).toBeLessThan(2)
   // It is answered elsewhere, and is a line then.
-  waits.items = [91, 92, 93, 94].map((n) => (n === 92 ? { ...alike(n), question: true, answered: { at: '2026-05-01T09:00:00Z', words: 'yes' } } : alike(n)))
+  waits.items = [longer, ...[92, 93, 94].map((n) => (n === 92 ? { ...alike(n), question: true, answered: { at: '2026-05-01T09:00:00Z', words: 'yes' } } : alike(n)))]
   company.move('waits')
   await expect(second.locator('.says')).toHaveCount(0)
   await page.evaluate(() => new Promise(requestAnimationFrame))
@@ -261,7 +271,4 @@ test('in the chat no other question comes under the pointer as one is answered o
   await page.evaluate(() => new Promise(requestAnimationFrame))
   expect(Math.abs((await third()) - stood)).toBeLessThan(2)
   expect(await markUnder(page, at)).toBeUndefined()
-  // Once he moves away nothing holds a gap open.
-  await page.mouse.move(1, 1)
-  await expect.poll(() => talk.locator('.log').evaluate((one) => [one.style.paddingBottom, ...[...one.querySelectorAll('li')].map(({ style }) => style.marginTop)].join(''))).toBe('')
 })
