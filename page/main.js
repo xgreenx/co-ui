@@ -8,6 +8,7 @@ import { meant } from './meant.js'
 import { fresh, looks } from './fresh.js'
 import { underWay } from './orbits.js'
 import { reader } from './reading.js'
+import { steadies } from './steady.js'
 import { heed } from './stumble.js'
 import { onOtherFiles } from './source.js'
 import { staged } from './stage.js'
@@ -133,6 +134,10 @@ function unread(tasks) {
 }
 
 function draw() {
+  steadies(byId('shape').parentElement ?? document.body, now(), drawAll)
+}
+
+function drawAll() {
   tell()
   document.body.classList.toggle('unsure', unsure())
   hand?.acts.update(reading.parts().waits?.items ?? [])

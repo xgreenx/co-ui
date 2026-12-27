@@ -18,8 +18,6 @@ details.ask:is(:not([open]), .answered) { border-color: var(--line); background:
   .ask .advise { flex: 1 0 100%; min-height: 3.5rem; font-size: 1.0625rem; }
   .ask .advise ~ .button { flex: 1 0 40%; min-height: 3.125rem; }
 }
-/* The page itself holds what lies under the hand. */
-#waits { overflow-anchor: none; }
 /* One line of the page of all that waits: its whole words, then yes and no, until it unfolds */
 .waits-line { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: center; margin-top: 0.6rem; }
 .waits-line > .ask { margin: 0; padding: 0.35rem 0.9rem; border-width: 1px; box-shadow: none; }

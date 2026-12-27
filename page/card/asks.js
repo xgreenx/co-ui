@@ -2,7 +2,7 @@
 
 import { el, ending, fill, linked, swap } from '../dom.js'
 import { single } from '../links.js'
-import { holds, steady } from '../still.js'
+import { holds } from '../still.js'
 import { row, yes } from '../say/ways.js'
 import { answer, opens, whole } from '../waiting.js'
 import { fold } from './tile.js'
@@ -86,7 +86,7 @@ export function questions(acts, says, title) {
     place,
     /** @param {Wait[]} own @param {Parts} parts */
     show(own, parts) {
-      steady(place, '.ask', () => fill(place, each.show(own, parts).map((one) => one.place)))
+      fill(place, each.show(own, parts).map((one) => one.place))
     },
     /** He left the page. */
     left() {
