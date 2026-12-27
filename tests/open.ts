@@ -56,7 +56,7 @@ export class Company {
   stumbled = 204
   /** What the page asked for before a press. */
   challenged: Sent[] = []
-  /** What the passkey signs for a press; null at home, none where nobody answers. */
+  /** What the passkey signs for a press; null at home, none where nobody answers, `unfit` where the server can't read it. */
   challenge: (sent: Sent) => string | null | undefined = () => null
   /** Answers a press; none where nobody does, `unfit` where the server can't read it. */
   press: (sent: Sent) => Answer | Promise<Answer> = () => undefined
@@ -193,6 +193,7 @@ export class Company {
         const sent: Sent = route.request().postDataJSON()
         this.challenged.push(sent)
         const json = this.challenge(sent)
+        if (json === 'unfit') return route.fulfill({ status: 400 })
         return json === undefined ? route.fulfill({ status: 503 }) : route.fulfill({ json })
       }
       if (url.pathname.startsWith('/door/') && route.request().method() === 'POST') {
