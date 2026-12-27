@@ -72,12 +72,13 @@ export const expectPress = (sent, there) => void signs().then((touch) => touch.e
 /** @param {Sent} sent @param {boolean} [passkey] whether it takes the passkey over the internet */
 const send = (sent, passkey = false) =>
   counted(async () => {
-    const signed = passkey ? await (await signs()).of(sent) : ''
-    if (signed === null) return { refused: 'your passkey was not shown' }
-    return post('/press', sent, signed).catch((failed) => {
-      if (failed.cause === 400) return UNFIT
+    try {
+      const signed = passkey ? await (await signs()).of(sent) : ''
+      return signed === null ? { refused: 'your passkey was not shown' } : await post('/press', sent, signed)
+    } catch (failed) {
+      if (failed instanceof Error && failed.cause === 400) return UNFIT
       throw failed
-    })
+    }
   })
 
 /**
