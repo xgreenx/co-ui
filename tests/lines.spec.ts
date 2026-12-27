@@ -167,6 +167,25 @@ test('a line that left the list while he was elsewhere is gone when he comes bac
   await expect(line(page, 'Merge the calendar')).toBeVisible()
 })
 
+// Break: put a new one last, also where he does not see the list.
+test('a question that came while he was elsewhere stands at its place when he comes back', async ({ company, page }) => {
+  const waits = company.answers.waits!
+  const [first] = waits.items
+  const more = (n: number) => ({ ...structuredClone(first!), n, mark: `${n}`.repeat(64), what: `Offer delivery in town ${n}?` })
+  waits.items = [more(7), more(8)]
+  await company.open('/#waits')
+  await expect(line(page, 'town 7')).toBeVisible()
+  await page.evaluate(() => { location.hash = 'priorities' })
+  await expect(line(page, 'town 7')).toBeHidden()
+  waits.items = [more(9), more(7), more(8)]
+  company.move('waits')
+  await expect(line(page, 'town 9')).toHaveCount(1)
+  await page.evaluate(() => { location.hash = 'waits' })
+  await expect(line(page, 'town 9')).toBeVisible()
+  const all = await page.locator('#waits .waits-line summary strong').allTextContents()
+  expect(all.slice(0, 3)).toEqual([9, 7, 8].map((n) => `Offer delivery in town ${n}?`))
+})
+
 // Break: draw the list without looking at what lies under the pointer.
 test('the button under the pointer stays there when a line above it grows', async ({ company, page }) => {
   await page.setViewportSize({ width: 1000, height: 500 })

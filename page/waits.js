@@ -71,6 +71,11 @@ export function waits(view, acts, above, says) {
       line.remove()
       drawn.delete(key)
     }
+    sort()
+  }
+
+  /** Puts the lines in the order in which the list was read. */
+  function sort() {
     order.forEach((key, i) => {
       const line = drawn.get(key)?.line
       if (line && list.children[i] !== line) list.insertBefore(line, list.children[i] ?? null)
@@ -186,6 +191,8 @@ export function waits(view, acts, above, says) {
       swap(body, fresh, item.querySelector('summary'))
       if (!line.isConnected) list.append(line)
     }
+    // Where he sees none of them, a new one takes its own place.
+    if (!list.offsetHeight) sort()
     const { later: put = [], later_hidden: more = 0 } = parts.waits ?? {}
     if (!put.length && !more) return later.remove()
     off.textContent = [`${put.length + more} put off`, ...(put[0] ? [`the next comes back at ${moment(put[0].until)}`] : [])].join(', ')
