@@ -8,7 +8,7 @@ const WHY = 'Nothing was sent: another button came here by itself.'
 
 /** Asks the first question anew with other words. */
 function another(company: Company) {
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const [asked, ...others] = waits.items
   waits.items = [{ ...asked!, what: 'Close the shop for good?', mark: 'other' }, ...others]
   company.move('waits')
@@ -51,7 +51,7 @@ for (const [place, yes] of Object.entries(PLACES))
       await rest(page)
       const at = await middle(one)
       await page.mouse.move(at.x, at.y)
-      const item = company.answers['page.waits']!.items[0]!.n
+      const item = company.answers.waits!.items[0]!.n
       another(company)
       await expect.poll(() => markUnder(page, at)).toBe('other')
       await page.waitForTimeout(rests)
@@ -75,7 +75,7 @@ for (const [place, yes] of Object.entries(PLACES))
 test('another answer of the same question that comes under the pointer takes no press', async ({ company, page, isMobile }) => {
   test.skip(isMobile, 'A finger rests nowhere before it presses.')
   answering(company)
-  const [asked] = company.answers['page.waits']!.items
+  const [asked] = company.answers.waits!.items
   asked!.recommend = 'yes'
   const talk = await opened(company, page)
   const answers = talk.locator('.asked').first().locator('.says .button')
@@ -104,7 +104,7 @@ test('another answer of the same question that comes under the pointer takes no 
 test("on a card's page the answered question stays, and a second click there sends nothing", async ({ company, page, isMobile }) => {
   test.skip(isMobile, 'A finger rests nowhere before it presses.')
   answering(company)
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const [first] = waits.items
   const second = { ...structuredClone(first!), n: 8, mark: 'm8', what: 'Close the shop for good?' }
   waits.items = [first!, second]
@@ -195,7 +195,7 @@ test('a press that began on one question and ends on another sends nothing', asy
 async function scrolled(company: Company, page: Page) {
   answering(company)
   await company.open('/#waits')
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const [asked] = waits.items
   const alike = (n: number) => ({ ...asked!, n, mark: `m${n}`, what: `Question ${n}?` })
   waits.items = Array.from({ length: 30 }, (_, i) => alike(100 + i))
@@ -236,7 +236,7 @@ test('a question that the page puts under the pointer just after he scrolled tak
 /** Break: leave out `marginTop`. */
 test('in the chat no other question comes under the pointer as one is answered or goes', async ({ company, page, isMobile }) => {
   test.skip(isMobile, 'A finger rests nowhere before it presses.')
-  const waits = company.answers['page.waits']!
+  const waits = company.answers.waits!
   const [asked] = waits.items
   const alike = (n: number) => ({ ...asked!, n, mark: `m${n}`, what: `Question ${n}?`, since: `2026-05-01T08:0${n - 90}:00Z` })
   waits.items = [91, 92, 93, 94].map(alike)

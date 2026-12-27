@@ -1,0 +1,76 @@
+name: Callers
+
+# Makes the index of who calls whom in the page, at the newest state of main and at the head of each pull request that is
+# ready. `co callers of` answers from it which buttons a change reaches. No merge waits for it.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+concurrency:
+  # A newer push of a pull request stops the run before it. On main one run goes on and the newest push waits.
+  group: callers-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # A pull request's own last commit, not GitHub's merge of it.
+  COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  index:
+    name: Index
+    # `co` takes no index of a draft or of another repository's branch.
+    if: ${{ !github.event.pull_request.draft && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      # Nothing here comes from a cache, which other runs write.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.COMMIT }}
+          path: code
+
+      # The program that makes the index is that of co's main, whose form `co` reads.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: xgreenx/co
+          path: co
+
+      - name: Install the tools
+        working-directory: code
+        run: npm ci --ignore-scripts
+
+      - name: Read the code
+        working-directory: code
+        run: node_modules/.bin/scip-typescript index --no-progress-bar --output "$RUNNER_TEMP/code.scip"
+
+      - name: Build the program
+        # rust-toolchain.toml names the version.
+        working-directory: co
+        run: |
+          rustup toolchain install
+          cargo build --release --locked -p co-callers
+
+      - name: Make the index
+        working-directory: code
+        run: |
+          ../co/target/release/co-callers "$RUNNER_TEMP/code.scip" "$COMMIT" "$RUNNER_TEMP/index.json"
+          ls -l "$RUNNER_TEMP/index.json"
+
+      - name: Hand it on
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: callers-${{ env.COMMIT }}
+          path: ${{ runner.temp }}/index.json
+          if-no-files-found: error
+          retention-days: 3

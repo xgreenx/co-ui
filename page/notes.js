@@ -55,11 +55,13 @@ function count({ event, shown }) {
 
 /** @param {LiveNote} note */
 function drawn(note) {
-  const { id, text, by, since, repositories, roles, event, question, program } = note
+  const { id, text, by, since, repositories, roles, event, question, program, learned_in, source } = note
   const how = [
     ...(event ? [when(event)] : []),
     ...(question ? [`Asked: ${question.question}`] : []),
     ...(program ? [`A program could do it: ${program}`] : []),
+    ...(learned_in ? [`Learned in ${learned_in}`] : []),
+    ...(source ? [`It rests on ${source}`] : []),
     `${by ? `Written by ${nameOf(by)}, valid` : 'Valid'} since ${day(since)}`,
   ]
   const facts = [repositories.join(', ') || 'every repository', roles.map(nameOf).join(', ') || 'every role', count(note)]

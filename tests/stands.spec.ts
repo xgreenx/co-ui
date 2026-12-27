@@ -14,15 +14,16 @@ const VIEWS = {
   ring: undefined,
   versions: 'versions.read',
   missed: undefined,
-  notes: 'page.notes',
-  roles: 'page.roles',
-  wishes: 'page.wishes',
-  disk: 'disk.look',
+  notes: undefined,
+  gripes: undefined,
+  roles: undefined,
+  wishes: undefined,
+  disk: undefined,
 } as const
 
-/** Waits until the page has drawn what it asked for, `route` too. */
-async function read(page: Page, starts: () => Promise<unknown> | void, route = 'page.waits') {
-  const came = page.waitForResponse((response) => new URL(response.url()).pathname === `/answers/${route}`)
+/** Waits until the page has drawn what it asked for: the answer of `route`, else what waits for him. */
+async function read(page: Page, starts: () => Promise<unknown> | void, route?: string) {
+  const came = page.waitForResponse((response) => (route ? new URL(response.url()).pathname === `/answers/${route}` : response.url().includes('topics=waits')))
   await starts()
   await (await came).finished()
   await expect(page.locator('#read')).toContainText('Read at')
@@ -32,6 +33,8 @@ async function read(page: Page, starts: () => Promise<unknown> | void, route = '
 /** Has every part answer once more with what it said before. */
 async function again(company: Company, page: Page, route?: string) {
   await page.locator('#read').evaluate((it) => { it.textContent = '' })
+  // A co that began anew tells all it told before once more.
+  if (!route) return read(page, () => company.starts())
   // A move of `unnamed` clears the page: what stands may no longer be shown.
   const { started: _, unnamed: __, ...all } = marks
   await read(page, () => company.move(...(Object.keys(all) as (keyof typeof all)[])), route)
@@ -52,9 +55,12 @@ async function gone(all: ElementHandle<Node>[]) {
 
 // Break: compare the holder too in `swap`, or draw an equal answer of the disk anew.
 for (const [view, route] of Object.entries(VIEWS)) test(`the same answer leaves all that stands in ${view}`, async ({ company, page }) => {
+  if (view === 'versions') await page.clock.install({ time: '2026-05-04T12:00:00Z' })
   await read(page, () => company.open(`/#${view}`), route)
   const all = await drawn(page, `#${view}`)
-  await again(company, page, route)
+  // No mark tells of new versions: each minute asks.
+  if (view === 'versions') await read(page, () => page.clock.runFor(60_000), route)
+  else await again(company, page, route)
   expect(await gone(all)).toEqual([])
 })
 
@@ -77,11 +83,11 @@ test('a press during which the same answer comes counts', async ({ company, page
 
 // Break: draw the heading of the wishes with their lines.
 test('a name that comes later leaves the buttons over the wishes', async ({ company, page }) => {
-  const [task] = company.answers['page.tasks']!.tasks
-  await read(page, () => company.open('/#wishes'), 'page.wishes')
+  const [task] = company.answers.tasks!.tasks
+  await read(page, () => company.open('/#wishes'))
   const all = await drawn(page, '#wishes', '.kinds button')
   task.title = 'Garden shop by the sea'
-  await again(company, page, 'page.wishes')
+  await again(company, page)
   await expect(page.locator('#wishes')).toContainText('Garden shop by the sea')
   expect(await gone(all)).toEqual([])
 })

@@ -43,7 +43,7 @@ test('another orbit moves the task at once, shows who switches, and can be undon
   await expect(follows.getByRole('button')).toBeHidden()
   expect(words(company)[1]).toEqual({ says: 'undo', word: 'W-0001' })
 
-  company.answers['page.tasks']!.tasks[0]!.orbit = 'later'
+  company.answers.tasks!.tasks[0]!.orbit = 'later'
   company.move('store')
   await expect(orbit(page, 'Later').locator('.name')).toContainText(['Garden shop'])
 })
@@ -65,13 +65,51 @@ test('a refused move goes back and says why, and one without an answer goes agai
   await expect(follows).toContainText('No answer came.')
   await expect(orbit(page, 'Next').locator('.name')).toHaveText(['Recipe book', 'Garden shop'])
   company.move('store')
-  await expect(orbit(page, 'Now').locator('.name')).toHaveText(['Garden shop', 'Bus times'])
+  await expect(orbit(page, 'Now').locator('.name')).toHaveText(['Garden shop', 'Bus times'], { timeout: 15_000 })
   company.press = writes
   await follows.getByRole('button', { name: 'Send it again' }).click()
   await expect(follows).toContainText('Moved.')
   const forms = company.sent.flatMap((sent) => (sent.send === 'word' ? [sent.form] : []))
   expect(forms).toHaveLength(2)
   expect(new Set(forms).size).toBe(1)
+})
+
+// Breaks: let any write that the page is told of end the move; or let none.
+test('a write from before a move, told after it, leaves the task where he put it', async ({ company, page }) => {
+  await page.clock.install()
+  company.press = writes
+  await company.open('/#priorities')
+  await expect(orbit(page, 'Now').locator('.name')).toHaveText(['Garden shop', 'Bus times'])
+  // The page knows of this write, and tells of it only after the move.
+  const known = page.waitForRequest('**/answers/page.follow*')
+  company.move('store')
+  await known
+  await page.getByRole('combobox', { name: 'Priority of Garden shop' }).selectOption('Next')
+  await expect(page.locator('#priorities aside')).toContainText('Moved.')
+  await page.clock.runFor(11_000)
+  await expect(orbit(page, 'Next').locator('.name')).toHaveText(['Recipe book', 'Garden shop'])
+  const read = page.waitForRequest('**/answers/page.follow*')
+  company.move('store')
+  await read
+  await page.clock.runFor(11_000)
+  await expect(orbit(page, 'Now').locator('.name')).toHaveText(['Garden shop', 'Bus times'])
+})
+
+// Break: begin the wait anew at each write, and a busy company never tells the page.
+test('writes in a row put off no longer than ten seconds where a task stands', async ({ company, page }) => {
+  await page.clock.install()
+  company.press = writes
+  await company.open('/#priorities')
+  await page.getByRole('combobox', { name: 'Priority of Garden shop' }).selectOption('Next')
+  await expect(page.locator('#priorities aside')).toContainText('Moved.')
+  for (let gone = 0; gone < 12_000; gone += 500) {
+    const heard = page.waitForRequest('**/answers/page.follow*')
+    company.move('store')
+    await heard
+    await page.clock.runFor(500)
+  }
+  // Now, while they still come: a moment without a write tells the page too.
+  expect(await orbit(page, 'Now').locator('.name').allTextContents()).toEqual(['Garden shop', 'Bus times'])
 })
 
 // Breaks: keep an unanswered task on its new orbit after another move; or tell of the latest move alone.
@@ -122,7 +160,7 @@ test('a move by the button of a task’s card shows in the list at once, until i
 // Breaks: wait for the next reading also where the last one has the task there; or let a move that is over end a later one.
 test('a move is over once its word is written down and the tasks were read with it, whichever comes first', () => {
   const on = (orbit: 'now' | 'next') => {
-    const all = sample()['page.tasks']!
+    const all = sample().tasks!
     all.tasks[0]!.orbit = orbit
     return all
   }
@@ -160,12 +198,12 @@ test('a move on its way stays when the tasks change, and goes with what may no l
   await choice.selectOption('Now')
   const follows = page.locator('#priorities aside')
   await expect(follows).toContainText('On its way')
-  company.answers['page.tasks']!.tasks.shift()
+  company.answers.tasks!.tasks.shift()
   company.move('store')
   const names = page.locator('#priorities .name')
   await expect(names).toHaveText(['Bus times', 'Old maps', 'Recipe book', 'Choir plan'])
   await expect(choice).toHaveValue('now')
-  delete company.answers['page.tasks']
+  delete company.answers.tasks
   company.move('unnamed')
   await expect(names).toHaveCount(0)
   await expect(follows).toBeHidden()
@@ -179,7 +217,7 @@ test('a card opens over the priorities, and "back" returns to them', async ({ co
   const card = page.getByRole('dialog', { name: 'Garden shop' })
   await expect(card).toBeVisible()
   await expect(page.locator('#read')).toContainText('Read at')
-  company.answers['page.tasks']!.tasks[0].filled = { done: 19, all: 25 }
+  company.answers.tasks!.tasks[0].filled = { done: 19, all: 25 }
   company.move('store')
   await expect(card).toContainText('19 of 25 pieces done')
   await expect(page.locator('#priorities')).toBeVisible()

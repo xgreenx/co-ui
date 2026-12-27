@@ -18,7 +18,7 @@ const LAST = '9999'
  * @param {Task} task @param {Parts} parts @param {Map<string | null, string | null>} taken since when each row is taken
  * @returns {Mate[]}
  */
-export function mates(task, { members, tasks, traffic }, taken) {
+export function mates(task, { members, tasks, asks: open }, taken) {
   const at = (/** @type {Row} */ row) => taken.get(row.id) ?? ''
   const all = [...new Set(task.rows.flatMap(({ owners }) => owners))].map((name) => {
     const member = members?.members.find((one) => one.name === name)
@@ -30,7 +30,7 @@ export function mates(task, { members, tasks, traffic }, taken) {
     const [row] = task.rows.filter(({ owners }) => owners.includes(name)).sort((a, b) => at(b).localeCompare(at(a)))
     // One with pieces of several tasks may work on any of them.
     const sure = works && !tasks?.tasks.some((other) => other.id !== task.id && other.rows.some(({ owners }) => owners.includes(name)))
-    const asks = traffic?.asks.filter((ask) => ask.from === name && ask.task === task.id && ask.state === 'waiting') ?? []
+    const asks = open?.filter((ask) => ask.from === name && ask.task === task.id && ask.state === 'waiting') ?? []
     const [ask] = works || stuck || held !== undefined ? [] : asks.sort((a, b) => a.since.localeCompare(b.since))
     const waits = held?.is === 'waits' || stuck || !!ask
     const whom = held?.is === 'waits' ? held.whom[0] : ask?.to

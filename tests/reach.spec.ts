@@ -14,6 +14,7 @@ const expect = soon.configure({ timeout: 30_000 })
 const said = (id: number): OwnerSaid => ({ id: `P-${id}`, day: '2026-05-02', task: null, words: `Words ${id}.`, settles: null, replaced_by: null })
 const note = (id: number): LiveNote => ({
   id: `N-${id}`, text: `Note ${id}.`, by: 'dev-1', since: '2026-05-01T15:00:00+00:00', repositories: [], roles: [], event: null, question: null, program: null,
+  learned_in: null, source: null,
   shown: { times: 0, members: 0, last: null },
 })
 
@@ -23,7 +24,7 @@ const heard = (page: Page) => page.locator('.space-sky [role="status"]')
 async function enter(company: Company, page: Page, stars: number, notes: number) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   company.answers['page.decisions'] = { decisions: Array.from({ length: stars }, (_, i) => said(i + 1)), next: null, unread: 0 }
-  company.answers['page.notes'] = { ...company.answers['page.notes']!, notes: Array.from({ length: notes }, (_, i) => note(i + 1)) }
+  company.answers.notes = { ...company.answers.notes!, notes: Array.from({ length: notes }, (_, i) => note(i + 1)) }
   await company.open()
   await page.evaluate(drawNothing)
   await names(page)
@@ -83,7 +84,7 @@ test('Escape puts a star away first and leaves him where he is', async ({ compan
 
 // Breaks: give P the tasks that wait alone, or let Enter open only those.
 test('P reaches a planet that waits on nobody, and Enter opens it', async ({ company, page }) => {
-  const { tasks } = company.answers['page.tasks']!
+  const { tasks } = company.answers.tasks!
   // A big one would be flown into.
   for (const task of tasks) task.filled = null
   await enter(company, page, 0, 0)
