@@ -535,6 +535,26 @@ for (const where of ['the page of the card', 'its chat', 'the card without a tas
     expect(words(company).map(({ word }) => word)).toEqual([{ says: 'answer', item: 1, mark: first.mark, text: 'yes' }])
   })
 
+/** Break: keep each question that ended, also where he did not see it. */
+for (const where of ['the page of the card', 'its chat'])
+  test(`a question that ended before he opened ${where} does not stand there`, async ({ company, page }) => {
+    const waits = company.answers.waits!
+    const first = structuredClone(waits.items[0]!)
+    const second = { ...structuredClone(first), n: 8, mark: '8'.repeat(64), what: 'Sell bulbs on Sundays?' }
+    waits.items = [first, second]
+    waits.blockers = []
+    await company.open('/#task/T-0001')
+    const card = page.locator('#card')
+    await expect(card.locator('.needs')).toContainText(first.what)
+    waits.items = [second]
+    company.move('waits')
+    await expect(card.locator('.needs')).toContainText('It no longer waits for you.')
+    await card.getByRole('button', { name: where === 'its chat' ? /^Chat/ : 'Open Waits for you' }).click({ position: { x: 20, y: 12 } })
+    const asked = card.locator('.ask')
+    await expect(asked.filter({ hasText: second.what })).toBeVisible()
+    await expect(asked).toHaveCount(1)
+  })
+
 /** Breaks: close the card once its task is off the list, or its page once nothing waits there. */
 test('the card and its page stay when the task and its last question leave the lists', async ({ company, page }) => {
   await company.open('/#task/T-0001')

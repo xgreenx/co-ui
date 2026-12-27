@@ -77,10 +77,15 @@ export function waits(view, acts, above, says) {
     })
   }
 
-  /** One that is off the list: it says so, and takes no press. @param {string} key */
+  /** One that is off the list: it says so, and takes no press; where he cannot see it, it goes. @param {string} key */
   function over(key) {
     const one = drawn.get(key)
-    if (!one?.wait) return
+    if (!one?.line.offsetHeight) {
+      one?.line.remove()
+      drawn.delete(key)
+      return
+    }
+    if (!one.wait) return
     holds(one.line)
     if (!one.item.classList.contains('answered')) one.told.replaceChildren(el('p', 'quiet', 'It no longer waits for you.'))
     one.item.classList.add('answered')
