@@ -6,10 +6,10 @@
 /** A scroll rests once the last one is so old. */
 const RESTS_MS = 150
 let scrolled = -Infinity
-// The chat keeps its own place, and the rest of the page goes on while he scrolls there. A test takes the names of the views
-// where there is no window.
+// The chat keeps its own place, and the rest of the page goes on while he scrolls there. The switch of the views is brought
+// into sight by the page itself. A test takes the names of the views where there is no window.
 if (typeof window !== 'undefined') addEventListener('scroll', ({ target }) => {
-  if (!(target instanceof Element && target.closest('.log'))) scrolled = performance.now()
+  if (!(target instanceof Element && target.closest('.log, .switch'))) scrolled = performance.now()
 }, { capture: true, passive: true })
 
 /** Where his pointer rests, or his finger was last. @type {{ x: number, y: number } | undefined} */
