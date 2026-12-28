@@ -1055,11 +1055,42 @@ export interface TableRow {
   time?: TimeUsed
   /** The newest answer in its talk to why its time ran out. */
   late?: LateAnswer
-  requests: (Pick<TaskPr, 'owner' | 'repo' | 'number'> & { state: 'draft' | 'open' | 'merged' })[]
+  requests: RowRequest[]
   plain: { what: string | null; why: string | null; gives: string | null } | null
   /** The owner's words at the row, and the answers to them that he has not seen. */
   comments: number
   unseen: number
+}
+
+/** A row's pull request. */
+export interface RowRequest extends Pick<TaskPr, 'owner' | 'repo' | 'number'> {
+  state: 'draft' | 'open' | 'merged'
+  /** The reviews that it needs, those that wait first; none where co calls nobody for it, has not looked yet, or is older. */
+  reviews?: Review[]
+}
+
+/** A review that a request needs. */
+export type Review = {
+  /** The roles, any of which gives it. */
+  group: string[]
+  /** What each reviewer answered last in it before that, oldest first. */
+  before: Answered[]
+} & (
+  | ({ stands: 'given' } & Answered)
+  | { stands: 'read'; by: Named; since: string }
+  | { stands: 'free'; since: string }
+  /** `waits_for_design`: it begins once the question about the design is answered; `stopped`: the work on the request is. */
+  | { stands: 'waits_for_design' | 'nobody_can' | 'stopped' }
+)
+
+/** A member; `held` where the page does not name them. */
+export type Named = { known: string } | 'held'
+
+/** A reviewer's answer on a request. */
+export interface Answered {
+  by: Named
+  decision: 'approve' | 'changes'
+  at: string
 }
 
 /** A part of a row's time. */
@@ -1193,6 +1224,8 @@ export interface DiskLook {
   kinds: DiskKind[]
   /** Docker gave no answer: nobody knows what its containers use, so every folder stays. */
   docker_off: boolean
+  /** Why nobody knows who uses what, so everything stays; missing from a daemon that does not say it. */
+  users_unknown?: string | null
   /** Since when a run goes on. Missing, like the two below, from a daemon that deletes nothing yet. */
   freeing?: string | null
   /** The last run; one without an end while none goes on was cut off. */
