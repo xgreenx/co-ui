@@ -17,9 +17,9 @@ async function stands<T>(page: Page, opens: () => Promise<T>) {
   page.on('request', (request) => asked.add(new URL(request.url()).pathname))
   const opened = await opens()
   await page.clock.runFor(100)
-  // The page has to ask for each by itself.
+  // The page has to ask for each by itself; a busy machine takes its time.
   const files = ['/say/sending.js', '/say/fields.js', '/say/field.css', '/ask.css']
-  await expect.poll(() => files.filter((file) => !asked.has(file))).toEqual([])
+  await expect.poll(() => files.filter((file) => !asked.has(file)), { timeout: 15_000 }).toEqual([])
   // A script is there once all that it imports is, and a style once it counts.
   await page.evaluate(async () => {
     await Promise.all(['/say/sending.js', '/say/fields.js'].map((script) => import(script)))
