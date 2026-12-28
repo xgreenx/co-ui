@@ -253,7 +253,7 @@ test('what an open view of the merges missed while the page was hidden is read w
   await company.open('/#merges')
   await expect(page.locator('#read')).toContainText('Read at')
   const before = await page.locator('#read').innerText()
-  await expect(page.getByRole('link', { name: 'Print the menu for summer' })).toBeVisible()
+  await expect(page.getByText('Print the menu for summer')).toBeVisible()
   company.held['page.merge_titles'] = never
   await page.clock.runFor(60_000)
   const asked = page.waitForRequest('**/answers/page.merge_titles')

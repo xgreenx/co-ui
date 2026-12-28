@@ -1,10 +1,11 @@
 // How a task stands: whether somebody works on it, its deployments, what holds it up, and what the owner can do with it.
 
 import { deployments } from '../deploys.js'
-import { day, el, moment, prLink, swap } from '../dom.js'
+import { day, el, moment, swap } from '../dom.js'
 import { STEPS } from '../map/planet.js'
 import { nameOf } from '../named.js'
 import { past } from '../past.js'
+import { request } from '../request.js'
 import { history } from '../source.js'
 import { pieceName } from './pieces.js'
 import { SHOWN, edge, part } from './tile.js'
@@ -82,7 +83,7 @@ export function standing(status, says, back) {
         .filter((blocker) => !own.some((wait) => wait.key === `${task.id}-${blocker.id}`))
         .map(({ id, what, to }) => el('li', '', el('span', '', what ?? id ?? 'Hidden on this page'), el('span', 'quiet', to ? `waits for ${nameOf(to)}` : '')))
       holds.fill(others.length ? [el('ul', 'pieces', ...others)] : [])
-      prs.fill(task.prs.map((pr) => el('p', '', prLink(pr), el('span', 'quiet', ` ${MOVES[pr.move]}`))))
+      prs.fill(task.prs.map((pr) => el('div', '', request(pr), el('p', 'quiet', MOVES[pr.move]))))
     },
     /** Reads its deployments anew. */
     deployed: deploys.again,

@@ -41,6 +41,22 @@ const lists = (company: Company, ...now: PressedList[]) => {
   company.move('waits')
 }
 
+/** Break: keep the line of each that ended, also where he did not see it. */
+test('one that ended while he was elsewhere is no choice when he comes back', async ({ company, page }) => {
+  three(company)
+  await company.open('/#waits')
+  await expect(several(page).locator('label')).toHaveCount(4)
+  await page.evaluate(() => { location.hash = 'priorities' })
+  await expect(several(page)).toBeHidden()
+  const waits = company.answers.waits!
+  waits.items = waits.items.slice(1)
+  company.move('waits')
+  await expect(several(page).locator('label')).toHaveCount(3)
+  await page.evaluate(() => { location.hash = 'waits' })
+  await expect(several(page)).toBeVisible()
+  await expect(several(page)).not.toContainText('it no longer waits for you')
+})
+
 test('all are chosen at once, stand there in full, and one press sends them', async ({ company, page }, info) => {
   three(company)
   company.press = () => pressed({ is: 'runs' }, { is: 'pressed', at: AT, link: RUN }, listed, listed)
@@ -182,7 +198,9 @@ test('what is pressed alone goes into no list until its answer is there', async 
   answer.resolve(done)
   await expect(page.locator('#waits details[open]').getByRole('heading', { name: /^Done, / })).toBeVisible()
   await expect(several(page).getByRole('button', { name: 'Do all 2' })).toBeEnabled()
-  await expect(several(page).getByRole('checkbox')).toHaveCount(3)
+  // Its line stays, so that the button does not come up under the hand.
+  await expect(several(page).getByRole('checkbox', { disabled: false })).toHaveCount(3)
+  await expect(several(page).getByRole('checkbox', { disabled: true })).toHaveCount(1)
   expect(company.sent).toHaveLength(1)
 })
 
@@ -218,6 +236,44 @@ test('some are chosen, in the order of the list; one that changes is chosen no l
     { item: 3, mark: 'cc' },
   ]
   expect(company.sent).toEqual([{ send: 'press_list', items }])
+})
+
+/** Break: leave the marks of the chosen ones off the button for them. */
+test('the button for several takes no press that was meant for others than it stands for now', async ({ company, page, isMobile }) => {
+  test.skip(isMobile, 'A finger rests nowhere before it presses.')
+  three(company)
+  company.press = () => pressed({ is: 'runs' }, listed, listed)
+  await company.open('/#waits')
+  const box = (what: string) => several(page).getByLabel(what)
+  await box('Offer delivery on Sundays?').check()
+  const [, second] = company.answers.waits!.items
+  await box(second!.what).check()
+  const all = several(page).getByRole('button', { name: 'Do all 2' })
+  await all.scrollIntoViewIfNeeded()
+  await rest(page)
+  const over = async () => {
+    const { x, y, width, height } = (await all.boundingBox())!
+    await page.mouse.move(x + width / 2, y + height / 2, { steps: 4 })
+  }
+  await over()
+  company.answers.waits!.items[0]!.stand = { is: 'ready', ...start('testnet', 'dd') }
+  company.move('waits')
+  await expect(box('Offer delivery on Sundays?')).not.toBeChecked()
+  await box('Order new paper').press('Space')
+  await expect(all).toBeVisible()
+  await rest(page)
+  // The same words stand under the pointer, for other items.
+  expect(await all.evaluate((one) => one.matches(':hover'))).toBe(true)
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(page.getByText('Nothing was sent: another button came here by itself.')).toBeVisible()
+  expect(company.sent).toEqual([])
+  await page.mouse.move(1, 1, { steps: 4 })
+  await over()
+  await page.mouse.down()
+  await page.mouse.up()
+  const items = [{ item: 2, mark: 'bb' }, { item: 3, mark: 'cc' }]
+  await expect.poll(() => company.sent).toEqual([{ send: 'press_list', items }])
 })
 
 test('a list that stopped offers what its item allows, each way names the item, and none takes a press at once', async ({ company, page }, info) => {

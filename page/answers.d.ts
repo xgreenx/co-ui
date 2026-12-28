@@ -127,11 +127,23 @@ export interface PlanRow {
   words: string[]
 }
 
-/** An open pull request of a task. */
-export interface TaskPr {
+/** How much a pull request changes at the head that would merge, as GitHub counts it. */
+export interface RequestSize {
+  files: number
+  added: number
+  removed: number
+}
+
+/** A pull request, with its size once GitHub has told it. */
+export interface SizedRequest {
   owner: string
   repo: string
   number: number
+  size?: RequestSize | null
+}
+
+/** An open pull request of a task. */
+export interface TaskPr extends SizedRequest {
   /** The member who linked it. */
   registered_by: string | null
   /** Who moves next. */
@@ -220,6 +232,8 @@ export interface Item {
   since: string
   /** The page of what ends it: a pull request or a workflow run. */
   link?: string
+  /** The pull requests that it merges or asks about; an older server names none. */
+  requests?: SizedRequest[]
   details?: Details
   /** The digest of the item as it is now: an answer in words to one that was written anew carries another. */
   mark: string
@@ -294,7 +308,7 @@ export interface Place { file: string; line: number; column: number }
 export type Stumble =
   | { kind: 'error'; name?: string; at?: Place; times: number }
   /** A promise nobody caught. */
-  | { kind: 'promise'; times: number }
+  | { kind: 'promise'; name?: string; at?: Place; times: number }
   /** The space's picture was lost. */
   | { kind: 'picture'; times: number }
   /** A press answered after more than a second; `ms` is the longest wait. */
@@ -339,6 +353,8 @@ export type Word =
   | { says: 'staff'; role: string; more: boolean }
   | { says: 'assign'; member: string; task: string }
   | { says: 'orbit'; task: string; to: Orbit }
+  /** Puts one piece of a task on another orbit inside it. */
+  | { says: 'row_orbit'; task: string; row: string; to: Orbit }
   | { says: 'stop' }
   /** Ends a stop of all work. */
   | { says: 'go_on' }
@@ -599,7 +615,7 @@ export interface MergeTitles {
 
 /** A request whose merge `co` started by itself. */
 export interface MergedRequest {
-  pr: { owner: string; repo: string; number: number }
+  pr: SizedRequest
   /** When the merge ended, or started where its end is not known. */
   at: string
   /**
@@ -615,7 +631,7 @@ export interface MergedRequest {
 
 /** A member keeps a request from merging. */
 export interface HeldRequest {
-  pr: { owner: string; repo: string; number: number }
+  pr: SizedRequest
   /** None for a member without a name. */
   by: string | null
   since: string
@@ -727,6 +743,8 @@ export type Happened = { at: string; task: string; by: string | null } & (
   | { kind: 'taken'; row: string | null }
   | { kind: 'stepped'; step: string | null }
   | { kind: 'moved'; to: Orbit }
+  /** A piece went to an orbit, or back to where its plan has it. */
+  | { kind: 'row_moved'; row: string; to: Orbit | null }
   | { kind: 'blocked'; to: string | null }
 )
 

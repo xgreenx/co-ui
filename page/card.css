@@ -102,6 +102,10 @@
 .needs > .what { color: #ff9ba7; }
 .needs > .what > svg { padding: 0.12rem; border-radius: 50%; background: var(--lid); color: #fff; stroke-width: 3.4; }
 .aside:empty { display: none; }
+/* Two stand further apart than a thumb's reach around each; without room the second line takes them. */
+.aside { display: flex; align-items: center; gap: 1rem; }
+.aside .buttons { margin: 0; }
+.needs > .what:has(.aside > .buttons) { flex-wrap: wrap; row-gap: 0.8rem; }
 .aside .button { min-height: 2rem; margin: -0.3rem 0; padding: 0 0.8rem; font-size: 0.875rem; color: var(--ink); }
 /* A thumb gets more than what shows. */
 .aside .button::before { content: ''; position: absolute; inset: -0.4rem -0.4rem; }
@@ -129,6 +133,7 @@
 :is(.acts, .page .ask) .button { --rim: #ffffff80; background: #ffffff1c; }
 :is(.acts, .page .ask) .button.advise, .needs .read { background: #f5fffa; color: #0c1a15; }
 .needs .read { width: 100%; margin-top: 0.6rem; }
+.needs .request { margin-block: 0.3rem 0.45rem; }
 :is(.acts, .page .ask) .button:has(b) { position: relative; flex: 1 0 100%; min-height: 3.25rem; padding: 0.4rem 2.4rem 0.45rem 0.95rem; border-radius: 1rem; font-weight: 400; line-height: 1.25; text-align: left; overflow-wrap: anywhere; }
 .button:has(b)::after { content: ''; position: absolute; top: calc(50% - 0.28rem); right: 1.1rem; width: 0.5rem; height: 0.5rem; border: solid; border-width: 2px 2px 0 0; transform: rotate(45deg); opacity: 0.7; }
 .button > b { display: inline-block; font-size: 1.0625rem; }
@@ -206,7 +211,8 @@
 .pieces li, .decided li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: 0.5rem 0; }
 :is(.pieces, .decided) li + li { border-top: 1px solid #ffffff24; }
 .pieces small { display: block; color: var(--quiet); font-size: var(--t-small); }
-.pieces details { flex: 1 1 20rem; min-width: 0; }
+.pieces details { flex: 1 1 auto; min-width: 0; }
+.pieces details[open] { flex-basis: 20rem; }
 .page .pieces summary { min-height: 0; color: inherit; font-size: inherit; }
 .pieces details p { margin: 0.5rem 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 .decided li { flex-wrap: nowrap; }

@@ -35,7 +35,7 @@ import { thumb } from './thumb.js'
  * }} space large: from this radius on the screen a thing is close, px; inside: whether he is in a task; middle: what stands
  *   there in place of what waits on him
  * @param {{
- *   open: (task: string) => void, put?: Put, move?: Move, moves: ReturnType<typeof underWay>, out?: () => boolean, press?: (id: string) => boolean,
+ *   open: (task: string) => void, put?: Put, move?: Move, moves: () => ReturnType<typeof underWay>, out?: () => boolean, press?: (id: string) => boolean,
  *   letGo?: () => boolean, went?: () => void,
  * }} head as the space has them
  * @param {AbortSignal} signal
@@ -49,8 +49,7 @@ export function steer(place, sky, layer, V, still, { sun, planets, crew, floor, 
 
   const carried = carry(sky, V, crew, () => planets.order, put, (one) => pulled.can(one))
   const pulled = pull(V, floor, {
-    // Inside a task the rings tell how far its pieces are.
-    lines: () => (move && !inside() ? planets.spread?.lines : undefined),
+    lines: () => (move ? planets.spread?.lines : undefined),
     ...carried.line,
     move(thing, to, { x, z, line }, q) {
       const one = /** @type {Body} */ (thing)
@@ -64,11 +63,12 @@ export function steer(place, sky, layer, V, still, { sun, planets, crew, floor, 
       one.touch.left(was.subVectors(one.at, was))
       const { task } = one
       const goal = { angle: one.angle, distance: line, height: 0 }
-      const moving = moves.start(one.id, to)
+      const under = moves()
+      const moving = under.start(one.id, to)
       one.pulled = { moving, goal }
       one.goal = goal
-      const back = () => moves.drop(moving)
-      void move?.(task, to, { said: () => moves.written(moving), left: back }).then((opened) => {
+      const back = () => under.drop(moving)
+      void move?.(task, to, { said: () => under.written(moving), left: back }).then((opened) => {
         if (opened) return
         back()
         carried.line.failed(q, false)

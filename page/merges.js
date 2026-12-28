@@ -3,6 +3,7 @@
 
 import { button, commitLink, el, linked, moment, prLink, swap } from './dom.js'
 import { nameOf } from './named.js'
+import { request } from './request.js'
 import { SENDING } from './say/words.js'
 
 /** @import { HeldRequest, MergedRequest, Merges, MergeTitles, Parts, Refused, Switching, Switched } from './answers.js' */
@@ -38,17 +39,17 @@ function head(merges) {
   ]
 }
 
-/** Which request it is, where its title stands in place of that. @param {HeldRequest['pr']} pr */
-const which = ({ repo, number }) => `${number} of ${repo}`
+/** Its title, once that is known, over its line. @param {HeldRequest['pr']} pr @param {string} [title] */
+const named = (pr, title) => [...(title ? [el('strong', '', title)] : []), request(pr)]
 
 /** @param {HeldRequest} held @param {string} [title] */
 const line = ({ pr, by, since, reason }, title) =>
   el(
     'li',
     '',
-    el('strong', '', prLink(pr, title)),
+    ...named(pr, title),
     el('p', '', ...linked(reason ?? `The reason is hidden on this page; ask the ${nameOf('manager')}.`)),
-    el('p', 'quiet', `${title ? `${which(pr)}, put` : 'Put'} on hold by ${by ? nameOf(by) : 'a member'}, ${moment(since)}`),
+    el('p', 'quiet', `Put on hold by ${by ? nameOf(by) : 'a member'}, ${moment(since)}`),
   )
 
 /** How it ended. @param {MergedRequest} merged */
@@ -65,14 +66,13 @@ function ended({ pr, at, end, commit }) {
 
 /** @param {MergedRequest} merged @param {string} [title] */
 function outcome(merged, title) {
-  const by = merged.approved.length ? [`approved by ${lists.format(merged.approved.map(nameOf))}`] : []
-  const said = [...(title ? [which(merged.pr)] : []), ...by].join(', ')
+  const by = lists.format(merged.approved.map(nameOf))
   return el(
     'li',
     '',
-    el('strong', '', prLink(merged.pr, title)),
+    ...named(merged.pr, title),
     el('p', '', ...ended(merged)),
-    ...(said ? [el('p', 'quiet', said.charAt(0).toUpperCase() + said.slice(1))] : []),
+    ...(by ? [el('p', 'quiet', `Approved by ${by}`)] : []),
   )
 }
 

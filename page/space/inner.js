@@ -1,11 +1,13 @@
 // The inside of a big task: its pieces as planets round the task, by the same rules as the tasks round the company.
-// Inmost what is under way or can begin, further out what waits for another piece, outmost what is finished.
+// Each stands where it was put; else inmost what is under way or can begin, further out what waits for another piece.
+// What is finished goes round outside them all.
 
 import { called } from '../dom.js'
 import { firstTasks } from '../orbits.js'
 import { asksOf } from '../waiting.js'
 
 /** @import { Chain, Members, Orbit, Parts, PlanRow, Task, Tasks } from '../answers.js' */
+/** @import { underWay } from '../orbits.js' */
 
 /** From so many pieces, done or open, a task is a system of its own: a press flies into it. */
 const BIG = 2
@@ -21,6 +23,9 @@ export function pieceOf(id) {
   const at = id.indexOf(OF)
   return at < 0 ? undefined : { task: id.slice(0, at), piece: id.slice(at + OF.length) }
 }
+
+/** Whether a planet can be put on another orbit: a finished piece can't, nor one whose name is hidden. @param {Task} task */
+export const movable = ({ id, step, rows }) => !pieceOf(id) || (step !== 'done' && !!rows[0]?.id)
 
 /** The pieces that are not finished. @param {PlanRow[]} rows */
 const open = (rows) => rows.filter(({ state }) => state === 'waiting' || state === 'held')
@@ -63,7 +68,7 @@ export function inner(task, rows) {
     if (row.state === 'dropped') return []
     const done = row.state === 'done'
     /** @type {Orbit} */
-    const orbit = done ? 'later' : blocked(row, ahead) ? 'next' : 'now'
+    const orbit = row.orbit ?? (blocked(row, ahead) ? 'next' : 'now')
     const { id, label, owners, taken } = row
     const own = task.rows.find((one) => one.id !== null && one.id === id)
     return [{
@@ -74,7 +79,7 @@ export function inner(task, rows) {
       goal: null,
       step: done ? 'done' : 'execution',
       paused: own?.on_hold ? task.last : null,
-      orbit,
+      orbit: done ? null : orbit,
       placed: null,
       rows: done ? [] : [own ?? { id, label, says: null, owners, taken, written: null, free_for: null, on_hold: null }],
       filled: { done: done ? 1 : 0, all: 1 },
@@ -115,8 +120,9 @@ export function here({ members }, task, pieces, tasks) {
  * @param {() => void} [does.returned] he is in no task after all: its pieces did not come, or he turned back before
  * @param {(task?: string) => void} [does.comes] whose pieces are on their way, or none's
  * @param {string} [does.into] the task he was in before the page loaded anew
+ * @param {ReturnType<typeof underWay>} [does.moves] the pieces on their way to another orbit
  */
-export function systems({ show, read, open, went, returned, comes, into }) {
+export function systems({ show, read, open, went, returned, comes, into, moves }) {
   /** @type {Parts | undefined} */
   let company
   /** The task whose inside is shown, or was asked for last. @type {string | undefined} */
@@ -127,8 +133,30 @@ export function systems({ show, read, open, went, returned, comes, into }) {
   let lit
   /** The planets of the pieces, made once for each answer. @type {{ of: Task, rows: PlanRow[], tasks: Tasks, steps: Chain['steps'] } | undefined} */
   let pieces
+  /** How many plans were asked for, and which of them was taken in last. */
+  let asked = 0
+  let taken = 0
 
   const tell = () => comes?.(rows ? undefined : inside)
+
+  /**
+   * Reads the plan of the task he is in and takes it in. Null when it did not come; undefined when he is elsewhere by
+   * then, or a plan asked for later is in already.
+   * @param {string} id
+   */
+  async function planned(id) {
+    const mine = ++asked
+    const stored = company?.stored
+    const came = await read(id)
+    if (inside !== id || mine < taken) return undefined
+    if (!came) return null
+    taken = mine
+    rows = came
+    const task = company?.tasks?.tasks.find((one) => one.id === id)
+    // It says nothing of a write after the mark that it was asked with.
+    if (task) moves?.read({ tasks: inner(task, came), unread: 0 }, stored)
+    return came
+  }
 
   /** The chain of a planet inside, by planets. @param {string} planet @returns {Chain | undefined} */
   function chained(planet) {
@@ -160,16 +188,14 @@ export function systems({ show, read, open, went, returned, comes, into }) {
     tell()
     // From the press on it is a step that "back" undoes.
     went?.(id)
-    const came = await read(id)
-    // He may have gone elsewhere while they came.
-    if (inside !== id) return
+    const came = await planned(id)
+    if (came === undefined) return
     if (!came) {
       inside = undefined
       tell()
       if (!again) open(id)
       return returned?.()
     }
-    rows = came
     draw()
   }
   /** Goes into the task he was in, once the tasks are there. */
@@ -183,7 +209,8 @@ export function systems({ show, read, open, went, returned, comes, into }) {
   return {
     /** @param {Parts} parts */
     async update(parts) {
-      const same = company?.tasks === parts.tasks
+      // The mark comes after the tasks, and a plan read before it may lack the write.
+      const same = company?.tasks === parts.tasks && company?.stored === parts.stored
       company = parts
       const task = inside
       if (task && !parts.tasks?.tasks.some(({ id }) => id === task)) {
@@ -191,10 +218,7 @@ export function systems({ show, read, open, went, returned, comes, into }) {
         inside = rows = lit = undefined
         if (!came) returned?.()
       }
-      else if (task && rows && !same) {
-        const came = await read(task)
-        if (inside === task && came) rows = came
-      }
+      else if (task && rows && !same) await planned(task)
       draw()
       await resume()
     },

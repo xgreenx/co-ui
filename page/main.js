@@ -4,9 +4,11 @@ import { byId, called, clock, el, swap } from './dom.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
 import { finger } from './finger.js'
+import { meant } from './meant.js'
 import { fresh, looks } from './fresh.js'
 import { underWay } from './orbits.js'
 import { reader } from './reading.js'
+import { steadies } from './steady.js'
 import { heed } from './stumble.js'
 import { onOtherFiles } from './source.js'
 import { staged } from './stage.js'
@@ -35,6 +37,8 @@ let shape = NOTHING
 let enlisted = false
 /** The tasks on their way to another orbit, for the space and the list. */
 const moves = underWay(() => reading.stored())
+/** The pieces on their way to another orbit inside their task. */
+const pieces = underWay(() => reading.stored())
 const NO_DEPTH = 'This browser draws no 3D'
 /** The items with a press on its way, alone or in a list: none takes another. @type {Set<number>} */
 const sending = new Set()
@@ -132,6 +136,10 @@ function unread(tasks) {
 }
 
 function draw() {
+  steadies(byId('shape').parentElement ?? document.body, now(), drawAll)
+}
+
+function drawAll() {
   tell()
   document.body.classList.toggle('unsure', unsure())
   hand?.acts.update(reading.parts().waits?.items ?? [])
@@ -182,7 +190,7 @@ async function enter() {
   if (!script) return enlist('The space did not load', again())
   byId('shape').replaceChildren()
   try {
-    shape = script.space(byId('shape'), card.open, { sight, over: head, beside: [needs], asks: card.asks, put, move, moves, went, returned, into: within }, stand)
+    shape = script.space(byId('shape'), card.open, { sight, over: head, beside: [needs], asks: card.asks, put, move, moves, pieces, went, returned, into: within }, stand)
   } catch {
     return enlist(NO_DEPTH)
   }
@@ -386,6 +394,7 @@ function cardOf(task) {
 
 document.addEventListener('visibilitychange', reading.visible)
 looks(() => !!playing || !!shape.away?.())
+meant()
 finger()
 onOtherFiles(fresh())
 draw()

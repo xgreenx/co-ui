@@ -35,9 +35,13 @@ export function stays(log, ended) {
   let sentence
   /** Where a press of his is rolling the log to. @type {number | undefined} */
   let rolls
+  /** The height of his pointer while it rests over the log. @type {number | undefined} */
+  let points
 
+  // A press on a sign sends nothing.
   const fresh = button('', () => goes([...now.lines].find(([key]) => unseen.has(key))?.[1].line))
   const asks = button('', () => goes(out()[0]?.place))
+  for (const sign of [fresh, asks]) sign.dataset.opens = ''
 
   /** How far down the log's content `one` begins. While the page grows into its place it is measured smaller than it is. @param {Element} one */
   function top(one) {
@@ -89,15 +93,19 @@ export function stays(log, ended) {
   /** Keeps under his eyes what he sees, however much changed above it. */
   function keep() {
     if (!log.clientHeight || !now.read) return
-    const [held] = marks.flatMap(({ one, key, at }) => {
+    const there = marks.flatMap(({ one, key, at }) => {
       const stands = log.contains(one) ? one : now.lines.get(key)?.line
-      return stands ? { stands, at } : []
+      return stands ? { stands, key, at } : []
     })
-    if (held) {
+    // What his pointer rests on stays under it, whatever comes, grows or goes.
+    const hand = points === undefined ? undefined : stood + points - log.getBoundingClientRect().top
+    const at = hand === undefined ? undefined : there.findLast(({ key, at }) => key && at <= hand)
+    const first = at ?? there[0]
+    if (first) {
       const { scrollTop, scrollHeight, clientHeight } = log
       // The browser has cut a log that shrank under him to its new end already.
       const from = scrollHeight < tall && scrollHeight - clientHeight - scrollTop < 1 ? Math.max(scrollTop, stood) : scrollTop
-      const moved = top(held.stands) - held.at
+      const moved = top(first.stands) - first.at
       // Less is what rounding leaves, and Safari ends a scroll that goes on at any write.
       if (Math.abs(moved) >= 2) log.scrollTop = from + moved
     }
@@ -136,6 +144,12 @@ export function stays(log, ended) {
   // He may stop it on its way.
   log.addEventListener('scrollend', () => { rolls = undefined })
   document.addEventListener('visibilitychange', look)
+  // A finger rests nowhere.
+  log.addEventListener('pointermove', ({ pointerType, clientY }) => {
+    if (pointerType === 'touch') return
+    points = clientY
+  }, { passive: true })
+  log.addEventListener('pointerleave', () => { points = undefined })
   const grows = new ResizeObserver(keep)
   grows.observe(log)
 
