@@ -41,6 +41,9 @@ export function picture(found, name, none) {
   return shown
 }
 
+/** Whether the viewer is on its way for a picture that was pressed. */
+let opening = false
+
 /** @param {Attached} file */
 function one(file) {
   const { sum, name, kind, size: length } = file
@@ -76,7 +79,12 @@ function one(file) {
     event.preventDefault()
     // Safari gives a link that was pressed no focus, and the viewer gives it back where it was.
     link.focus({ preventScroll: true })
-    void import('./viewer.js').then(({ view }) => view(file, load), () => open(link.href, '_blank', 'noreferrer'))
+    // The click acts, so the second of two quick ones must not open it once more.
+    if (opening) return
+    opening = true
+    void import('./viewer.js')
+      .then(({ view }) => view(file, load), () => open(link.href, '_blank', 'noreferrer'))
+      .finally(() => (opening = false))
   })
   seen(link, async () => {
     const none = () => {

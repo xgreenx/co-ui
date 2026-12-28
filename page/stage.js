@@ -30,8 +30,20 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
 
   /** The card's script, loaded when a card is first opened. @type {typeof import('./card.js') | undefined} */
   let made
-  /** Loads it with the buttons and the forms on a card. */
-  const cards = async () => (await Promise.all([import('./card.js'), tools()]))[0]
+  /** What loads it. @type {Promise<typeof import('./card.js')> | undefined} */
+  let coming
+  /**
+   * Loads it with the buttons and the forms on a card; one that failed is loaded again the next time. Safari gives a
+   * second `import` of a script that waits for its styles the script before it has run, so it is asked for once.
+   */
+  const cards = () =>
+    (coming ??= Promise.all([import('./card.js'), tools()]).then(
+      ([card]) => card,
+      (failed) => {
+        coming = undefined
+        throw failed
+      },
+    ))
   /** Where the card stands in its window. */
   const stage = el('div', 'stage')
   /** Leads from one question to the next, while the address was reached by their button. @type {ReturnType<typeof import('./walk.js').walk> | undefined} */
