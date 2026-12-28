@@ -904,17 +904,30 @@ function ticking(counts, node, says) {
 /** @param {Named} by */
 const reader = (by) => (by === 'held' ? el('span', 'reader', 'somebody whom this page does not name') : el('b', 'reader', by.known))
 
+/** Whether a chat stands open or is on its way: no second one comes over it. */
+let chats = false
+
 /** A button with the reader's name that opens the chat of their session. @param {RowRequest} request @param {string} name */
 function chatOf(request, name) {
   const key = `${name} at ${request.owner}/${request.repo}#${request.number}`
-  const button = plainButton('to reader', () => void import('./review.js').then(
-    // The piece may have been drawn anew meanwhile, and its button with it.
-    ({ review }) => review(request, name, () => {
-      const now = [...list.querySelectorAll('button.reader')].find((one) => one instanceof HTMLElement && one.dataset.name === key)
-      if (now instanceof HTMLElement) now.focus({ preventScroll: true })
-    }),
-    () => tell('The chat did not load; press again', true),
-  ), name)
+  const button = plainButton('to reader', () => {
+    if (chats) return
+    chats = true
+    const piece = button.closest('.piece')
+    void import('./review.js').then(
+      ({ review }) => review(request, name, () => {
+        chats = false
+        // The piece may have been drawn anew meanwhile, and its button with it. Another piece may have the same request.
+        const drawn = piece instanceof HTMLElement ? pieces.get(piece.dataset.key ?? '')?.node.querySelectorAll('button.reader') ?? [] : []
+        const now = button.isConnected ? button : [...drawn].find((one) => one instanceof HTMLElement && one.dataset.name === key)
+        if (now instanceof HTMLElement) now.focus({ preventScroll: true })
+      }),
+      () => {
+        chats = false
+        tell('The chat did not load; press again', true)
+      },
+    )
+  }, name)
   button.dataset.name = key
   button.title = 'Opens the chat of their session'
   return button

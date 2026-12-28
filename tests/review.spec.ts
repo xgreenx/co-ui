@@ -259,3 +259,67 @@ test('a closed chat leaves the memory of the page', async ({ company, page, brow
   })
   expect(held).toEqual({ line: null, other: false })
 })
+
+// Breaks: look for the name in the whole table, where another piece has the same request.
+test('of two pieces with one request, the pressed one gets the keyboard back', async ({ company, page }) => {
+  const rows = company.table!.epics[0]!.rows
+  rows[1]!.requests = structuredClone(rows[0]!.requests)
+  await page.clock.install({ time: '2026-05-04T12:00:00Z' })
+  company.answers['page.review'] = chat(lines(0, 3))
+  await company.open('/table.html')
+  const names = page.getByRole('button', { name: 'dev-2', exact: true })
+  await expect(names).toHaveCount(2)
+  for (const anew of [false, true]) {
+    await names.nth(1).focus()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.review li')).toHaveCount(3)
+    if (anew) {
+      const name = page.locator('button.reader', { hasText: 'dev-2' }).nth(1)
+      await name.evaluate((node) => { node.dataset.old = 'yes' })
+      rows[1]!.comments++
+      company.move('store')
+      await page.clock.runFor(REST_MS)
+      await expect(name).not.toHaveAttribute('data-old')
+    }
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.review')).toHaveCount(0)
+    await expect(names.nth(1)).toBeFocused()
+  }
+})
+
+// Breaks: open a chat for each press that comes before its script.
+test('presses while the chat loads open one chat', async ({ company, page }) => {
+  company.answers['page.review'] = chat(lines(0, 3))
+  await company.open('/table.html')
+  let comes = () => {}
+  const loads = new Promise<void>((done) => { comes = done })
+  await page.route('**/review.js*', async (route) => {
+    await loads
+    await route.fallback()
+  })
+  const name = page.getByRole('button', { name: 'dev-2', exact: true })
+  await name.dblclick()
+  // A slow second press is no double click.
+  await name.click()
+  comes()
+  await expect(page.locator('.review li').first()).toBeVisible()
+  await expect(page.locator('dialog.review')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(page.locator('.review')).toHaveCount(0)
+  await name.click()
+  await expect(page.locator('dialog.review')).toHaveCount(1)
+})
+
+// Breaks: take a chat that did not load for one that stands open.
+test('a chat that did not load opens at the next press', async ({ company, page }) => {
+  company.answers['page.review'] = chat(lines(0, 3))
+  await company.open('/table.html')
+  let lost = true
+  await page.route('**/review.js*', (route) => (lost ? route.abort() : route.fallback()))
+  const name = page.getByRole('button', { name: 'dev-2', exact: true })
+  await name.click()
+  await expect(page.locator('#lost')).toHaveText('The chat did not load; press again')
+  lost = false
+  await name.click()
+  await expect(page.locator('.review li')).toHaveCount(3)
+})
