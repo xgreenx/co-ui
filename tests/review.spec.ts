@@ -233,3 +233,29 @@ test('closing the chat ends its asks and gives the keyboard back to the name', a
   await page.clock.runFor(5 * NEXT_MS)
   expect(asks).toHaveLength(asked)
 })
+
+// Breaks: hold a closed chat by what still listens to the document.
+test('a closed chat leaves the memory of the page', async ({ company, page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium collects its garbage when asked')
+  await opened(company, page, chat(lines(0, 3)))
+  await expect(page.locator('.review li')).toHaveCount(3)
+  await page.evaluate(() => {
+    const kept = globalThis as unknown as { line: WeakRef<Element>, other: WeakRef<Element> }
+    kept.line = new WeakRef(document.querySelector('.review li')!)
+    // The same way of looking lets go of a node that nothing holds.
+    const other = document.body.appendChild(document.createElement('i'))
+    kept.other = new WeakRef(other)
+    other.remove()
+  })
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(page.locator('.review')).toHaveCount(0)
+  // The last ask holds what waited for it until its own time is over, 15 s.
+  await page.clock.runFor(20_000)
+  const cdp = await page.context().newCDPSession(page)
+  for (let i = 0; i < 3; i++) await cdp.send('HeapProfiler.collectGarbage')
+  const held = await page.evaluate(() => {
+    const kept = globalThis as unknown as { line: WeakRef<Element>, other: WeakRef<Element> }
+    return { line: kept.line.deref()?.textContent ?? null, other: kept.other.deref() !== undefined }
+  })
+  expect(held).toEqual({ line: null, other: false })
+})

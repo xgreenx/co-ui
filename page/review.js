@@ -70,8 +70,9 @@ export function review(request, reader, closed) {
   let since = ''
   /** When the last lines came. */
   let told = ''
+  const open = new AbortController()
   // He stands where his own scroll or press left him, as in a talk.
-  const where = stays(list, () => {})
+  const where = stays(list, () => {}, open.signal)
   where.clear()
 
   /** @param {string} text */
@@ -122,7 +123,6 @@ export function review(request, reader, closed) {
     say(why)
   }
 
-  const open = new AbortController()
   async function follow() {
     while (!open.signal.aborted) {
       let rest = NEXT_MS

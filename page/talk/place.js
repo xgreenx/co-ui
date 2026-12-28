@@ -16,8 +16,9 @@ export const called = ({ key }) => `?${key}`
 /**
  * @param {HTMLElement} log
  * @param {() => void} ended hears that he has seen the end
+ * @param {AbortSignal} [signal] ends what listens outside of the log, for a log that leaves the page
  */
-export function stays(log, ended) {
+export function stays(log, ended, signal) {
   const settle = still([log])
   /** @type {Stands} */
   let now = { name: undefined, lines: new Map(), entries: [], asks: [], read: false, more: false }
@@ -143,7 +144,7 @@ export function stays(log, ended) {
   }, { passive: true })
   // He may stop it on its way.
   log.addEventListener('scrollend', () => { rolls = undefined })
-  document.addEventListener('visibilitychange', look)
+  document.addEventListener('visibilitychange', look, { signal })
   // A finger rests nowhere.
   log.addEventListener('pointermove', ({ pointerType, clientY }) => {
     if (pointerType === 'touch') return
