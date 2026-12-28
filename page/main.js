@@ -37,6 +37,8 @@ let shape = NOTHING
 let enlisted = false
 /** The tasks on their way to another orbit, for the space and the list. */
 const moves = underWay(() => reading.stored())
+/** The pieces on their way to another orbit inside their task. */
+const pieces = underWay(() => reading.stored())
 const NO_DEPTH = 'This browser draws no 3D'
 /** The items with a press on its way, alone or in a list: none takes another. @type {Set<number>} */
 const sending = new Set()
@@ -188,7 +190,7 @@ async function enter() {
   if (!script) return enlist('The space did not load', again())
   byId('shape').replaceChildren()
   try {
-    shape = script.space(byId('shape'), card.open, { sight, over: head, beside: [needs], asks: card.asks, put, move, moves, went, returned, into: within }, stand)
+    shape = script.space(byId('shape'), card.open, { sight, over: head, beside: [needs], asks: card.asks, put, move, moves, pieces, went, returned, into: within }, stand)
   } catch {
     return enlist(NO_DEPTH)
   }
