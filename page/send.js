@@ -1,7 +1,7 @@
 // The only file that sends what the owner presses or says, and the files that go with it.
 
 import { keeps } from './fresh.js'
-import { once } from './once.js'
+import { loadOnce } from './once.js'
 import { answered } from './stumble.js'
 
 /** A press is answered before its act ends, but GitHub is read first, for a list item by item; the server waits 60 s. */
@@ -57,7 +57,7 @@ async function post(...sent) {
 }
 
 /** What signs the presses, loaded for the first one that takes the passkey. */
-const signs = once(async () => (await import('./passkey.js')).touches((sent) => post('/press/challenge', sent)))
+const signs = loadOnce(async () => (await import('./passkey.js')).touches((sent) => post('/press/challenge', sent)))
 
 /** Gets ready for a press that takes the passkey over the internet, for as long as its button is `there`. @param {Sent} sent @param {() => boolean} there */
 export const expectPress = (sent, there) => void signs().then((touch) => touch.expect(sent, there), () => {})

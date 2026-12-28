@@ -4,7 +4,7 @@
 import { byId, el, SETTLES } from './dom.js'
 import { gentle } from './gentle.js'
 import { nextCard, REST, stops } from './needs.js'
-import { once } from './once.js'
+import { loadOnce } from './once.js'
 import './sight.js'
 import { gone } from './window.js'
 
@@ -32,7 +32,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   /** The card's script, loaded when a card is first opened. @type {typeof import('./card.js') | undefined} */
   let made
   /** Loads it with the buttons and the forms on a card. */
-  const cards = once(async () => (await Promise.all([import('./card.js'), tools()]))[0])
+  const cards = loadOnce(async () => (await Promise.all([import('./card.js'), tools()]))[0])
   /** Where the card stands in its window. */
   const stage = el('div', 'stage')
   /** Leads from one question to the next, while the address was reached by their button. @type {ReturnType<typeof import('./walk.js').walk> | undefined} */
