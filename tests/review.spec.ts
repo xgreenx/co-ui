@@ -1,15 +1,14 @@
 import type { Page } from '@playwright/test'
 import type { ChatLine, ReviewAnswer } from '../page/answers.js'
 import { AGAIN_MS, NEXT_MS, REST_MS } from '../page/source.js'
+import { AT } from './companies.js'
 import { type Company, expect, test } from './open.js'
 
-const SINCE = '2026-05-04T10:00:00+00:00'
-
 /** The line of number `n`, half a minute after the one before. */
-const line = (n: number): ChatLine => ({ at: new Date(Date.parse(SINCE) + n * 30_000).toISOString(), kind: 'said', text: { text: `Line ${n}, and what I think of it.` } })
+const line = (n: number): ChatLine => ({ at: new Date(Date.parse(AT) + n * 30_000).toISOString(), kind: 'said', text: { text: `Line ${n}, and what I think of it.` } })
 /** The lines from `from` up to `to`. */
 const lines = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => line(from + i))
-const chat = (lines: ChatLine[], more: Partial<{ since: string; more: boolean; broken: number }> = {}): ReviewAnswer => ({ chat: { since: SINCE, lines, more: false, broken: 0, ...more } })
+const chat = (lines: ChatLine[], more: Partial<{ since: string; more: boolean; broken: number }> = {}): ReviewAnswer => ({ chat: { since: AT, lines, more: false, broken: 0, ...more } })
 
 /** Opens the table and presses the reviewer of its first piece; gives the asks for the chat so far. */
 async function opened(company: Company, page: Page, answer: ReviewAnswer) {
@@ -32,7 +31,7 @@ const next = (page: Page) => page.clock.runFor(NEXT_MS)
 // Breaks: ask for another request or reader; draw a kind wrongly or not at all; make a link, a picture or markup of a text;
 // show a held text as nothing; or leave out that lines are missing.
 test("a press on a reviewer's name opens their chat, as plain text", async ({ company, page }, info) => {
-  const at = SINCE
+  const at = AT
   const text = 'See **this** <b>one</b> <img src=x> https://example.org\nand T-0001'
   const asks = await opened(company, page, chat([
     { at, kind: 'asked', by: { text: 'co-watch' }, text: { text: 'Please read it.' } },

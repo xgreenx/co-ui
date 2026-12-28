@@ -3,7 +3,7 @@
 import type { Task } from '../page/answers.js'
 import type { Answers } from './answers.js'
 
-const AT = '2026-05-04T10:00:00+00:00'
+export const AT = '2026-05-04T10:00:00+00:00'
 
 const task = (id: string, more: Partial<Task>): Task => ({
   id,
