@@ -158,7 +158,7 @@ test('what a press did shows at once, though the table rests', async ({ company,
   const row = company.table!.epics[0]!.rows.find(({ id }) => id === 'Basket')!
   const piece = page.locator(`.piece[data-key="${row.key}"]`)
   await expect(piece).toHaveCount(1)
-  // No time goes by from here on, so no rest ends by itself.
+  // Less time than a rest takes goes by from here on, so none ends by itself.
   await page.clock.pauseAt(new Date(start.getTime() + 60_000))
   company.press = (sent: Sent) => {
     if (sent.send === 'word') row.plain!.what = 'Gone.'
@@ -171,6 +171,8 @@ test('what a press did shows at once, though the table rests', async ({ company,
   // Cancel was drawn anew, and takes a press once it stood still.
   await page.clock.runFor(SETTLES)
   await piece.getByRole('button', { name: /^Cancel/ }).click()
+  // On a small screen the press scrolled there, and an answer waits until a scroll has come to rest.
+  await page.clock.runFor(SETTLES)
   await expect(piece.locator('.what')).toHaveText('Gone.')
   expect(new URLSearchParams(company.queries['page.stream']).has('anew')).toBe(true)
 })
