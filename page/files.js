@@ -1,6 +1,7 @@
 // The files of what was said: a picture in its place, any other by its name and size.
 
 import { el } from './dom.js'
+import { loadOnce } from './once.js'
 import { inSight } from './say/words.js'
 import { bytes } from './send.js'
 
@@ -41,6 +42,9 @@ export function picture(found, name, none) {
   return shown
 }
 
+/** Whether the viewer is on its way for a picture that was pressed. */
+let opening = false
+
 /** @param {Attached} file */
 function one(file) {
   const { sum, name, kind, size: length } = file
@@ -61,12 +65,8 @@ function one(file) {
     link.addEventListener('click', () => (told.textContent = 'Goes to your downloads'))
     return el('li', '', link, told)
   }
-  /** Its bytes, read once for the line and the viewer; again where they did not come. @type {Promise<Blob> | undefined} */
-  let read
-  const load = () => (read ??= bytes(sum).catch((error) => {
-    read = undefined
-    throw error
-  }))
+  /** Its bytes, for the line and the viewer. */
+  const load = loadOnce(() => bytes(sum))
   link.target = '_blank'
   link.className = 'picture'
   link.ariaLabel = name
@@ -76,7 +76,12 @@ function one(file) {
     event.preventDefault()
     // Safari gives a link that was pressed no focus, and the viewer gives it back where it was.
     link.focus({ preventScroll: true })
-    void import('./viewer.js').then(({ view }) => view(file, load), () => open(link.href, '_blank', 'noreferrer'))
+    // The click acts, so the second of two quick ones must not open it once more.
+    if (opening) return
+    opening = true
+    void import('./viewer.js')
+      .then(({ view }) => view(file, load), () => open(link.href, '_blank', 'noreferrer'))
+      .finally(() => (opening = false))
   })
   seen(link, async () => {
     const none = () => {
