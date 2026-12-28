@@ -1,25 +1,12 @@
 // What stands on the page stays there while its words do: a press that begins on a button must end on the same one.
 
 import type { ElementHandle, Page } from '@playwright/test'
-import { marks } from './answers.js'
 import { type Company, expect, test } from './open.js'
 
 // A minute that turns changes the words.
 test.beforeEach(({ page }) => page.clock.setFixedTime('2026-05-04T12:00:00Z'))
 
-/** Each view, with the route that it alone asks for. */
-const VIEWS = {
-  waits: undefined,
-  priorities: undefined,
-  ring: undefined,
-  versions: 'versions.read',
-  missed: undefined,
-  notes: undefined,
-  gripes: undefined,
-  roles: undefined,
-  wishes: undefined,
-  disk: undefined,
-} as const
+const VIEWS = ['waits', 'priorities', 'ring', 'missed', 'notes', 'gripes', 'roles', 'wishes', 'disk']
 
 /** Waits until the page has drawn what it asked for: the answer of `route`, else what waits for him. */
 async function read(page: Page, starts: () => Promise<unknown> | void, route?: string) {
@@ -31,13 +18,10 @@ async function read(page: Page, starts: () => Promise<unknown> | void, route?: s
 }
 
 /** Has every part answer once more with what it said before. */
-async function again(company: Company, page: Page, route?: string) {
+async function again(company: Company, page: Page) {
   await page.locator('#read').evaluate((it) => { it.textContent = '' })
   // A co that began anew tells all it told before once more.
-  if (!route) return read(page, () => company.starts())
-  // A move of `unnamed` clears the page: what stands may no longer be shown.
-  const { started: _, unnamed: __, ...all } = marks
-  await read(page, () => company.move(...(Object.keys(all) as (keyof typeof all)[])), route)
+  await read(page, () => company.starts())
 }
 
 /** All in `place` that can be pressed or read, once there is any: a view's script may come after its answer. */
@@ -54,13 +38,10 @@ async function gone(all: ElementHandle<Node>[]) {
 }
 
 // Break: compare the holder too in `swap`, or draw an equal answer of the disk anew.
-for (const [view, route] of Object.entries(VIEWS)) test(`the same answer leaves all that stands in ${view}`, async ({ company, page }) => {
-  if (view === 'versions') await page.clock.install({ time: '2026-05-04T12:00:00Z' })
-  await read(page, () => company.open(`/#${view}`), route)
+for (const view of VIEWS) test(`the same answer leaves all that stands in ${view}`, async ({ company, page }) => {
+  await read(page, () => company.open(`/#${view}`))
   const all = await drawn(page, `#${view}`)
-  // No mark tells of new versions: each minute asks.
-  if (view === 'versions') await read(page, () => page.clock.runFor(60_000), route)
-  else await again(company, page, route)
+  await again(company, page)
   expect(await gone(all)).toEqual([])
 })
 

@@ -153,7 +153,7 @@ for (const [name, file] of [['ring', 'ring/ring.js'], ['notes', 'notes.js']])
 for (const file of ['card.js', 'press.js', 'say/ways.js'])
   test(`a card whose ${file} does not load says so on a ground of its own, and the page can be loaded again`, async ({ company, page }, info) => {
     // Its first view would load them for its own lists.
-    await company.open('/#versions')
+    await company.open('/#notes')
     await expect(page.locator('#read')).toContainText('Read at')
     await page.route(`**/${file}`, (route) => route.abort())
     await page.evaluate(() => { location.hash = 'task/T-0001' })
