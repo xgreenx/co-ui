@@ -12,7 +12,7 @@ import { still } from './still.js'
 import { Things } from './stream.js'
 import { summed } from './summed.js'
 
-/** @import { Awaited, Marks, Said, Table, TableCancelled, TableEpic, TableRow, TableStage, Talk, TimePart, TimeUsed, Word } from './answers.js' */
+/** @import { Answered, Awaited, Marks, Named, Review, Said, Table, TableCancelled, TableEpic, TableRow, TableStage, Talk, TimePart, TimeUsed, Word } from './answers.js' */
 
 /** What each stage is called for the reader, in their order. @type {Record<TableStage, string>} */
 const STAGES = {
@@ -50,7 +50,7 @@ const going = new Set()
 const talks = new Map()
 /** Each epic's place on the page and its head, which stay from one read to the next. @type {Map<string, { section: HTMLElement, head: HTMLButtonElement, sums: HTMLElement, place: Place }>} */
 const sections = new Map()
-/** Each piece as last drawn, with what it was drawn from: one whose answer is the same stays as it is. Its time line counts on by itself. @type {Map<string, { from: string, node: HTMLElement, time?: { line: HTMLElement, of: TimeUsed } }>} */
+/** Each piece as last drawn, with what it was drawn from: one whose answer is the same stays as it is. Its minutes count on by themselves. @type {Map<string, { from: string, node: HTMLElement, counts: Count[] }>} */
 const pieces = new Map()
 /** The rows he cancelled here, by key, with their place among their epic's rows then: each stays there, struck through, until the page is loaded again, so nothing slides under his pointer. @type {Map<string, number>} */
 const struck = new Map()
@@ -543,7 +543,7 @@ function goneOf(epic, row) {
     el('div', 'stage', el('span', 'tag', 'cancelled'), el('div', 'next', moment(row.at))),
     el('div', 'who', el('div', 'quiet', row.points === null ? 'no points' : counted(row.points, 'point'))))
   piece.dataset.key = row.key
-  pieces.set(row.key, { from, node: piece })
+  pieces.set(row.key, { from, node: piece, counts: [] })
   return piece
 }
 
@@ -579,11 +579,14 @@ function pieceOf(epic, row) {
     if (row.waits.length) stage.append(el('ul', 'next', ...row.waits.map(awaitedOf)))
   } else if (row.next) stage.append(el('div', 'next', row.next))
   if (row.steps) stage.append(el('div', 'next', `${row.steps.done} of ${row.steps.all} steps`))
-  const used = row.time && el('div', 'next', timeOf(row.time, Date.now()))
-  if (used) stage.append(used)
+  /** @type {Count[]} */
+  const counts = []
+  const { time } = row
+  if (time) stage.append(ticking(counts, el('div', 'next'), (now) => timeOf(time, now)))
   if (row.late) stage.append(el('div', 'next', `late for ${row.late.part}: `, el('q', '', row.late.text)))
   for (const request of row.requests.filter(({ state }) => state !== 'merged')) {
     stage.append(el('div', 'next', prLink(request, `${request.repo}#${request.number}`), request.state === 'draft' ? ' (draft)' : ''))
+    if (request.reviews?.length) stage.append(el('ul', 'next reviews', ...request.reviews.map((review) => reviewOf(review, counts))))
   }
 
   const name = row.label ?? row.id
@@ -623,7 +626,7 @@ function pieceOf(epic, row) {
   piece.dataset.key = row.key
   if (dragged?.epic === epic.id && dragged.row === row.id) piece.classList.add('dragging')
   if (opened.has(row.key)) piece.append(openOf(epic, row))
-  pieces.set(row.key, { from, node: piece, ...(used && row.time ? { time: { line: used, of: row.time } } : {}) })
+  pieces.set(row.key, { from, node: piece, counts })
   return piece
 }
 
@@ -902,8 +905,42 @@ function timeOf({ given, parts, at, runs, merged }, now) {
   return `${minutes(used)} of ${minutes(given)} used: ${minutes(work)} of work, ${minutes(reviews)} for reviews, ${minutes(queue)} in queues; ${left}${ago}`
 }
 
-// co sends a row's time as moments, so the page counts the minutes on.
+/** A text that changes with the minutes. @typedef {{ node: HTMLElement, says: (now: number) => string }} Count */
+
+/** `node` with what `says` tells now, and in `counts` for the minutes to come. @param {Count[]} counts @param {HTMLElement} node @param {Count['says']} says */
+function ticking(counts, node, says) {
+  node.textContent = says(Date.now())
+  counts.push({ node, says })
+  return node
+}
+
+/** @param {Named} by */
+const reader = (by) => (by === 'held' ? el('span', 'reader', 'somebody whom this page does not name') : el('b', 'reader', by.known))
+
+/** `dev-1 asked for changes 5 min ago`. @param {Answered} answer @param {Count[]} counts */
+const answerOf = ({ by, decision, at }, counts) => [
+  reader(by), ' ',
+  el('span', decision, decision === 'approve' ? 'approved' : 'asked for changes'), ' ',
+  ticking(counts, el('span', ''), (now) => `${minutes(since(at, now))} ago`),
+]
+
+/** A review of a request: its role, who reads or how else it stands, and what was answered in it before. @param {Review} review @param {Count[]} counts */
+function reviewOf(review, counts) {
+  const line = el('li', review.stands, `${review.group.join(' or ').replaceAll('-', ' ')}: `)
+  if (review.stands === 'given') line.append(...answerOf(review, counts))
+  else if (review.stands === 'read') {
+    const from = review.since
+    line.append(reader(review.by), ' ', ticking(counts, el('span', ''), (now) => `reads for ${minutes(since(from, now))}`))
+  } else if (review.stands === 'free') {
+    const from = review.since
+    line.append(ticking(counts, el('span', ''), (now) => `free for ${minutes(since(from, now))}`))
+  } else line.append(review.stands === 'nobody_can' ? 'nobody can take it now' : 'waits for the answer about the design')
+  for (const answer of review.before) line.append(el('div', 'before', 'before: ', ...answerOf(answer, counts)))
+  return line
+}
+
+// co sends times as moments, so the page counts the minutes on.
 setInterval(() => {
   const now = Date.now()
-  for (const { time } of pieces.values()) if (time) time.line.textContent = timeOf(time.of, now)
+  for (const { counts } of pieces.values()) for (const { node, says } of counts) node.textContent = says(now)
 }, 60_000)

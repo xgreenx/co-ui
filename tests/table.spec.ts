@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import type { Said, Sent, Table } from '../page/answers.js'
+import type { Review, Said, Sent, Table } from '../page/answers.js'
 import { SETTLES } from '../page/dom.js'
 import { AGAIN_MS, REST_MS } from '../page/source.js'
 import { type Company, expect, hide, test } from './open.js'
@@ -613,6 +613,44 @@ test("a row's time stands with what it went to and counts on, and why it ran ove
   await page.clock.runFor(60_000)
   await expect(running).toContainText(['21 min of 1 h 20 min used: 10 min of work, 11 min for reviews'])
   expect(await page.evaluate(() => getSelection()!.toString())).toBe(marked)
+})
+
+// Breaks: leave out a review of a request, who reads it or what was answered before; call a reader without a name nobody;
+// let the minutes stand; build the piece anew for them; or show reviews that an older co does not send.
+test('an open request shows who reviews it, since when, and what each answered', async ({ company, page }, info) => {
+  await page.clock.install({ time: '2026-05-04T12:00:00Z' })
+  const [calendar, other] = company.table!.epics[0]!.rows
+  const by = (known: string) => ({ known })
+  const reviews: Review[] = [
+    { group: ['developer'], stands: 'read', by: by('dev-2'), since: '2026-05-04T11:48:00Z', before: [{ by: by('dev-3'), decision: 'changes', at: '2026-05-04T10:55:00Z' }] },
+    { group: ['security-auditor'], stands: 'read', by: 'held', since: '2026-05-04T11:59:00Z', before: [] },
+    { group: ['architect', 'team-lead'], stands: 'free', since: '2026-05-04T11:30:00Z', before: [] },
+    { group: ['reviewer'], stands: 'waits_for_design', before: [] },
+    { group: ['release-operator'], stands: 'nobody_can', before: [] },
+    { group: ['team-lead'], stands: 'given', by: by('lead-2'), decision: 'approve', at: '2026-05-04T11:00:00Z', before: [] },
+  ]
+  calendar!.requests = [{ owner: 'acme', repo: 'site', number: 12, state: 'open', reviews }]
+  other!.requests = [{ owner: 'acme', repo: 'site', number: 13, state: 'open' }]
+  await company.open('/table.html')
+  const piece = page.locator(`.piece[data-key="${calendar!.key}"]`)
+  const lines = piece.locator('.reviews > li')
+  await expect(lines).toHaveText([
+    'developer: dev-2 reads for 12 minbefore: dev-3 asked for changes 1 h 5 min ago',
+    'security auditor: somebody whom this page does not name reads for 1 min',
+    'architect or team lead: free for 30 min',
+    'reviewer: waits for the answer about the design',
+    'release operator: nobody can take it now',
+    'team lead: lead-2 approved 1 h ago',
+  ])
+  await expect(page.locator(`.piece[data-key="${other!.key}"]`)).toContainText('site#13')
+  await expect(page.locator('.reviews')).toHaveCount(1)
+  await piece.evaluate((node) => { node.dataset.same = 'yes' })
+  await page.clock.runFor(60_000)
+  await expect(lines.first()).toHaveText('developer: dev-2 reads for 13 minbefore: dev-3 asked for changes 1 h 6 min ago')
+  await expect(piece).toHaveAttribute('data-same', 'yes')
+  await piece.scrollIntoViewIfNeeded()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.screenshot({ path: info.outputPath('reviews.png') })
 })
 
 // Breaks: show the key of a piece; make a link of one that is not on the table; leave the filter or the closed epic in
