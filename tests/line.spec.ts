@@ -108,7 +108,7 @@ for (const [gap, ms] of [
   })
 }
 
-// Break: drop `made = undefined` in say.js's `fetched`, and the form stays "did not load" for the whole visit.
+// Break: drop `coming = undefined` in once.js, and the form stays "did not load" for the whole visit.
 test('the forms that failed to load as the card was drawn load at the next press', async ({ company, page }) => {
   company.missing = { file: 'say/fields.js', told: true }
   const failed = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/say/fields.js'))

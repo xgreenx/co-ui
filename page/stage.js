@@ -4,6 +4,7 @@
 import { byId, el, SETTLES } from './dom.js'
 import { gentle } from './gentle.js'
 import { nextCard, REST, stops } from './needs.js'
+import { once } from './once.js'
 import './sight.js'
 import { gone } from './window.js'
 
@@ -30,20 +31,8 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
 
   /** The card's script, loaded when a card is first opened. @type {typeof import('./card.js') | undefined} */
   let made
-  /** What loads it. @type {Promise<typeof import('./card.js')> | undefined} */
-  let coming
-  /**
-   * Loads it with the buttons and the forms on a card; one that failed is loaded again the next time. Safari gives a
-   * second `import` of a script that waits for its styles the script before it has run, so it is asked for once.
-   */
-  const cards = () =>
-    (coming ??= Promise.all([import('./card.js'), tools()]).then(
-      ([card]) => card,
-      (failed) => {
-        coming = undefined
-        throw failed
-      },
-    ))
+  /** Loads it with the buttons and the forms on a card. */
+  const cards = once(async () => (await Promise.all([import('./card.js'), tools()]))[0])
   /** Where the card stands in its window. */
   const stage = el('div', 'stage')
   /** Leads from one question to the next, while the address was reached by their button. @type {ReturnType<typeof import('./walk.js').walk> | undefined} */
@@ -192,15 +181,14 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
         showCard()
       }
       if (!loaded || made) return
-      made = loaded
-      round = made.walk((to) => {
+      round = loaded.walk((to) => {
         if (to.at === here() && to.key) shown?.ask(to.key)
         else void turn(to)
       })
       dialog.append(round.place)
       if (dialog.open) dialog.close()
       const under = /** @type {HTMLElement} */ (byId('to-tasks').parentElement)
-      side = made.beside(dialog, under, (covers, held) => shape().cover?.(covers, held), close, {
+      side = loaded.beside(dialog, under, (covers, held) => shape().cover?.(covers, held), close, {
         stage,
         step(way) {
           if (inRound()) return round?.step(way)
@@ -217,6 +205,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
           })
         },
       })
+      made = loaded
       side.turns(() => void drawCard())
     }
     const task = named()

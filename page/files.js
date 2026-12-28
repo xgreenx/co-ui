@@ -1,6 +1,7 @@
 // The files of what was said: a picture in its place, any other by its name and size.
 
 import { el } from './dom.js'
+import { once } from './once.js'
 import { inSight } from './say/words.js'
 import { bytes } from './send.js'
 
@@ -64,12 +65,8 @@ function one(file) {
     link.addEventListener('click', () => (told.textContent = 'Goes to your downloads'))
     return el('li', '', link, told)
   }
-  /** Its bytes, read once for the line and the viewer; again where they did not come. @type {Promise<Blob> | undefined} */
-  let read
-  const load = () => (read ??= bytes(sum).catch((error) => {
-    read = undefined
-    throw error
-  }))
+  /** Its bytes, for the line and the viewer. */
+  const load = once(() => bytes(sum))
   link.target = '_blank'
   link.className = 'picture'
   link.ariaLabel = name
