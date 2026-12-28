@@ -1280,8 +1280,8 @@ function long(table: Table, length = 40) {
 }
 
 /**
- * A window as high as the whole table. `dragTo` scrolls to a goal out of sight with the button held, and a lift that
- * comes before that scroll lets go over the dragged thing itself, which moves nothing.
+ * A window so high that both ends of a drag stand in it. `dragTo` scrolls to a goal out of sight with the button held,
+ * and a lift that comes before that scroll lets go over the dragged thing itself, which moves nothing.
  */
 const tall = (page: Page) => page.setViewportSize({ width: page.viewportSize()!.width, height: 2000 })
 
