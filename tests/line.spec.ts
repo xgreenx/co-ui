@@ -11,15 +11,21 @@ import { about, answering, writing } from './talk.js'
 const lost = (page: Page) => page.locator('#lost')
 const dialog = (page: Page) => page.locator('dialog.say')
 
-/** Waits a moment for what sends and for the forms, with their styles, once `opens` is through. */
+/** Waits for what sends and for the forms, with their styles, once `opens` is through. */
 async function stands<T>(page: Page, opens: () => Promise<T>) {
-  const loaded = new Set<string>()
-  page.on('requestfinished', (request) => loaded.add(new URL(request.url()).pathname))
+  const asked = new Set<string>()
+  page.on('request', (request) => asked.add(new URL(request.url()).pathname))
   const opened = await opens()
   await page.clock.runFor(100)
-  // A page that doesn't load them goes on all the same: what he sees then is what the test asserts.
-  const all = () => ['/say/sending.js', '/say/fields.js', '/say/field.css', '/ask.css'].every((file) => loaded.has(file))
-  await expect.poll(all, { timeout: 3_000 }).toBe(true).catch(() => {})
+  // The page has to ask for each by itself.
+  const files = ['/say/sending.js', '/say/fields.js', '/say/field.css', '/ask.css']
+  await expect.poll(() => files.filter((file) => !asked.has(file))).toEqual([])
+  // A script is there once all that it imports is, and a style once it counts.
+  await page.evaluate(async () => {
+    await Promise.all(['/say/sending.js', '/say/fields.js'].map((script) => import(script)))
+  })
+  for (const file of ['/say/field.css', '/ask.css'])
+    await expect.poll(() => page.evaluate((file) => [...document.styleSheets].some((one) => one.href?.endsWith(file) && one.media.mediaText === 'all'), file)).toBe(true)
   return opened
 }
 
