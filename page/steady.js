@@ -77,10 +77,11 @@ function under(box, within) {
 }
 
 /** How far `one` stands below the upper edge of `box`, in the pixels that the box scrolls by: a page that opens is drawn smaller until it stands. @param {Element} box @param {Element} one */
-function below(box, one) {
+export function below(box, one) {
   const { top } = one.getBoundingClientRect()
   if (box === document.documentElement) return top
   const shown = box.getBoundingClientRect()
+  // Not `offsetHeight`: it is rounded, which is many pixels for a line that stands far away.
   return ((top - shown.top) * Number.parseFloat(getComputedStyle(box).height)) / (shown.height || 1)
 }
 
