@@ -924,6 +924,13 @@ const answerOf = ({ by, decision, at }, counts) => [
   ticking(counts, el('span', ''), (now) => `${minutes(since(at, now))} ago`),
 ]
 
+/** What is said of a review that nobody reads and nobody may take. */
+const STANDS_STILL = {
+  waits_for_design: 'waits for the answer about the design',
+  nobody_can: 'nobody can take it now',
+  stopped: 'its work is stopped',
+}
+
 /** A review of a request: its role, who reads or how else it stands, and what was answered in it before. @param {Review} review @param {Count[]} counts */
 function reviewOf(review, counts) {
   const line = el('li', review.stands, `${review.group.join(' or ').replaceAll('-', ' ')}: `)
@@ -934,7 +941,7 @@ function reviewOf(review, counts) {
   } else if (review.stands === 'free') {
     const from = review.since
     line.append(ticking(counts, el('span', ''), (now) => `free for ${minutes(since(from, now))}`))
-  } else line.append(review.stands === 'nobody_can' ? 'nobody can take it now' : 'waits for the answer about the design')
+  } else line.append(STANDS_STILL[review.stands])
   for (const answer of review.before) line.append(el('div', 'before', 'before: ', ...answerOf(answer, counts)))
   return line
 }

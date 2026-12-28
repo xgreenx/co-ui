@@ -627,6 +627,7 @@ test('an open request shows who reviews it, since when, and what each answered',
     { group: ['architect', 'team-lead'], stands: 'free', since: '2026-05-04T11:30:00Z', before: [] },
     { group: ['reviewer'], stands: 'waits_for_design', before: [] },
     { group: ['release-operator'], stands: 'nobody_can', before: [] },
+    { group: ['performance-engineer'], stands: 'stopped', before: [] },
     { group: ['team-lead'], stands: 'given', by: by('lead-2'), decision: 'approve', at: '2026-05-04T11:00:00Z', before: [] },
   ]
   calendar!.requests = [{ owner: 'acme', repo: 'site', number: 12, state: 'open', reviews }]
@@ -640,6 +641,7 @@ test('an open request shows who reviews it, since when, and what each answered',
     'architect or team lead: free for 30 min',
     'reviewer: waits for the answer about the design',
     'release operator: nobody can take it now',
+    'performance engineer: its work is stopped',
     'team lead: lead-2 approved 1 h ago',
   ])
   await expect(page.locator(`.piece[data-key="${other!.key}"]`)).toContainText('site#13')

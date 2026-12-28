@@ -1079,8 +1079,8 @@ export type Review = {
   | ({ stands: 'given' } & Answered)
   | { stands: 'read'; by: Named; since: string }
   | { stands: 'free'; since: string }
-  /** `waits_for_design`: it begins once the question about the design is answered. */
-  | { stands: 'waits_for_design' | 'nobody_can' }
+  /** `waits_for_design`: it begins once the question about the design is answered; `stopped`: the work on the request is. */
+  | { stands: 'waits_for_design' | 'nobody_can' | 'stopped' }
 )
 
 /** A member; `held` where the page does not name them. */
