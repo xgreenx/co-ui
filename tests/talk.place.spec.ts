@@ -143,9 +143,9 @@ test('a sign stands where it stood once the other comes, and takes a press while
 
 /** Break: measure in `top` without the size that the page is drawn at. */
 test('what comes while the chat still opens is new below, and moves nothing', async ({ company, page: tab }) => {
-  // As slow as it takes to see it.
+  // So slow that it outlasts the test on a busy machine.
   await tab.addInitScript(() => addEventListener('animationstart', ({ target }) => {
-    if (target instanceof Element && target.matches('.page')) for (const one of target.getAnimations()) one.playbackRate = 0.1
+    if (target instanceof Element && target.matches('.page')) for (const one of target.getAnimations()) one.playbackRate = 0.01
   }, true))
   Object.assign(company.answers.waits!, { items: [], blockers: [] })
   company.answers['page.talk'] = page(60, 1)
