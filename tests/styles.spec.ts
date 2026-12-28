@@ -42,6 +42,7 @@ for (const style of ['ask.css', 'say/field.css'])
     company.missing = { files: [style], told: false }
     await company.open('/#runs')
     await expect(page.locator('#read')).toContainText('Read at')
+    await company.unfold()
     await page.getByRole('button', { name: 'New task' }).click()
     await page.waitForTimeout(500)
     await expect(page.locator('dialog.say')).toHaveCount(0)
