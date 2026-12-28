@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import type { Said, Sent, Table } from '../page/answers.js'
 import { SETTLES } from '../page/dom.js'
 import { AGAIN_MS, REST_MS } from '../page/source.js'
@@ -105,6 +105,13 @@ const moves = async (company: Company, ...parts: Parameters<Company['move']>) =>
   await hide(company.page, false)
 }
 
+/** Stops the page's clock before it opens, so that no rest ends by itself. */
+const stopped = async (page: Page) => {
+  const start = new Date('2026-05-04T12:00:00Z')
+  await page.clock.install({ time: start })
+  await page.clock.pauseAt(new Date(start.getTime() + 1_000))
+}
+
 // Breaks: ask again at each change; or show the first or the last of them late.
 test('changes that come while the table rests come in one answer', async ({ company, page }) => {
   await page.clock.install()
@@ -123,6 +130,31 @@ test('changes that come while the table rests come in one answer', async ({ comp
   expect(asks).toBeLessThanOrEqual(1 + (seconds * 1_000) / REST_MS + 1)
   await page.clock.runFor(REST_MS)
   await expect(what).toHaveText(`Change ${seconds}.`)
+})
+
+// Breaks: rest before the first ask.
+test('the table comes at once when the page opens', async ({ company, page }) => {
+  await stopped(page)
+  await company.open('/table.html')
+  await expect(page.locator('.piece .what').first()).toHaveText(company.table!.epics[0]!.rows[0]!.plain!.what!)
+})
+
+// Breaks: rest on once the page is seen again; or never rest.
+test('a table that is seen again takes what changed at once, though it rests', async ({ company, page }) => {
+  await stopped(page)
+  await company.open('/table.html')
+  const what = page.locator('.piece .what').first()
+  const before = company.table!.epics[0]!.rows[0]!.plain!.what!
+  await expect(what).toHaveText(before)
+  let asks = 0
+  page.on('request', (request) => { asks += Number(request.url().includes('page.stream')) })
+  company.table!.epics[0]!.rows[0]!.plain!.what = 'Changed meanwhile.'
+  company.move('store')
+  await hide(page, true)
+  expect(asks).toBe(0)
+  await expect(what).toHaveText(before)
+  await hide(page, false)
+  await expect(what).toHaveText('Changed meanwhile.')
 })
 
 // Breaks: rest after a press too; or have co answer with what stood before it.
