@@ -2,17 +2,18 @@
 // of the page fails. co tells it each change by itself. It reads the talk of a row while that is opened; a comment goes
 // as the owner's word about that row.
 
-import { byId, clock, day, el, linked, moment, prLink } from './dom.js'
+import { byId, clock, day, el, linked, moment, plainButton, prLink } from './dom.js'
 import { finger, lifted } from './finger.js'
 import { store, stored } from './kept.js'
 import { sending } from './say/sending.js'
 import { askWord, say, seen } from './send.js'
+import { settle } from './settle.js'
 import { AGAIN_MS, REST_MS, follow, read } from './source.js'
 import { still } from './still.js'
 import { Things } from './stream.js'
 import { summed } from './summed.js'
 
-/** @import { Answered, Awaited, Marks, Named, Review, Said, Table, TableCancelled, TableEpic, TableRow, TableStage, Talk, TimePart, TimeUsed, Word } from './answers.js' */
+/** @import { Answered, Awaited, Marks, Named, Review, RowRequest, Said, Table, TableCancelled, TableEpic, TableRow, TableStage, Talk, TimePart, TimeUsed, Word } from './answers.js' */
 
 /** What each stage is called for the reader, in their order. @type {Record<TableStage, string>} */
 const STAGES = {
@@ -54,20 +55,6 @@ const sections = new Map()
 const pieces = new Map()
 /** The rows he cancelled here, by key, with their place among their epic's rows then: each stays there, struck through, until the page is loaded again, so nothing slides under his pointer. @type {Map<string, number>} */
 const struck = new Map()
-
-/**
- * Makes `nodes` the children of `place`, in their order. Those that leave go first, so a node that is there already and
- * keeps its order is not touched: a marked text, the keyboard and a press on it outlive the read.
- * @param {HTMLElement} place @param {Element[]} nodes
- */
-function settle(place, nodes) {
-  const kept = new Set(nodes)
-  for (const child of [...place.children]) if (!kept.has(child)) child.remove()
-  nodes.forEach((node, i) => {
-    const here = place.children[i]
-    if (here !== node) place.insertBefore(node, here ?? null)
-  })
-}
 
 /**
  * Where the keyboard is in a piece, to give it back once the piece is drawn anew: the piece's key, and the control as
@@ -586,7 +573,7 @@ function pieceOf(epic, row) {
   if (row.late) stage.append(el('div', 'next', `late for ${row.late.part}: `, el('q', '', row.late.text)))
   for (const request of row.requests.filter(({ state }) => state !== 'merged')) {
     stage.append(el('div', 'next', prLink(request, `${request.repo}#${request.number}`), request.state === 'draft' ? ' (draft)' : ''))
-    if (request.reviews?.length) stage.append(el('ul', 'next reviews', ...request.reviews.map((review) => reviewOf(review, counts))))
+    if (request.reviews?.length) stage.append(el('ul', 'next reviews', ...request.reviews.map((review) => reviewOf(request, review, counts))))
   }
 
   const name = row.label ?? row.id
@@ -917,6 +904,22 @@ function ticking(counts, node, says) {
 /** @param {Named} by */
 const reader = (by) => (by === 'held' ? el('span', 'reader', 'somebody whom this page does not name') : el('b', 'reader', by.known))
 
+/** A button with the reader's name that opens the chat of their session. @param {RowRequest} request @param {string} name */
+function chatOf(request, name) {
+  const key = `${name} at ${request.owner}/${request.repo}#${request.number}`
+  const button = plainButton('to reader', () => void import('./review.js').then(
+    // The piece may have been drawn anew meanwhile, and its button with it.
+    ({ review }) => review(request, name, () => {
+      const now = [...list.querySelectorAll('button.reader')].find((one) => one instanceof HTMLElement && one.dataset.name === key)
+      if (now instanceof HTMLElement) now.focus({ preventScroll: true })
+    }),
+    () => tell('The chat did not load; press again', true),
+  ), name)
+  button.dataset.name = key
+  button.title = 'Opens the chat of their session'
+  return button
+}
+
 /** `dev-1 asked for changes 5 min ago`. @param {Answered} answer @param {Count[]} counts */
 const answerOf = ({ by, decision, at }, counts) => [
   reader(by), ' ',
@@ -924,13 +927,13 @@ const answerOf = ({ by, decision, at }, counts) => [
   ticking(counts, el('span', ''), (now) => `${minutes(since(at, now))} ago`),
 ]
 
-/** How a review stands: who reads it, what was answered, or why nobody reads it. @param {Review} review @param {Count[]} counts @returns {(Node | string)[]} */
-function standingOf(review, counts) {
+/** How a review stands: who reads it, what was answered, or why nobody reads it. @param {RowRequest} request @param {Review} review @param {Count[]} counts @returns {(Node | string)[]} */
+function standingOf(request, review, counts) {
   switch (review.stands) {
     case 'given':
       return answerOf(review, counts)
     case 'read':
-      return [reader(review.by), ' ', ticking(counts, el('span', ''), (now) => `reads for ${minutes(since(review.since, now))}`)]
+      return [review.by === 'held' ? reader(review.by) : chatOf(request, review.by.known), ' ', ticking(counts, el('span', ''), (now) => `reads for ${minutes(since(review.since, now))}`)]
     case 'free':
       return [ticking(counts, el('span', ''), (now) => `free for ${minutes(since(review.since, now))}`)]
     case 'waits_for_design':
@@ -945,9 +948,9 @@ function standingOf(review, counts) {
   }
 }
 
-/** A review of a request: its role, how it stands, and what was answered in it before. @param {Review} review @param {Count[]} counts */
-const reviewOf = (review, counts) =>
-  el('li', review.stands, `${review.group.join(' or ').replaceAll('-', ' ')}: `, ...standingOf(review, counts),
+/** A review of a request: its role, how it stands, and what was answered in it before. @param {RowRequest} request @param {Review} review @param {Count[]} counts */
+const reviewOf = (request, review, counts) =>
+  el('li', review.stands, `${review.group.join(' or ').replaceAll('-', ' ')}: `, ...standingOf(request, review, counts),
     ...review.before.map((answer) => el('div', 'before', 'before: ', ...answerOf(answer, counts))))
 
 // co sends times as moments, so the page counts the minutes on.

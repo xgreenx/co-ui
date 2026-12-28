@@ -854,6 +854,7 @@ export interface Routes {
   /** Asked with `by_topic`, whose sample has a name of its own. */
   'page.stream': Changes
   'page.stream.by_topic': Changes
+  'page.review': ReviewAnswer
 }
 
 /** Which state of co's a page holds. */
@@ -1092,6 +1093,37 @@ export interface Answered {
   decision: 'approve' | 'changes'
   at: string
 }
+
+/**
+ * The chat of a reviewer for one request. `over`: nobody of that name has the review now. `not_shown`: they have other work
+ * that the page never names, or a session that can't be read.
+ */
+export type ReviewAnswer = { chat: ReviewChat } | 'over' | 'not_shown'
+
+export interface ReviewChat {
+  /** Since when they have the review. */
+  since: string
+  /** Its newest lines, at most 500, the oldest first. */
+  lines: ChatLine[]
+  /** Whether there are earlier ones. */
+  more: boolean
+  /** How many lines of the session could not be read. */
+  broken: number
+}
+
+/** A line of the chat: what the reader was asked, wrote or did. */
+export type ChatLine = { at: string } & (
+  /** Without a text it is about other work. */
+  | { kind: 'asked'; by: ShownText; text: ShownText | null }
+  | { kind: 'said'; text: ShownText }
+  /** What the command is for; none where they did not say. */
+  | { kind: 'ran'; text: ShownText | null }
+  | { kind: 'read' | 'changed'; file: ShownText }
+  | { kind: 'searched' | 'browsed' | 'delegated' | 'used' }
+)
+
+/** A text; `held` where it is held back. */
+export type ShownText = { text: string } | 'held'
 
 /** A part of a row's time. */
 export type TimePart = 'work' | 'reviews' | 'queues'
