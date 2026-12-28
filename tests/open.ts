@@ -332,7 +332,11 @@ export const test = base.extend<{ company: Company; deep: boolean }>({
   deep: [false, { option: true }],
   page: async ({ page }, use, info) => {
     page.screenshot = pictures(page.screenshot.bind(page), (path) => info.annotations.push({ type: 'no picture', description: path }))
+    const warned: string[] = []
+    page.on('console', (said) => { if (/^(warning|error)$/.test(said.type())) warned.push(said.text()) })
     await use(page)
+    // A browser says why it gave no 3D here alone.
+    if (info.status !== info.expectedStatus && warned.length) await info.attach('console', { body: warned.join('\n'), contentType: 'text/plain' })
   },
   company: async ({ page, deep }, use) => {
     await use(new Company(page, deep))
