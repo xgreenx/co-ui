@@ -66,7 +66,7 @@ ul.reviews { list-style: none; padding-left: 0.6rem; border-left: 2px solid var(
 .reviews li + li { margin-top: 0.2rem; }
 /* A name or a time goes to the next line whole, and breaks only where a line is too short for it. */
 .reviews b, .reviews span { display: inline-block; }
-.reviews b { color: var(--ink); font-weight: 600; }
+.reviews b, .reviews .to { color: var(--ink); font-weight: 600; }
 .reviews .approve { color: var(--done); }
 .reviews .changes, .reviews .nobody_can { color: var(--you); }
 .reviews .before { padding-left: 0.6rem; }
