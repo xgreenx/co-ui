@@ -924,27 +924,28 @@ const answerOf = ({ by, decision, at }, counts) => [
   ticking(counts, el('span', ''), (now) => `${minutes(since(at, now))} ago`),
 ]
 
-/** What is said of a review that nobody reads and nobody may take. */
-const STANDS_STILL = {
-  waits_for_design: 'waits for the answer about the design',
-  nobody_can: 'nobody can take it now',
-  stopped: 'its work is stopped',
+/** How a review stands: who reads it, what was answered, or why nobody reads it. @param {Review} review @param {Count[]} counts @returns {(Node | string)[]} */
+function standingOf(review, counts) {
+  switch (review.stands) {
+    case 'given':
+      return answerOf(review, counts)
+    case 'read':
+      return [reader(review.by), ' ', ticking(counts, el('span', ''), (now) => `reads for ${minutes(since(review.since, now))}`)]
+    case 'free':
+      return [ticking(counts, el('span', ''), (now) => `free for ${minutes(since(review.since, now))}`)]
+    case 'waits_for_design':
+      return ['waits for the answer about the design']
+    case 'nobody_can':
+      return ['nobody can take it now']
+    case 'stopped':
+      return ['its work is stopped']
+  }
 }
 
-/** A review of a request: its role, who reads or how else it stands, and what was answered in it before. @param {Review} review @param {Count[]} counts */
-function reviewOf(review, counts) {
-  const line = el('li', review.stands, `${review.group.join(' or ').replaceAll('-', ' ')}: `)
-  if (review.stands === 'given') line.append(...answerOf(review, counts))
-  else if (review.stands === 'read') {
-    const from = review.since
-    line.append(reader(review.by), ' ', ticking(counts, el('span', ''), (now) => `reads for ${minutes(since(from, now))}`))
-  } else if (review.stands === 'free') {
-    const from = review.since
-    line.append(ticking(counts, el('span', ''), (now) => `free for ${minutes(since(from, now))}`))
-  } else line.append(STANDS_STILL[review.stands])
-  for (const answer of review.before) line.append(el('div', 'before', 'before: ', ...answerOf(answer, counts)))
-  return line
-}
+/** A review of a request: its role, how it stands, and what was answered in it before. @param {Review} review @param {Count[]} counts */
+const reviewOf = (review, counts) =>
+  el('li', review.stands, `${review.group.join(' or ').replaceAll('-', ' ')}: `, ...standingOf(review, counts),
+    ...review.before.map((answer) => el('div', 'before', 'before: ', ...answerOf(answer, counts))))
 
 // co sends times as moments, so the page counts the minutes on.
 setInterval(() => {
