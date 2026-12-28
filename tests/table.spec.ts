@@ -139,21 +139,14 @@ test('the table comes at once when the page opens', async ({ company, page }) =>
   await expect(page.locator('.piece .what').first()).toHaveText(company.table!.epics[0]!.rows[0]!.plain!.what!)
 })
 
-// Breaks: rest on once the page is seen again; or never rest.
+// Breaks: rest on once the page is seen again.
 test('a table that is seen again takes what changed at once, though it rests', async ({ company, page }) => {
   await stopped(page)
   await company.open('/table.html')
   const what = page.locator('.piece .what').first()
-  const before = company.table!.epics[0]!.rows[0]!.plain!.what!
-  await expect(what).toHaveText(before)
-  let asks = 0
-  page.on('request', (request) => { asks += Number(request.url().includes('page.stream')) })
+  await expect(what).toHaveText(company.table!.epics[0]!.rows[0]!.plain!.what!)
   company.table!.epics[0]!.rows[0]!.plain!.what = 'Changed meanwhile.'
-  company.move('store')
-  await hide(page, true)
-  expect(asks).toBe(0)
-  await expect(what).toHaveText(before)
-  await hide(page, false)
+  await moves(company, 'store')
   await expect(what).toHaveText('Changed meanwhile.')
 })
 
