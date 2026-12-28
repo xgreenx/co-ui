@@ -7,7 +7,7 @@ import { finger, lifted } from './finger.js'
 import { store, stored } from './kept.js'
 import { sending } from './say/sending.js'
 import { askWord, say, seen } from './send.js'
-import { AGAIN_MS, follow, read } from './source.js'
+import { AGAIN_MS, REST_MS, follow, read } from './source.js'
 import { still } from './still.js'
 import { Things } from './stream.js'
 import { summed } from './summed.js'
@@ -689,6 +689,8 @@ const sends = sending(askWord, say)
 async function sent(word) {
   const went = await sends(word, [])
   if ('refused' in went) return went.refused
+  pressed = true
+  rested()
   return 'again' in went ? 'no answer came; it may have gone, look before you send it again' : null
 }
 
@@ -785,7 +787,7 @@ function draw() {
 
 /** Ends the waits for a change once the page is hidden. */
 let looks = new AbortController()
-document.addEventListener('visibilitychange', () => document.hidden && looks.abort())
+document.addEventListener('visibilitychange', () => (document.hidden ? looks.abort() : rested()))
 
 /** The signal of a wait for a change, as soon as the page is in view: co works out nothing for a page that nobody sees. */
 async function inView() {
@@ -794,18 +796,39 @@ async function inView() {
   return looks.signal
 }
 
-/** Draws the table, then again with each change that co tells. */
+/** Whether co took a word of his that no ask has followed yet: the next goes at once and brings what became of it. */
+let pressed = false
+/** Ends the rest between two asks. */
+let rested = () => {}
+/** Waits before the next ask, unless he pressed something or comes back to the page. */
+async function rest() {
+  if (pressed) return
+  const { promise, resolve } = Promise.withResolvers()
+  rested = () => resolve(undefined)
+  const timer = setTimeout(rested, REST_MS)
+  await promise
+  clearTimeout(timer)
+}
+
+/** Draws the table, then again with what changed since, as co tells it. */
 async function run() {
   const things = new Things()
   /** Whether the page says that it did not load. */
   let failed = false
+  /** Whether the last answer brought something. */
+  let told = false
   for (;;) {
+    if (told) await rest()
+    told = false
     const signal = await inView()
+    const anew = pressed
+    pressed = false
     try {
-      const news = await things.next(['table'], signal)
+      const news = await things.next(['table'], signal, undefined, anew)
       if (things.unread('table')) throw new Error('co can’t read the table')
       if (!news && !failed) continue
       failed = false
+      told = true
       table = summed(things)
       tellRead(`Read ${clock(new Date())}`)
       // The arrows moved it on the page already: drawn before co has the move, it would go back for a moment.
