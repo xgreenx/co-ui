@@ -168,13 +168,15 @@ test('what a press did shows at once, though the table rests', async ({ company,
   row.plain!.what = 'Seeds by the gram.'
   await moves(company, 'store')
   await expect(piece.locator('.what')).toHaveText('Seeds by the gram.')
+  const cancel = piece.getByRole('button', { name: /^Cancel/ })
+  await cancel.scrollIntoViewIfNeeded()
   // Cancel was drawn anew, and takes a press once it stood still.
   await page.clock.runFor(SETTLES)
-  await piece.getByRole('button', { name: /^Cancel/ }).click()
-  // On a small screen the press scrolled there, and an answer waits until a scroll has come to rest.
+  await cancel.click()
+  await expect.poll(() => new URLSearchParams(company.queries['page.stream']).has('anew')).toBe(true)
+  // An answer is drawn once a scroll has come to rest, and a small screen scrolled to the button.
   await page.clock.runFor(SETTLES)
   await expect(piece.locator('.what')).toHaveText('Gone.')
-  expect(new URLSearchParams(company.queries['page.stream']).has('anew')).toBe(true)
 })
 
 // Breaks: go on asking while nobody sees the page; ask on for an opened row's talk; or read all anew once it is seen.
