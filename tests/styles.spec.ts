@@ -35,3 +35,14 @@ for (const [view, style] of [
     await page.waitForTimeout(500)
     await expect(page.locator(`#${view}`)).toBeEmpty()
   })
+
+/** Breaks, each in turn: leave out of say.js one of the two styles of the forms. */
+for (const style of ['ask.css', 'say/field.css'])
+  test(`a form opens no sooner than ${style} is there`, async ({ company, page }) => {
+    company.missing = { files: [style], told: false }
+    await company.open('/#runs')
+    await expect(page.locator('#read')).toContainText('Read at')
+    await page.getByRole('button', { name: 'New task' }).click()
+    await page.waitForTimeout(500)
+    await expect(page.locator('dialog.say')).toHaveCount(0)
+  })
