@@ -76,13 +76,22 @@ function under(box, within) {
   return all
 }
 
+/** How far `one` stands below the upper edge of `box`, in the pixels that the box scrolls by: a page that opens is drawn smaller until it stands. @param {Element} box @param {Element} one */
+export function below(box, one) {
+  const { top } = one.getBoundingClientRect()
+  if (box === document.documentElement) return top
+  const shown = box.getBoundingClientRect()
+  // Not `offsetHeight`: it is rounded, which is many pixels for a line that stands far away.
+  return ((top - shown.top) * Number.parseFloat(getComputedStyle(box).height)) / (shown.height || 1)
+}
+
 /** Makes the `change`; the first of `ones` that still stands, or was drawn anew with the same words, then stands where it stood. @param {Element} box what scrolls @param {Element[]} ones @param {() => void} change */
 export function hold(box, ones, change) {
   const were = ones.map((one) => {
     const around = []
     for (let at = one.parentElement; at && box.contains(at); at = at.parentElement) around.push(at)
     const sticks = [one, ...around].some((at) => at !== box && getComputedStyle(at).position === 'sticky')
-    return { one, around, sticks, top: one.getBoundingClientRect().top, words: one.textContent }
+    return { one, around, sticks, top: below(box, one), words: one.textContent }
   })
   makes(box, change)
   for (const { one, around, sticks, top, words } of were) {
@@ -91,7 +100,7 @@ export function hold(box, ones, change) {
     const [stands, second] = same.filter(drawn)
     // Of two with the same words nobody knows which it was.
     if (!stands || second) continue
-    const by = stands.getBoundingClientRect().top - top
+    const by = below(box, stands) - top
     // One that sticks to an edge stands there, whatever moves behind it.
     if (sticks && Math.abs(by) < 1) continue
     if (Math.abs(by) < 1) return

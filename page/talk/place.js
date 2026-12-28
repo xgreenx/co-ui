@@ -3,6 +3,7 @@
 
 import { button } from '../dom.js'
 import { gentle } from '../gentle.js'
+import { below } from '../steady.js'
 import { still } from '../still.js'
 
 /** @import { Asked } from '../talk.js' */
@@ -44,13 +45,8 @@ export function stays(log, ended, signal) {
   const asks = button('', () => goes(out()[0]?.place))
   for (const sign of [fresh, asks]) sign.dataset.opens = ''
 
-  /** How far down the log's content `one` begins. While the page grows into its place it is measured smaller than it is. @param {Element} one */
-  function top(one) {
-    const box = log.getBoundingClientRect()
-    // Not `offsetHeight`: it is rounded, which is many pixels for a line that stands far away.
-    const height = Number.parseFloat(getComputedStyle(log).height)
-    return log.scrollTop + ((one.getBoundingClientRect().top - box.top) * height) / (box.height || 1)
-  }
+  /** How far down the log's content `one` begins. @param {Element} one */
+  const top = (one) => log.scrollTop + below(log, one)
 
   /** The open questions that he does not see, the oldest first. */
   function out() {
