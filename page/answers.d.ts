@@ -478,35 +478,6 @@ export type Owned = 'earlier' | { act: string } | { topic: string } | { decision
 
 export type Hold = { member: string } | { row: { task: string; row: string } } | { wait: number }
 
-/** `versions.read`: what each of the two places pins. */
-export interface Versions {
-  /** The newest report read; none before the first. */
-  report: Report | null
-  /** Set where the last look brought none. */
-  failed: { why: string | null } | null
-}
-
-export interface Report {
-  run: string
-  at: string
-  /** The names of the two places, the one that a new version reaches first before the other; testnet and mainnet without it. */
-  places?: [string, string]
-  images: Image[]
-}
-
-/** An image on both places: `testnet` stands for the one that a new version reaches first, `mainnet` for the other. */
-export interface Image {
-  name: string
-  state: 'same' | 'testnet_ahead' | 'testnet_only' | 'mainnet_ahead' | 'digest' | 'older' | 'unparsed'
-  /** The newest version pinned; none where no tag is one. */
-  testnet: string | null
-  mainnet: string | null
-  /** The leave of a gap to stand, until its last day. */
-  hold: { reason: string | null; owner: string | null; expires: string; pr: string | null } | null
-  /** The tag of each release between the two. */
-  releases: string[]
-}
-
 /** The standing members, by role then name. */
 export interface Members {
   members: Member[]
@@ -875,7 +846,6 @@ export interface Routes {
   'page.history': Past
   'page.decisions': Decisions
   'page.look': PageLook
-  'versions.read': Versions
   'page.day': Day
   'page.follow': Marks
   'disk.look': DiskLook
@@ -1141,7 +1111,6 @@ export interface Parts {
   day?: RecentDay | null
   /** The open asks between members. */
   asks?: OpenAsk[] | null
-  versions?: Versions | null
   /** What happened since the visit before this one. */
   missed?: Missed | null
   notes?: Notes | null

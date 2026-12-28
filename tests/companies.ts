@@ -39,7 +39,6 @@ export const bakery = (): Answers => ({
   'page.decisions': { decisions: [], next: null, unread: 0 },
   switches: { stopped: null, quiet: null },
   wishes: { wishes: [], unread: 0 },
-  'versions.read': { report: null, failed: null },
   traffic: { messages: [], more: false },
   asks: [],
   'page.day': { events: [], titles: {}, next: null, unread: 0 },
