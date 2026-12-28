@@ -328,10 +328,16 @@ function returned(still) {
   }
 }
 
+// A step back, as a card or a small window closes, leaves him where he reads: the browser would go to the view that the address
+// names, or to where he was before. A page loaded anew has its place from the browser.
+addEventListener('pagehide', () => { history.scrollRestoration = 'auto' })
+addEventListener('pageshow', () => { history.scrollRestoration = 'manual' })
+
 addEventListener('popstate', ({ state }) => {
   if (turned(state)) return
   const before = views.view()
   views.draw()
+  if (views.view() !== before) scrollTo({ top: 0, behavior: 'instant' })
   views.role()
   reading.opened(views.view() !== before)
   void card.draw()
