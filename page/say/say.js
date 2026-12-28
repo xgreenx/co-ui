@@ -1,6 +1,6 @@
 // The forms the owner speaks with, and what opens one.
 
-import { button, plainButton } from '../dom.js'
+import { button, plainButton, styled } from '../dom.js'
 import { loadOnce } from '../once.js'
 
 /** @import { Word } from '../answers.js' */
@@ -18,7 +18,7 @@ export function forms(load, find) {
   let opening = false
   /** Fetches the files of the forms, with what sends. */
   const fetched = loadOnce(async () => {
-    const [{ fields }, go] = await Promise.all([import('./fields.js'), load()])
+    const [{ fields }, go] = await Promise.all([styled(import('./fields.js'), 'ask.css', 'say/field.css'), load()])
     return fields(go, find)
   })
 

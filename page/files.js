@@ -1,6 +1,6 @@
 // The files of what was said: a picture in its place, any other by its name and size.
 
-import { el } from './dom.js'
+import { el, styled } from './dom.js'
 import { loadOnce } from './once.js'
 import { inSight } from './say/words.js'
 import { bytes } from './send.js'
@@ -79,7 +79,7 @@ function one(file) {
     // The click acts, so the second of two quick ones must not open it once more.
     if (opening) return
     opening = true
-    void import('./viewer.js')
+    void styled(import('./viewer.js'), 'viewer.css')
       .then(({ view }) => view(file, load), () => open(link.href, '_blank', 'noreferrer'))
       .finally(() => (opening = false))
   })

@@ -1,6 +1,6 @@
 // The views: which one the address names, their scripts, the tabs and the menu.
 
-import { byId, el, style } from './dom.js'
+import { byId, el, style, styled } from './dom.js'
 import { stored, store } from './kept.js'
 import { readTo } from './visit.js'
 
@@ -32,8 +32,6 @@ const TABS = /** @type {const} */ ([['table', 'to-table'], ...VIEWS])
 const TABLE_ADDED = 'menu-table'
 /** Those that stand in for the space. */
 const LISTS = /** @type {const} */ (['waits', 'priorities'])
-/** A script whose style comes beside it. @template T @param {Promise<T>} script @param {string} href */
-export const styled = async (script, href) => (await Promise.all([script, style(href)]))[0]
 
 /** What stands in the place of a script that did not load. */
 export function again() {
@@ -79,14 +77,13 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
   const measure = async () => reading.answered((await sends()).measureDisk())
 
   /**
-   * The views whose scripts load when they are opened. One with a large style brings it along; the others' stand in the
-   * page.
+   * The views whose scripts load when they are opened.
    * @type {Partial<Record<typeof VIEWS[number][0], (place: HTMLElement) => Promise<View>>>}
    */
   const LATER = {
     waits: async (place) => {
       const [{ waits }, { together }, { acts, says }, { pressList, expectPress }] =
-        await Promise.all([import('./waits.js'), import('./together.js'), tools(), sends()])
+        await Promise.all([styled(import('./waits.js'), 'ask.css'), styled(import('./together.js'), 'together.css'), tools(), sends()])
       const several = el('div', 'several')
       const lists = together(
         several,
@@ -103,13 +100,13 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
       }
     },
     priorities: async (place) => (await styled(import('./priorities.js'), 'priorities.css')).priorities(place, card.open, says.send, moves),
-    ring: async (place) => (await import('./ring/ring.js')).ring(place, card.open),
+    ring: async (place) => (await styled(import('./ring/ring.js'), 'ring/ring.css')).ring(place, card.open),
     missed: async (place) =>
       (await styled(import('./missed.js'), 'missed.css')).missed(place, card.open, reading.since, reading.missed, replay),
-    notes: async (place) => (await import('./notes.js')).notes(place),
+    notes: async (place) => (await styled(import('./notes.js'), 'notes.css')).notes(place),
     gripes: async (place) => (await styled(import('./gripes.js'), 'gripes.css')).gripes(place),
     roles: async (place) => {
-      const [{ roles }, { machine }, hand] = await Promise.all([import('./roles.js'), import('./machine.js'), tools()])
+      const [{ roles }, { machine }, hand] = await Promise.all([styled(import('./roles.js'), 'roles.css'), import('./machine.js'), tools()])
       const list = roles(place, hand.says)
       const speed = machine(byId('machine'), says)
       return {
@@ -126,7 +123,7 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
       return merges(place, switchSelf, expectMerges)
     },
     runs: async (place) => (await styled(import('./runs.js'), 'runs.css')).runs(place, card.open),
-    disk: async (place) => (await Promise.all([import('./disk.js'), sends()]))[0].disk(place, reading, free, measure, wishMachine),
+    disk: async (place) => (await Promise.all([styled(import('./disk.js'), 'disk.css'), sends()]))[0].disk(place, reading, free, measure, wishMachine),
   }
   /** Those of them that were opened, `null` until their files are there. @type {Map<string, View | null>} */
   const opened = new Map()

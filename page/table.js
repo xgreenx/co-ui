@@ -2,7 +2,7 @@
 // of the page fails. co tells it each change by itself. It reads the talk of a row while that is opened; a comment goes
 // as the owner's word about that row.
 
-import { byId, clock, day, el, linked, moment, plainButton, prLink } from './dom.js'
+import { byId, clock, day, el, linked, moment, plainButton, prLink, styled } from './dom.js'
 import { finger, lifted } from './finger.js'
 import { store, stored } from './kept.js'
 import { sending } from './say/sending.js'
@@ -914,7 +914,7 @@ function chatOf(request, name) {
     if (chats) return
     chats = true
     const piece = button.closest('.piece')
-    void import('./review.js').then(
+    void styled(import('./review.js'), 'review.css').then(
       ({ review }) => review(request, name, () => {
         chats = false
         // The piece may have been drawn anew meanwhile, and its button with it. Another piece may have the same request.

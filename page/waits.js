@@ -1,6 +1,6 @@
 // The page of all that waits on the owner: a line each, with its whole words and yes and no, which unfolds where it stands.
 
-import { called, el, moment, once, style, swap } from './dom.js'
+import { called, el, moment, once, swap } from './dom.js'
 import { single } from './links.js'
 import { request } from './request.js'
 import { hold } from './steady.js'
@@ -11,8 +11,6 @@ import { answer, listed, missing, opens, waiting, whole } from './waiting.js'
 /** @import { buttons } from './press.js' */
 /** @import { ways } from './say/ways.js' */
 /** @import { Wait } from './waiting.js' */
-
-await style('ask.css')
 
 /**
  * @param {HTMLElement} view

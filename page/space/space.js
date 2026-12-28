@@ -1,7 +1,7 @@
 // The tasks as planets in a wide space round what waits on the owner: far away small lights, close by each with its
 // inside moving. A picture is drawn only while something moves.
 
-import { called, el, style } from '../dom.js'
+import { called, el } from '../dom.js'
 import { underWay } from '../orbits.js'
 import { Scene, Vector3, WebGLRenderer } from '../three/three.js'
 import { above } from './above.js'
@@ -25,9 +25,6 @@ import { SUN } from './seats.js'
 import { signs } from './signs.js'
 import { steer } from './steer.js'
 import { view } from './view.js'
-
-// The style comes with the script.
-await style('space.css')
 
 /** @import { Chain, Parts, Shape, Tasks } from '../answers.js' */
 /** @import { Body } from './bodies.js' */

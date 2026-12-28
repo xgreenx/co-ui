@@ -1,12 +1,9 @@
 // Several buttons pressed at once: which ones, what each does, and how far each list came.
 
-import { button, el, moment, stands, style, takes } from './dom.js'
+import { button, el, moment, stands, takes } from './dom.js'
 import { next, parts, refusal, said, same } from './stands.js'
 
 /** @import { Item, ListSent, Press, PressedList, Ready, Refused, Sent, Stand, Waits } from './answers.js' */
-
-// The style comes with the script.
-await style('together.css')
 
 /** The most that one list takes. */
 const MOST = 32

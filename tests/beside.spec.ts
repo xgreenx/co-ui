@@ -53,8 +53,7 @@ test.describe('on a laptop', () => {
   })
 
   /**
-   * Safari 26.3 hands a script that waits while it loads to a second asker before it has run. The browser here does not,
-   * so the asks are counted. Break: leave `loadOnce` out of stage.js.
+   * Each drawing asks for the card, and one ask for its script serves them all. Break: leave `loadOnce` out of stage.js.
    */
   test('a card that the page opens with stands beside the space, however late its style comes', async ({ company, page }) => {
     plain(company)
