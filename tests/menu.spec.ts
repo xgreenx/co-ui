@@ -132,7 +132,7 @@ function long(company: Company) {
   waits.items = Array.from({ length: 24 }, (_, i) => ({ ...structuredClone(first!), n: 11 + i, mark: `${i % 10}`.repeat(64), what: `Offer delivery in town ${11 + i}?` }))
   const merges = company.answers.merges!
   const [hold] = merges.holds
-  merges.holds = Array.from({ length: 24 }, (_, i) => ({ ...structuredClone(hold!), reason: `Waits for town ${11 + i}.` }))
+  merges.holds = Array.from({ length: 24 }, (_, i) => ({ ...structuredClone(hold!), pr: { ...hold!.pr, number: 400 + i }, reason: `Waits for town ${11 + i}.` }))
 }
 
 /** Brings `item` to the middle, with his own scroll at the end, and says how far it has moved since. */
