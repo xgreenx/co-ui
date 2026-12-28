@@ -143,10 +143,8 @@ test('a sign stands where it stood once the other comes, and takes a press while
 
 /** Break: measure in `top` without the size that the page is drawn at. */
 test('what comes while the chat still opens is new below, and moves nothing', async ({ company, page: tab }) => {
-  // So slow that it outlasts the test on a busy machine.
-  await tab.addInitScript(() => addEventListener('animationstart', ({ target }) => {
-    if (target instanceof Element && target.matches('.page')) for (const one of target.getAnimations()) one.playbackRate = 0.01
-  }, true))
+  // So slow that it outlasts the test. Slowed only once it runs, it can be over before a busy browser tells of its start.
+  company.styled = (css) => css.replace('animation: rise 0.22s', 'animation: rise 22s')
   Object.assign(company.answers.waits!, { items: [], blockers: [] })
   company.answers['page.talk'] = page(60, 1)
   const place = await opened(company, tab)
@@ -156,7 +154,7 @@ test('what comes while the chat still opens is new below, and moves nothing', as
   company.answers['page.talk'] = page(61, 1)
   company.move('mail')
   await expect(place.getByRole('button', { name: '1 new below' })).toBeVisible()
-  expect(await tab.locator('#card .page').evaluate((one) => one.getAnimations().length)).toBeGreaterThan(0)
+  expect(await tab.locator('#card .page').evaluate((one) => one.getAnimations().map((opens) => opens.effect!.getTiming().duration))).toEqual([22_000])
   expect(await log.evaluate((one) => one.scrollTop)).toBe(stood)
 })
 
