@@ -616,7 +616,8 @@ test("a row's time stands with what it went to and counts on, and why it ran ove
 })
 
 // Breaks: leave out a review of a request, who reads it or what was answered before; call a reader without a name nobody;
-// let the minutes stand; build the piece anew for them; or show reviews that an older co does not send.
+// let the minutes stand; build the piece anew for them; show reviews that an older co does not send; or draw no table for a
+// state that only a newer co knows.
 test('an open request shows who reviews it, since when, and what each answered', async ({ company, page }, info) => {
   await page.clock.install({ time: '2026-05-04T12:00:00Z' })
   const [calendar, other] = company.table!.epics[0]!.rows
@@ -629,6 +630,7 @@ test('an open request shows who reviews it, since when, and what each answered',
     { group: ['release-operator'], stands: 'nobody_can', before: [] },
     { group: ['performance-engineer'], stands: 'stopped', before: [] },
     { group: ['team-lead'], stands: 'given', by: by('lead-2'), decision: 'approve', at: '2026-05-04T11:00:00Z', before: [] },
+    { group: ['on-call'], stands: 'later_state', before: [] } as unknown as Review,
   ]
   calendar!.requests = [{ owner: 'acme', repo: 'site', number: 12, state: 'open', reviews }]
   other!.requests = [{ owner: 'acme', repo: 'site', number: 13, state: 'open' }]
@@ -643,6 +645,7 @@ test('an open request shows who reviews it, since when, and what each answered',
     'release operator: nobody can take it now',
     'performance engineer: its work is stopped',
     'team lead: lead-2 approved 1 h ago',
+    'on call: waits',
   ])
   await expect(page.locator(`.piece[data-key="${other!.key}"]`)).toContainText('site#13')
   await expect(page.locator('.reviews')).toHaveCount(1)

@@ -939,6 +939,9 @@ function standingOf(review, counts) {
       return ['nobody can take it now']
     case 'stopped':
       return ['its work is stopped']
+    // A newer co may know more states than this page.
+    default:
+      return ['waits']
   }
 }
 
