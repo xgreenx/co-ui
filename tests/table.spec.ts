@@ -112,24 +112,43 @@ const stopped = async (page: Page) => {
   await page.clock.pauseAt(new Date(start.getTime() + 1_000))
 }
 
-// Breaks: ask again at each change; or show the first or the last of them late.
-test('changes that come while the table rests come in one answer', async ({ company, page }) => {
-  await page.clock.install()
-  let asks = 0
-  page.on('request', (request) => { asks += Number(request.url().includes('page.stream')) })
-  await company.open('/table.html')
-  const what = page.locator('.piece .what').first()
-  await expect(what).toHaveText(company.table!.epics[0]!.rows[0]!.plain!.what!)
+/** Changes the first piece each second for 20 seconds: how many asks go out meanwhile, how many may, and its last words. */
+const changing = async (company: Company) => {
   const seconds = 20
+  let asks = 0
+  company.page.on('request', (request) => { asks += Number(request.url().includes('page.stream')) })
   for (let second = 1; second <= seconds; second++) {
     company.table!.epics[0]!.rows[0]!.plain!.what = `Change ${second}.`
     company.move('store')
-    await page.clock.runFor(1_000)
+    await company.page.clock.runFor(1_000)
   }
+  return { asks, most: 1 + (seconds * 1_000) / REST_MS, last: `Change ${seconds}.` }
+}
+
+// Breaks: ask again at each change; or show the first or the last of them late.
+test('changes that come while the table rests come in one answer', async ({ company, page }) => {
+  await page.clock.install()
+  await company.open('/table.html')
+  const what = page.locator('.piece .what').first()
+  await expect(what).toHaveText(company.table!.epics[0]!.rows[0]!.plain!.what!)
+  const { asks, most, last } = await changing(company)
   expect(asks).toBeGreaterThan(2)
-  expect(asks).toBeLessThanOrEqual(1 + (seconds * 1_000) / REST_MS + 1)
+  expect(asks).toBeLessThanOrEqual(most)
   await page.clock.runFor(REST_MS)
-  await expect(what).toHaveText(`Change ${seconds}.`)
+  await expect(what).toHaveText(last)
+})
+
+// Breaks: take one press for a new one at each ask.
+test('the table rests again after what a press did', async ({ company, page }) => {
+  await page.clock.install()
+  company.press = takes
+  await company.open('/table.html')
+  await page.getByRole('button', { name: 'Cancel Seeds by weight' }).click()
+  await expect(page.locator('#read')).toHaveText('Cancelling Basket: done')
+  await expect.poll(() => new URLSearchParams(company.queries['page.stream']).has('anew')).toBe(true)
+  const { asks, most } = await changing(company)
+  expect(asks).toBeGreaterThan(2)
+  expect(asks).toBeLessThanOrEqual(most)
 })
 
 // Breaks: rest before the first ask.
@@ -177,6 +196,29 @@ test('what a press did shows at once, though the table rests', async ({ company,
   // An answer is drawn once a scroll has come to rest, and a small screen scrolled to the button.
   await page.clock.runFor(SETTLES)
   await expect(piece.locator('.what')).toHaveText('Gone.')
+})
+
+// Breaks: rest after an answer that was on its way as the press went.
+test('a press while an ask waits is followed by an ask at once', async ({ company, page }) => {
+  await stopped(page)
+  company.press = takes
+  await company.open('/table.html')
+  const row = company.table!.epics[0]!.rows.find(({ id }) => id === 'Basket')!
+  const what = page.locator(`.piece[data-key="${row.key}"] .what`)
+  await expect(what).toHaveText(row.plain!.what!)
+  const asked = (word: string) => new URLSearchParams(company.queries['page.stream']).has(word)
+  await page.clock.runFor(REST_MS)
+  // The second ask names what the page holds, and waits for a change.
+  await expect.poll(() => asked('started')).toBe(true)
+  await page.getByRole('button', { name: 'Cancel Seeds by weight' }).click()
+  await expect(page.locator('#read')).toHaveText('Cancelling Basket: done')
+  expect(asked('anew')).toBe(false)
+  row.plain!.what = 'Written before the press.'
+  company.move('store')
+  // An answer is drawn once a scroll has come to rest, and a small screen scrolled to the button.
+  await page.clock.runFor(SETTLES)
+  await expect(what).toHaveText('Written before the press.')
+  await expect.poll(() => asked('anew')).toBe(true)
 })
 
 // Breaks: go on asking while nobody sees the page; ask on for an opened row's talk; or read all anew once it is seen.
