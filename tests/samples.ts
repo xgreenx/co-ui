@@ -10,6 +10,7 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
   "failed": null,
   "free": 61203283968,
   "docker_off": false,
+  "users_unknown": null,
   "by_settings": false,
   "freeing": null,
   "run": null,
@@ -893,7 +894,40 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
                 "owner": "acme",
                 "repo": "site",
                 "number": 12,
-                "state": "open"
+                "state": "open",
+                "reviews": [
+                  {
+                    "group": [
+                      "developer"
+                    ],
+                    "stands": "read",
+                    "by": {
+                      "known": "dev-2"
+                    },
+                    "since": "2026-05-04T09:41:00+00:00",
+                    "before": []
+                  },
+                  {
+                    "group": [
+                      "architect"
+                    ],
+                    "stands": "free",
+                    "since": "2026-05-04T09:40:00+00:00",
+                    "before": []
+                  },
+                  {
+                    "group": [
+                      "team-lead"
+                    ],
+                    "stands": "given",
+                    "by": {
+                      "known": "lead-1"
+                    },
+                    "decision": "approve",
+                    "at": "2026-05-04T09:38:00+00:00",
+                    "before": []
+                  }
+                ]
               }
             ],
             "plain": {
@@ -1858,6 +1892,7 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
             "failed": null,
             "free": 61203283968,
             "docker_off": false,
+            "users_unknown": null,
             "by_settings": false,
             "freeing": null,
             "run": null,

@@ -1224,6 +1224,8 @@ export interface DiskLook {
   kinds: DiskKind[]
   /** Docker gave no answer: nobody knows what its containers use, so every folder stays. */
   docker_off: boolean
+  /** Why nobody knows who uses what, so everything stays; missing from a daemon that does not say it. */
+  users_unknown?: string | null
   /** Since when a run goes on. Missing, like the two below, from a daemon that deletes nothing yet. */
   freeing?: string | null
   /** The last run; one without an end while none goes on was cut off. */
