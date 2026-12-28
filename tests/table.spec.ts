@@ -747,6 +747,7 @@ test('a move to where a piece stands, or off the list, sends nothing', async ({ 
 // Break: let a piece be dropped on an epic, or send the board's place without its base.
 test('an epic dragged above another goes to its place among all', async ({ company, page }) => {
   company.press = takes
+  await tall(page)
   await company.open('/table.html')
   await page.getByRole('button', { name: /^Move Bus times:/ }).dragTo(page.locator('.epic').first(), { targetPosition: { x: 40, y: 4 } })
   await expect(page.locator('#read')).toHaveText('Moving T-0002: done')
@@ -776,6 +777,7 @@ test('a move counts places as co does, over what the page leaves out too', async
   const [shop, bus] = company.table!.epics
   // The first place of each order is one that the page does not show.
   for (const one of [shop!, bus!, ...shop!.rows]) one.place += 1
+  await tall(page)
   await company.open('/table.html')
   await page.getByRole('button', { name: /^Move Garden shop:/ }).focus()
   await page.keyboard.press('ArrowDown')
@@ -1276,6 +1278,12 @@ function long(table: Table, length = 40) {
   numbered(table)
   return `Bed${length}`
 }
+
+/**
+ * A window as high as the whole table. `dragTo` scrolls to a goal out of sight with the button held, and a lift that
+ * comes before that scroll lets go over the dragged thing itself, which moves nothing.
+ */
+const tall = (page: Page) => page.setViewportSize({ width: page.viewportSize()!.width, height: 2000 })
 
 /** The middle of what a locator finds. */
 async function middle(of: Locator) {
