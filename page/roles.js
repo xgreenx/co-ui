@@ -1,14 +1,11 @@
 // How each role is set up: the list of roles, and one of them in full.
 
-import { el, moment, prLink, style } from './dom.js'
+import { el, moment, prLink } from './dom.js'
 import { nameOf, titleOf } from './named.js'
 import { absent, some } from './parts.js'
 
 /** @import { Parts, PromptPart, RoleReview, RoleSetup } from './answers.js' */
 /** @import { ways } from './say/ways.js' */
-
-// The style comes with the script.
-await style('roles.css')
 
 /** @param {RoleReview} review */
 function asks({ asked, any_of, paths }) {

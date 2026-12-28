@@ -1,6 +1,6 @@
 // The page: it shows what the address names, from what `reading.js` has read.
 
-import { byId, called, clock, el, swap } from './dom.js'
+import { byId, called, clock, el, styled, swap } from './dom.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
 import { finger } from './finger.js'
@@ -12,7 +12,7 @@ import { steadies } from './steady.js'
 import { heed } from './stumble.js'
 import { onOtherFiles } from './source.js'
 import { staged } from './stage.js'
-import { again, styled, viewed, VIEWS } from './views.js'
+import { again, viewed, VIEWS } from './views.js'
 import { all, asked, known, opens } from './waiting.js'
 import { closed, gone, opened, turned } from './window.js'
 
@@ -186,7 +186,7 @@ const deep = !!document.createElement('canvas').getContext('webgl2')
 /** Opens the space over the lists or in the empty view. */
 async function enter() {
   taken = undefined
-  const script = await import('./space/systems.js').catch(() => null)
+  const script = await styled(import('./space/systems.js'), 'space.css').catch(() => null)
   if (!script) return enlist('The space did not load', again())
   byId('shape').replaceChildren()
   try {

@@ -22,6 +22,8 @@ async function opened(company: Company, page: Page, answer: ReviewAnswer) {
   await company.open('/table.html')
   await page.getByRole('button', { name: 'dev-2', exact: true }).click()
   await expect(page.locator('dialog.review')).toBeVisible()
+  // It never stands without its style.
+  await expect(page.locator('link[rel="stylesheet"][href="review.css"]')).toBeAttached({ timeout: 1 })
   return asks
 }
 

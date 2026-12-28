@@ -1,15 +1,12 @@
 // The chat of a reviewer's session while they read a request: what they were asked, what they write and what they do. It
 // only shows, as plain text.
 
-import { el, moment, plainButton, prLink, style } from './dom.js'
+import { el, moment, plainButton, prLink } from './dom.js'
 import { settle } from './settle.js'
 import { AGAIN_MS, NEXT_MS, forget, read } from './source.js'
 import { stays } from './talk/place.js'
 
 /** @import { ChatLine, ReviewChat, ShownText, TaskPr } from './answers.js' */
-
-// The style comes with the script: a chat is never shown without it.
-await style('review.css')
 
 /** @param {ShownText} text */
 const shown = (text) => (text === 'held' ? el('span', 'held', 'held back') : el('span', 'text', text.text))

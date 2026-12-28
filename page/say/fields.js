@@ -1,6 +1,6 @@
 // The fields of each form the owner speaks with, loaded when the first one is opened.
 
-import { called, el, style } from '../dom.js'
+import { called, el } from '../dom.js'
 import { nameOf } from '../named.js'
 import { pieceOf } from '../space/inner.js'
 import { field } from './field.js'
@@ -9,9 +9,6 @@ import { stamp } from './words.js'
 
 /** @import { Orbit, Task, Word } from '../answers.js' */
 /** @import { Wait } from '../waiting.js' */
-
-// The styles come with the script.
-await Promise.all([style('ask.css'), style('say/field.css')])
 
 /** How far an item may be put off. */
 const FURTHEST_DAYS = 30

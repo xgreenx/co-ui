@@ -12,7 +12,7 @@ import { working } from './card/team.js'
 import { TITLES, button, icon, ring, tile } from './card/tile.js'
 import { slider } from './glass.js'
 import { held } from './held.js'
-import { another, called, el, style } from './dom.js'
+import { another, called, el } from './dom.js'
 import { plan, said } from './source.js'
 import { steady } from './steady.js'
 import { talk } from './talk.js'
@@ -28,9 +28,6 @@ export { walk } from './walk.js'
 export { beside } from './beside.js'
 
 export { rest } from './card/rest.js'
-
-// The style comes with the script: a card is never drawn without it.
-await Promise.all([style('ask.css'), style('card.css'), style('say/field.css')])
 
 /** The one talk of every card, so that what was typed is there again when a card is. @type {ReturnType<typeof talk> | undefined} */
 let spoken

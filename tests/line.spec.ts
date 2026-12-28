@@ -110,7 +110,7 @@ for (const [gap, ms] of [
 
 // Break: drop `coming = undefined` in once.js, and the form stays "did not load" for the whole visit.
 test('the forms that failed to load as the card was drawn load at the next press', async ({ company, page }) => {
-  company.missing = { file: 'say/fields.js', told: true }
+  company.missing = { files: ['say/fields.js'], told: true }
   const failed = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/say/fields.js'))
   await writing(company, page)
   await failed
@@ -142,7 +142,7 @@ for (const [where, deep, opens] of [
     await expect(page.locator('#disk')).toBeVisible()
   }],
   ['a card before the space came', true, async (company, page) => {
-    company.missing = { file: 'space/systems.js', told: false }
+    company.missing = { files: ['space/systems.js'], told: false }
     await writing(company, page)
   }],
 ] satisfies [string, boolean, (company: Company, page: Page) => Promise<void | unknown>][])
