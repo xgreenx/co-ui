@@ -1,7 +1,7 @@
 // The page of a browser that is not signed in: the owner shows proofs of the list here, or brings new ones. One that is signed
 // in ends that here.
 
-import { clock, el } from './dom.js'
+import { clock, el, PRESS } from './dom.js'
 import { bytes, given, LASTS_MS, RENEW_MS, signed, text } from './passkey.js'
 
 /** @import { AtDoor, Brought, ProofKind, SignInStart } from './answers.js' */
@@ -22,8 +22,6 @@ const ENDS = /** @type {const} */ ([
 ])
 /** Where every address begins that a provider sends the browser back to. */
 const BACK = '/door/back/'
-/** Where the pass stays that goes with each press. */
-const PRESS = 'press'
 /** What stays while this tab is open: whether it brings new proofs, the code it shows, and where its new passkey lies. */
 const JOINS = 'joins'
 const CODE = 'code'

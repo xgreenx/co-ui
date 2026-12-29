@@ -2,27 +2,12 @@
 
 import type { Page } from '@playwright/test'
 import type { LiveNote } from '../page/answers.js'
+import { note } from './companies.js'
 import { type Company, drawNothing, expect as soon, names, test } from './open.js'
 
 test.use({ deep: true })
 test.beforeEach(() => test.slow())
 const expect = soon.configure({ timeout: 30_000 })
-
-const note = (id: number, more: Partial<LiveNote> = {}): LiveNote => ({
-  id: `N-${String(id).padStart(4, '0')}`,
-  text: `Note ${id}.`,
-  by: 'dev-1',
-  since: '2026-05-01T15:00:00+00:00',
-  repositories: [],
-  roles: [],
-  event: null,
-  question: null,
-  program: null,
-  learned_in: null,
-  source: null,
-  shown: { times: 0, members: 0, last: null },
-  ...more,
-})
 
 /** Enough notes so several stand in sight on a small screen. */
 const belt = Array.from({ length: 24 }, (_, i) =>
