@@ -1,7 +1,7 @@
 // The microphone beside a field: a press starts a recording, the next ends it, and the text the server heard joins the
 // field's own, to be read and changed. Nothing is sent by itself.
 
-import { el, once, plainButton } from '../dom.js'
+import { el, once, plainButton, PRESS } from '../dom.js'
 import { keeps } from '../fresh.js'
 import { svg } from '../svg.js'
 
@@ -22,8 +22,6 @@ const SECOND = 16_000 * 2
  * fifteen seconds more, so the server's answer comes first, and a network that is gone ends the wait.
  */
 const SPEECH_MS = 315_000
-/** Where the pass stays that goes with each press, as `source.js` keeps it. */
-const PRESS = 'press'
 /** What a recording whose text never came tells where nothing was recorded, before the server's reason. */
 const NONE = 'The text did not come'
 /** What it tells where the page keeps its sound: the next press sends it again. */
@@ -31,10 +29,13 @@ const AGAIN = 'The text did not come: press Send again, and what you said goes o
 /** What it tells where a piece of the sound was lost on the way, so the text ends early. */
 const CUT = 'A piece of what you said was lost on the way, so the text may end early: press Send again, and the whole goes once more.'
 
-/** What it tells where the device has no microphone the browser can use. */
-const NO_MIC = 'This device has no microphone.'
-/** What it tells where another program holds the microphone. */
-const HELD = 'Another program holds the microphone.'
+/** What it tells where the browser gives no microphone, by the name of the browser's error. */
+const NO_MIC = new Map([
+  ['NotAllowedError', 'The microphone is not allowed on this page.'],
+  ['NotFoundError', 'This device has no microphone.'],
+  ['OverconstrainedError', 'This device has no microphone.'],
+  ['NotReadableError', 'Another program holds the microphone.'],
+])
 
 /** What it tells once a newer recording took the room of its sound. */
 const GONE = 'The sound of an earlier recording made room for a newer one.'
@@ -317,7 +318,7 @@ export function speak(text, told, counts = () => true) {
       put(answer.text)
     } catch (error) {
       stop.abort()
-      const refused = error instanceof DOMException ? error.name : ''
+      const refused = error instanceof DOMException ? NO_MIC.get(error.name) : undefined
       // A start that the server took after the failure is dropped there.
       if (!recording) void started.then((listening) => 'recording' in listening && unheard(listening.recording), () => {})
       const text = recording ? await rescued(recording) : undefined
@@ -329,9 +330,7 @@ export function speak(text, told, counts = () => true) {
           if (longer) part = text
           keep(CUT)
         }
-      } else if (refused === 'NotAllowedError') told.textContent = 'The microphone is not allowed on this page.'
-      else if (refused === 'NotFoundError' || refused === 'OverconstrainedError') told.textContent = NO_MIC
-      else if (refused === 'NotReadableError') told.textContent = HELD
+      } else if (refused) told.textContent = refused
       else if (error instanceof Unasked) told.textContent = ''
       else if (sound.length > 0) keep(AGAIN)
       else told.textContent = error instanceof Declined ? `${NONE}: ${error.message}` : `${NONE}.`

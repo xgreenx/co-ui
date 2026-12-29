@@ -1,6 +1,6 @@
 // Two more made-up companies beside the sample: one that has hardly begun, and one with many tasks in other scripts.
 
-import type { Task } from '../page/answers.js'
+import type { LiveNote, Task } from '../page/answers.js'
 import type { Answers } from './answers.js'
 
 export const AT = '2026-05-04T10:00:00+00:00'
@@ -20,6 +20,23 @@ const task = (id: string, more: Partial<Task>): Task => ({
   decisions: [],
   blockers: [],
   last: AT,
+  ...more,
+})
+
+/** A note that nobody was shown yet. */
+export const note = (id: number, more: Partial<LiveNote> = {}): LiveNote => ({
+  id: `N-${String(id).padStart(4, '0')}`,
+  text: `Note ${id}.`,
+  by: 'dev-1',
+  since: '2026-05-01T15:00:00+00:00',
+  repositories: [],
+  roles: [],
+  event: null,
+  question: null,
+  program: null,
+  learned_in: null,
+  source: null,
+  shown: { times: 0, members: 0, last: null },
   ...more,
 })
 

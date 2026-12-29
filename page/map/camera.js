@@ -1,7 +1,5 @@
 // Limits and turns, as numbers.
 
-/** @typedef {{ x: number, y: number }} Point */
-
 /**
  * @param {number} value
  * @param {number} least

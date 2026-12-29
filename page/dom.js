@@ -4,6 +4,9 @@ import { still } from './steady.js'
 
 /** @import { Task, TaskPr } from './answers.js' */
 
+/** Where the browser keeps the pass that goes with each press. */
+export const PRESS = 'press'
+
 /** @param {string} id */
 export const byId = (id) => /** @type {HTMLElement} */ (document.getElementById(id))
 
