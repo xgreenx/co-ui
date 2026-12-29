@@ -1856,6 +1856,9 @@ test('inside a task a member is put on the piece it is let go on, whatever kind 
   first!.filled = { done: 1, all: rows.length }
   first!.rows = first!.rows.slice(0, 1).map((one) => ({ ...one, id: 'Taken', owners: ['dev-1'] }))
   for (const task of others) task.filled = null
+  // So many at rest that one stands clear of the cards: on a busy machine the space hardly moves, and a card keeps who is under it.
+  const { members } = company.answers.members!
+  members.push(...Array.from({ length: 9 }, (_, i) => ({ ...members[0]!, name: `rests-${i}`, state: 'idle' as const, stands: null })))
   company.answers['page.rows'] = { rows }
   await company.open()
   await enter(page)
