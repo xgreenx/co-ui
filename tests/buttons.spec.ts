@@ -9,7 +9,6 @@ const PLACES: [string, number][] = [
   ['#merges', 4],
   ['#runs', 3],
   ['#wishes', 8],
-  ['#versions', 3],
   ['#notes', 3],
   ['#gripes', 3],
   ['#roles', 6],

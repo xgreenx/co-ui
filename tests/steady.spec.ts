@@ -99,6 +99,23 @@ for (const rests of [false, true])
         await stands()
       })
 
+// Breaks: go in `below` of page/steady.js by the pixels of the window.
+test('what he reads stands still on a page that is still opening', async ({ company, page }) => {
+  company.styled = (css) => css.replace('animation: rise 0.22s', 'animation: rise 60s')
+  await company.open('/#task/T-0001')
+  await opens(page, 'Open Waits for you')
+  const items = page.locator(PLACES["the card's page"].item)
+  const item = items.filter({ hasText: 'Question 22:' })
+  await item.evaluate((it) => it.scrollIntoView({ block: 'center' }))
+  // Neither tells of the size that the page is drawn in.
+  const top = () => item.evaluate((it: HTMLElement) => it.offsetTop - it.closest('.inside')!.scrollTop)
+  const was = await top()
+  await HAPPENS['the first grows']!(company, page)
+  await expect(items.first()).toContainText(WORDS.repeat(5))
+  expect(Math.abs((await top()) - was)).toBeLessThan(2)
+  expect(await page.locator('#card .page').evaluate((opening) => opening.getAnimations().length)).toBe(1)
+})
+
 // Breaks: leave out of `hold` that one that sticks to an edge says nothing; let `lines` look into the first of `seen` alone.
 for (const rests of [false, true])
   test(`what he reads of a role stands still as a part above it leaves${rests ? ', his pointer on the list that sticks beside it' : ''}`, async ({ company, page }, { project }) => {

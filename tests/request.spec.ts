@@ -89,6 +89,34 @@ test('a question about a merge names it too, where no button merges here', async
   await expect(lines(page, '#card .log')).toHaveText(`${ADDRESS}${SAYS}`)
 })
 
+// Break: let the owner's name give way with the start of the address.
+test('at the width of a phone the start of the address is cut before the name of its owner', async ({ company, page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  names(company, { ...SITE, size: { files: 1, added: 12, removed: 3 } })
+  await company.open('/#waits/2')
+  const line = lines(page, '#waits')
+  await expect(line).toHaveText(`${ADDRESS}1 file, +12 \u22123`)
+  const cut = (part: string) => line.locator(part).evaluate((one) => one.scrollWidth - one.clientWidth)
+  expect(await cut('.start')).toBeGreaterThan(0)
+  expect(await cut('.whose')).toBe(0)
+})
+
+// Break: name a part of the address by a class that the interactions style.
+test('a request keeps to its line after the interactions were open', async ({ company, page }) => {
+  names(company, SITE)
+  await company.open('/#ring')
+  await expect(page.getByRole('region', { name: 'Interactions' }).locator('.owner')).toBeVisible()
+  await page.evaluate(() => { location.hash = '#waits/2' })
+  const line = lines(page, '#waits')
+  await expect(line).toHaveText(`${ADDRESS}${SAYS}`)
+  const parts = await line.locator('a > *').evaluateAll((all) => all.map((one) => one.getBoundingClientRect()))
+  expect(parts).toHaveLength(3)
+  for (const [i, part] of parts.slice(1).entries()) {
+    expect(part.left).toBeCloseTo(parts[i]!.right, 0)
+    expect(part.top).toBeCloseTo(parts[0]!.top, 0)
+  }
+})
+
 // Break: cut the end of the address, or let the size give way.
 test('at the width of a phone the repository, the number and the size stand whole', async ({ company, page }, info) => {
   await page.setViewportSize({ width: 360, height: 740 })

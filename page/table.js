@@ -2,17 +2,18 @@
 // of the page fails. co tells it each change by itself. It reads the talk of a row while that is opened; a comment goes
 // as the owner's word about that row.
 
-import { byId, clock, day, el, linked, moment, prLink } from './dom.js'
+import { byId, clock, day, el, linked, moment, plainButton, prLink, styled } from './dom.js'
 import { finger, lifted } from './finger.js'
 import { store, stored } from './kept.js'
 import { sending } from './say/sending.js'
 import { askWord, say, seen } from './send.js'
-import { AGAIN_MS, follow, read } from './source.js'
+import { settle } from './settle.js'
+import { AGAIN_MS, REST_MS, follow, read } from './source.js'
 import { still } from './still.js'
 import { Things } from './stream.js'
 import { summed } from './summed.js'
 
-/** @import { Awaited, Marks, Said, Table, TableCancelled, TableEpic, TableRow, TableStage, Talk, TimePart, TimeUsed, Word } from './answers.js' */
+/** @import { Answered, Awaited, Marks, Named, Review, RowRequest, Said, Table, TableCancelled, TableEpic, TableRow, TableStage, Talk, TimePart, TimeUsed, Word } from './answers.js' */
 
 /** What each stage is called for the reader, in their order. @type {Record<TableStage, string>} */
 const STAGES = {
@@ -50,24 +51,10 @@ const going = new Set()
 const talks = new Map()
 /** Each epic's place on the page and its head, which stay from one read to the next. @type {Map<string, { section: HTMLElement, head: HTMLButtonElement, sums: HTMLElement, place: Place }>} */
 const sections = new Map()
-/** Each piece as last drawn, with what it was drawn from: one whose answer is the same stays as it is. Its time line counts on by itself. @type {Map<string, { from: string, node: HTMLElement, time?: { line: HTMLElement, of: TimeUsed } }>} */
+/** Each piece as last drawn, with what it was drawn from: one whose answer is the same stays as it is. Its minutes count on by themselves. @type {Map<string, { from: string, node: HTMLElement, counts: Count[] }>} */
 const pieces = new Map()
 /** The rows he cancelled here, by key, with their place among their epic's rows then: each stays there, struck through, until the page is loaded again, so nothing slides under his pointer. @type {Map<string, number>} */
 const struck = new Map()
-
-/**
- * Makes `nodes` the children of `place`, in their order. Those that leave go first, so a node that is there already and
- * keeps its order is not touched: a marked text, the keyboard and a press on it outlive the read.
- * @param {HTMLElement} place @param {Element[]} nodes
- */
-function settle(place, nodes) {
-  const kept = new Set(nodes)
-  for (const child of [...place.children]) if (!kept.has(child)) child.remove()
-  nodes.forEach((node, i) => {
-    const here = place.children[i]
-    if (here !== node) place.insertBefore(node, here ?? null)
-  })
-}
 
 /**
  * Where the keyboard is in a piece, to give it back once the piece is drawn anew: the piece's key, and the control as
@@ -543,7 +530,7 @@ function goneOf(epic, row) {
     el('div', 'stage', el('span', 'tag', 'cancelled'), el('div', 'next', moment(row.at))),
     el('div', 'who', el('div', 'quiet', row.points === null ? 'no points' : counted(row.points, 'point'))))
   piece.dataset.key = row.key
-  pieces.set(row.key, { from, node: piece })
+  pieces.set(row.key, { from, node: piece, counts: [] })
   return piece
 }
 
@@ -579,11 +566,14 @@ function pieceOf(epic, row) {
     if (row.waits.length) stage.append(el('ul', 'next', ...row.waits.map(awaitedOf)))
   } else if (row.next) stage.append(el('div', 'next', row.next))
   if (row.steps) stage.append(el('div', 'next', `${row.steps.done} of ${row.steps.all} steps`))
-  const used = row.time && el('div', 'next', timeOf(row.time, Date.now()))
-  if (used) stage.append(used)
+  /** @type {Count[]} */
+  const counts = []
+  const { time } = row
+  if (time) stage.append(ticking(counts, el('div', 'next'), (now) => timeOf(time, now)))
   if (row.late) stage.append(el('div', 'next', `late for ${row.late.part}: `, el('q', '', row.late.text)))
   for (const request of row.requests.filter(({ state }) => state !== 'merged')) {
     stage.append(el('div', 'next', prLink(request, `${request.repo}#${request.number}`), request.state === 'draft' ? ' (draft)' : ''))
+    if (request.reviews?.length) stage.append(el('ul', 'next reviews', ...request.reviews.map((review) => reviewOf(request, review, counts))))
   }
 
   const name = row.label ?? row.id
@@ -623,7 +613,7 @@ function pieceOf(epic, row) {
   piece.dataset.key = row.key
   if (dragged?.epic === epic.id && dragged.row === row.id) piece.classList.add('dragging')
   if (opened.has(row.key)) piece.append(openOf(epic, row))
-  pieces.set(row.key, { from, node: piece, ...(used && row.time ? { time: { line: used, of: row.time } } : {}) })
+  pieces.set(row.key, { from, node: piece, counts })
   return piece
 }
 
@@ -689,6 +679,8 @@ const sends = sending(askWord, say)
 async function sent(word) {
   const went = await sends(word, [])
   if ('refused' in went) return went.refused
+  pressed = true
+  rested()
   return 'again' in went ? 'no answer came; it may have gone, look before you send it again' : null
 }
 
@@ -785,7 +777,7 @@ function draw() {
 
 /** Ends the waits for a change once the page is hidden. */
 let looks = new AbortController()
-document.addEventListener('visibilitychange', () => document.hidden && looks.abort())
+document.addEventListener('visibilitychange', () => (document.hidden ? looks.abort() : rested()))
 
 /** The signal of a wait for a change, as soon as the page is in view: co works out nothing for a page that nobody sees. */
 async function inView() {
@@ -794,18 +786,39 @@ async function inView() {
   return looks.signal
 }
 
-/** Draws the table, then again with each change that co tells. */
+/** Whether co took a word of his that no ask has followed yet: the next goes at once and brings what became of it. */
+let pressed = false
+/** Ends the rest between two asks. */
+let rested = () => {}
+/** Waits before the next ask, unless he pressed something or comes back to the page. */
+async function rest() {
+  if (pressed) return
+  const { promise, resolve } = Promise.withResolvers()
+  rested = () => resolve(undefined)
+  const timer = setTimeout(rested, REST_MS)
+  await promise
+  clearTimeout(timer)
+}
+
+/** Draws the table, then again with what changed since, as co tells it. */
 async function run() {
   const things = new Things()
   /** Whether the page says that it did not load. */
   let failed = false
+  /** Whether the last answer brought something. */
+  let told = false
   for (;;) {
+    if (told) await rest()
+    told = false
     const signal = await inView()
+    const anew = pressed
+    pressed = false
     try {
-      const news = await things.next(['table'], signal)
+      const news = await things.next(['table'], signal, undefined, anew)
       if (things.unread('table')) throw new Error('co can’t read the table')
       if (!news && !failed) continue
       failed = false
+      told = true
       table = summed(things)
       tellRead(`Read ${clock(new Date())}`)
       // The arrows moved it on the page already: drawn before co has the move, it would go back for a moment.
@@ -879,8 +892,82 @@ function timeOf({ given, parts, at, runs, merged }, now) {
   return `${minutes(used)} of ${minutes(given)} used: ${minutes(work)} of work, ${minutes(reviews)} for reviews, ${minutes(queue)} in queues; ${left}${ago}`
 }
 
-// co sends a row's time as moments, so the page counts the minutes on.
+/** A text that changes with the minutes. @typedef {{ node: HTMLElement, says: (now: number) => string }} Count */
+
+/** `node` with what `says` tells now, and in `counts` for the minutes to come. @param {Count[]} counts @param {HTMLElement} node @param {Count['says']} says */
+function ticking(counts, node, says) {
+  node.textContent = says(Date.now())
+  counts.push({ node, says })
+  return node
+}
+
+/** @param {Named} by */
+const reader = (by) => (by === 'held' ? el('span', 'reader', 'somebody whom this page does not name') : el('b', 'reader', by.known))
+
+/** Whether a chat stands open or is on its way: no second one comes over it. */
+let chats = false
+
+/** A button with the reader's name that opens the chat of their session. @param {RowRequest} request @param {string} name */
+function chatOf(request, name) {
+  const key = `${name} at ${request.owner}/${request.repo}#${request.number}`
+  const button = plainButton('to reader', () => {
+    if (chats) return
+    chats = true
+    const piece = button.closest('.piece')
+    void styled(import('./review.js'), 'review.css').then(
+      ({ review }) => review(request, name, () => {
+        chats = false
+        // The piece may have been drawn anew meanwhile, and its button with it. Another piece may have the same request.
+        const drawn = piece instanceof HTMLElement ? pieces.get(piece.dataset.key ?? '')?.node.querySelectorAll('button.reader') ?? [] : []
+        const now = button.isConnected ? button : [...drawn].find((one) => one instanceof HTMLElement && one.dataset.name === key)
+        if (now instanceof HTMLElement) now.focus({ preventScroll: true })
+      }),
+      () => {
+        chats = false
+        tell('The chat did not load; press again', true)
+      },
+    )
+  }, name)
+  button.dataset.name = key
+  button.title = 'Opens the chat of their session'
+  return button
+}
+
+/** `dev-1 asked for changes 5 min ago`. @param {Answered} answer @param {Count[]} counts */
+const answerOf = ({ by, decision, at }, counts) => [
+  reader(by), ' ',
+  el('span', decision, decision === 'approve' ? 'approved' : 'asked for changes'), ' ',
+  ticking(counts, el('span', ''), (now) => `${minutes(since(at, now))} ago`),
+]
+
+/** How a review stands: who reads it, what was answered, or why nobody reads it. @param {RowRequest} request @param {Review} review @param {Count[]} counts @returns {(Node | string)[]} */
+function standingOf(request, review, counts) {
+  switch (review.stands) {
+    case 'given':
+      return answerOf(review, counts)
+    case 'read':
+      return [review.by === 'held' ? reader(review.by) : chatOf(request, review.by.known), ' ', ticking(counts, el('span', ''), (now) => `reads for ${minutes(since(review.since, now))}`)]
+    case 'free':
+      return [ticking(counts, el('span', ''), (now) => `free for ${minutes(since(review.since, now))}`)]
+    case 'waits_for_design':
+      return ['waits for the answer about the design']
+    case 'nobody_can':
+      return ['nobody can take it now']
+    case 'stopped':
+      return ['its work is stopped']
+    // A newer co may know more states than this page.
+    default:
+      return ['waits']
+  }
+}
+
+/** A review of a request: its role, how it stands, and what was answered in it before. @param {RowRequest} request @param {Review} review @param {Count[]} counts */
+const reviewOf = (request, review, counts) =>
+  el('li', review.stands, `${review.group.join(' or ').replaceAll('-', ' ')}: `, ...standingOf(request, review, counts),
+    ...review.before.map((answer) => el('div', 'before', 'before: ', ...answerOf(answer, counts))))
+
+// co sends times as moments, so the page counts the minutes on.
 setInterval(() => {
   const now = Date.now()
-  for (const { time } of pieces.values()) if (time) time.line.textContent = timeOf(time.of, now)
+  for (const { counts } of pieces.values()) for (const { node, says } of counts) node.textContent = says(now)
 }, 60_000)

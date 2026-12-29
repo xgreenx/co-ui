@@ -1,6 +1,6 @@
 // The page: it shows what the address names, from what `reading.js` has read.
 
-import { byId, called, clock, el, swap } from './dom.js'
+import { byId, called, clock, el, styled, swap } from './dom.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
 import { finger } from './finger.js'
@@ -12,7 +12,7 @@ import { steadies } from './steady.js'
 import { heed } from './stumble.js'
 import { onOtherFiles } from './source.js'
 import { staged } from './stage.js'
-import { again, styled, viewed, VIEWS } from './views.js'
+import { again, viewed, VIEWS } from './views.js'
 import { all, asked, known, opens } from './waiting.js'
 import { closed, gone, opened, turned } from './window.js'
 
@@ -23,7 +23,7 @@ heed()
 
 /** What a part is called where it got no answer; the others show that themselves. @type {Partial<Record<keyof Parts, string>>} */
 const NAMES = {
-  waits: 'what waits for you', tasks: 'the tasks', members: 'the members', traffic: 'the messages', asks: 'who waits for an answer', versions: 'the versions', missed: 'what changed',
+  waits: 'what waits for you', tasks: 'the tasks', members: 'the members', traffic: 'the messages', asks: 'who waits for an answer', missed: 'what changed',
   notes: 'the notes', gripes: 'what cost time', roles: 'the roles', wishes: 'what you asked for', merges: 'the merges', runs: 'the test runs', disk: 'the disk',
 }
 /** The button at the edge, with how many things wait. */
@@ -37,6 +37,8 @@ let shape = NOTHING
 let enlisted = false
 /** The tasks on their way to another orbit, for the space and the list. */
 const moves = underWay(() => reading.stored())
+/** The pieces on their way to another orbit inside their task. */
+const pieces = underWay(() => reading.stored())
 const NO_DEPTH = 'This browser draws no 3D'
 /** The items with a press on its way, alone or in a list: none takes another. @type {Set<number>} */
 const sending = new Set()
@@ -184,11 +186,11 @@ const deep = !!document.createElement('canvas').getContext('webgl2')
 /** Opens the space over the lists or in the empty view. */
 async function enter() {
   taken = undefined
-  const script = await import('./space/systems.js').catch(() => null)
+  const script = await styled(import('./space/systems.js'), 'space.css').catch(() => null)
   if (!script) return enlist('The space did not load', again())
   byId('shape').replaceChildren()
   try {
-    shape = script.space(byId('shape'), card.open, { sight, over: head, beside: [needs], asks: card.asks, put, move, moves, went, returned, into: within }, stand)
+    shape = script.space(byId('shape'), card.open, { sight, over: head, beside: [needs], asks: card.asks, put, move, moves, pieces, went, returned, into: within }, stand)
   } catch {
     return enlist(NO_DEPTH)
   }

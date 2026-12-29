@@ -1,17 +1,14 @@
 // The fields of each form the owner speaks with, loaded when the first one is opened.
 
-import { called, el, style } from '../dom.js'
+import { called, el } from '../dom.js'
 import { nameOf } from '../named.js'
-import { placeOf } from '../space/inner.js'
+import { pieceOf, placeOf } from '../space/inner.js'
 import { field } from './field.js'
 import { form } from './form.js'
 import { stamp } from './words.js'
 
 /** @import { Orbit, Task, Word } from '../answers.js' */
 /** @import { Wait } from '../waiting.js' */
-
-// The styles come with the script.
-await Promise.all([style('ask.css'), style('say/field.css')])
 
 /** How far an item may be put off. */
 const FURTHEST_DAYS = 30
@@ -120,7 +117,7 @@ export function fields(send, find) {
   /** @param {Task} task @param {string[]} names */
   function assign(task, names) {
     const { field, label } = pick('Who', names.map((name) => [name, nameOf(name)]))
-    open({ title: `Somebody for ${called(task)}`, fields: [label], make: () => ({ says: 'assign', member: field.value, task: task.id }) })
+    open({ title: `Somebody for ${called(task)}`, fields: [label], make: () => ({ says: 'assign', member: field.value, ...placeOf(task.id) }) })
   }
 
   /** Puts a member on a task, or on the piece that `task` stands for, at once. @param {Task} task @param {string} member */
@@ -128,9 +125,10 @@ export function fields(send, find) {
     open({ title: `${nameOf(member)} for ${called(task)}`, make: () => ({ says: 'assign', member, ...placeOf(task.id) }) })
   }
 
-  /** Puts a task on another orbit at once. @param {Task} task @param {Orbit} to @param {{ said: () => void, left: () => void }} [then] */
+  /** Puts a task, or a piece of one, on another orbit at once. @param {Task} task @param {Orbit} to @param {{ said: () => void, left: () => void }} [then] */
   function move(task, to, then) {
-    open({ title: called(task), make: () => ({ says: 'orbit', task: task.id, to }), ...then })
+    const at = pieceOf(task.id)
+    open({ title: called(task), make: () => (at ? { says: 'row_orbit', task: at.task, row: at.piece, to } : { says: 'orbit', task: task.id, to }), ...then })
   }
 
   function task() {

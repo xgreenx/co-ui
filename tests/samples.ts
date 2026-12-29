@@ -10,6 +10,7 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
   "failed": null,
   "free": 61203283968,
   "docker_off": false,
+  "users_unknown": null,
   "by_settings": false,
   "freeing": null,
   "run": null,
@@ -298,6 +299,104 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
       "title": "Print the menu for summer"
     }
   ]
+},
+'page.review': {
+  "chat": {
+    "since": "2026-05-04T10:00:00+00:00",
+    "lines": [
+      {
+        "at": "2026-05-04T10:00:00+00:00",
+        "kind": "asked",
+        "by": {
+          "text": "co-watch"
+        },
+        "text": {
+          "text": "Please read https://github.com/acme/site/pull/12 of T-0001."
+        }
+      },
+      {
+        "at": "2026-05-04T10:01:30+00:00",
+        "kind": "said",
+        "text": {
+          "text": "I read the basket first."
+        }
+      },
+      {
+        "at": "2026-05-04T10:02:30+00:00",
+        "kind": "ran",
+        "text": {
+          "text": "Show the change"
+        }
+      },
+      {
+        "at": "2026-05-04T10:03:30+00:00",
+        "kind": "read",
+        "file": {
+          "text": "basket.rs"
+        }
+      },
+      {
+        "at": "2026-05-04T10:04:00+00:00",
+        "kind": "asked",
+        "by": {
+          "text": "dev-1"
+        },
+        "text": {
+          "text": "T-0001 now sells by weight too."
+        }
+      },
+      {
+        "at": "2026-05-04T10:04:30+00:00",
+        "kind": "searched"
+      },
+      {
+        "at": "2026-05-04T10:05:00+00:00",
+        "kind": "asked",
+        "by": {
+          "text": "dev-2"
+        },
+        "text": null
+      },
+      {
+        "at": "2026-05-04T10:05:30+00:00",
+        "kind": "browsed"
+      },
+      {
+        "at": "2026-05-04T10:06:30+00:00",
+        "kind": "delegated"
+      },
+      {
+        "at": "2026-05-04T10:07:30+00:00",
+        "kind": "changed",
+        "file": {
+          "text": "findings.md"
+        }
+      },
+      {
+        "at": "2026-05-04T10:08:30+00:00",
+        "kind": "used"
+      },
+      {
+        "at": "2026-05-04T10:09:30+00:00",
+        "kind": "ran",
+        "text": null
+      },
+      {
+        "at": "2026-05-04T10:10:30+00:00",
+        "kind": "said",
+        "text": "held"
+      },
+      {
+        "at": "2026-05-04T10:11:30+00:00",
+        "kind": "said",
+        "text": {
+          "text": "The weight is rounded twice."
+        }
+      }
+    ],
+    "more": false,
+    "broken": 0
+  }
 },
 'page.rows': {
   "rows": [
@@ -893,7 +992,40 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
                 "owner": "acme",
                 "repo": "site",
                 "number": 12,
-                "state": "open"
+                "state": "open",
+                "reviews": [
+                  {
+                    "group": [
+                      "developer"
+                    ],
+                    "stands": "read",
+                    "by": {
+                      "known": "dev-2"
+                    },
+                    "since": "2026-05-04T09:41:00+00:00",
+                    "before": []
+                  },
+                  {
+                    "group": [
+                      "architect"
+                    ],
+                    "stands": "free",
+                    "since": "2026-05-04T09:40:00+00:00",
+                    "before": []
+                  },
+                  {
+                    "group": [
+                      "team-lead"
+                    ],
+                    "stands": "given",
+                    "by": {
+                      "known": "lead-1"
+                    },
+                    "decision": "approve",
+                    "at": "2026-05-04T09:38:00+00:00",
+                    "before": []
+                  }
+                ]
               }
             ],
             "plain": {
@@ -1858,6 +1990,7 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
             "failed": null,
             "free": 61203283968,
             "docker_off": false,
+            "users_unknown": null,
             "by_settings": false,
             "freeing": null,
             "run": null,
@@ -2799,58 +2932,5 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
   ],
   "next": null,
   "hidden": 0
-},
-'versions.read': {
-  "report": {
-    "run": "https://github.com/acme/site/actions/runs/7",
-    "at": "2026-05-04T08:15:00+00:00",
-    "places": [
-      "testnet",
-      "mainnet"
-    ],
-    "images": [
-      {
-        "name": "shop",
-        "state": "same",
-        "testnet": "1.4.0",
-        "mainnet": "1.4.0",
-        "hold": null,
-        "releases": []
-      },
-      {
-        "name": "timetable",
-        "state": "testnet_ahead",
-        "testnet": "2.2.0",
-        "mainnet": "2.0.0",
-        "hold": {
-          "reason": "the new stops open in June",
-          "owner": "dev-2",
-          "expires": "2026-06-01",
-          "pr": "https://github.com/acme/site/pull/9"
-        },
-        "releases": [
-          "v2.1.0",
-          "v2.2.0"
-        ]
-      },
-      {
-        "name": "scanner",
-        "state": "testnet_only",
-        "testnet": "0.1.0",
-        "mainnet": null,
-        "hold": null,
-        "releases": []
-      },
-      {
-        "name": "database",
-        "state": "unparsed",
-        "testnet": null,
-        "mainnet": null,
-        "hold": null,
-        "releases": []
-      }
-    ]
-  },
-  "failed": null
 },
 }

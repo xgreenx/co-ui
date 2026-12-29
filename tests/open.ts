@@ -34,8 +34,8 @@ export class Company {
   sum = 'a'.repeat(64)
   /** The bytes that `co` would send for the page's own files that the browser asked for. */
   bytes = 0
-  /** A file of the page that does not come, and whether the browser hears that. */
-  missing: { file: string; told: boolean } | null = null
+  /** The files of the page that do not come, and whether the browser hears that. */
+  missing: { files: string[]; told: boolean } | null = null
   /** What the browser gets in place of a style. */
   styled = (css: string) => css
   /** A route here answers only once its promise has resolved. */
@@ -201,7 +201,7 @@ export class Company {
         return json ? route.fulfill({ json }) : route.fulfill({ status: 502 })
       }
       const asked = url.pathname.slice(1)
-      if (asked === this.missing?.file) return this.missing.told ? route.abort() : undefined
+      if (this.missing?.files.includes(asked)) return this.missing.told ? route.abort() : undefined
       const seen = this.inside || list.open.includes(asked)
       const file = asked.startsWith('door/') || !seen ? list.stranger : asked || list.owner
       const read = await readFile(new URL(`../page/${file}`, import.meta.url))
@@ -332,7 +332,11 @@ export const test = base.extend<{ company: Company; deep: boolean }>({
   deep: [false, { option: true }],
   page: async ({ page }, use, info) => {
     page.screenshot = pictures(page.screenshot.bind(page), (path) => info.annotations.push({ type: 'no picture', description: path }))
+    const warned: string[] = []
+    page.on('console', (said) => { if (/^(warning|error)$/.test(said.type())) warned.push(said.text()) })
     await use(page)
+    // A browser says why it gave no 3D here alone.
+    if (info.status !== info.expectedStatus && warned.length) await info.attach('console', { body: warned.join('\n'), contentType: 'text/plain' })
   },
   company: async ({ page, deep }, use) => {
     await use(new Company(page, deep))

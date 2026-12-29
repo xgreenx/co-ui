@@ -3,6 +3,7 @@
 
 import { button } from '../dom.js'
 import { gentle } from '../gentle.js'
+import { below } from '../steady.js'
 import { still } from '../still.js'
 
 /** @import { Asked } from '../talk.js' */
@@ -16,8 +17,9 @@ export const called = ({ key }) => `?${key}`
 /**
  * @param {HTMLElement} log
  * @param {() => void} ended hears that he has seen the end
+ * @param {AbortSignal} [signal] ends what listens outside of the log, for a log that leaves the page
  */
-export function stays(log, ended) {
+export function stays(log, ended, signal) {
   const settle = still([log])
   /** @type {Stands} */
   let now = { name: undefined, lines: new Map(), entries: [], asks: [], read: false, more: false }
@@ -43,13 +45,8 @@ export function stays(log, ended) {
   const asks = button('', () => goes(out()[0]?.place))
   for (const sign of [fresh, asks]) sign.dataset.opens = ''
 
-  /** How far down the log's content `one` begins. While the page grows into its place it is measured smaller than it is. @param {Element} one */
-  function top(one) {
-    const box = log.getBoundingClientRect()
-    // Not `offsetHeight`: it is rounded, which is many pixels for a line that stands far away.
-    const height = Number.parseFloat(getComputedStyle(log).height)
-    return log.scrollTop + ((one.getBoundingClientRect().top - box.top) * height) / (box.height || 1)
-  }
+  /** How far down the log's content `one` begins. @param {Element} one */
+  const top = (one) => log.scrollTop + below(log, one)
 
   /** The open questions that he does not see, the oldest first. */
   function out() {
@@ -143,7 +140,7 @@ export function stays(log, ended) {
   }, { passive: true })
   // He may stop it on its way.
   log.addEventListener('scrollend', () => { rolls = undefined })
-  document.addEventListener('visibilitychange', look)
+  document.addEventListener('visibilitychange', look, { signal })
   // A finger rests nowhere.
   log.addEventListener('pointermove', ({ pointerType, clientY }) => {
     if (pointerType === 'touch') return

@@ -146,8 +146,8 @@ test('a finger that rests on the page keeps it until it leaves', async ({ compan
   await loads(page)
 })
 
-// Breaks: leave `name` out of the toggle in waits.js, or out of its `hashchange`; use `pushState` in it; or leave the open
-// item out of `busy`.
+// Breaks: leave `turned` out of the toggle in waitline.js, or `name` out of `hashchange` in waits.js; use `pushState` in
+// `name`; or leave the open item out of `busy`.
 test('the question he reads unfolded holds the new page back, and stands open after his press', async ({ company, page }) => {
   await page.setViewportSize({ width: 393, height: 340 })
   await company.open('/#waits')

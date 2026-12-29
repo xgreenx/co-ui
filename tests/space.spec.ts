@@ -1003,7 +1003,7 @@ test('no mark stands over the number that waits', async ({ company, page }) => {
 })
 
 test('what happened to the tasks and what was decided is read in 3D alone, and only as it moved', async ({ company, page }) => {
-  company.missing = { file: 'space/space.js', told: true }
+  company.missing = { files: ['space/space.js'], told: true }
   await company.open()
   await expect(page.locator('#read')).toContainText('Read at')
   const before = company.reads()
