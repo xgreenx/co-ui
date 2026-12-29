@@ -1,9 +1,9 @@
 // The chat of a reviewer's session while they read a request: what they were asked, what they write and what they do. It
 // only shows, as plain text.
 
-import { el, moment, plainButton, prLink } from './dom.js'
+import { AGAIN_MS, el, moment, plainButton, prLink } from './dom.js'
 import { settle } from './settle.js'
-import { AGAIN_MS, NEXT_MS, forget, read } from './source.js'
+import { NEXT_MS, forget, read } from './source.js'
 import { stays } from './talk/place.js'
 
 /** @import { ChatLine, ReviewChat, ShownText, TaskPr } from './answers.js' */

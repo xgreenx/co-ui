@@ -109,29 +109,41 @@ export function keys(sky, calls, signal) {
     return true
   }
 
+  /**
+   * What each key does, by its name or its place on the keyboard; whether it did anything, else the page has the press.
+   * @type {Record<string, ((event: KeyboardEvent, by: 1 | -1) => boolean) | undefined>}
+   */
+  const plays = {
+    KeyV: ({ repeat }) => {
+      if (!repeat) cards(true)
+      return true
+    },
+    KeyZ: ({ repeat }) => {
+      if (!repeat && calls.whole()) calls.out()
+      return true
+    },
+    // With nothing that waits, Tab leads on through the page.
+    Tab: (_, by) => round(calls.asking(), by),
+    KeyP: (_, by) => {
+      round(calls.all(), by)
+      return true
+    },
+    KeyN: (_, by) => {
+      shine(by)
+      return true
+    },
+    KeyC: ({ repeat }) => !repeat && chain(),
+    Enter: ({ target }) => !(target instanceof Element && target.closest('button, a')) && opens(),
+  }
+
   document.addEventListener(
     'keydown',
     (event) => {
       // While Cmd is down, a Mac tells of no key that is let go.
       if (event.key === 'Meta') cards(false)
       if (!hasKeys(event, sky)) return
-      if (event.code === 'KeyV') {
-        if (!event.repeat) cards(true)
-      } else if (event.code === 'KeyZ') {
-        if (!event.repeat && calls.whole()) calls.out()
-      } else if (event.key === 'Tab') {
-        // With nothing that waits, Tab leads on through the page.
-        if (!round(calls.asking(), event.shiftKey ? -1 : 1)) return
-      } else if (event.code === 'KeyP') {
-        round(calls.all(), event.shiftKey ? -1 : 1)
-      } else if (event.code === 'KeyN') {
-        shine(event.shiftKey ? -1 : 1)
-      } else if (event.code === 'KeyC') {
-        if (event.repeat || !chain()) return
-      } else if (event.key === 'Enter' && !(event.target instanceof Element && event.target.closest('button, a'))) {
-        if (!opens()) return
-      } else return
-      event.preventDefault()
+      const play = plays[event.key] ?? plays[event.code]
+      if (play?.(event, event.shiftKey ? -1 : 1)) event.preventDefault()
     },
     { signal },
   )

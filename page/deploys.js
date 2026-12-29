@@ -1,6 +1,6 @@
 // A task's deployments on its card: the steps of the one that goes on, how long each took and what is left.
 
-import { clock, el, moment, onGitHub } from './dom.js'
+import { clock, el, MINUTE, moment, onGitHub } from './dom.js'
 import { held } from './held.js'
 import { deploys as ask } from './source.js'
 import { svg } from './svg.js'
@@ -9,7 +9,6 @@ import { svg } from './svg.js'
 
 /** How often the time that is left is counted anew, ms. */
 export const COUNTS = 10_000
-const MINUTE = 60_000
 /** With more steps than this the tile names the one that goes on alone. */
 const NAMED = 5
 

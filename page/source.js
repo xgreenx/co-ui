@@ -1,12 +1,11 @@
 // The only file that asks for data, but for the microphone's sound, which `say/speak.js` sends once a form opens.
 
+import { AGAIN_MS } from './dom.js'
 import { lifted } from './finger.js'
 import { rested } from './steady.js'
 
 /** The server gives an answer 10 s; a longer wait hangs on a network that is gone. */
 const ANSWER_MS = 15_000
-/** The wait before a read that got no answer goes out again: nothing announces when one can come. */
-export const AGAIN_MS = 5_000
 /** The wait after an answer that brought the table changes: those that come meanwhile come in one. */
 export const REST_MS = 5_000
 /** The wait after an answer that tells the chat of a review: nothing announces a new line. */

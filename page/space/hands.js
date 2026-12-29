@@ -379,6 +379,15 @@ export function hands(sky, V, does, close, signal) {
     },
     { passive: false, signal },
   )
+  /** What a press of each key does that moves the space at once. @type {Record<string, (() => void) | undefined>} */
+  const steps = {
+    '+': () => zoom(LARGER, V.middle()),
+    '=': () => zoom(LARGER, V.middle()),
+    '-': () => zoom(1 / LARGER, V.middle()),
+    0: () => does.home(),
+    Home: () => does.home(),
+    Escape: () => does.back(),
+  }
   document.addEventListener(
     'keydown',
     (event) => {
@@ -396,17 +405,14 @@ export function hands(sky, V, does, close, signal) {
         return
       }
       if (!hasKeys(event, sky)) return
-      const middle = V.middle()
+      const step = steps[event.key]
       if (KEYS[event.code]) {
         if (!event.repeat) {
           V.stop()
           keys.add(event.code)
           go(true)
         }
-      } else if (event.key === '+' || event.key === '=') zoom(LARGER, middle)
-      else if (event.key === '-') zoom(1 / LARGER, middle)
-      else if (event.key === '0' || event.key === 'Home') does.home()
-      else if (event.key === 'Escape') does.back()
+      } else if (step) step()
       else return
       event.preventDefault()
       does.moved()

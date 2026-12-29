@@ -6,6 +6,10 @@ import { still } from './steady.js'
 
 /** Where the browser keeps the pass that goes with each press. */
 export const PRESS = 'press'
+/** The wait before something that got no answer is asked for again: nothing announces when one can come. */
+export const AGAIN_MS = 5_000
+/** A minute, ms. */
+export const MINUTE = 60_000
 
 /** @param {string} id */
 export const byId = (id) => /** @type {HTMLElement} */ (document.getElementById(id))

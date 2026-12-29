@@ -1,7 +1,8 @@
 // What the page has read: it alone holds the answers, reads again what changed, and tells the page of each.
 
+import { AGAIN_MS } from './dom.js'
 import { learn } from './named.js'
-import { AGAIN_MS, follow, read, reading } from './source.js'
+import { follow, read, reading } from './source.js'
 import { Things } from './stream.js'
 import { arrive, leave } from './visit.js'
 

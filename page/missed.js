@@ -47,24 +47,29 @@ export function changes(events, asks) {
 }
 
 /**
+ * The last of `events` of one kind.
+ * @template {Happened['kind']} K
+ * @param {Happened[]} events oldest first
+ * @param {K} kind
+ */
+const last = (events, kind) =>
+  /** @type {Extract<Happened, { kind: K }> | undefined} */ (events.findLast((event) => event.kind === kind))
+
+/**
  * @param {string} task
  * @param {Happened[]} events its own, oldest first
  * @param {boolean} waits
  * @returns {Change}
  */
 export function change(task, events, waits) {
-  let fresh = false
-  /** @type {string | undefined} */
-  let orbit
-  /** @type {string | null | undefined} */
-  let step
+  const fresh = !!last(events, 'created')
+  const moved = last(events, 'moved')
+  const orbit = moved && orbitOf(moved.to)
+  const step = last(events, 'stepped')?.step
   /** What became of each pull request, by its link. @type {Map<string, 'open' | 'merged' | 'closed'>} */
   const prs = new Map()
   for (const event of events) {
-    if (event.kind === 'created') fresh = true
-    else if (event.kind === 'moved') orbit = orbitOf(event.to)
-    else if (event.kind === 'stepped') step = event.step
-    else if (event.kind === 'linked') prs.set(event.pr, 'open')
+    if (event.kind === 'linked') prs.set(event.pr, 'open')
     else if (event.kind === 'settled') prs.set(event.pr, event.state)
   }
   const count = (/** @type {string} */ state) => [...prs.values()].filter((one) => one === state).length

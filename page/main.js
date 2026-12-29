@@ -279,12 +279,13 @@ let within = typeof history.state?.inside === 'string' ? history.state.inside : 
 let far = true
 /** What a step closer holds. */
 const closer = () => ({ inside: within ?? true })
-/** Whether that step is being taken away. */
-let leaves = false
-/** Whether it lies undone under a card, to be passed over once the card is closed. */
-let undone = false
-/** Whether he came closer while a page of the card was open: the step goes under the card once that page is closed. */
-let owed = false
+/**
+ * What is still to happen to that step: it `leaves` as it is being taken away; it lies `undone` under a card, to be passed
+ * over once the card is closed; or it is `owed`, since he came closer while a page of the card was open, and goes under the
+ * card once that page is closed.
+ * @type {'leaves' | 'undone' | 'owed' | undefined}
+ */
+let pending
 /** Going closer in the space is a step, so that "back" shows the whole again and doesn't leave the page. @param {string} [task] the one he goes into */
 function went(task) {
   if (views.view() !== 'shape') return
@@ -294,12 +295,12 @@ function went(task) {
   far = false
   // Closer to a piece he is still in its task.
   within = task ?? within
-  undone = false
+  if (pending === 'undone') pending = undefined
   const { state } = history
   // One that is being taken away comes back once it is gone.
   if (state?.inside) return history.replaceState({ ...state, ...closer() }, '')
   if (state?.page) {
-    owed = true
+    pending = 'owed'
     return
   }
   const { hash, pathname } = location
@@ -322,10 +323,10 @@ function returned(still) {
     return
   }
   inside = false
-  if (!history.state?.inside || leaves) return
-  if (history.state.card) undone = true
+  if (!history.state?.inside || pending === 'leaves') return
+  if (history.state.card) pending = 'undone'
   else {
-    leaves = true
+    pending = 'leaves'
     history.back()
   }
 }
@@ -339,19 +340,19 @@ addEventListener('popstate', ({ state }) => {
   void card.draw()
   views.entry()
   if (state?.page) return
-  if (owed) {
-    owed = false
+  if (pending === 'owed') {
+    pending = undefined
     if (inside) return went(within)
   }
   // A card lies over the step below it.
   if (state?.card) return
-  if (leaves) {
-    leaves = false
+  if (pending === 'leaves') {
+    pending = undefined
     if (inside) history.pushState(closer(), '')
     return
   }
-  if (undone && state?.inside) {
-    undone = false
+  if (pending === 'undone' && state?.inside) {
+    pending = undefined
     return history.back()
   }
   if (inside && !state?.inside && views.view() === 'shape') {
