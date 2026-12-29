@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { ChatLine, ReviewAnswer } from '../page/answers.js'
-import { AGAIN_MS, NEXT_MS, REST_MS } from '../page/source.js'
+import { AGAIN_MS } from '../page/dom.js'
+import { NEXT_MS, REST_MS } from '../page/source.js'
 import { AT } from './companies.js'
 import { type Company, expect, test } from './open.js'
 
