@@ -2,7 +2,7 @@
 
 import { called, el } from '../dom.js'
 import { nameOf } from '../named.js'
-import { pieceOf } from '../space/inner.js'
+import { pieceOf, placeOf } from '../space/inner.js'
 import { field } from './field.js'
 import { form } from './form.js'
 import { stamp } from './words.js'
@@ -117,12 +117,12 @@ export function fields(send, find) {
   /** @param {Task} task @param {string[]} names */
   function assign(task, names) {
     const { field, label } = pick('Who', names.map((name) => [name, nameOf(name)]))
-    open({ title: `Somebody for ${called(task)}`, fields: [label], make: () => ({ says: 'assign', member: field.value, task: task.id }) })
+    open({ title: `Somebody for ${called(task)}`, fields: [label], make: () => ({ says: 'assign', member: field.value, ...placeOf(task.id) }) })
   }
 
-  /** Puts a member on a task at once. @param {Task} task @param {string} member */
+  /** Puts a member on a task, or on the piece that `task` stands for, at once. @param {Task} task @param {string} member */
   function put(task, member) {
-    open({ title: `${nameOf(member)} for ${called(task)}`, make: () => ({ says: 'assign', member, task: task.id }) })
+    open({ title: `${nameOf(member)} for ${called(task)}`, make: () => ({ says: 'assign', member, ...placeOf(task.id) }) })
   }
 
   /** Puts a task, or a piece of one, on another orbit at once. @param {Task} task @param {Orbit} to @param {{ said: () => void, left: () => void }} [then] */

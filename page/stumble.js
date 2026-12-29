@@ -2,7 +2,7 @@
 
 import { pageSum } from './source.js'
 
-/** @import { Place, Stumble, Stumbles, Sent } from './answers.js' */
+/** @import { NoAnswer, Place, Stumble, Stumbles, Sent } from './answers.js' */
 
 /** The least time between two lists. */
 export const EVERY_MS = 30_000
@@ -78,6 +78,10 @@ const named = (error) => (error instanceof Error && NAMES.has(error.name) ? { na
 export function answered(press, ms) {
   if (ms > SLOW_MS) count({ kind: 'slow', press, ms: Math.min(Math.round(ms), MOST_MS), times: 1 })
 }
+
+/** A press that got no answer, and what came instead. @param {Sent} sent @param {NoAnswer} why */
+export const unanswered = (sent, why) =>
+  count({ kind: 'unanswered', press: sent.send, ...('word' in sent ? { says: sent.word.says } : {}), why, times: 1 })
 
 /** Sends what is counted once its turn comes. */
 function soon() {

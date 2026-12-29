@@ -2,7 +2,7 @@
 
 import { keeps } from './fresh.js'
 import { loadOnce } from './once.js'
-import { answered } from './stumble.js'
+import { answered, unanswered } from './stumble.js'
 
 /** A press is answered before its act ends, but GitHub is read first, for a list item by item; the server waits 60 s. */
 const PRESS_MS = 65_000
@@ -42,7 +42,17 @@ function posted(path, sent, signed) {
     },
     body: JSON.stringify(sent),
     signal: AbortSignal.timeout(PRESS_MS),
-  }).finally(() => answered(sent.send, performance.now() - since))
+  }).then(
+    (answer) => {
+      // Who has to sign in anew is sent to the door.
+      if (!answer.ok && answer.status !== 403) unanswered(sent, answer.status === 400 ? 'unfit' : 'unserved')
+      return answer
+    },
+    (failed) => {
+      unanswered(sent, failed.name === 'TimeoutError' ? 'late' : 'lost')
+      throw failed
+    },
+  ).finally(() => answered(sent.send, performance.now() - since))
 }
 
 /** What stands in place of an answer where the server could not read what came: it took nothing. */
