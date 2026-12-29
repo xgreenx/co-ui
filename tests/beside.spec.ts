@@ -1,5 +1,6 @@
 // The card beside the space, and over the whole of a phone.
 
+import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { type Company, drawNothing, expect as soon, names, plain, test } from './open.js'
 
@@ -51,6 +52,35 @@ test.describe('on a laptop', () => {
     await page.screenshot({ path: info.outputPath('beside.png') })
   })
 
+  /**
+   * Each drawing asks for the card, and one ask for its script serves them all. Break: leave `loadOnce` out of stage.js.
+   */
+  test('a card that the page opens with stands beside the space, however late its style comes', async ({ company, page }) => {
+    plain(company)
+    await company.open()
+    const [style, tasks] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+    await page.route('**/card.css', async (route) => {
+      await style.promise
+      await route.fallback()
+    })
+    const script = await readFile(new URL('../page/stage.js', import.meta.url), 'utf8')
+    await page.route('**/stage.js', (route) => route.fulfill({ contentType: 'text/javascript', body: script.replaceAll("import('./card.js')", "(globalThis.asks = (globalThis.asks ?? 0) + 1, $&)") }))
+    company.held.tasks = tasks.promise
+    await page.evaluate(() => { location.hash = '#task/T-0001' })
+    const asked = page.waitForRequest('**/card.css')
+    await page.reload({ waitUntil: 'commit' })
+    await asked
+    await expect(page.locator('#card')).toContainText('Reading the task…')
+    tasks.resolve()
+    // With the tasks the card is drawn anew, while its script still waits.
+    await expect(page.locator('.space-title[data-task="T-0001"]')).toBeAttached()
+    style.resolve()
+    await expect(card(page)).toBeVisible()
+    await expect(edge(page)).toBeVisible()
+    expect((await box(page, '#card')).x).toBeGreaterThan(500)
+    expect(await page.evaluate(() => (globalThis as { asks?: number }).asks)).toBe(1)
+  })
+
   /** Break: open the card at the press instead of where the hand lets go without a way. */
   test('a drag that begins on a planet opens nothing', async ({ company, page }) => {
     plain(company)
@@ -94,6 +124,23 @@ test.describe('on a laptop', () => {
     await edge(page).focus()
     await page.keyboard.press('ArrowRight')
     await expect(edge(page)).toHaveAttribute('aria-valuenow', '42')
+  })
+
+  /** Break: keep the side with a bare `localStorage.setItem`. */
+  test('a browser that keeps nothing still moves the card to the other side, and nothing breaks', async ({ company, page }) => {
+    plain(company)
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await company.open('/#task/T-0001')
+    await soon(edge(page)).toHaveAttribute('aria-valuenow', '50')
+    await page.evaluate(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException('The store is full', 'QuotaExceededError')
+      }
+    })
+    await page.getByRole('button', { name: 'To the other side' }).click()
+    await soon.poll(async () => (await box(page, '#card')).x).toBeLessThan(20)
+    soon(errors).toEqual([])
   })
 
   /** Break: leave `leave()` out of `open` in stage.js. */
@@ -197,7 +244,7 @@ test.describe('on a phone', () => {
 
   /** Breaks: let `nextCard` end at the next question of the same card; move the whole window in place of the stage; let the glide back end by itself under the next finger; lead on only from a card that the number opened. */
   test('a swipe on a card that waits leads to the next one and back, and on the first one to the right it closes', async ({ company, page }) => {
-    const waits = company.answers['page.waits']!
+    const waits = company.answers.waits!
     const [first] = waits.items
     const third = { ...structuredClone(first!), n: 10, mark: 'e10' }
     third.details!.task = 'T-0002'
@@ -244,7 +291,7 @@ test.describe('on a phone', () => {
   /** Breaks: ask for the next card anew alone, not for the one it led to; or close where that one is gone. */
   for (const [ends, name] of [['T-0002', 'Bus times'], ['T-0001', 'Garden shop']] as const)
     test(`a swipe during which nothing waits on ${name} any more does not close the card`, async ({ company, page }) => {
-      const waits = company.answers['page.waits']!
+      const waits = company.answers.waits!
       const [first] = waits.items
       const other = { ...structuredClone(first!), n: 10, mark: 'e10' }
       other.details!.task = 'T-0002'
@@ -277,7 +324,7 @@ test.describe('on a phone', () => {
   test('a swipe over words that scroll leads to the other card', async ({ browserName, company, page }) => {
     test.skip(browserName !== 'chromium', 'only Chromium lets a test put a real finger down')
     const long = Array.from({ length: 60 }, (_, i) => `Line ${i} of a long question.`).join('\n\n')
-    const waits = company.answers['page.waits']!
+    const waits = company.answers.waits!
     const [first] = waits.items
     const item = (n: number, task: string | undefined, what: string) => ({ ...structuredClone(first!), n, mark: `e${n}`, what, task, details: { ...structuredClone(first!.details!), task, why: long } })
     waits.items = [item(9, 'T-0002', 'Offer delivery on Mondays?'), item(10, undefined, 'Paint the door blue?')]

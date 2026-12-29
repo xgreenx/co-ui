@@ -5,7 +5,7 @@ import { svg } from './svg.js'
 
 /** The plate under each sign, and the ink of the sign. */
 export const PLATE = 'M10 1H22A9 9 0 0 1 31 10V22A9 9 0 0 1 22 31H10A9 9 0 0 1 1 22V10A9 9 0 0 1 10 1Z'
-export const INK = '#07120d'
+const INK = '#07120d'
 /** How wide a line of a sign is. */
 export const LINE = 4
 

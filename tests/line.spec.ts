@@ -5,21 +5,27 @@
 // talk.write.spec.ts).
 
 import type { Page } from '@playwright/test'
-import { type Company, expect, test } from './open.js'
+import { type Company, drawNothing, expect, test } from './open.js'
 import { about, answering, writing } from './talk.js'
 
 const lost = (page: Page) => page.locator('#lost')
 const dialog = (page: Page) => page.locator('dialog.say')
 
-/** Waits a moment for what sends and for the forms, with their styles, once `opens` is through. */
+/** Waits for what sends and for the forms, with their styles, once `opens` is through. */
 async function stands<T>(page: Page, opens: () => Promise<T>) {
-  const loaded = new Set<string>()
-  page.on('requestfinished', (request) => loaded.add(new URL(request.url()).pathname))
+  const asked = new Set<string>()
+  page.on('request', (request) => asked.add(new URL(request.url()).pathname))
   const opened = await opens()
   await page.clock.runFor(100)
-  // A page that doesn't load them goes on all the same: what he sees then is what the test asserts.
-  const all = () => ['/say/sending.js', '/say/fields.js', '/say/field.css', '/ask.css'].every((file) => loaded.has(file))
-  await expect.poll(all, { timeout: 3_000 }).toBe(true).catch(() => {})
+  // The page has to ask for each by itself; a busy machine takes its time.
+  const files = ['/say/sending.js', '/say/fields.js', '/say/field.css', '/ask.css']
+  await expect.poll(() => files.filter((file) => !asked.has(file)), { timeout: 15_000 }).toEqual([])
+  // A script is there once all that it imports is, and a style once it counts.
+  await page.evaluate(async () => {
+    await Promise.all(['/say/sending.js', '/say/fields.js'].map((script) => import(script)))
+  })
+  for (const file of ['/say/field.css', '/ask.css'])
+    await expect.poll(() => page.evaluate((file) => [...document.styleSheets].some((one) => one.href?.endsWith(file) && one.media.mediaText === 'all'), file)).toBe(true)
   return opened
 }
 
@@ -108,9 +114,9 @@ for (const [gap, ms] of [
   })
 }
 
-// Break: drop `made = undefined` in say.js's `fetched`, and the form stays "did not load" for the whole visit.
+// Break: drop `coming = undefined` in once.js, and the form stays "did not load" for the whole visit.
 test('the forms that failed to load as the card was drawn load at the next press', async ({ company, page }) => {
-  company.missing = { file: 'say/fields.js', told: true }
+  company.missing = { files: ['say/fields.js'], told: true }
   const failed = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/say/fields.js'))
   await writing(company, page)
   await failed
@@ -142,7 +148,7 @@ for (const [where, deep, opens] of [
     await expect(page.locator('#disk')).toBeVisible()
   }],
   ['a card before the space came', true, async (company, page) => {
-    company.missing = { file: 'space/systems.js', told: false }
+    company.missing = { files: ['space/systems.js'], told: false }
     await writing(company, page)
   }],
 ] satisfies [string, boolean, (company: Company, page: Page) => Promise<void | unknown>][])
@@ -151,6 +157,7 @@ for (const [where, deep, opens] of [
 
     test(`leaves "New task", whose word goes out once when the line is back: ${where}`, async ({ company, page }) => {
       answering(company)
+      await page.addInitScript(drawNothing)
       await page.clock.install()
       await stands(page, () => opens(company, page))
       const back = await cut(page)
@@ -161,7 +168,7 @@ for (const [where, deep, opens] of [
       const send = dialog(page).getByRole('button', { name: 'Send', exact: true })
       await send.click()
       await expect(dialog(page)).toContainText('Nothing went out.')
-      // In one step: the space behind would draw each frame of it.
+      // In one step: the space behind would go through each frame of it.
       await page.clock.fastForward(5_000)
       back()
       await send.click()

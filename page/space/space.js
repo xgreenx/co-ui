@@ -1,7 +1,7 @@
 // The tasks as planets in a wide space round what waits on the owner: far away small lights, close by each with its
 // inside moving. A picture is drawn only while something moves.
 
-import { called, el, style } from '../dom.js'
+import { called, el } from '../dom.js'
 import { underWay } from '../orbits.js'
 import { Scene, Vector3, WebGLRenderer } from '../three/three.js'
 import { above } from './above.js'
@@ -26,9 +26,6 @@ import { signs } from './signs.js'
 import { steer } from './steer.js'
 import { view } from './view.js'
 
-// The style comes with the script.
-await style('space.css')
-
 /** @import { Chain, Parts, Shape, Tasks } from '../answers.js' */
 /** @import { Body } from './bodies.js' */
 /** @import { Put } from './carry.js' */
@@ -49,20 +46,20 @@ const COARSE = 0.5
  * It throws where the browser has no 3D.
  * @param {HTMLElement} place
  * @param {(task: string, page?: 'needs') => void} open
- * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], asks?: () => void, put?: Put, move?: Move, moves?: ReturnType<typeof underWay>,
+ * @param {{ sight: HTMLElement, over: HTMLElement[], beside?: HTMLElement[], asks?: () => void, put?: Put, move?: Move, moves?: ReturnType<typeof underWay>, pieces?: ReturnType<typeof underWay>,
  *   out?: () => boolean, press?: (id: string) => boolean, letGo?: () => boolean, went?: (task?: string) => void, returned?: (still?: boolean) => void, into?: string,
- *   pieces?: () => void }} head the window of what changes the view, what lies
- *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; asks opens the first that waits on him; put puts a member on a task, move a task on another orbit; moves are those under way;
+ *   renewed?: () => void }} head the window of what changes the view, what lies
+ *   over it at its top and its foot, and what stands in it anywhere: words keep clear of both; asks opens the first that waits on him; put puts a member on a task, move a task on another orbit; moves are those under way, pieces the same inside a task;
  *   out leads from the inside of a task back to the company, and says whether there was a way; press hears of a press on
  *   the planet itself, before its card opens, and says whether it lit a chain; letGo lets a lit chain go, and says whether one was
  *   lit; went hears that he goes closer to something, or into a task, returned that the whole is in sight again, or still
- *   not, but he is in no task; into is the task he was in before the page loaded anew; pieces hears that the pieces of
+ *   not, but he is in no task; into is the task he was in before the page loaded anew; renewed hears that the pieces of
  *   a task stand anew
  * @param {(canvas: HTMLCanvasElement) => void} lost the browser took its 3D away; the canvas hears when it is back
  * @param {Look} [look]
  * @returns {Shape}
  */
-export function space(place, open, { sight, over, beside = [], asks, put, move, moves = underWay(), out, press, letGo, went, returned }, lost, look = plain) {
+export function space(place, open, { sight, over, beside = [], asks, put, move, moves = underWay(), pieces = underWay(), out, press, letGo, went, returned }, lost, look = plain) {
   const renderer = new WebGLRenderer({ powerPreference: 'low-power' })
   const off = new AbortController()
   const { signal } = off
@@ -125,8 +122,10 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
   const { travels, moved, ask } = pictures
   const paint = painting(renderer, scene, V, { heaven, crew, signal, ask })
 
+  /** What is on its way to another orbit in the system that is shown. */
+  const under = () => (system === undefined ? moves : pieces)
   const planets = bodies(scene, layer, look, still, pictures, {
-    moves,
+    moves: under,
     open,
     light,
     gone(one) {
@@ -145,22 +144,26 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
   const by = steer(place, sky, layer, V, still, {
     sun, planets, crew, floor, deck, trip, pictures, beside, large: NEAR, inside: () => system !== undefined, middle: () => middle,
     shining: () => ({ stars: decided, belt: learned }),
-  }, { open, put, move, moves, out, press, letGo, went }, signal)
+  }, { open, put, move, moves: under, out, press, letGo, went }, signal)
 
   const decided = said(sky, layer, V, (task) => planets.all.get(task), (task) => called(/** @type {Body} */ (planets.all.get(task)).task), by.meant, moved)
   decided.show(chooser?.decisions() ?? true)
   const learned = crystals(sky, V, (q, finger) => by.meant(q, finger) || decided.has(q, finger), () => { location.hash = '#notes' }, moved)
   learned.show(chooser?.crystals?.() ?? true)
   scene.add(decided.object, learned.object)
-  /** The answer of the tasks with which the decisions were asked last. @type {Tasks | null | undefined} */
+  /** The mark of the store with which the decisions were asked last. @type {string | undefined} */
   let askedWith
+  /** The notes that the crystals show. @type {Parts['notes']} */
+  let notes
   /** What is shown. @type {Parts | undefined} */
   let laid
-  moves.follow(() => {
-    if (!laid || system) return
-    lay(laid)
-    moved()
-  }, signal)
+  for (const all of [moves, pieces]) {
+    all.follow(() => {
+      if (!laid || all !== under()) return
+      lay(laid)
+      moved()
+    }, signal)
+  }
 
   /** @param {Thing} thing */
   function look2d(thing) {
@@ -239,7 +242,8 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
     V.limit.outer = Math.max(0, ...[...at.values()].map(({ distance }) => distance)) || 1
     deck.limits()
     if (planets.spread && !begun && V.size.w > 1) begin()
-    planets.travel(0)
+    // What moves while nobody sees it stands in its place at once.
+    planets.travel(pictures.seen() ? 0 : Infinity)
     // The first picture waits until it is known which planets there are.
     if (parts.tasks) paint.prepare(planets.order, planets.all)
   }
@@ -281,15 +285,11 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
     renderer.setSize(w, h)
     deck.settle()
   }
-  /** Whether another view hides the space, which then draws nothing. */
-  let hides = false
   const sized = new ResizeObserver(() => {
-    const back = hides && sky.clientWidth > 0
-    hides = !sky.clientWidth
-    if (hides) return pictures.rest()
+    if (!sky.clientWidth) return pictures.hide()
+    const back = pictures.show()
     resize()
     if (planets.order.length && !begun) begin()
-    pictures.anew()
     if (!back) return ask()
     // Before the browser paints: hidden, neither the cards nor what lies over the space had a size, so the cards stand
     // elsewhere until both are measured. This picture takes the place of the one on its way, the measure's own too.
@@ -320,17 +320,18 @@ export function space(place, open, { sight, over, beside = [], asks, put, move, 
       if (tasks) planets.forget(system)
       if (other && begun) whole()
       crew.update(parts)
-      // One mark tells of tasks and decisions, and the page reads the tasks anew when it moves, not too often. With no
-      // tasks the page has put away all it read: what may be shown has changed.
-      if (tasks !== askedWith) {
-        askedWith = tasks
-        if (tasks) {
+      // The page tells when the store moved, not too often. Without its mark the page has put away all it read: what may
+      // be shown has changed.
+      if (parts.stored !== askedWith) {
+        askedWith = parts.stored
+        if (parts.stored) {
           decided.ask()
-          learned.ask()
-        } else {
-          decided.clear()
-          learned.clear()
-        }
+        } else decided.clear()
+      }
+      if (parts.notes !== notes) {
+        notes = parts.notes
+        if (notes) learned.lay(notes.notes)
+        else if (notes === undefined) learned.clear()
       }
       ask()
     },

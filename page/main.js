@@ -1,16 +1,18 @@
 // The page: it shows what the address names, from what `reading.js` has read.
 
-import { byId, called, clock, el, swap } from './dom.js'
+import { byId, called, clock, el, styled, swap } from './dom.js'
 import { company } from './say/company.js'
 import { forms } from './say/say.js'
 import { finger } from './finger.js'
+import { meant } from './meant.js'
 import { fresh, looks } from './fresh.js'
 import { underWay } from './orbits.js'
 import { reader } from './reading.js'
+import { steadies } from './steady.js'
 import { heed } from './stumble.js'
 import { onOtherFiles } from './source.js'
 import { address, staged } from './stage.js'
-import { again, styled, viewed, VIEWS } from './views.js'
+import { again, viewed, VIEWS } from './views.js'
 import { all, asked, known, opens } from './waiting.js'
 import { closed, gone, opened, turned } from './window.js'
 
@@ -21,8 +23,8 @@ heed()
 
 /** What a part is called where it got no answer; the others show that themselves. @type {Partial<Record<keyof Parts, string>>} */
 const NAMES = {
-  waits: 'what waits for you', tasks: 'the tasks', members: 'the members', traffic: 'the messages', versions: 'the versions', missed: 'what changed',
-  notes: 'the notes', roles: 'the roles', wishes: 'what you asked for', merges: 'the merges', runs: 'the test runs', disk: 'the disk',
+  waits: 'what waits for you', tasks: 'the tasks', members: 'the members', traffic: 'the messages', asks: 'who waits for an answer', missed: 'what changed',
+  notes: 'the notes', gripes: 'what cost time', roles: 'the roles', wishes: 'what you asked for', merges: 'the merges', runs: 'the test runs', disk: 'the disk',
 }
 /** The button at the edge, with how many things wait. */
 const needs = byId('needs')
@@ -34,7 +36,9 @@ let shape = NOTHING
 /** Whether the lists stand in place of the space. */
 let enlisted = false
 /** The tasks on their way to another orbit, for the space and the list. */
-const moves = underWay()
+const moves = underWay(() => reading.stored())
+/** The pieces on their way to another orbit inside their task. */
+const pieces = underWay(() => reading.stored())
 const NO_DEPTH = 'This browser draws no 3D'
 /** The items with a press on its way, alone or in a list: none takes another. @type {Set<number>} */
 const sending = new Set()
@@ -62,7 +66,7 @@ async function tools() {
   const [{ buttons }, { ways }, { press, takeBack, expectPress }] = await Promise.all([import('./press.js'), import('./say/ways.js'), sends()])
   if (hand) return hand
   const acts = buttons(
-    { press: (sent, passkey) => reading.answered(press(sent, passkey)), takeBack: (n) => reading.answered(takeBack(n)), expect: (sent) => expectPress({ send: 'press', ...sent }) },
+    { press: (sent, passkey) => reading.answered(press(sent, passkey)), takeBack: (n) => reading.answered(takeBack(n)), expect: (sent) => expectPress({ send: 'press', ...sent }, () => !!document.querySelector(`.press[data-item="${sent.item}"][data-mark="${sent.mark}"]`)) },
     reading.look,
     draw,
     sending,
@@ -93,8 +97,8 @@ function tell() {
     : names.length ? `${those.charAt(0).toUpperCase()}${those.slice(1)} can’t be updated right now. You see the last state.` : ''
 }
 
-/** The buttons that answer or press something that waits. */
-const SENDS = ':is(.ask, .quick, .several, .tile.needs) button.button:not([data-opens], .read)'
+/** The buttons that answer or press what waits: none of a calm form. */
+const SENDS = ':is(.ask:not(.calm), .quick, .several, .tile.needs) button.button:not([data-opens], .read)'
 /** Whether the list of what waits is an old one, since its last read got no answer: it may show what is done by now. */
 const unsure = () => !!reading.parts().waits && reading.lost().includes('waits')
 document.addEventListener('click', (event) => {
@@ -132,6 +136,10 @@ function unread(tasks) {
 }
 
 function draw() {
+  steadies(byId('shape').parentElement ?? document.body, now(), drawAll)
+}
+
+function drawAll() {
   tell()
   document.body.classList.toggle('unsure', unsure())
   hand?.acts.update(reading.parts().waits?.items ?? [])
@@ -156,7 +164,7 @@ function draw() {
   const room = parts.disk && `${Math.round(parts.disk.free / 1e9)} GB`
   byId('room').textContent = room ?? ''
   byId('free').textContent = room ? `, ${room} free` : ''
-  moves.read(parts.tasks)
+  moves.read(parts.tasks, parts.stored)
   shape.update(parts)
   whole.update(parts)
   views.update(parts)
@@ -178,11 +186,11 @@ const deep = !!document.createElement('canvas').getContext('webgl2')
 /** Opens the space over the lists or in the empty view. */
 async function enter() {
   taken = undefined
-  const script = await import('./space/systems.js').catch(() => null)
+  const script = await styled(import('./space/systems.js'), 'space.css').catch(() => null)
   if (!script) return enlist('The space did not load', again())
   byId('shape').replaceChildren()
   try {
-    shape = script.space(byId('shape'), card.open, { sight, over: head, beside: [needs], asks: card.asks, put, move, moves, went, returned, into: within, pieces: () => void card.draw() }, stand)
+    shape = script.space(byId('shape'), card.open, { sight, over: head, beside: [needs], asks: card.asks, put, move, moves, pieces, went, returned, into: within, renewed: () => void card.draw() }, stand)
   } catch {
     return enlist(NO_DEPTH)
   }
@@ -375,9 +383,7 @@ async function playBack() {
   playing?.abort()
   const { signal } = (playing = new AbortController())
   const { playback } = await styled(import('./playback.js'), 'playback.css')
-  const names = new Map(tasks?.tasks.map((task) => [task.id, called(task)]))
-  const name = (/** @type {string} */ task) => missed.titles[task] ?? names.get(task) ?? task
-  await playback(byId('shape'), () => shape, missed, name, cardOf, card.closed, signal)
+  await playback(byId('shape'), () => shape, missed, tasks, cardOf, card.closed, signal)
   if (playing?.signal === signal) playing = undefined
 }
 
@@ -388,6 +394,7 @@ function cardOf(task) {
 
 document.addEventListener('visibilitychange', reading.visible)
 looks(() => !!playing || !!shape.away?.())
+meant()
 finger()
 onOtherFiles(fresh())
 draw()

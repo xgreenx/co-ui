@@ -1,13 +1,10 @@
 // What the members learned: each note, how it reaches a member and how often it did.
 
-import { day, el, linked, style } from './dom.js'
+import { day, el, linked } from './dom.js'
 import { nameOf } from './named.js'
 import { absent, some } from './parts.js'
 
 /** @import { LiveNote, Parts, Trigger } from './answers.js' */
-
-// The style comes with the script.
-await style('notes.css')
 
 /** The ways a note reaches a member, each with the notes that go it. @type {[string, (note: LiveNote) => boolean][]} */
 const WAYS = [
@@ -55,11 +52,13 @@ function count({ event, shown }) {
 
 /** @param {LiveNote} note */
 function drawn(note) {
-  const { id, text, by, since, repositories, roles, event, question, program } = note
+  const { id, text, by, since, repositories, roles, event, question, program, learned_in, source } = note
   const how = [
     ...(event ? [when(event)] : []),
     ...(question ? [`Asked: ${question.question}`] : []),
     ...(program ? [`A program could do it: ${program}`] : []),
+    ...(learned_in ? [`Learned in ${learned_in}`] : []),
+    ...(source ? [`It rests on ${source}`] : []),
     `${by ? `Written by ${nameOf(by)}, valid` : 'Valid'} since ${day(since)}`,
   ]
   const facts = [repositories.join(', ') || 'every repository', roles.map(nameOf).join(', ') || 'every role', count(note)]

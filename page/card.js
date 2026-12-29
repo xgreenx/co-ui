@@ -12,9 +12,10 @@ import { working } from './card/team.js'
 import { TITLES, button, icon, ring, tile } from './card/tile.js'
 import { slider } from './glass.js'
 import { held } from './held.js'
-import { another, called, el, style } from './dom.js'
+import { another, called, el } from './dom.js'
 import { plan, said } from './source.js'
 import { pieceOf } from './space/inner.js'
+import { steady } from './steady.js'
 import { talk } from './talk.js'
 import { listed } from './waiting.js'
 
@@ -29,9 +30,6 @@ export { beside } from './beside.js'
 
 export { rest } from './card/rest.js'
 
-// The style comes with the script: a card is never drawn without it.
-await Promise.all([style('ask.css'), style('card.css'), style('say/field.css')])
-
 /** The one talk of every card, so that what was typed is there again when a card is. @type {ReturnType<typeof talk> | undefined} */
 let spoken
 
@@ -41,7 +39,7 @@ let spoken
  * @param {ReturnType<typeof ways>} says
  * @param {() => void} close
  * @param {() => void} turned another question stands on it
- * @param {{ open: (page: Name) => void, shut: () => void }} step a page of it opens by a step that "back" takes again
+ * @param {{ open: (page: Name) => void, shut: () => void, on: () => (() => void) | undefined }} step a page of it opens by a step that "back" takes again; `on` leads to a question on another card, where one waits
  */
 export function card(place, acts, says, close, turned, step) {
   const title = el('h2', '')
@@ -75,9 +73,10 @@ export function card(place, acts, says, close, turned, step) {
   }, icon('drop'))
   drop.ariaExpanded = 'false'
   const chat = button('bubble glass', 'Chat', () => step.open('chat'), icon('chat'), mark)
+  chat.dataset.opens = ''
   const unread = el('p', 'tile glass unread', 'What waits for you can’t be read right now.')
   const home = el('div', 'home', top, ...[status, needs, decisions, pieces, team, features].map((one) => one.place), unread)
-  const first = urgent(needs, home, acts, says, turned)
+  const first = urgent(needs, home, acts, says, turned, step.on)
 
   const back = button('round glass', 'Back', step.shut, icon('back'))
   const asking = questions(acts, says, back)
@@ -127,8 +126,8 @@ export function card(place, acts, says, close, turned, step) {
   /** The name of the task whose piece stands on it; none for a task. Until a piece has a chat of its own, the task's chat is there. @type {string | undefined} */
   let within
 
-  /** @param {Name} which @param {boolean} [anew] whether it stood open until the card was read anew, so the chat stays where he read */
-  function open(which, anew) {
+  /** @param {Name} which @param {number} [stood] how far down it stood until the card was read anew: nothing leads him elsewhere then */
+  function open(which, stood) {
     at = which
     const from = which === 'chat' ? chat : { status, needs, decisions, spec: features, parts: pieces, team }[which].place
     const [box, whole] = [from.getBoundingClientRect(), home.getBoundingClientRect()]
@@ -140,11 +139,11 @@ export function card(place, acts, says, close, turned, step) {
     home.inert = drop.hidden = true
     fold()
     chat.hidden = which === 'chat'
-    body.scrollTop = 0
-    if (which === 'chat') words.opened({ anew })
-    if (which === 'needs') asking.to(first.asks())
+    body.scrollTop = stood ?? 0
+    if (which === 'chat') words.opened({ anew: stood !== undefined })
+    if (which === 'needs' && stood === undefined) asking.to(first.asks())
     if (which === 'status' && id && !pieceOf(id)) stands.opened(id)
-    back.focus({ preventScroll: true })
+    if (stood === undefined) back.focus({ preventScroll: true })
   }
 
   /** Goes back to the tiles. */
@@ -154,6 +153,8 @@ export function card(place, acts, says, close, turned, step) {
     const from = at === 'chat' ? chat : { status, needs, decisions, spec: features, parts: pieces, team }[at].opener
     at = undefined
     page.hidden = true
+    asking.left()
+    asked.left()
     home.inert = drop.hidden = chat.hidden = false
     // The tile of an answered question may be gone.
     ;(from.checkVisibility() ? from : title).focus({ preventScroll: true })
@@ -161,6 +162,11 @@ export function card(place, acts, says, close, turned, step) {
 
   /** @param {Task} task @param {Parts} parts */
   function show(task, parts) {
+    steady(body, body, () => fill(task, parts))
+  }
+
+  /** @param {Task} task @param {Parts} parts */
+  function fill(task, parts) {
     const { waits, members } = parts
     if (task.id !== id) {
       id = task.id
@@ -186,15 +192,14 @@ export function card(place, acts, says, close, turned, step) {
     const own = listed(waits).filter((wait) => wait.task === task.id)
     const on = [...new Set(task.rows.flatMap((row) => row.owners))]
     const busy = new Set(on.filter((name) => members?.members.find((member) => member.name === name)?.state === 'working'))
-    first.show(own)
+    unread.hidden = waits !== null
+    first.show(own, waits !== null)
     const left = first.left()
     stands.show(task, parts, own, left, busy, !!within)
     mark.textContent = left ? `${left}` : ''
     mark.hidden = !left
     const talk = within ? `Chat of ${within}` : 'Chat'
     chat.ariaLabel = left ? `${talk}, ${left} ${left === 1 ? 'question waits' : 'questions wait'} for you` : talk
-    unread.hidden = waits !== null
-    home.classList.toggle('calm', !first.stands() && waits !== null)
     asking.show(own, parts)
     waiting = own.length
 
@@ -214,13 +219,13 @@ export function card(place, acts, says, close, turned, step) {
   return {
     show,
     /** Which page of it is open, at which question, and what has the keyboard there, for `stay`; none where the tiles stand. */
-    stands: () => (at ? { page: at, key: first.asks(), had: page.contains(document.activeElement) ? document.activeElement : null } : undefined),
-    /** Opens a page as it stood in the card that was cleared. @param {{ page: Name, key?: string, had: Element | null }} was */
-    stay({ page: which, key, had }) {
+    stands: () => (at ? { page: at, key: first.asks(), y: body.scrollTop, had: page.contains(document.activeElement) ? document.activeElement : null } : undefined),
+    /** Opens a page as it stood in the card that was cleared. @param {{ page: Name, key?: string, y: number, had: Element | null }} was */
+    stay({ page: which, key, y, had }) {
       if (key !== undefined) first.ask(key)
       page.style.animation = 'none'
-      open(which, true)
-      if (had instanceof HTMLElement && page.contains(had)) had.focus({ preventScroll: true })
+      open(which, y)
+      if (had) (had instanceof HTMLElement && page.contains(had) ? had : back).focus({ preventScroll: true })
     },
     /** Reads what was said since. */
     again() {
@@ -235,9 +240,9 @@ export function card(place, acts, says, close, turned, step) {
     fold,
     /** Whether something waits on the owner. */
     asked: () => !!first.left(),
-    /** Shows this page of it, or the tiles; false for the page of what waits once nothing stands there any more. @param {Name} [which] */
+    /** Shows this page of it, or the tiles; false for the page of what waits where nothing stands there. An open one stays. @param {Name} [which] */
     turn(which) {
-      if (which === 'needs' && !waiting) return false
+      if (which === 'needs' && !waiting && at !== which) return false
       if (!which) shut()
       else if (which !== at) open(which)
       return true

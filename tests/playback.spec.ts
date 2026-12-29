@@ -87,7 +87,7 @@ test('a playback ends with Stop, and with another view', async ({ company, page 
   await away(page, () => company.open())
   for (const end of [
     () => page.getByRole('button', { name: 'Stop', exact: true }).click(),
-    () => company.see('Versions'),
+    () => company.see('What we know'),
   ]) {
     await play(page)
     await expect(page.locator('.playback')).toContainText('1 of 5')

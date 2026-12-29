@@ -22,7 +22,7 @@ const ROWS = [
 
 /** Makes the first task a big one with these pieces; its name. */
 function big(company: Company) {
-  const [first, ...others] = company.answers['page.tasks']!.tasks
+  const [first, ...others] = company.answers.tasks!.tasks
   first!.filled = { done: 1, all: ROWS.length }
   first!.rows = ROWS.filter(({ state }) => state !== 'done').map(({ id, label, owners, taken }) => ({ id, label, says: null, owners, taken, written: null, free_for: null, on_hold: null }))
   for (const task of others) task.filled = null

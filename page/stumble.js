@@ -2,7 +2,7 @@
 
 import { pageSum } from './source.js'
 
-/** @import { Place, Stumble, Stumbles, Sent } from './answers.js' */
+/** @import { NoAnswer, Place, Stumble, Stumbles, Sent } from './answers.js' */
 
 /** The least time between two lists. */
 export const EVERY_MS = 30_000
@@ -16,6 +16,11 @@ const MOST_TIMES = 10_000
 const MOST_MS = 600_000
 /** The names of the errors the server knows; another is left out. */
 const NAMES = new Set(['AggregateError', 'Error', 'EvalError', 'RangeError', 'ReferenceError', 'SyntaxError', 'TypeError', 'URIError'])
+
+/** A script's address, line and column in a line of an error's trace, as each browser writes it. */
+const FRAME = /(https?:\/\/[^\s()@]+):(\d+):(\d+)/g
+/** How a browser tells that a size changed while it told of sizes: it draws a frame later, and nothing is wrong. */
+const LATE_SIZE = 'ResizeObserver loop'
 
 /** What is counted and not yet sent, by kind and place. @type {Map<string, Stumble>} */
 let counted = new Map()
@@ -48,6 +53,21 @@ function at(url, line, column) {
   return { file: pathname.slice(1), line, column }
 }
 
+/**
+ * Where `error` was made: the first of the page's own scripts in its trace. Some browsers begin that with the error's
+ * text, which may name an address too.
+ * @param {unknown} error
+ */
+function madeAt(error) {
+  if (!(error instanceof Error) || !error.stack) return undefined
+  const frames = error.stack.replace(error.message, () => '').matchAll(FRAME)
+  for (const [, url, line, column] of frames) {
+    const place = at(url, Number(line), Number(column))
+    if (place) return place
+  }
+  return undefined
+}
+
 /** @param {Place | undefined} place */
 const withAt = (place) => (place ? { at: place } : {})
 
@@ -58,6 +78,10 @@ const named = (error) => (error instanceof Error && NAMES.has(error.name) ? { na
 export function answered(press, ms) {
   if (ms > SLOW_MS) count({ kind: 'slow', press, ms: Math.min(Math.round(ms), MOST_MS), times: 1 })
 }
+
+/** A press that got no answer, and what came instead. @param {Sent} sent @param {NoAnswer} why */
+export const unanswered = (sent, why) =>
+  count({ kind: 'unanswered', press: sent.send, ...('word' in sent ? { says: sent.word.says } : {}), why, times: 1 })
 
 /** Sends what is counted once its turn comes. */
 function soon() {
@@ -89,9 +113,12 @@ async function sends() {
 
 /** Counts the faults of the page in `window` from now on. */
 export function heed() {
-  addEventListener('error', ({ error, filename, lineno, colno }) =>
-    count({ kind: 'error', ...named(error), ...withAt(at(filename, lineno, colno)), times: 1 }))
-  addEventListener('unhandledrejection', () => count({ kind: 'promise', times: 1 }))
+  addEventListener('error', ({ error, message, filename, lineno, colno }) => {
+    if (message.startsWith(LATE_SIZE)) return
+    count({ kind: 'error', ...named(error), ...withAt(at(filename, lineno, colno) ?? madeAt(error)), times: 1 })
+  })
+  addEventListener('unhandledrejection', ({ reason }) =>
+    count({ kind: 'promise', ...named(reason), ...withAt(madeAt(reason)), times: 1 }))
   // A canvas's lost picture does not bubble; it passes the window on its way down.
   addEventListener('webglcontextlost', () => count({ kind: 'picture', times: 1 }), { capture: true })
 }

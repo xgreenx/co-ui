@@ -76,6 +76,8 @@ test('a press that a script makes stops nothing', async ({ company, page }) => {
 // Breaks: read the disk only when its view opens; or ask for it before the sign-in.
 test("the disk's icon shows the room left, and once more after a minute", async ({ company, page }) => {
   company.answers['disk.look']!.free = 52.4e9
+  // The disk stands under "More" until the owner chooses it for the menu.
+  await page.addInitScript(() => localStorage.setItem('menu', '["shape","disk"]'))
   await page.clock.install()
   await company.open()
   const disk = page.locator('.switch').getByRole('link', { name: 'Disk' })
@@ -89,6 +91,7 @@ test("the disk's icon shows the room left, and once more after a minute", async 
 // Breaks: leave the look on its way when what is hidden changes; or ask no new one then.
 test("the room left is asked for anew once what is hidden has changed, and the old answer doesn't come in", async ({ company, page }) => {
   company.answers['disk.look']!.free = 52.4e9
+  await page.addInitScript(() => localStorage.setItem('menu', '["shape","disk"]'))
   const first = Promise.withResolvers<void>()
   company.held['disk.look'] = first.promise
   await page.clock.install()
@@ -121,7 +124,7 @@ test('each view is an icon with a name for a screen reader, and "More" shows bot
   }
   await page.locator('#more').click()
   const listed = page.locator('#views').getByRole('link')
-  await expect(listed).toHaveCount(12)
+  await expect(listed).toHaveCount(13)
   await expect(page.locator('#free')).toHaveCount(1)
   for (const one of await listed.all()) {
     await expect(one.locator('svg')).toBeVisible()

@@ -3,6 +3,7 @@
 
 import { button } from '../dom.js'
 import { gentle } from '../gentle.js'
+import { below } from '../steady.js'
 import { still } from '../still.js'
 
 /** @import { Asked } from '../talk.js' */
@@ -16,8 +17,9 @@ export const called = ({ key }) => `?${key}`
 /**
  * @param {HTMLElement} log
  * @param {() => void} ended hears that he has seen the end
+ * @param {AbortSignal} [signal] ends what listens outside of the log, for a log that leaves the page
  */
-export function stays(log, ended) {
+export function stays(log, ended, signal) {
   const settle = still([log])
   /** @type {Stands} */
   let now = { name: undefined, lines: new Map(), entries: [], asks: [], read: false, more: false }
@@ -35,17 +37,16 @@ export function stays(log, ended) {
   let sentence
   /** Where a press of his is rolling the log to. @type {number | undefined} */
   let rolls
+  /** The height of his pointer while it rests over the log. @type {number | undefined} */
+  let points
 
+  // A press on a sign sends nothing.
   const fresh = button('', () => goes([...now.lines].find(([key]) => unseen.has(key))?.[1].line))
   const asks = button('', () => goes(out()[0]?.place))
+  for (const sign of [fresh, asks]) sign.dataset.opens = ''
 
-  /** How far down the log's content `one` begins. While the page grows into its place it is measured smaller than it is. @param {Element} one */
-  function top(one) {
-    const box = log.getBoundingClientRect()
-    // Not `offsetHeight`: it is rounded, which is many pixels for a line that stands far away.
-    const height = Number.parseFloat(getComputedStyle(log).height)
-    return log.scrollTop + ((one.getBoundingClientRect().top - box.top) * height) / (box.height || 1)
-  }
+  /** How far down the log's content `one` begins. @param {Element} one */
+  const top = (one) => log.scrollTop + below(log, one)
 
   /** The open questions that he does not see, the oldest first. */
   function out() {
@@ -89,15 +90,19 @@ export function stays(log, ended) {
   /** Keeps under his eyes what he sees, however much changed above it. */
   function keep() {
     if (!log.clientHeight || !now.read) return
-    const [held] = marks.flatMap(({ one, key, at }) => {
+    const there = marks.flatMap(({ one, key, at }) => {
       const stands = log.contains(one) ? one : now.lines.get(key)?.line
-      return stands ? { stands, at } : []
+      return stands ? { stands, key, at } : []
     })
-    if (held) {
+    // What his pointer rests on stays under it, whatever comes, grows or goes.
+    const hand = points === undefined ? undefined : stood + points - log.getBoundingClientRect().top
+    const at = hand === undefined ? undefined : there.findLast(({ key, at }) => key && at <= hand)
+    const first = at ?? there[0]
+    if (first) {
       const { scrollTop, scrollHeight, clientHeight } = log
       // The browser has cut a log that shrank under him to its new end already.
       const from = scrollHeight < tall && scrollHeight - clientHeight - scrollTop < 1 ? Math.max(scrollTop, stood) : scrollTop
-      const moved = top(held.stands) - held.at
+      const moved = top(first.stands) - first.at
       // Less is what rounding leaves, and Safari ends a scroll that goes on at any write.
       if (Math.abs(moved) >= 2) log.scrollTop = from + moved
     }
@@ -135,7 +140,13 @@ export function stays(log, ended) {
   }, { passive: true })
   // He may stop it on its way.
   log.addEventListener('scrollend', () => { rolls = undefined })
-  document.addEventListener('visibilitychange', look)
+  document.addEventListener('visibilitychange', look, { signal })
+  // A finger rests nowhere.
+  log.addEventListener('pointermove', ({ pointerType, clientY }) => {
+    if (pointerType === 'touch') return
+    points = clientY
+  }, { passive: true })
+  log.addEventListener('pointerleave', () => { points = undefined })
   const grows = new ResizeObserver(keep)
   grows.observe(log)
 

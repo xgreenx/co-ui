@@ -1,9 +1,10 @@
 // The card: its place beside the space or over the view, which card stands there, and the walk from one question that
 // waits to the next. The address names the card.
 
-import { byId, el, SETTLES } from './dom.js'
+import { byId, el, styled, SETTLES } from './dom.js'
 import { gentle } from './gentle.js'
 import { nextCard, REST, stops } from './needs.js'
+import { loadOnce } from './once.js'
 import './sight.js'
 import { gone } from './window.js'
 
@@ -26,6 +27,9 @@ function addressed() {
 export const address = (id, page) => `#task/${encodeURIComponent(id)}${page ? `/${page}` : ''}`
 /** @typedef {{ acts: ReturnType<typeof import('./press.js').buttons>, says: ReturnType<typeof import('./say/ways.js').ways> }} Hand */
 
+/** How long a card folds away, ms. */
+const FOLDS = 220
+
 /**
  * @param {object} page
  * @param {ReturnType<typeof import('./reading.js').reader>} page.reading what the page has read
@@ -44,10 +48,10 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   /** The card's script, loaded when a card is first opened. @type {typeof import('./card.js') | undefined} */
   let made
   /** Loads it with the buttons and the forms on a card. */
-  const cards = async () => (await Promise.all([import('./card.js'), tools()]))[0]
+  const cards = loadOnce(async () => (await Promise.all([styled(import('./card.js'), 'ask.css', 'card.css', 'say/field.css'), tools()]))[0])
   /** Where the card stands in its window. */
   const stage = el('div', 'stage')
-  /** Leads from one question that waits to the next, while the address was reached by their button. @type {ReturnType<typeof import('./walk.js').walk> | undefined} */
+  /** Leads from one question to the next, while the address was reached by their button. @type {ReturnType<typeof import('./walk.js').walk> | undefined} */
   let round
   dialog.append(stage)
   /** Where the card stands: beside the space, or over the view. @type {ReturnType<typeof import('./card.js').beside> | undefined} */
@@ -107,8 +111,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   }
 
   /**
-   * The card folds away and that of `stop` comes up. By his own hand it leaves to one side and the other
-   * comes from the other side.
+   * The card folds away and that of `stop` comes up; by his own hand to one side and from the other.
    * @param {ReturnType<typeof waits>[number]} stop @param {1 | -1} [way] @param {number} [from] how far beside its place it stands, px
    */
   async function turn(stop, way, from = 0) {
@@ -117,9 +120,9 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
     stage.inert = true
     const leaves = way ? [{ translate: `${from}px` }, { translate: `${-100 * way}%` }] : [{}, { opacity: 0, transform: 'translateY(-12%) scale(0.86)' }]
     const comes = way ? { translate: `${100 * way}%` } : { opacity: 0, transform: 'translateY(14%) scale(0.94)' }
-    const folds = calm ? undefined : stage.animate(leaves, { duration: 220, easing: 'ease-in', fill: 'forwards' })
-    // A window that closes meanwhile cancels it.
-    await folds?.finished.catch(() => {})
+    const folds = calm ? undefined : stage.animate(leaves, { duration: FOLDS, easing: 'ease-in', fill: 'forwards' })
+    // A closing window cancels it; a browser that draws no picture never ends it.
+    if (folds) await Promise.race([folds.finished.catch(() => {}), new Promise((done) => setTimeout(done, FOLDS))])
     if (mine === turns) await leave()
     // Another press came meanwhile, and turns to where it leads.
     if (mine !== turns) return folds?.cancel()
@@ -133,6 +136,12 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
     settle(mine)
   }
 
+  /** The way to a question on another card, on the walk where one waits there. */
+  function on() {
+    const to = inRound() ? round?.after() ?? waits().find(({ at }) => at !== here()) : undefined
+    return to && (() => void turn(to))
+  }
+
   /** Shows how far he is. The next card comes by his own press alone. */
   function far() {
     if (!inRound() || !round) return round?.hide()
@@ -142,6 +151,8 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   }
   /** The one that stands open. @type {ReturnType<typeof import('./card.js').card> | undefined} */
   let shown
+  /** Its task as it was read last: the card stays when the task leaves the list. @type {import('./answers.js').Task | undefined} */
+  let had
   /** The page that was open in it when what may be shown changed: read anew, it stands there again. @type {ReturnType<ReturnType<typeof import('./card.js').card>['stands']>} */
   let stands
   /** The card of what waits without a task, while it stands. @type {ReturnType<typeof import('./card.js').rest> | undefined} */
@@ -152,7 +163,8 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
     // Only a task or piece the server sent has a card, so a made-up address asks for nothing.
     const named = () => {
       const id = addressed()
-      return id ? (reading.parts().tasks?.tasks.find((one) => one.id === id) ?? shape().piece?.(id)) : undefined
+      if (!id) return undefined
+      return reading.parts().tasks?.tasks.find((one) => one.id === id) ?? shape().piece?.(id) ?? (shown && had?.id === id ? had : undefined)
     }
     const { tasks, waits: list } = reading.parts()
     // While the tasks are read the card's files load, and no card stands with what may no longer be shown. One that stood
@@ -187,15 +199,14 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
         showCard()
       }
       if (!loaded || made) return
-      made = loaded
-      round = made.walk((to) => {
+      round = loaded.walk((to) => {
         if (to.at === here() && to.key) shown?.ask(to.key)
         else void turn(to)
       })
       dialog.append(round.place)
       if (dialog.open) dialog.close()
       const under = /** @type {HTMLElement} */ (byId('to-tasks').parentElement)
-      side = made.beside(dialog, under, (covers, held) => shape().cover?.(covers, held), close, {
+      side = loaded.beside(dialog, under, (covers, held) => shape().cover?.(covers, held), close, {
         stage,
         step(way) {
           if (inRound()) return round?.step(way)
@@ -212,6 +223,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
           })
         },
       })
+      made = loaded
       side.turns(() => void drawCard())
     }
     const task = named()
@@ -225,11 +237,12 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
       rests = undefined
     }
     if (made && hand && task) {
-      shown ??= made.card(stage, hand.acts, hand.says, close, far, { open: toPage, shut: () => void leave() })
+      shown ??= made.card(stage, hand.acts, hand.says, close, far, { open: toPage, shut: () => void leave(), on })
+      had = task
       shown.show(task, reading.parts())
       if (stands) shown.stay(stands)
       stands = undefined
-      // The last question may have been answered elsewhere while its page was open. While they are read nobody knows.
+      // A step forward may lead to a page where nothing waits any more. While they are read nobody knows.
       if (!shown.turn(history.state?.page) && reading.parts().waits !== undefined) void leave()
       far()
     } else if (made && hand && last()) {
