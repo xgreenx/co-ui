@@ -94,3 +94,29 @@ test('a member whom a question in their window holds up says so in the list', as
   await expect(ring.locator('.told .doing')).toContainText('Waits for an answer in its own window since')
   await page.screenshot({ path: info.outputPath('stuck.png') })
 })
+
+// Breaks: name the piece written last in place of the one in their chat; say nothing of a review; or say what another of their pieces waits for.
+test('a member shows what their chat holds, and what that waits for', async ({ company, page }, info) => {
+  const member = company.answers.members!.members.find(({ name }) => name === 'dev-1')!
+  const [shop] = company.answers.tasks!.tasks
+  const held = shop.rows[0]!
+  const piece = (id: string, written: string) => ({ ...held, id, label: id, owners: ['dev-1'], taken: null, written, on_hold: null })
+  shop.rows = [piece('Till', '2026-05-04T08:00:00Z'), piece('Calendar', '2026-05-04T09:35:00Z')]
+  const till = { action: 'Till', task: shop.id, row: 'Till', waits: null }
+  const waits = { is: 'waits' as const, for: 'answer' as const, task: shop.id, row: 'Calendar', whom: [], since: member.since }
+  const told: [Partial<typeof member>, RegExp][] = [
+    [{ state: 'working', stands: null, holds: till }, /^Till.*At work/],
+    [{ state: 'idle', stands: waits, holds: { ...till, waits: 'its review' } }, /^Till.*Waits for its review$/],
+    [{ state: 'idle', stands: { ...waits, row: 'Till', for: 'merge' }, holds: { ...till, waits: 'its merge' } }, /^Till.*Waits for a merge since/],
+    [{ state: 'working', stands: null, holds: { action: 'review of site#12', task: shop.id, row: null, waits: null } }, /^Review of site#12Garden shop.*At work/],
+  ]
+  for (const [now, words] of told) {
+    Object.assign(member, now)
+    await company.open('/#ring')
+    await page.reload()
+    const ring = page.getByRole('region', { name: 'Interactions' })
+    await ring.getByRole('button', { name: 'dev-1' }).click()
+    await expect(ring.locator('.told .doing')).toHaveText(words)
+  }
+  await page.screenshot({ path: info.outputPath('review.png') })
+})

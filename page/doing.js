@@ -42,6 +42,10 @@ const long = ({ taken }) => (taken ? `for ${lasted(Math.max(60_000, Date.now() -
 /** @param {Member | undefined} member */
 const stands = (member) => {
   if (!member) return ''
+  const { holds, stands, state } = member
+  // Where they wait for more than one thing, that of the piece in their chat counts.
+  const other = stands?.is !== 'unable' && !(stands && stands.row === holds?.row)
+  if (holds?.waits && state !== 'working' && other) return `Waits for ${holds.waits.replaceAll('`', '')}`
   const since = member.stands?.is === 'waits' ? member.stands.since : member.since
   return [standing(member), since && `since ${moment(since)}`].filter(Boolean).join(' ')
 }
@@ -57,7 +61,13 @@ export function doing(name, parts) {
   const member = parts.members?.members.find((one) => one.name === name)
   const stand = el('small', 'quiet', stands(member))
   const held = pieces(name, parts)
-  const [now] = held
+  const holds = member?.holds
+  const inChat = held.find(({ task, row }) => task.id === holds?.task && row.id === holds.row)
+  if (holds && !inChat) {
+    const of = parts.tasks?.tasks.find(({ id }) => id === holds.task)
+    return el('p', 'doing', el('b', '', holds.action.replace(/^./, (first) => first.toUpperCase())), el('span', '', of ? called(of) : ''), stand)
+  }
+  const now = inChat ?? held[0]
   if (!now) {
     if (!parts.tasks || member?.state !== 'working') return el('p', 'doing', el('b', '', stands(member)))
     return el('p', 'doing', el('b', '', 'Works on something hidden here'), stand)
@@ -65,7 +75,7 @@ export function doing(name, parts) {
   const { task, row } = now
   const title = row.label ?? row.id ?? 'A piece hidden on this page'
   if (held.length === 1) return el('p', 'doing', el('b', '', title), el('span', '', [[called(task), long(row)].filter(Boolean).join(' '), short(row)].filter(Boolean).join(', ')), stand)
-  // Which of several they are on nobody writes down: the last one written is the latest known.
-  if (!row.written && !row.taken) return el('p', 'doing', el('b', '', `Has ${held.length} pieces`), stand)
+  // Where no chat tells which of several they are on, the last one written is the latest known.
+  if (!inChat && !row.written && !row.taken) return el('p', 'doing', el('b', '', `Has ${held.length} pieces`), stand)
   return el('p', 'doing', el('b', '', title), el('span', '', [`One of ${held.length} pieces`, called(task), short(row)].filter(Boolean).join(', ')), stand)
 }

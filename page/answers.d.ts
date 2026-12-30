@@ -498,6 +498,19 @@ export interface Member {
   since: string | null
   /** What holds it; `null` where nothing does: it works or is free. An older daemon leaves it out. */
   stands?: Still | null
+  /** What their chat holds; `null` where that is nothing or hidden here. An older daemon leaves it out. */
+  holds?: Held | null
+}
+
+/** What the chat of a member holds: the work on a row, a review or another act. */
+export interface Held {
+  /** In a few words, such as `review of site#12`; for the work on a row its id. */
+  action: string
+  task: string
+  /** The row it works on; `null` for anything else. */
+  row: string | null
+  /** What it waits for, such as `its review`; `null` where the move is the member's. */
+  waits: string | null
 }
 
 /** What holds a member: it waits, or can't work. */

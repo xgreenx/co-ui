@@ -285,3 +285,13 @@ for (const width of [1280, 700]) {
     for (const one of await page.locator('#card .team .kinds > span, #card .parts .body > *').all()) await expect(one).toBeInViewport({ ratio: 0.95 })
   })
 }
+
+// Break: go by when each piece was taken, whatever the chat holds.
+test('of one with several pieces a task names the one in their chat', async ({ company, page }) => {
+  three(company)
+  const [task] = company.answers.tasks!.tasks
+  company.answers.members!.members[0]!.holds = { action: 'Calendar', task: task.id, row: 'Calendar', waits: null }
+  await company.open('/#task/T-0001')
+  await page.locator('#card .team').getByRole('button', { name: 'Open Team' }).click({ position: { x: 20, y: 12 } })
+  await expect(page.locator('#card .mates li').nth(0)).toContainText('developer, dev-1Calendar: a piece')
+})
