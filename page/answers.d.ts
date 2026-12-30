@@ -499,11 +499,11 @@ export interface Member {
   /** What holds it; `null` where nothing does: it works or is free. An older daemon leaves it out. */
   stands?: Still | null
   /** What their chat holds; `null` where that is nothing or hidden here. An older daemon leaves it out. */
-  holds?: Held | null
+  holds?: InChat | null
 }
 
 /** What the chat of a member holds: the work on a row, a review or another act. */
-export interface Held {
+export interface InChat {
   /** In a few words, such as `review of site#12`; for the work on a row its id. */
   action: string
   task: string
