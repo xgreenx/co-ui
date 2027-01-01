@@ -53,6 +53,10 @@ const told = new Map()
 const going = new Set()
 /** The talk of each opened row by key, as last read: its entries that the page can draw, the newest first, whether it has others, and who reads a new comment; null where it did not load. @type {Map<string, { said: Drawn[], lacks: boolean, goes: Talk['goes_to'] } | null>} */
 const talks = new Map()
+/** How many reads of a talk have begun. */
+let asks = 0
+/** Which of them gave each row what `talks` has, by key. @type {Map<string, number>} */
+const askedAs = new Map()
 /** Each epic's place on the page and its head, which stay from one read to the next. @type {Map<string, { section: HTMLElement, head: HTMLButtonElement, sums: HTMLElement, place: Place }>} */
 const sections = new Map()
 /** Each piece as last drawn, with what it was drawn from: one whose answer is the same stays as it is. Its minutes count on by themselves. @type {Map<string, { from: string, node: HTMLElement, counts: Count[] }>} */
@@ -716,6 +720,9 @@ function shown() {
 async function talkOf(key) {
   const at = opened.get(key)
   if (!at) return
+  const mine = ++asks
+  // Several reads of one row may be on their way, and one that began earlier may end last.
+  const outdated = () => mine < (askedAs.get(key) ?? 0)
   /** @type {Drawn[]} */
   const all = []
   let lacks = false
@@ -733,13 +740,16 @@ async function talkOf(key) {
       lacks ||= part.hidden > 0 || part.entries.some((entry) => !known(entry) && entry.kind !== 'question')
       before = part.next
     } while (before)
+    if (outdated()) return
     talks.set(key, { said: all, lacks, goes })
     // Nothing is drawn anew while he writes, and then he wants to know who reads it.
     const by = pieces.get(key)?.node.querySelector('.readby')
     if (by && by.textContent !== readBy(goes)) by.textContent = readBy(goes)
   } catch {
+    if (outdated()) return
     talks.set(key, null)
   }
+  askedAs.set(key, mine)
   draw()
 }
 
