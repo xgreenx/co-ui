@@ -2,7 +2,7 @@
 
 import { el } from '../dom.js'
 import { nameOf } from '../named.js'
-import { chained, chainTime, finished as ended, worth } from '../progress.js'
+import { chained, finished as ended, worth } from '../progress.js'
 import { plan, reading } from '../source.js'
 import { fold, part } from './tile.js'
 
@@ -102,11 +102,9 @@ export function listing(pieces) {
     show(task) {
       const { points, rows: { length: open } } = task
       const closed = task.filled?.done ?? 0
-      const time = task.chain && chainTime(task.chain)
       pieces.fill(
         el('p', '', el('b', '', `${open}`), ' open', el('small', '', worth(open, points?.open, points?.open_without))),
         el('p', 'quiet', ended(task)),
-        ...(time ? [el('p', 'quiet', `chain: ${time}`)] : []),
       )
       const none = [
         ...(points?.open_without && open > points.open_without ? [`${points.open_without} open`] : []),

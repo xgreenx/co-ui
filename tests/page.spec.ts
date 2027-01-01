@@ -206,11 +206,13 @@ test('the tile of the pieces tells the points that are open and done, where any 
   task.points = { open: 1, done: 0, open_without: 6, done_without: 18 }
   company.move('store')
   await expect(lines).toHaveText(['7 open, 1+ points', '18 done'])
-  // The tile has room for the time alone, its page says the whole.
+  // The card's head has the time, and the page of the pieces the whole.
   task.chain = { pieces: 4, elsewhere: 1, minutes: 200, without: 1, stuck: 0 }
   company.move('store')
-  await expect(lines).toHaveText(['7 open, 1+ points', '18 done', 'chain: at least 3 h 20 min'])
-  await page.locator('#card .tile.parts').screenshot({ path: info.outputPath('tile.png') })
+  const head = page.locator('#card .top p')
+  await expect(head).toHaveText('18 of 25 pieces done, longest chain at least 3 h 20 min')
+  expect(await head.evaluate((one) => one.scrollWidth <= one.clientWidth && one.scrollHeight <= one.clientHeight), 'it is whole').toBe(true)
+  await page.locator('#card').screenshot({ path: info.outputPath('card.png') })
   await page.getByRole('button', { name: 'Open Pieces' }).click({ position: { x: 20, y: 12 } })
   await expect(page.locator('#card .page')).toContainText('Without points, so in no sum: 6 open.')
   await expect(page.locator('#card .page')).toContainText('Longest chain: 4 pieces, 1 of other epics, at least 3 h 20 min')
@@ -220,6 +222,7 @@ test('the tile of the pieces tells the points that are open and done, where any 
   delete task.chain
   company.move('store')
   await expect(lines).toHaveText(['7 open', '18 done'])
+  await expect(head).toHaveText('18 of 25 pieces done')
 })
 
 test('the finished pieces are read once their line is opened, and again when one more is done', async ({ company, page }) => {
