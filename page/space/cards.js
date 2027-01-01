@@ -232,7 +232,10 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
     /** What was written over the last picture. */
     written: () => written,
     /** Measures anew at the next chance: another system is shown. */
-    anew: () => void (measured = ''),
+    anew() {
+      measured = ''
+      stood = false
+    },
     /** Stops the measure that waits for the room. */
     stop: () => clearTimeout(settling),
   }
