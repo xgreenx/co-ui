@@ -221,7 +221,7 @@ export function talk(send, goes, seen) {
   return {
     place,
     /**
-     * Shows the talk named `name`, which `reader` reads; what is typed below it goes out as `word`.
+     * Shows the talk named `name`, which `read` reads; what is typed below it goes out as `word`.
      * What waits on the owner in it stands among the sentences, by its time.
      * @param {string} name @param {Read} read @param {(text: string, goes: Reads | null | undefined) => Word} word gets whom a comment asks as it goes out @param {Asked[]} asked
      */
