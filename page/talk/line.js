@@ -1,10 +1,10 @@
 // How one entry of a talk looks, and what of it the talk asks: whether the page draws it, and when it was said.
 
-import { clock, el, linked, moment } from '../dom.js'
+import { clock, el, linked, moment, worded } from '../dom.js'
 import { nameOf } from '../named.js'
 import { numbered } from '../waiting.js'
 
-/** @import { Said, Settled, Stands, WordReader } from '../answers.js' */
+/** @import { Reads, Said, Settled, Stands, WordReader } from '../answers.js' */
 
 /** A member reads a word within seconds, or at the end of the step it is in. */
 const LATE_MS = 2 * 60_000
@@ -21,6 +21,18 @@ export const known = (entry) => KINDS.includes(entry.kind)
 
 /** How long until a word that nobody has read is late, in ms; none for any other. @param {Said} entry */
 export const patience = (entry) => (entry.kind === 'word' && (entry.stands?.is === 'sent' || entry.stands?.is === 'unsent') ? Date.parse(entry.stands.since) + LATE_MS - Date.now() : undefined)
+
+/**
+ * Whether a talk changes as a member begins or ends a turn: who works on its piece, or who has a word without an answer.
+ * @param {Reads | null | undefined} goes @param {Said[]} entries
+ */
+export const turns = (goes, entries) => goes?.is === 'piece' || entries.some((one) => one.kind === 'word' && one.stands)
+
+/** How long until the next word that nobody has read is late and looks otherwise, in ms; none where there is none. @param {Said[]} entries */
+export function aging(entries) {
+  const soon = entries.map(patience).filter((ms) => ms !== undefined && ms > 0)
+  return soon.length ? Math.min(...soon.map(Number)) + 50 : undefined
+}
 
 /** The decisions that stand on a sentence. @param {Settled[]} settled */
 const outcome = (settled) =>
@@ -66,14 +78,14 @@ export function line(entry, files) {
   const foot = (...words) => el('small', 'quiet', [...words, time].filter(Boolean).join(' · '))
   if (entry.kind === 'merged') return el('li', 'theirs', el('p', '', ...linked(entry.prs.join(' '))), foot('Merged'))
   if (entry.kind === 'answer' || entry.kind === 'note') {
-    return el('li', 'theirs', el('p', '', ...(entry.text === null ? [`${entry.kind === 'note' ? 'A note' : 'An answer'} that is hidden on this page`] : [...(entry.kind === 'note' && entry.late ? [el('b', '', `Why ${entry.late.row} ran over, ${entry.late.part}: `)] : []), ...linked(entry.text)])), ...files, foot(entry.by ? nameOf(entry.by) : 'A member'))
+    return el('li', 'theirs', el('p', '', ...(entry.text === null ? [`${entry.kind === 'note' ? 'A note' : 'An answer'} that is hidden on this page`] : [...(entry.kind === 'note' && entry.late ? [el('b', '', `Why ${entry.late.row} ran over, ${entry.late.part}: `)] : []), ...worded(entry.text)])), ...files, foot(entry.by ? nameOf(entry.by) : 'A member'))
   }
   const words = entry.kind === 'word' && !entry.stands ? foot(reading(entry.readers)) : foot()
   if (entry.kind === 'word' && entry.stands) {
     const { stands, readers } = entry
     words.prepend(stands.is === 'sent' || stands.is === 'unsent' ? el('strong', 'sent', sent(stands, Number(patience(entry)) <= 0)) : having(stands, readers), ...(time ? [' · '] : []))
   }
-  return el('li', 'yours', el('p', '', ...linked(entry.text)), ...files, words, ...outcome(entry.settled))
+  return el('li', 'yours', el('p', '', ...worded(entry.text)), ...files, words, ...outcome(entry.settled))
 }
 
 /** Whether a sentence was said after `since`; one without a time stands at the start of its day. @param {Said} entry @param {string} since */

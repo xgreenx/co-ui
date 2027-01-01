@@ -299,7 +299,7 @@ test('a thumb meets what stands small in the chat', async ({ company, page, isMo
   await page.screenshot({ path: test.info().outputPath('small.png') })
 })
 
-// Break: take `white-space` from `.log .files .name` in card.css.
+// Break: take `white-space` from `.log .files .name` in talk/line.css.
 test('a long file name is cut short beside its Save', async ({ company, page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   const said = company.answers['page.talk']!.entries[0]!

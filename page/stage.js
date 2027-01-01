@@ -54,7 +54,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   /** The card's script, loaded when a card is first opened. @type {typeof import('./card.js') | undefined} */
   let made
   /** Loads it with the buttons and the forms on a card. */
-  const cards = loadOnce(async () => (await Promise.all([styled(import('./card.js'), 'ask.css', 'card.css', 'say/field.css'), tools()]))[0])
+  const cards = loadOnce(async () => (await Promise.all([styled(import('./card.js'), 'ask.css', 'talk/line.css', 'card.css', 'say/field.css'), tools()]))[0])
   /** Where the card stands in its window. */
   const stage = el('div', 'stage')
   /** Leads from one question to the next, while the address was reached by their button. @type {ReturnType<typeof import('./walk.js').walk> | undefined} */

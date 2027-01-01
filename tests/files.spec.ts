@@ -122,7 +122,7 @@ async function pressed(page: Page, link: Locator, meanwhile: () => Promise<unkno
   await page.mouse.up()
 }
 
-// Breaks: leave the width of `.picture` in card.css to what it holds; take its class off in files.js where no picture comes;
+// Breaks: leave the width of `.picture` in talk/line.css to what it holds; take its class off in files.js where no picture comes;
 // leave its `pointer-events` out.
 for (const [what, kind] of [['come', 'picture'], ['do not come', 'none'], ['are no pictures', 'text']] as const)
   for (const on of ['plan.pdf', 's3.png'])

@@ -2,7 +2,8 @@
 // of the page fails. co tells it each change by itself. It reads the talk of a row while that is opened; a comment goes
 // as the owner's word about that row.
 
-import { AGAIN_MS, byId, clock, day, el, linked, moment, plainButton, prLink, styled } from './dom.js'
+import { AGAIN_MS, byId, clock, day, el, moment, plainButton, prLink, styled } from './dom.js'
+import { attached } from './files.js'
 import { finger, lifted } from './finger.js'
 import { store, stored } from './kept.js'
 import { sending } from './say/sending.js'
@@ -12,9 +13,11 @@ import { REST_MS, follow, read } from './source.js'
 import { still } from './still.js'
 import { Things } from './stream.js'
 import { summed } from './summed.js'
+import { aging, known, line, patience, turns } from './talk/line.js'
 import { readBy } from './talk/reads.js'
 
-/** @import { Answered, Awaited, Marks, Named, Review, RowRequest, Said, Table, TableCancelled, TableEpic, TableRow, TableStage, Talk, TimePart, TimeUsed, Word } from './answers.js' */
+/** @import { Drawn } from './talk/line.js' */
+/** @import { Answered, Awaited, Marks, Named, Review, RowRequest, Table, TableCancelled, TableEpic, TableRow, TableStage, Talk, TimePart, TimeUsed, Word } from './answers.js' */
 
 /** What each stage is called for the reader, in their order. @type {Record<TableStage, string>} */
 const STAGES = {
@@ -48,7 +51,7 @@ const drafts = new Map()
 const told = new Map()
 /** The rows whose comment is on its way. */
 const going = new Set()
-/** The comments of each opened row with their answers, by key, as last read, and who reads a new one; null where they did not load. @type {Map<string, { said: Said[], goes: Talk['goes_to'] } | null>} */
+/** The talk of each opened row by key, as last read: its entries that the page can draw, the newest first, whether it has others, and who reads a new comment; null where it did not load. @type {Map<string, { said: Drawn[], lacks: boolean, goes: Talk['goes_to'] } | null>} */
 const talks = new Map()
 /** Each epic's place on the page and its head, which stay from one read to the next. @type {Map<string, { section: HTMLElement, head: HTMLButtonElement, sums: HTMLElement, place: Place }>} */
 const sections = new Map()
@@ -181,7 +184,7 @@ const EDGE = 80
 const FASTEST = 3
 /** Takes away the mark of where it would go: nothing is sent from here. */
 function unaim() {
-  for (const one of list.querySelectorAll('.over, .under')) one.classList.remove('over', 'under')
+  for (const one of list.querySelectorAll(':is(.piece, .epic):is(.over, .under)')) one.classList.remove('over', 'under')
 }
 /** Where a dragged thing would go: before this node or after it. @param {Element} node @param {{ clientY: number }} event */
 function aim(node, event) {
@@ -539,7 +542,7 @@ function goneOf(epic, row) {
 function pieceOf(epic, row) {
   // Talk not read yet and talk that did not load are told apart, which JSON's null for both would not.
   const talk = talks.has(row.key) ? talks.get(row.key) ?? 'lost' : 'unread'
-  const from = JSON.stringify([epic.id, row, opened.has(row.key), talk, told.get(row.key) ?? null, going.has(row.key),
+  const from = JSON.stringify([epic.id, row, opened.has(row.key), talk, talks.get(row.key)?.said.map((entry) => Number(patience(entry)) <= 0), told.get(row.key) ?? null, going.has(row.key),
     // A piece it waits for is a button only while the table has it.
     (row.waits ?? []).map((one) => one.kind === 'piece' && !!rowNow(one.key))])
   const was = pieces.get(row.key)
@@ -618,33 +621,30 @@ function pieceOf(epic, row) {
   return piece
 }
 
-/**
- * A text with the words between `**` bold and each address on GitHub a link. Between backticks the stars are a path's,
- * and bold ends with its line.
- * @param {string} text @returns {(string | HTMLElement)[]}
- */
-const worded = (text) =>
-  text.split(/(`[^`\n]*`)/).flatMap((piece, code) =>
-    code % 2 ? linked(piece) : piece.split(/\*\*([^\n]+?)\*\*/).flatMap((part, i) => /** @type {(string | HTMLElement)[]} */ (i % 2 ? [el('strong', '', ...linked(part))] : linked(part))))
+/** The files of each entry as they were made: a picture made again is blank until it has loaded. @type {Map<string, HTMLElement[]>} */
+const files = new Map()
+/** @param {string} key of its row @param {Drawn} entry */
+function filesOf(key, entry) {
+  if (!('files' in entry) || !entry.files?.length) return []
+  const name = JSON.stringify([key, entry.place, entry.files])
+  const made = files.get(name) ?? attached(entry.files)
+  files.set(name, made)
+  return made
+}
 
-/** The row's comments with their answers, and the field for a new one. @param {TableEpic} epic @param {TableRow} row */
+/** The row's talk, the newest last, and the field for a new comment. @param {TableEpic} epic @param {TableRow} row */
 function openOf(epic, row) {
   const box = el('div', 'open')
   const talk = talks.get(row.key)
   if (talk === undefined) box.append(el('p', 'quiet', 'The comments are being read…'))
   else if (talk === null) box.append(el('p', 'quiet', 'The comments did not load; they are read again with the table.'))
   else {
-    const words = talk.said.filter((said) => said.kind === 'word')
-    if (!words.length) box.append(el('p', 'quiet', 'No comment yet.'))
-    for (const word of words) {
-      if (word.kind !== 'word') continue
-      box.append(el('div', 'said', el('span', 'quiet', `You, ${word.at ? moment(word.at) : day(word.day)}`), ...worded(word.text)))
-      for (const answer of talk.said) {
-        if (answer.kind === 'answer' && answer.to === word.id) {
-          box.append(el('div', 'said answer', el('span', 'quiet', `${answer.by ?? 'A member'}, ${answer.at ? moment(answer.at) : day(answer.day)}`), ...worded(answer.text ?? '')))
-        }
-      }
-    }
+    const days = Map.groupBy(talk.said.toReversed(), (entry) => day(entry.at ?? entry.day))
+    const log = el('div', 'log', ...[...days].flatMap(([date, said]) => [el('h3', '', date), el('ul', '', ...said.map((entry) => line(entry, filesOf(row.key, entry))))]))
+    // A newer talk may be read while this one still stands.
+    log.dataset.newest = talk.said[0]?.place
+    box.append(days.size ? log : el('p', 'quiet', 'No comment yet.'))
+    if (talk.lacks) box.append(el('p', 'quiet', 'Some of what was said is not shown here.'))
   }
   const field = el('textarea', '')
   field.rows = 2
@@ -687,22 +687,38 @@ async function sent(word) {
 
 /** The newest place of each row's talk that co heard he was shown. @type {Map<string, string>} */
 const marked = new Map()
-/**
- * Tells co that he was shown a row's talk down to its newest entry, so its answers count as new no more.
- * @param {string} key @param {{ task: string, row: string }} at @param {string | undefined} place
- */
-function shown(key, at, place) {
-  if (!place || document.hidden || !opened.has(key) || marked.get(key) === place) return
-  marked.set(key, place)
-  seen(at.task, place, at.row).catch(() => marked.delete(key))
+/** Sees the newest line of each talk that stands in the table. */
+let sights = new IntersectionObserver(() => {})
+/** Tells co how far he was shown the talk of each opened row, once the end of its newest line is in sight. */
+function shown() {
+  sights.disconnect()
+  /** @type {Map<Element, () => void>} */
+  const ends = new Map()
+  // What the bar and an epic's head cover is not in sight.
+  sights = new IntersectionObserver((all) => {
+    for (const { isIntersecting, target } of all) if (isIntersecting && !document.hidden) ends.get(target)?.()
+  }, { rootMargin: `${-Math.ceil(sight(true).top)}px 0px 0px` })
+  for (const [key, at] of opened) {
+    const log = pieces.get(key)?.node.querySelector('.log')
+    const place = log instanceof HTMLElement ? log.dataset.newest : undefined
+    const end = log?.querySelector(':scope > ul:last-of-type > li:last-child > :last-child')
+    if (!place || !end?.isConnected || marked.get(key) === place) continue
+    ends.set(end, () => {
+      if (marked.get(key) === place) return
+      marked.set(key, place)
+      seen(at.task, place, at.row).catch(() => marked.delete(key))
+    })
+    sights.observe(end)
+  }
 }
 
-/** Reads the comments of an opened row with their answers, every part of them. @param {string} key */
+/** Reads the talk of an opened row, every part of it. @param {string} key */
 async function talkOf(key) {
   const at = opened.get(key)
   if (!at) return
-  /** @type {Said[]} */
+  /** @type {Drawn[]} */
   const all = []
+  let lacks = false
   /** @type {Talk['goes_to']} */
   let goes
   try {
@@ -712,14 +728,15 @@ async function talkOf(key) {
       /** @type {Talk} */
       const part = await read('page.talk', new AbortController().signal, { task: at.task, row: at.row, ...(before && { before }) })
       goes ??= part.goes_to
-      all.push(...part.entries)
+      all.push(...part.entries.filter(known))
+      // A question stands on his own list.
+      lacks ||= part.hidden > 0 || part.entries.some((entry) => !known(entry) && entry.kind !== 'question')
       before = part.next
     } while (before)
-    talks.set(key, { said: all, goes })
+    talks.set(key, { said: all, lacks, goes })
     // Nothing is drawn anew while he writes, and then he wants to know who reads it.
     const by = pieces.get(key)?.node.querySelector('.readby')
     if (by && by.textContent !== readBy(goes)) by.textContent = readBy(goes)
-    shown(key, at, all[0]?.place)
   } catch {
     talks.set(key, null)
   }
@@ -765,9 +782,9 @@ function draw() {
   all.disabled = !!words
   all.textContent = anyOpen() ? 'Close all' : 'Open all'
   const { sum } = table
-  const shown = epics.reduce((all, [, rows]) => all + rows.length, 0)
+  const drawn = epics.reduce((all, [, rows]) => all + rows.length, 0)
   const gones = table.epics.reduce((all, epic) => all + epic.cancelled.length, 0)
-  byId('sum').textContent = `${counted(table.epics.length, 'epic')}, ${shown < sum.rows ? `${shown} shown of ` : ''}${counted(sum.rows, 'piece')}, ${counted(sum.points, 'point')}` +
+  byId('sum').textContent = `${counted(table.epics.length, 'epic')}, ${drawn < sum.rows ? `${drawn} shown of ` : ''}${counted(sum.rows, 'piece')}, ${counted(sum.points, 'point')}` +
     (gones ? `, ${gones} cancelled` : '') +
     (table.hidden ? `. ${table.hidden} not shown: their words name something this page never shows` : '') +
     (table.unread_in.length ? `. Not read: ${table.unread_in.join(', ')}` : '')
@@ -780,11 +797,28 @@ function draw() {
   if (moved) inSight(nodeOf(moved))
   aimNow()
   steady()
+  shown()
+  clearTimeout(ages)
+  const soon = aging([...opened.keys()].flatMap((key) => talks.get(key)?.said ?? []))
+  ages = soon === undefined ? undefined : setTimeout(late, soon)
+}
+
+/** Until the next comment that nobody has read is late. @type {ReturnType<typeof setTimeout> | undefined} */
+let ages
+/** A comment is late by now, and says so once he presses nothing. */
+async function late() {
+  const mine = ages
+  await lifted()
+  if (mine === ages) draw()
 }
 
 /** Ends the waits for a change once the page is hidden. */
 let looks = new AbortController()
-document.addEventListener('visibilitychange', () => (document.hidden ? looks.abort() : rested()))
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return looks.abort()
+  rested()
+  shown()
+})
 
 /** The signal of a wait for a change, as soon as the page is in view: co works out nothing for a page that nobody sees. */
 async function inView() {
@@ -851,9 +885,9 @@ async function hear() {
     try {
       const next = await follow(marks, signal)
       const moved = !marks || TALKS.some((mark) => next[mark] !== marks?.[mark])
-      // A turn that began or ended changes only who works on a piece.
+      // A turn that began or ended changes only who works on a piece, and who has a word without an answer.
       const turned = next.staff !== marks?.staff
-      for (const key of opened.keys()) if (moved || (turned && talks.get(key)?.goes?.is === 'piece')) void talkOf(key)
+      for (const key of opened.keys()) if (moved || (turned && turns(talks.get(key)?.goes, talks.get(key)?.said ?? []))) void talkOf(key)
       marks = next
     } catch {
       if (!signal.aborted) await again()

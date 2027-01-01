@@ -167,6 +167,15 @@ export function linked(text) {
 }
 
 /**
+ * A text with the words between `**` bold and each address on GitHub a link. Between backticks the stars are a path's,
+ * and bold ends with its line.
+ * @param {string} text @returns {(string | HTMLElement)[]}
+ */
+export const worded = (text) =>
+  text.split(/(`[^`\n]*`)/).flatMap((piece, code) =>
+    code % 2 ? linked(piece) : piece.split(/\*\*([^\n]+?)\*\*/).flatMap((part, i) => /** @type {(string | HTMLElement)[]} */ (i % 2 ? [el('strong', '', ...linked(part))] : linked(part))))
+
+/**
  * The way to a page on GitHub; none for any other address.
  * @param {string} address
  * @param {string} [words]
