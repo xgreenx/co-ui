@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { Merges } from '../page/answers.js'
-import { type Company, expect, test } from './open.js'
+import { type Company, expect, rest, test } from './open.js'
 
 const view = (page: Page) => page.getByRole('region', { name: 'Merges' })
 const button = (page: Page, name: string) => view(page).getByRole('button', { name })
@@ -191,4 +191,71 @@ test('the bar shows the whole name of the open view with wide letters too', asyn
   await company.open('/#merges')
   await expect(view(page).getByRole('heading').first()).toBeVisible()
   await expect(page.locator('#to-merges')).toBeInViewport({ ratio: 1 })
+})
+
+// Breaks: draw only the holds that were read last; leave out the height; or let a new one stand where an ended one stood.
+test('a hold that ends keeps its line, place and height until he leaves the view', async ({ company, page }) => {
+  const { holds } = company.answers.merges!
+  const [first] = holds
+  const more = (n: number) => ({ ...structuredClone(first!), pr: { ...first!.pr, number: n }, reason: `Waits for town ${n}.` })
+  first!.by = 'a-member-with-a-long-name-that-takes-more-than-one-line-of-a-narrow-window'
+  says(company, { holds: [first!, more(71), more(72)] })
+  await page.setViewportSize({ width: 390, height: 800 })
+  await company.open('/#merges')
+  const lines = view(page).getByRole('listitem')
+  await expect(lines.first().locator('strong')).toHaveText('Print the menu for summer')
+  await rest(page)
+  const boxes = async () => Promise.all([0, 1, 2].map(async (i) => (await lines.nth(i).boundingBox())!))
+  const stood = await boxes()
+  const same = async () => {
+    for (const [i, { y, height }] of (await boxes()).entries()) {
+      expect(Math.abs(y - stood[i]!.y)).toBeLessThan(2)
+      expect(Math.abs(height - stood[i]!.height)).toBeLessThan(2)
+    }
+  }
+  // Its title goes with it from what is read.
+  company.answers['page.merge_titles'] = { titles: [] }
+  says(company, { holds: [more(71), more(72)] })
+  company.move('prs')
+  await expect(lines.first()).toContainText('No longer on hold.')
+  await expect(lines.first().locator('strong')).toHaveText('Print the menu for summer')
+  await expect(view(page).getByRole('heading', { name: 'On hold: 2' })).toBeVisible()
+  await same()
+  says(company, { holds: [more(70), more(71), more(72)] })
+  company.move('prs')
+  await expect(lines.nth(3)).toContainText('Waits for town 70.')
+  await expect(lines.first()).toContainText('No longer on hold.')
+  await same()
+  await page.evaluate(() => { location.hash = 'priorities' })
+  await expect(lines.first()).toBeHidden()
+  await page.evaluate(() => { location.hash = 'merges' })
+  await expect(lines.first()).toContainText('Waits for town 70.')
+  await expect(view(page)).not.toContainText('No longer on hold.')
+})
+
+// Break: leave `data-mark` off the button, and a later click sends the opposite.
+test('a hand that rests where it turned merging off turns nothing on', async ({ company, page, isMobile }) => {
+  test.skip(isMobile, 'A finger rests nowhere before it presses.')
+  company.press = (sent) => {
+    if (sent.send !== 'self_merge') return
+    says(company, { switched: { to: sent.switch, by: 'owner', at } })
+    company.move('store')
+    return { self_merge: sent.switch }
+  }
+  await company.open('/#merges')
+  const stop = button(page, 'Stop merging by itself')
+  await expect(stop).toBeVisible()
+  await rest(page)
+  const { x, y, width, height } = (await stop.boundingBox())!
+  const again = () => page.mouse.click(x + width / 2, y + height / 2)
+  await again()
+  await expect(button(page, 'Let finished pull requests merge by themselves')).toBeEnabled()
+  for (const wait of [500, 1_500, 2_000, 1_000]) {
+    await page.waitForTimeout(wait)
+    await again()
+  }
+  company.move('prs')
+  await rest(page)
+  await again()
+  expect(company.sent).toEqual([{ send: 'self_merge', switch: 'off' }])
 })

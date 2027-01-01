@@ -42,15 +42,26 @@ function head(merges) {
 /** Its title, once that is known, over its line. @param {HeldRequest['pr']} pr @param {string} [title] */
 const named = (pr, title) => [...(title ? [el('strong', '', title)] : []), request(pr)]
 
-/** @param {HeldRequest} held @param {string} [title] */
-const line = ({ pr, by, since, reason }, title) =>
-  el(
+/**
+ * A hold as it stands in the view, with the last title that came. One that has ended has the height that its line had.
+ * @typedef {{ held: HeldRequest, title?: string, height?: string }} Stood
+ */
+
+/** One request may have several holds. @param {HeldRequest} held */
+const keyOf = ({ pr: { owner, repo, number }, by, since }) => JSON.stringify([owner, repo, number, by, since])
+
+/** @param {Stood} stood */
+function line({ held: { pr, by, since, reason }, title, height }) {
+  const made = el(
     'li',
     '',
     ...named(pr, title),
     el('p', '', ...linked(reason ?? `The reason is hidden on this page; ask the ${nameOf('manager')}.`)),
-    el('p', 'quiet', `Put on hold by ${by ? nameOf(by) : 'a member'}, ${moment(since)}`),
+    el('p', 'quiet', height ? 'No longer on hold.' : `Put on hold by ${by ? nameOf(by) : 'a member'}, ${moment(since)}`),
   )
+  if (height) made.style.minHeight = height
+  return made
+}
 
 /** How it ended. @param {MergedRequest} merged */
 function ended({ pr, at, end, commit }) {
@@ -90,10 +101,35 @@ export function merges(place, press, expect) {
   let now
   /** The last titles that came: a read that fails takes none away, and the page forgets them with all it read. @type {MergeTitles['titles']} */
   let titles = []
+  /** The holds in the order of their lines, which each keeps until he leaves the view. @type {Stood[]} */
+  let stood = []
+  addEventListener('hashchange', () => {
+    // A card opens over the list, which stands on under it.
+    if (/^#(merges|task)(\/|$)/.test(location.hash)) return
+    stood = []
+    stand()
+    draw()
+  })
 
   /** @param {HeldRequest['pr']} pr */
   const titleOf = ({ owner, repo, number }) =>
     titles.find(({ pr }) => pr.number === number && pr.repo === repo && pr.owner === owner)?.title
+
+  /** Brings the lines to the holds as they were read last: one that has ended stays, and a new one comes last. */
+  function stand() {
+    const fresh = new Map(now?.holds.map((held) => [keyOf(held), held]))
+    // Where he sees none of them, or nobody knows what may be shown, none stays.
+    const lines = now && place.offsetHeight ? body.querySelectorAll('li') : []
+    /** @type {Stood[]} */
+    const kept = stood.slice(0, lines.length).map((one, i) => {
+      const held = fresh.get(keyOf(one.held))
+      if (!held) return { ...one, height: one.height ?? getComputedStyle(lines[i]).height }
+      fresh.delete(keyOf(held))
+      return { held, title: one.title }
+    })
+    for (const held of fresh.values()) kept.push({ held })
+    stood = kept.map((one) => ({ ...one, title: titleOf(one.held.pr) ?? one.title }))
+  }
 
   /** @param {Switching['switch']} to */
   async function send(to) {
@@ -118,6 +154,8 @@ export function merges(place, press, expect) {
     const made = button(on ? 'Stop merging by itself' : 'Let finished pull requests merge by themselves', () => void send(on ? 'off' : 'on'), !on)
     made.id = 'self-merge'
     made.dataset.to = on ? 'off' : 'on'
+    // The opposite one that his press brings under his hand is another question.
+    made.dataset.mark = made.dataset.to
     made.disabled = busy
     return [el('p', 'buttons', made)]
   }
@@ -132,7 +170,7 @@ export function merges(place, press, expect) {
       ...turning(now),
       ...(busy ? [el('p', 'quiet', SENDING)] : note ? [el('p', 'late', note)] : []),
       el('h2', '', all ? `On hold: ${all}` : 'Nothing is on hold'),
-      ...(holds.length ? [el('ul', '', ...holds.map((held) => line(held, titleOf(held.pr))))] : []),
+      ...(stood.length ? [el('ul', '', ...stood.map(line))] : []),
       ...(hidden ? [el('p', 'quiet', `${hidden} of them hidden on this page; ask the ${nameOf('manager')}.`)] : []),
       ...(merged.length || unseen ? [el('h2', '', `Merges by itself, last ${merged_days} days`)] : []),
       ...(merged.length ? [el('ul', '', ...merged.map((one) => outcome(one, titleOf(one.pr))))] : []),
@@ -150,6 +188,7 @@ export function merges(place, press, expect) {
       if (merges?.switched?.at !== now?.switched?.at) note = ''
       now = merges
       if (read !== null) titles = read?.titles ?? []
+      stand()
       draw()
     },
   }
