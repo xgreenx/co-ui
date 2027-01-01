@@ -1098,10 +1098,8 @@ export interface TableRow {
   late?: LateAnswer
   requests: RowRequest[]
   plain: { what: string | null; why: string | null; gives: string | null } | null
-  /** The owner's words at the row. */
+  /** The owner's words at the row. What is unread there stands in the mail's rows. */
   comments: number
-  /** The answers to them that he has not seen: the mail counts all that is new at a row. */
-  unseen?: number
 }
 
 /** A row's pull request. */
