@@ -191,7 +191,7 @@ test('a piece tells its own words, points and requests, and the open pieces it w
     { ...row('Second', 'waiting', 'First', 'Old'), elsewhere: [{ task: 'T-0009', row: 'Door', state: 'waiting' as const }, { task: 'T-0009', row: 'Key', state: 'done' as const }] },
   ]
   expect(pieceIn(own, rows, 'Second')).toEqual({ name: 'The Second', words: 'Second', points: null, done: false, hold: 'the spring', waits: ['The First', 'Door of T-0009'], prs: [pr] })
-  expect(pieceIn(own, rows, 'Second', [{ ...task!, id: 'T-0009', title: 'Town hall' }])!.waits).toEqual(['The First', 'Door of Town hall'])
+  expect(pieceIn(own, rows, 'Second', { tasks: { ...company(), tasks: [{ ...task!, id: 'T-0009', title: 'Town hall' }] } })!.waits).toEqual(['The First', 'Door of Town hall'])
   expect(pieceIn(own, rows, 'First')).toMatchObject({ words: null, points: 0, waits: [], hold: null })
   expect(pieceIn(own, rows, 'Old')).toMatchObject({ points: 5, done: true })
   expect([pieceIn(own, rows, 'Gone'), pieceIn(own, rows, 'Nothing')]).toEqual([undefined, undefined])

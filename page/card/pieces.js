@@ -1,7 +1,8 @@
 // The pieces of a task on its card: who has one, and those that are done.
 
-import { counted, el } from '../dom.js'
+import { el } from '../dom.js'
 import { nameOf } from '../named.js'
+import { some } from '../parts.js'
 import { plan, reading } from '../source.js'
 import { fold, part } from './tile.js'
 
@@ -63,7 +64,7 @@ function finished() {
 export const pieceName = (row) => row.label ?? row.id ?? 'A piece hidden on this page'
 
 /** The points of so many pieces, `without` of which say none, so that there are more; nothing where no piece says any. @param {number} pieces @param {number} [points] @param {number} [without] */
-const worth = (pieces, points = 0, without = pieces) => (pieces <= without ? '' : without ? `, ${points}+ points` : `, ${counted(points, 'point')}`)
+const worth = (pieces, points = 0, without = pieces) => (pieces <= without ? '' : without ? `, ${points}+ points` : `, ${some(points, 'point')}`)
 
 /** What is open and what is done. @param {ReturnType<typeof tile>} pieces */
 export function listing(pieces) {

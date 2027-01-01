@@ -4,6 +4,7 @@
 
 import { called } from '../dom.js'
 import { firstTasks } from '../orbits.js'
+import { unfinished } from '../parts.js'
 import { asksOf } from '../waiting.js'
 import { pieceOf, planetOf } from './ids.js'
 
@@ -20,11 +21,11 @@ export const big = ({ filled }) => (filled?.all ?? 0) >= BIG
 export const movable = ({ id, step, rows }) => !pieceOf(id) || (step !== 'done' && !!rows[0]?.id)
 
 /** The pieces that are not finished. @param {PlanRow[]} rows */
-const open = (rows) => rows.filter(({ state }) => state === 'waiting' || state === 'held')
+const open = (rows) => rows.filter(unfinished)
 
 /** Whether a piece comes after one that is still open, here or in another task. @param {PlanRow} row @param {Set<string | null>} ahead */
 const blocked = ({ after, elsewhere }, ahead) =>
-  after.some((id) => ahead.has(id)) || elsewhere.some(({ state }) => state === 'waiting' || state === 'held')
+  after.some((id) => ahead.has(id)) || elsewhere.some(unfinished)
 
 /** Each step from an open piece to an open one that waits for it. @param {PlanRow[]} rows all of the plan @returns {Chain['steps']} */
 export function steps(rows) {

@@ -13,7 +13,8 @@ import { working } from './card/team.js'
 import { TITLES, button, icon, ring, tile } from './card/tile.js'
 import { slider } from './glass.js'
 import { held } from './held.js'
-import { another, called, counted, el } from './dom.js'
+import { another, called, el } from './dom.js'
+import { some } from './parts.js'
 import { plan, said } from './source.js'
 import { planetOf } from './space/ids.js'
 import { steady } from './steady.js'
@@ -203,15 +204,17 @@ export function card(place, acts, says, close, turned, step) {
       crew.another()
       list.another()
     }
-    const piece = row === undefined ? undefined : rows && pieceIn(task, rows, row, parts.tasks?.tasks)
+    const piece = row === undefined ? undefined : rows && pieceIn(task, rows, row, parts)
     within = row === undefined ? undefined : called(task)
     title.textContent = piece?.name ?? row ?? called(task)
     share.place.hidden = !task.filled || !!within
     // On a narrow card the end of a long name is cut, and not the points.
-    sub.textContent = within ? (piece && piece.points !== null ? `${counted(piece.points, 'point')}, a piece of ${within}` : `A piece of ${within}`) : task.filled ? `${task.filled.done} of ${task.filled.all} pieces done` : ''
+    sub.textContent = within ? (piece && piece.points !== null ? `${some(piece.points, 'point')}, a piece of ${within}` : `A piece of ${within}`) : task.filled ? `${task.filled.done} of ${task.filled.all} pieces done` : ''
     if (task.filled) share.fill(task.filled.done / task.filled.all)
     // The server tells which decisions, features and questions are the task's, and of no piece.
-    for (const one of [pieces, decisions, features]) one.place.hidden = !!within
+    for (const one of [pieces, decisions]) one.place.hidden = !!within
+    // Of a task its own tile says whether it stands, and until then it moves no other.
+    if (within) features.place.hidden = true
     home.classList.toggle('piece', !!within)
 
     const asksHim = listed(waits).filter((wait) => wait.task === task.id)

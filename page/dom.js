@@ -154,9 +154,6 @@ const MOMENT = /(?<=\/blob\/HEAD)@%7B[^/]*%7D(?=\/)/
  */
 export const called = (task) => task.title ?? task.id
 
-/** So many of a thing, in words. @param {number} n @param {string} noun */
-export const counted = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`
-
 /**
  * A text with each address on GitHub in it as a link; any other address stays text. The link's words are the address,
  * since a member wrote it: the owner sees whose repository it opens. Only a file's moment is left out. One

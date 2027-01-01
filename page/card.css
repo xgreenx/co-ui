@@ -353,6 +353,7 @@
   .what { line-height: 1.2; }
   .now { font-size: 1.1rem; }
   .some li { padding: 0; }
+  .some li.words { -webkit-line-clamp: 1; }
   .home .steps { display: none; }
   .bubble, .drop { top: 0.65rem; }
   /* The answers stand side by side. */

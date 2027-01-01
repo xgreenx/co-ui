@@ -118,8 +118,9 @@ test('the card of a piece tells its state, its member, its words and what it wai
   expect(company.queries['page.history'] ?? '').not.toContain('Walls')
 })
 
-// Breaks: let long words push out what it waits for; tell the task's time as that of a pause; leave out the requests that name the piece, or take in those of others;
-// say that nothing was decided, or show the features of the whole task; or compare the chat's task with the piece's id.
+// Breaks: let long words push out what it waits for; tell the task's time as that of a pause; leave out the requests that
+// name the piece, or take in those of others; say that nothing was decided, or show the features of the whole task; or
+// look for the chat's piece under the id of its planet.
 test('the card of a piece says why it is on hold, and has its own requests and its member at work', async ({ company, page }, info) => {
   const task = big(company)
   const [first] = company.answers.tasks!.tasks
