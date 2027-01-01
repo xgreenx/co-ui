@@ -73,6 +73,9 @@ for (const [where, width, height] of [['a phone', 390, 844], ['a laptop', 1440, 
     await rest(page)
     await quick(page, first!.what).getByRole('button', { name: 'no' }).click()
     await expect(line(page, first!.what).locator('summary strong')).toHaveText(`You said no: ${first!.what}`)
+    // The page stays where he answered, which may leave the first words above its edge.
+    await line(page, first!.what).locator('summary strong').evaluate((words) => words.scrollIntoView({ block: 'center' }))
+    await rest(page)
     await all()
     await page.screenshot({ path: info.outputPath('answered.png') })
   })
@@ -152,6 +155,21 @@ for (const opened of [false, true])
     await expect(its).toHaveCount(0)
     await expect(page.locator('#waits .waits-line').first()).toContainText('town 9')
   })
+
+// Break: take the address for the view: without 3D the list stands in the space's place too.
+test('an ended line stays as he goes to the space whose place the list has', async ({ company, page }) => {
+  await company.open('/#waits')
+  const waits = company.answers.waits!
+  await expect(line(page, 'Offer delivery')).toBeVisible()
+  waits.items = waits.items.slice(1)
+  company.move('waits')
+  await expect(line(page, 'Offer delivery')).toContainText('It no longer waits for you.')
+  await page.evaluate(() => { location.hash = 'shape' })
+  await expect(page.locator('#to-tasks')).toHaveAttribute('aria-current', 'page')
+  await expect(line(page, 'Offer delivery')).toBeVisible()
+  await page.evaluate(() => { location.hash = 'merges' })
+  await expect(line(page, 'Offer delivery')).toHaveCount(0)
+})
 
 // Break: keep each line that is off the list, also where he did not see it.
 test('a line that left the list while he was elsewhere is gone when he comes back', async ({ company, page }) => {

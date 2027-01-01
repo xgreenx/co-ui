@@ -42,18 +42,8 @@ export function waits(view, acts, above, says) {
   // Its tab leads back to the list with the question still open. A question that is named before it is read keeps its name.
   addEventListener('hashchange', () => {
     if (location.hash === '#waits') name()
-    if (away && /^#waits(\/|$)/.test(location.hash)) {
-      away = false
-      settle.anew()
-    }
-    // A card opens over the list, which stands on under it.
-    if (/^#(waits|task)(\/|$)/.test(location.hash)) return
-    away = true
-    left()
   })
 
-  /** Whether he left the view since: its lines may stand elsewhere when he comes back. */
-  let away = false
   /** The keys of the list as it was read last, in its order. @type {string[]} */
   let order = []
 
@@ -89,10 +79,10 @@ export function waits(view, acts, above, says) {
     one.over()
   }
 
-  /** Opens the one that his press named, and leads there. @param {string} key */
-  function show(key) {
+  /** Opens the one that the address names, and leads there; he may read in the middle of one that stands open. @param {string} key @param {boolean} comes whether he came to the view just now */
+  function show(key, comes) {
     const one = drawn.get(key)
-    if (!one) return
+    if (!one || (one.item.open && !comes)) return
     one.item.open = true
     one.line.scrollIntoView({ block: 'start' })
   }
@@ -135,6 +125,11 @@ export function waits(view, acts, above, says) {
 
   return {
     show,
+    /** He came to the view, where its lines may stand elsewhere than before, or left it. @param {boolean} on */
+    seen(on) {
+      if (on) settle.anew()
+      else left()
+    },
     /**
      * @param {Parts} parts
      * @param {string} [named] the one to open first, and the first time to bring into sight
@@ -144,7 +139,7 @@ export function waits(view, acts, above, says) {
       draw(parts)
       const its = named === undefined ? undefined : drawn.get(named)
       if (first && its) {
-        if (!stood) show(/** @type {string} */ (named))
+        if (!stood) show(/** @type {string} */ (named), true)
         else its.item.open = true
       }
       stood ||= drawn.size > 0
