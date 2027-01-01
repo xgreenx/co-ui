@@ -42,14 +42,10 @@ export function waits(view, acts, above, says) {
   // Its tab leads back to the list with the question still open. A question that is named before it is read keeps its name.
   addEventListener('hashchange', () => {
     if (location.hash === '#waits') name()
-    if (away && /^#waits(\/|$)/.test(location.hash)) {
+    if (away && !view.hidden) {
       away = false
       settle.anew()
     }
-    // A card opens over the list, which stands on under it.
-    if (/^#(waits|task)(\/|$)/.test(location.hash)) return
-    away = true
-    left()
   })
 
   /** Whether he left the view since: its lines may stand elsewhere when he comes back. */
@@ -135,6 +131,10 @@ export function waits(view, acts, above, says) {
 
   return {
     show,
+    left() {
+      away = true
+      left()
+    },
     /**
      * @param {Parts} parts
      * @param {string} [named] the one to open first, and the first time to bring into sight

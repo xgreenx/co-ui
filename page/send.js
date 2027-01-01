@@ -119,7 +119,7 @@ const switching = (to) => ({ send: 'self_merge', switch: to })
 export const switchMerges = (to) => send(switching(to), to === 'on')
 
 /** Gets ready to turn it on. */
-export const expectMerges = () => expectPress(switching('on'), () => !!document.querySelector('#self-merge[data-to="on"]')?.getClientRects().length)
+export const expectMerges = () => expectPress(switching('on'), () => !!document.querySelector('#self-merge[data-mark="on"]')?.getClientRects().length)
 
 /**
  * The sentence of a word. It goes as a body: an address is kept in more places than the owner's words belong in.

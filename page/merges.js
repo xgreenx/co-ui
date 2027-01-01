@@ -5,6 +5,7 @@ import { button, commitLink, el, linked, moment, prLink, swap } from './dom.js'
 import { nameOf } from './named.js'
 import { request } from './request.js'
 import { SENDING } from './say/words.js'
+import { still } from './still.js'
 
 /** @import { HeldRequest, MergedRequest, Merges, MergeTitles, Parts, Refused, Switching, Switched } from './answers.js' */
 
@@ -103,13 +104,7 @@ export function merges(place, press, expect) {
   let titles = []
   /** The holds in the order of their lines, which each keeps until he leaves the view. @type {Stood[]} */
   let stood = []
-  addEventListener('hashchange', () => {
-    // A card opens over the list, which stands on under it.
-    if (/^#(merges|task)(\/|$)/.test(location.hash)) return
-    stood = []
-    stand()
-    draw()
-  })
+  const settle = still([place])
 
   /** @param {HeldRequest['pr']} pr */
   const titleOf = ({ owner, repo, number }) =>
@@ -153,9 +148,8 @@ export function merges(place, press, expect) {
     if (!on) expect()
     const made = button(on ? 'Stop merging by itself' : 'Let finished pull requests merge by themselves', () => void send(on ? 'off' : 'on'), !on)
     made.id = 'self-merge'
-    made.dataset.to = on ? 'off' : 'on'
     // The opposite one that his press brings under his hand is another question.
-    made.dataset.mark = made.dataset.to
+    made.dataset.mark = on ? 'off' : 'on'
     made.disabled = busy
     return [el('p', 'buttons', made)]
   }
@@ -179,9 +173,18 @@ export function merges(place, press, expect) {
     ]
   }
 
-  const draw = () => swap(body, el('div', '', ...drawn()))
+  const draw = () => {
+    swap(body, el('div', '', ...drawn()))
+    settle()
+  }
 
   return {
+    /** He left the view: what has ended goes. */
+    left() {
+      stood = []
+      stand()
+      draw()
+    },
     /** @param {Parts} parts */
     update({ merges, titles: read }) {
       // The switch itself answers a press whose answer was lost.

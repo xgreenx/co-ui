@@ -206,7 +206,8 @@ test('the list stays where he reads it as a card over it closes', async ({ compa
 })
 
 // Break: leave out `pagehide` of main.js, or tell the browser "manual" before `pageshow`.
-test('the list stays where he reads it as the page is loaded anew', async ({ company, page }) => {
+test('the list stays where he reads it as the page is loaded anew', async ({ company, page, browserName }) => {
+  test.skip(browserName !== 'firefox', 'The others bring the place back before the list is read.')
   long(company)
   await company.open('/#waits')
   const stands = await reads(page, page.locator(LISTS.waits).filter({ hasText: 'town 28?' }))

@@ -7,8 +7,9 @@ import { readTo } from './visit.js'
 /** @import { DockerWish, Parts, Shape, Switching } from './answers.js' */
 
 /**
- * A view draws the answers, and the roles' view the one that the address names. One that holds a list can show an entry.
- * @typedef {{ update(parts: Parts, role?: string): void, show?(key: string): void }} View
+ * A view draws the answers, and the roles' view the one that the address names. One that holds a list can show an entry,
+ * and hears that he left it; a card over it leaves it in sight.
+ * @typedef {{ update(parts: Parts, role?: string): void, show?(key: string): void, left?(): void }} View
  */
 
 /** Each view's place and its link; the address names it, and the first where it names none. */
@@ -97,6 +98,7 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
       return {
         update: (parts) => list.update(parts, named()),
         show: list.show,
+        left: list.left,
       }
     },
     priorities: async (place) => (await styled(import('./priorities.js'), 'priorities.css')).priorities(place, card.open, says.send, moves),
@@ -253,7 +255,10 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
     /** @type {readonly string[]} */
     const lists = enlisted() && view === 'shape' ? LISTS : []
     for (const [place, link] of VIEWS) {
-      byId(place).hidden = place !== view && !lists.includes(place)
+      const [it, hides] = [byId(place), place !== view && !lists.includes(place)]
+      const leaves = hides && !it.hidden
+      it.hidden = hides
+      if (leaves) opened.get(place)?.left?.()
       const tab = byId(link)
       const opens = place === view && !tab.ariaCurrent
       tab.ariaCurrent = place === view ? 'page' : null

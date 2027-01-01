@@ -136,11 +136,13 @@ test('a press acts at once, and only the one that begins it asks for the passkey
   await button(page, 'Stop merging by itself').click()
   await expect(view(page)).toContainText('You turned it off, ')
   await expect.poll(() => company.challenged).toEqual([{ send: 'self_merge', switch: 'on' }])
+  await rest(page)
   await button(page, 'Let finished pull requests merge by themselves').click()
   await expect(view(page)).toContainText('You turned it on, ')
   expect(company.sent).toEqual([{ send: 'self_merge', switch: 'off' }, { send: 'self_merge', switch: 'on' }])
 
   company.press = () => ({ refused: 'it did not switch' })
+  await rest(page)
   await button(page, 'Stop merging by itself').click()
   await expect(view(page)).toContainText('Nothing changed: it did not switch')
   await expect(button(page, 'Stop merging by itself')).toBeEnabled()
@@ -158,6 +160,7 @@ test('both switches say at once that the press is on its way', async ({ company,
       company.move('store')
       return { self_merge: to }
     }
+    await rest(page)
     await button(page, name).click()
     await expect(view(page)).toContainText(sent)
     await expect(button(page, name)).toBeDisabled()
@@ -197,7 +200,8 @@ test('the bar shows the whole name of the open view with wide letters too', asyn
 test('a hold that ends keeps its line, place and height until he leaves the view', async ({ company, page }) => {
   const { holds } = company.answers.merges!
   const [first] = holds
-  const more = (n: number) => ({ ...structuredClone(first!), pr: { ...first!.pr, number: n }, reason: `Waits for town ${n}.` })
+  // The oldest stands first.
+  const more = (n: number) => ({ ...structuredClone(first!), pr: { ...first!.pr, number: n }, since: `2026-05-04T09:${n - 50}:00Z`, reason: `Waits for town ${n}.` })
   first!.by = 'a-member-with-a-long-name-that-takes-more-than-one-line-of-a-narrow-window'
   says(company, { holds: [first!, more(71), more(72)] })
   await page.setViewportSize({ width: 390, height: 800 })
@@ -231,6 +235,30 @@ test('a hold that ends keeps its line, place and height until he leaves the view
   await page.evaluate(() => { location.hash = 'merges' })
   await expect(lines.first()).toContainText('Waits for town 70.')
   await expect(view(page)).not.toContainText('No longer on hold.')
+})
+
+// Break: leave `still` out of merges.js.
+test('the second of two taps on the switch does not turn it back', async ({ company, page, isMobile }) => {
+  test.skip(!isMobile, 'A hand that rests has a test of its own.')
+  says(company, { switched: { to: 'off', by: 'owner', at } })
+  company.press = (sent) => {
+    if (sent.send !== 'self_merge') return
+    says(company, { switched: { to: sent.switch, by: 'owner', at: '2026-05-04T09:30:00Z' } })
+    company.move('store')
+    return { self_merge: sent.switch }
+  }
+  await company.open('/#merges')
+  const start = button(page, 'Let finished pull requests merge by themselves')
+  await expect(start).toBeVisible()
+  const { x, y, height } = (await start.boundingBox())!
+  const tap = () => page.touchscreen.tap(x + 40, y + height / 2)
+  await tap()
+  await expect(button(page, 'Stop merging by itself')).toBeEnabled()
+  await tap()
+  await rest(page)
+  expect(company.sent).toEqual([{ send: 'self_merge', switch: 'on' }])
+  await tap()
+  await expect.poll(() => company.sent.length).toBe(2)
 })
 
 // Break: leave `data-mark` off the button, and a later click sends the opposite.
