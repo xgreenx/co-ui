@@ -113,8 +113,8 @@ export function standing(status, says, back) {
     piece(piece, mates, task) {
       const { paused } = task
       const its = mates.flatMap((mate) => mate.has.map((row) => ({ name: nameOf(mate.name), why: lower(pause(mate, row, task)) })))
-      const working = its.length > 0
       const { words, done, hold, waits, after, prs } = typeof piece === 'string' ? { words: null, done: false, hold: null, waits: [], after: [], prs: [] } : piece
+      const working = typeof piece !== 'string' && !done && !hold && !paused && its.length > 0
       /** What comes first, each with what is known of it. @param {(word: string) => (Node | string)[]} told */
       const first = (told) => [
         ...waits.map((name) => ({ what: [name], how: 'comes first' })),
@@ -127,11 +127,11 @@ export function standing(status, says, back) {
       aim.textContent = hold
       aim.hidden = !hold
       status.more.textContent = ''
-      work.hidden = done || !!hold || !working
+      work.hidden = !working
       doing.hidden = false
       swap(steps, el('div', ''))
       runs.fill([])
-      swap(doing, el('ul', '', ...(words ? [el('li', 'words', el('span', '', words))] : []), ...(now.textContent === 'In work' ? its : []).map(({ name, why }) => el('li', '', el('span', '', name), el('small', '', why || 'at work'))), ...first((word) => [short(word)]).map(({ what, how }) => el('li', '', el('span', '', ...what), el('small', '', how)))))
+      swap(doing, el('ul', '', ...(words ? [el('li', 'words', el('span', '', words))] : []), ...(working ? its : []).map(({ name, why }) => el('li', '', el('span', '', name), el('small', '', why || 'at work'))), ...first((word) => [short(word)]).map(({ what, how }) => el('li', '', el('span', '', ...what), el('small', '', how)))))
       goal.textContent = words ?? (typeof piece === 'string' ? piece : '')
       goal.hidden = !goal.textContent
       swap(rules, el('div', '', ...(hold ? [el('p', '', `On hold: ${hold}`)] : []), ...(paused && !done ? [el('p', '', `Its task is paused since ${moment(paused)}: nothing new starts in it.`)] : [])))

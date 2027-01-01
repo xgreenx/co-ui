@@ -57,7 +57,7 @@ export function pause({ member, works }, row, task) {
   if (!member) return ''
   const { state, stands, holds } = member
   /** @param {{ task: string | null, row: string | null }} of */
-  const its = (of) => of.row === (row && row.id) && (of.task ?? task.id) === task.id
+  const its = (of) => (row ? row.id !== null && of.row === row.id : of.row === null) && (of.task ?? task.id) === task.id
   if (state !== 'working' && stands && (stands.is === 'unable' || its(stands))) return why(stands)
   if (holds && !its(holds)) return 'Has something else in hand'
   return works ? '' : stands === null && !holds ? 'At rest' : standing(member)

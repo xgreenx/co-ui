@@ -235,6 +235,9 @@ test('the card of a piece says that it waits for a pull request, or that its tas
   await page.evaluate(() => { location.hash = '#task/T-0001%2FGate' })
   await expect(card.locator('#card-title')).toHaveText('The Gate')
   await expect(card.locator('.tile.status .now')).toHaveText('Its task is paused')
+  // Somebody has it, and still nothing is at work in it.
+  await expect(card.locator('.tile.status > .runs')).toBeHidden()
+  await expect(card.locator('.tile.status')).not.toContainText('dev-3')
 })
 
 // Breaks: take the pieces from the space; or say that a piece is not in the plan before that is read, or when it can't be.
