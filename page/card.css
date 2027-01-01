@@ -23,9 +23,10 @@
 .home, .page { position: absolute; inset: 0; }
 .home { display: grid; gap: 0.625rem; padding: 0.75rem; padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); grid-template: "top top" minmax(3.25rem, auto) "status status" minmax(var(--status, 5.4rem), 1.7fr) "needs needs" minmax(0, max-content) "decisions decisions" minmax(var(--decided, 4.6rem), 1.5fr) "parts team" var(--foot, minmax(5.5rem, 0.7fr)) / minmax(0, 1fr) minmax(0, 1fr); }
 .home.calm { grid-template: "top top" minmax(3.25rem, auto) "status status" minmax(0, 1.5fr) "decisions decisions" minmax(0, 1.4fr) "parts team" minmax(5.5rem, 0.6fr) / minmax(0, 1fr) minmax(0, 1fr); }
-/* A piece has no tiles of decisions and pieces: its state and its team take their room, in every layout. */
-.home.calm.piece > .status { grid-area: status-start / status-start / decisions-end / decisions-end; }
-.home.calm.piece > .team { grid-area: parts-start / parts-start / team-end / team-end; }
+/* A piece has no tile of pieces, and one of decisions only where some are its own: its state and its team take their room, in every layout. */
+.home.piece > .team { grid-area: parts-start / parts-start / team-end / team-end; }
+.home.calm.piece.bare > .status { grid-area: status-start / status-start / decisions-end / decisions-end; }
+.home.piece.bare:not(.calm) > .team { grid-area: decisions-start / parts-start / team-end / team-end; }
 /* Under an open page the tiles would shine through its glass. */
 .home[inert] { visibility: hidden; }
 /* The name stands on no glass: the ground darkens the planet behind it. */
@@ -355,6 +356,8 @@
   /* Both stand in one row, by their names; each opens as before. */
   .home[data-tight='beside'] { grid-template-areas: "top top" "status decisions" "needs needs" "parts team"; grid-template-rows: minmax(3.25rem, auto) minmax(2.75rem, 1fr) minmax(0, max-content) var(--foot, minmax(5.5rem, 0.7fr)); }
   /* A word that has no room for its whole line goes to a column out of sight. */
+  .home.piece.bare[data-tight='beside'] > .status { grid-area: status-start / status-start / decisions-end / decisions-end; }
+  .home.piece.bare[data-tight='beside']:not(.calm) > .team { grid-area: parts-start / parts-start / team-end / team-end; }
   .home[data-tight='beside'] .status .body { flex-flow: column wrap; }
   .home[data-tight='beside'] .status .body::before { content: ''; width: 100%; height: 1px; }
   .home[data-tight='beside'] .now { width: 100%; }

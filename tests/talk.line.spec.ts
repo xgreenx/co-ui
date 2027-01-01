@@ -1,10 +1,10 @@
 import type { Said, Stands, Talk } from '../page/answers.js'
 import { expect, test } from './open.js'
-import { opened, said } from './talk.js'
+import { grown, opened, said } from './talk.js'
 
 test('a sentence says what its reader waits for', async ({ company, page }) => {
   await page.clock.setFixedTime('2026-05-04T12:00:00Z')
-  const [first, second] = company.answers['page.talk']!.entries.filter(({ kind }) => kind === 'word')
+  const [first, second] = company.answers['page.talk']!.entries.filter((one) => one.kind === 'word' && one.id !== 'W-0004')
   if (first?.kind !== 'word' || second?.kind !== 'word') throw new Error('two words stand there')
   Object.assign(first.readers[0], { read: true, until: 'https://github.com/acme/site/pull/12' })
   first.stands = { is: 'taken', by: 'lead-1', role: 'team-lead', since: null }
@@ -21,7 +21,7 @@ test('an entry of a kind that the page does not know is left out, and all others
   entries.splice(1, 0, later('2026-05-04T08:30:00/one'))
   entries.unshift(later('2026-05-04T23:00:00/two'))
   const talk = await opened(company, page)
-  await expect(talk.locator('li:is(.yours, .theirs)')).toHaveCount(7)
+  await expect(talk.locator('li:is(.yours, .theirs)')).toHaveCount(10)
   await expect(talk).toContainText('Print the day on the bill too.')
 })
 
@@ -97,3 +97,15 @@ for (const [stands, first, late] of [
     await tab.clock.runFor(100_000)
     await expect(place.locator('.yours small strong')).toHaveText(late)
   })
+
+// Breaks: leave the end out of `KINDS`; call it what he said; or leave its requests, what it was split into or a comment's browser out.
+test('the end of each piece stands in the chat of its task, and every entry names its piece', async ({ company, page }, info) => {
+  const talk = await opened(company, page)
+  await grown(page)
+  await expect(talk.locator('.theirs > p')).toContainText(['Delivery was split into Calendar, Map', 'acme/site/pull/12', 'Calendar is done: acme/site/pull/12'])
+  await expect(talk.locator('.yours', { hasText: 'Show the bus stop too.' }).locator('small')).toHaveText(/ · from browser · Map · \d\d:30$/)
+  await expect(talk.locator('.yours', { hasText: 'Print the day on the bill too.' }).locator('small')).toHaveText(/ · from browser · \d\d:20$/)
+  await expect(talk.locator('.theirs', { hasText: 'The calendar is ready' }).locator('small')).toHaveText(/^lead-1 · Calendar · /)
+  await talk.getByRole('button', { name: 'Ask the lead now' }).scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath('epic.png') })
+})

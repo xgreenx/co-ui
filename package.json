@@ -2,7 +2,7 @@
   "private": true,
   "license": "FSL-1.1-ALv2",
   "type": "module",
-  "co": "7b506af525a38705eb75dd30dbeacb0168a78258",
+  "co": "6ccaf3d76bcd7f32c7662a8d20ce6692b1132051",
   "scripts": {
     "check": "tsc && node size.ts",
     "samples": "node samples.ts",

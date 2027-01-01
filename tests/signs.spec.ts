@@ -18,7 +18,7 @@ for (const [sign, name] of [['the red mark', 'Blocked'], ['the letter', '2 new t
     plain(company)
     const { tasks } = company.answers.tasks!
     tasks[3]!.blockers = [{ id: 'B1', by: 'dev-1', what: 'The key', to: 'dev-2', since: '2026-05-04T10:35:00Z' }]
-    company.answers.mail = { tasks: [{ task: 'T-0005', unread: 2 }] }
+    company.answers.mail = { tasks: [{ task: 'T-0005', unread: 2, rows: [] }] }
     await company.open()
     const one = page.getByRole('img', { name })
     await expect(one).toBeVisible()

@@ -8,7 +8,7 @@ import { ends } from './request.js'
 /** @import { buttons } from './press.js' */
 /** @import { ways } from './say/ways.js' */
 
-/** @typedef {{ key: string, n?: number, by: string | null, what: string, recommend: string | null, since: string, task?: string, link?: string, requests?: Item['requests'], mark?: string | null, details?: Details, stand?: Stand | null, answered?: Item['answered'], wrote?: Item['wrote'], question?: boolean }} Wait */
+/** @typedef {{ key: string, n?: number, by: string | null, what: string, recommend: string | null, since: string, task?: string, row?: string | null, link?: string, requests?: Item['requests'], mark?: string | null, details?: Details, stand?: Stand | null, answered?: Item['answered'], wrote?: Item['wrote'], question?: boolean }} Wait */
 
 /** Whether nothing is left to do for the owner. @param {Stand | null | undefined} stand */
 const settled = (stand) => !!stand && ['listed', 'pressed', 'done'].includes(stand.is)

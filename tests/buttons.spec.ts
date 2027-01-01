@@ -14,7 +14,7 @@ const PLACES: [string, number][] = [
   ['#roles', 6],
   ['#disk', 5],
   ['#task/T-0001', 11],
-  ['#task/T-0001 chat', 17],
+  ['#task/T-0001 chat', 18],
 ]
 
 /** Each button on the page that shows, as it is while nobody points at it. Runs in the page. */

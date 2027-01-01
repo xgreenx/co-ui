@@ -6,6 +6,7 @@ import { standings } from '../page/life.js'
 import { underWay } from '../page/orbits.js'
 import { kind, numbered, settle } from '../page/planets.js'
 import { pieceIn } from '../page/card/piece.js'
+import { asksOf } from '../page/waiting.js'
 import { chain, here, inner, movable, steps, systems } from '../page/space/inner.js'
 import { sample } from './answers.js'
 import { row } from './pieces.js'
@@ -385,4 +386,25 @@ test('a page loaded anew goes into the task he was in, and gives the way up wher
   left.all.out()
   await left.all.update({ tasks } as Parts)
   expect(left.seen).toEqual(['company', 'company'])
+})
+
+// Breaks: give the pieces the company's signs, or none; or drop the page that a press on the red sign asks for.
+test('inside a task each piece has the signs of its own questions and its unread entries', async () => {
+  const tasks = company()
+  const task = large(tasks.tasks[0]!)
+  tasks.tasks = [task]
+  const item = (n: number, own?: string) => ({ n, what: `Question ${n}`, details: { task: task.id }, row: own })
+  const waits = { items: [item(1, 'Walls'), item(2)], blockers: [], lists: [], hidden: 0, later: [], later_hidden: 0, unread: 0 } as unknown as Parts['waits']
+  const mail = { tasks: [{ task: task.id, unread: 5, rows: [{ row: 'Roof', unread: 2 }] }] }
+  let shown: Parts = {}
+  const opened: unknown[] = []
+  const all = systems({ show: (parts) => { shown = parts }, read: async () => [row('Walls', 'held'), row('Roof', 'done')], open: (...to) => opened.push(to) })
+  await all.update({ tasks, waits, mail } as Parts)
+  await all.press(task.id)
+  const [walls, roof] = [`${task.id}/Walls`, `${task.id}/Roof`]
+  expect([walls, roof].map((id) => asksOf(shown.waits, id))).toEqual([1, 0])
+  expect(shown.sun?.asks).toBe(2)
+  expect(shown.mail).toEqual({ tasks: [{ task: roof, unread: 2, rows: [] }] })
+  await all.press(walls, 'needs')
+  expect(opened).toEqual([[walls, 'needs']])
 })

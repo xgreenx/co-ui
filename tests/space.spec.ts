@@ -88,7 +88,7 @@ test('a press takes the sign off its planet and one off the sun before the list 
 test('Enter on a big task shows at its planet that the pieces are on their way, until they stand', async ({ company, page }, info) => {
   let come = () => {}
   company.held['page.rows'] = new Promise((done) => { come = done })
-  company.answers.mail = { ...company.answers.mail!, tasks: [{ task: 'T-0004', unread: 2 }] }
+  company.answers.mail = { ...company.answers.mail!, tasks: [{ task: 'T-0004', unread: 2, rows: [] }] }
   await company.open()
   await enter(page, true)
   const sign = page.getByRole('img', { name: 'Its pieces are on their way' })
@@ -862,7 +862,7 @@ test('the card of the planet he points at covers no sign of another', async ({ c
 
 // Breaks, each in turn: leave `waits`, `store` or `mail` out of `letters` in reading.js; leave `one.asks` out of `unread` in space.js.
 test('a letter stands at a planet with something unread, until he has read it or something waits on him there', async ({ company, page }) => {
-  const mail = (...tasks: string[]) => { company.answers.mail = { tasks: tasks.map((task) => ({ task, unread: 2 })) } }
+  const mail = (...tasks: string[]) => { company.answers.mail = { tasks: tasks.map((task) => ({ task, unread: 2, rows: [] })) } }
   const asks = new Set(waiting(company.answers.waits).map(({ task }) => task))
   const all = company.answers.tasks!.tasks.map(({ id }) => id)
   const red = all.find((id) => asks.has(id))!

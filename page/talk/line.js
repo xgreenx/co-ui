@@ -10,7 +10,7 @@ import { numbered } from '../waiting.js'
 const LATE_MS = 2 * 60_000
 
 /** A `question` is none of them: it stands here with its buttons, as one that waits on him. */
-const KINDS = ['word', 'said', 'answer', 'note', 'merged']
+const KINDS = ['word', 'said', 'answer', 'note', 'merged', 'ended']
 /** An entry that this page draws. @typedef {Exclude<Said, { kind: 'question' }>} Drawn */
 /**
  * Whether it is one: a later `co` may tell of kinds that it does not know.
@@ -71,21 +71,35 @@ const sent = (stands, late) => {
   return to ? `Sent to ${to}` : 'Sent'
 }
 
-/** @param {Drawn} entry @param {HTMLElement[]} files as `attached` made them */
-export function line(entry, files) {
+/** How a piece ended. @param {Extract<Drawn, { kind: 'ended' }>} entry @param {boolean} names */
+function ended({ row, end, into = [], prs }, names) {
+  const what = names ? row : 'This piece'
+  const how = { done: 'is done', dropped: 'was dropped', split: `was split into ${into.join(', ') || 'other pieces'}` }[end] ?? 'ended'
+  return [`${what} ${how}`, ...(prs.length ? [': ', ...linked(prs.join(' '))] : [])]
+}
+
+/**
+ * @param {Drawn} entry @param {HTMLElement[]} files as `attached` made them
+ * @param {{ names?: boolean, acts?: HTMLElement[] }} [at] `names`: whether each says which piece it is about; `acts`: what he can do with it
+ */
+export function line(entry, files, { names = false, acts = [] } = {}) {
   const time = entry.at ? clock(new Date(entry.at)) : ''
+  const of = names && 'row' in entry && entry.kind !== 'ended' ? (entry.row ?? '') : ''
   /** @param {...string} words */
-  const foot = (...words) => el('small', 'quiet', [...words, time].filter(Boolean).join(' · '))
+  const foot = (...words) => el('small', 'quiet', [...words, of, time].filter(Boolean).join(' · '))
+  if (entry.kind === 'ended') return el('li', 'theirs', el('p', '', ...ended(entry, names)), foot())
   if (entry.kind === 'merged') return el('li', 'theirs', el('p', '', ...linked(entry.prs.join(' '))), foot('Merged'))
   if (entry.kind === 'answer' || entry.kind === 'note') {
     return el('li', 'theirs', el('p', '', ...(entry.text === null ? [`${entry.kind === 'note' ? 'A note' : 'An answer'} that is hidden on this page`] : [...(entry.kind === 'note' && entry.late ? [el('b', '', `Why ${entry.late.row} ran over, ${entry.late.part}: `)] : []), ...worded(entry.text)])), ...files, foot(entry.by ? nameOf(entry.by) : 'A member'))
   }
-  const words = entry.kind === 'word' && !entry.stands ? foot(reading(entry.readers)) : foot()
+  // A browser that isn't his shows by its name.
+  const from = entry.kind === 'word' && entry.browser ? [`from ${entry.browser}`] : []
+  const words = entry.kind === 'word' && !entry.stands ? foot(reading(entry.readers), ...from) : foot(...from)
   if (entry.kind === 'word' && entry.stands) {
     const { stands, readers } = entry
-    words.prepend(stands.is === 'sent' || stands.is === 'unsent' ? el('strong', 'sent', sent(stands, Number(patience(entry)) <= 0)) : having(stands, readers), ...(time ? [' · '] : []))
+    words.prepend(stands.is === 'sent' || stands.is === 'unsent' ? el('strong', 'sent', sent(stands, Number(patience(entry)) <= 0)) : having(stands, readers), ...(words.textContent ? [' · '] : []))
   }
-  return el('li', 'yours', el('p', '', ...worded(entry.text)), ...files, words, ...outcome(entry.settled))
+  return el('li', 'yours', el('p', '', ...worded(entry.text)), ...files, words, ...acts, ...outcome(entry.settled))
 }
 
 /** Whether a sentence was said after `since`; one without a time stands at the start of its day. @param {Said} entry @param {string} since */

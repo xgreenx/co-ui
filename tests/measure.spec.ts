@@ -157,7 +157,7 @@ for (const [many, names] of [[40, false], [60, true]] as const)
   test(`with ${many} tasks ${names ? 'and their names ' : ''}an open card hides no sign, over a whole round`, async ({ company, page }) => {
     tasks(company, many)
     const { tasks: all } = company.answers.tasks!
-    company.answers.mail!.tasks = all.filter((_, i) => i % 5 === 2).map(({ id }) => ({ task: id, unread: 2 }))
+    company.answers.mail!.tasks = all.filter((_, i) => i % 5 === 2).map(({ id }) => ({ task: id, unread: 2, rows: [] }))
     await enter(page, company, many)
     if (names) await page.keyboard.down('v')
     await turn(page)

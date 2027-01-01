@@ -19,6 +19,8 @@ function writes(company: Company, sentence: string) {
 }
 
 test('a ready answer goes out with one click, and a typed one with one press of Send', async ({ company, page }, info) => {
+  // The first answer to a question of a task ends it; one that is none can be changed.
+  delete company.answers.waits!.items[0]!.question
   const sentence = 'Item 1, \u201cOffer delivery on Sundays?\u201d: yes'
   writes(company, sentence)
   await company.open('/#waits/1')
@@ -757,6 +759,8 @@ test('a long advice stands whole on the button that sends it', async ({ company,
 
 // Breaks: keep it open once the second one is sent; or stand its two buttons under each other.
 test('an answer can be changed, and the last one counts', async ({ company, page }) => {
+  // The first answer to a question of a task ends it; one that is none can be changed.
+  delete company.answers.waits!.items[0]!.question
   writes(company, 'Item 1: no')
   const waits = company.answers.waits!
   const [first] = waits.items

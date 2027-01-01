@@ -26,6 +26,8 @@
 .log .settled { justify-self: stretch; padding: 0.5rem 0.8rem; border-left: 3px solid var(--bright); border-radius: 0.3rem 0.8rem 0.8rem 0.3rem; background: var(--soft); font-weight: 600; }
 .log .settled small { display: block; color: var(--quiet); font-weight: 400; }
 .log .over { border-color: var(--line); color: var(--quiet); font-weight: 400; }
+.log .lead { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; row-gap: 0.3rem; font-size: var(--t-small); overflow-wrap: anywhere; }
+.log .lead > .button + span:not(:empty) { margin-left: 0.6rem; }
 /* Three dots that move while somebody writes. */
 .dots { display: inline-flex; gap: 0.2rem; margin-right: 0.4rem; }
 .dots i { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: currentColor; animation: dots 1.2s infinite; }

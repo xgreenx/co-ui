@@ -178,7 +178,12 @@ export function systems({ show, read, open, went, returned, comes, into, moves }
     // A piece that ended lets its chain go.
     lit = its?.of
     const members = company.members && here(company.members, task, pieces.tasks.tasks, company.tasks?.tasks ?? [])
-    show({ ...company, members, mail: null, system: task.id, sun, tasks: pieces.tasks, chain: its, steps: pieces.steps })
+    // The sun counts all of the task's questions, the planet of a piece its own.
+    const waits = company.waits && { ...company.waits, items: company.waits.items.map(({ details, ...item }) =>
+      ({ ...item, ...(details && { details: details.task === task.id && item.row ? { ...details, task: planetOf(task.id, item.row) } : details }) })) }
+    const unread = company.mail?.tasks.find((one) => one.task === task.id)?.rows ?? []
+    const mail = { tasks: unread.map(({ row, unread }) => ({ task: planetOf(task.id, row), unread, rows: [] })) }
+    show({ ...company, members, waits, mail, system: task.id, sun, tasks: pieces.tasks, chain: its, steps: pieces.steps })
   }
   /** @param {string} id @param {boolean} [again] he was in it already */
   async function enter(id, again) {
@@ -231,7 +236,7 @@ export function systems({ show, read, open, went, returned, comes, into, moves }
     async press(id, page) {
       const at = pieceOf(id)
       // One whose name is hidden has no address.
-      if (at) return open(rows?.some((row) => row.id === at.piece) ? id : at.task)
+      if (at) return open(rows?.some((row) => row.id === at.piece) ? id : at.task, page)
       const task = company?.tasks?.tasks.find((one) => one.id === id)
       if (!task || !big(task) || page) return open(id, page)
       // They are on their way already.

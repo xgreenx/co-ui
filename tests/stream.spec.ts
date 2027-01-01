@@ -241,6 +241,6 @@ test('when a task’s log last grew waits for the next change that shows', () =>
   const later = { last: { task: 'T-0001', last: '2026-05-04T10:00:00+00:00' } }
   expect(put([later])).toBe(false)
   expect(last()).toBe('2026-05-04T10:00:00+00:00')
-  expect(put([{ mail: { task: 'T-0001', unread: 1 } }], 'mail')).toBe(true)
+  expect(put([{ mail: { task: 'T-0001', unread: 1, rows: [] } }], 'mail')).toBe(true)
   expect(things.put({ ...all, topics: {} })).toBe(false)
 })

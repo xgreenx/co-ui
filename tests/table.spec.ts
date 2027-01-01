@@ -17,7 +17,9 @@ const talk = (): Said[] => [
 test('the table shows each epic with its pieces in order, their stage, next step, worker and why', async ({ company, page }, info) => {
   const table = company.table!
   const [shop, bus] = table.epics
-  Object.assign(shop!.rows[0]!, { comments: 2, unseen: 1 })
+  Object.assign(shop!.rows[0]!, { comments: 2 })
+  Object.assign(shop!.rows[1]!, { comments: 0 })
+  company.answers.mail = { tasks: [{ task: 'T-0001', unread: 4, rows: [{ row: 'Calendar', unread: 1 }, { row: 'Basket', unread: 3 }] }] }
   // The sample's cancelled piece, Voucher, stands in its epic's list.
   expect(shop!.cancelled.map(({ id }) => id)).toEqual(['Voucher'])
   await company.open('/table.html')
@@ -35,7 +37,8 @@ test('the table shows each epic with its pieces in order, their stage, next step
   await expect(calendar.locator('.next').first()).toHaveText('waits for the approval of an architect')
   await expect(calendar.locator('.who')).toContainText('dev-1')
   await expect(calendar.locator('.why')).toHaveText([/^Why: Three orders came/, /^Gives us: No more calls/])
-  await expect(calendar.locator('.talked')).toHaveText('2 comments, 1 new answer')
+  await expect(calendar.locator('.talked')).toHaveText('2 comments, 1 new')
+  await expect(pieces.nth(1).locator('.talked')).toHaveText('3 new')
   // A plain line nobody wrote stays out.
   await expect(page.locator('.piece', { hasText: 'next three buses' }).locator('.why')).toHaveText([/^Why: People waited/])
   await expect(pieces.nth(3).locator('.who')).toContainText('free for a developer')
@@ -1761,4 +1764,48 @@ test('a table that did not load says it is read once co answers, though nothing 
   await page.clock.runFor(AGAIN_MS)
   await expect(page.locator('#read')).toHaveText(/^Read /)
   await expect(page.locator('#lost')).toBeHidden()
+})
+
+// Breaks: take the count from the table alone; or say nothing where what is new can't be read.
+test('what is new at a piece follows the mail, and the table says when that can’t be read', async ({ company, page }) => {
+  const mail = (unread: number) => ({ tasks: [{ task: 'T-0001', unread, rows: unread ? [{ row: 'Calendar', unread }] : [] }] })
+  company.answers.mail = mail(2)
+  await company.open('/table.html')
+  const fresh = page.locator('.piece').first().locator('.talked .new')
+  await expect(fresh).toHaveText('2 new')
+  company.answers.mail = mail(0)
+  await moves(company, 'mail')
+  await expect(fresh).toHaveCount(0)
+  delete company.answers.mail
+  await moves(company, 'mail')
+  await expect(page.locator('#read')).toHaveText(/^Read .*, but not what is new in the comments$/)
+})
+
+// Break: draw the button in the chat of the card alone.
+test('a comment that nobody has read can be handed to the lead from the table', async ({ company, page }) => {
+  company.press = (sent) => {
+    if (sent.send === 'word') company.answers['page.talk'] = { entries: [talk()[0]!], next: null, hidden: 0 }
+    return takes(sent)
+  }
+  const word = { ...talk()[0]!, to_lead: true, stands: { is: 'sent', to: null, since: '2026-05-04T09:00:00+00:00' } } as Said
+  company.answers['page.talk'] = { entries: [word], next: null, hidden: 0 }
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  const ask = calendar.getByRole('button', { name: 'Ask the lead now' })
+  await expect(ask).toBeVisible()
+  await ask.click()
+  await expect(ask).toHaveCount(0)
+  expect(words(company)).toEqual([{ says: 'to_lead', word: 'W-0002' }])
+})
+
+// Break: tell the newest line alone, and a question after it stays new for good.
+test('a question newer than the last line counts as seen with it', async ({ company, page }) => {
+  const question: Said = { place: '3', day: '2026-05-04', at: '2026-05-04T10:00:00+00:00', kind: 'question', n: 5, by: 'lead-1', text: 'On Sundays?', row: 'Calendar' }
+  company.answers['page.talk'] = { entries: [question, ...talk().reverse()], next: null, hidden: 0 }
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  await toEnd(calendar)
+  await expect.poll(() => company.seen.map(({ place }) => place)).toEqual(['3'])
 })

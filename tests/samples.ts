@@ -1298,12 +1298,18 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
               {
                 "id": "P-0002",
                 "day": "2026-05-04",
-                "text": "Seeds are sold by weight."
+                "text": "Seeds are sold by weight.",
+                "rows": [
+                  "Calendar"
+                ]
               },
               {
                 "id": "P-0001",
                 "day": "2026-05-02",
-                "text": "The shop opens in one country first."
+                "text": "The shop opens in one country first.",
+                "rows": [
+                  "Calendar"
+                ]
               }
             ]
           }
@@ -1834,7 +1840,13 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
         {
           "mail": {
             "task": "T-0001",
-            "unread": 4
+            "unread": 5,
+            "rows": [
+              {
+                "row": "Calendar",
+                "unread": 5
+              }
+            ]
           }
         },
         {
@@ -1939,8 +1951,10 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
                 }
               ]
             },
-            "mark": "469bf0306979da4c3b22d6148c2a2313923323f313daea3b8c4000f7da106159",
-            "stand": null
+            "mark": "15e2d6925a72f01d41e865dd6ebaab6382c7e840fc3b2ebb69387e69af14a280",
+            "stand": null,
+            "question": true,
+            "row": "Calendar"
           }
         },
         {
@@ -2879,6 +2893,44 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
 'page.talk': {
   "entries": [
     {
+      "place": "2026-05-04T09:30:00/W-0004",
+      "day": "2026-05-04",
+      "at": "2026-05-04T09:30:00+00:00",
+      "kind": "word",
+      "id": "W-0004",
+      "text": "Show the bus stop too.",
+      "task": "T-0001",
+      "row": "Map",
+      "browser": "browser",
+      "readers": [
+        {
+          "member": null,
+          "asked": true,
+          "read": false,
+          "until": null
+        },
+        {
+          "member": "lead-1",
+          "asked": false,
+          "read": false,
+          "until": null
+        },
+        {
+          "member": "manager",
+          "asked": false,
+          "read": false,
+          "until": null
+        }
+      ],
+      "to_lead": true,
+      "stands": {
+        "is": "sent",
+        "to": null,
+        "since": "2026-05-04T09:30:00+00:00"
+      },
+      "settled": []
+    },
+    {
       "place": "2026-05-04T09:20:00/W-0003",
       "day": "2026-05-04",
       "at": "2026-05-04T09:20:00+00:00",
@@ -2915,7 +2967,8 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
       "kind": "question",
       "n": 5,
       "by": "lead-1",
-      "text": "Offer delivery on Sundays?"
+      "text": "Offer delivery on Sundays?",
+      "row": "Calendar"
     },
     {
       "place": "2026-05-04T09:05:00/M-200004",
@@ -2923,6 +2976,7 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
       "at": "2026-05-04T09:05:00+00:00",
       "kind": "answer",
       "to": "W-0002",
+      "row": "Calendar",
       "by": "lead-1",
       "text": "The calendar is ready: https://github.com/acme/site/pull/12 has it."
     },
@@ -2934,6 +2988,7 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
       "id": "W-0002",
       "text": "When can I see the calendar?",
       "task": "T-0001",
+      "row": "Calendar",
       "browser": "browser",
       "readers": [
         {
@@ -2952,7 +3007,7 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
       "settled": []
     },
     {
-      "place": "2026-05-04T08:40:00/note-10",
+      "place": "2026-05-04T08:40:00/note-14",
       "day": "2026-05-04",
       "at": "2026-05-04T08:40:00+00:00",
       "kind": "note",
@@ -2965,6 +3020,18 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
           "kind": "png",
           "size": 48200
         }
+      ],
+      "row": "Calendar"
+    },
+    {
+      "place": "2026-05-04T08:31:00/end-13",
+      "day": "2026-05-04",
+      "at": "2026-05-04T08:31:00+00:00",
+      "kind": "ended",
+      "row": "Calendar",
+      "end": "done",
+      "prs": [
+        "https://github.com/acme/site/pull/12"
       ]
     },
     {
@@ -2975,6 +3042,19 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
       "prs": [
         "https://github.com/acme/site/pull/12"
       ]
+    },
+    {
+      "place": "2026-05-02T12:00:00/end-12",
+      "day": "2026-05-02",
+      "at": "2026-05-02T12:00:00+00:00",
+      "kind": "ended",
+      "row": "Delivery",
+      "end": "split",
+      "into": [
+        "Calendar",
+        "Map"
+      ],
+      "prs": []
     },
     {
       "place": "2026-05-02T10:00:00/P-0001",

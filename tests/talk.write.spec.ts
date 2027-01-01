@@ -4,7 +4,7 @@ import { about, page, said, writing } from './talk.js'
 
 test('what is typed below the talk goes out about its task, and the talk is read anew', async ({ company, page }, info) => {
   const { talk, text, send } = await writing(company, page)
-  await expect(talk.locator('.log > ul > li:is(.yours, .theirs)').last()).toContainText('Print the day')
+  await expect(talk.locator('.log > ul > li:is(.yours, .theirs)').last()).toContainText('Show the bus stop too.')
   await expect(send).toBeDisabled()
   await text.fill('The button is off')
   const picker = page.waitForEvent('filechooser')
