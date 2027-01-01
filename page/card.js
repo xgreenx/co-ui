@@ -216,7 +216,7 @@ export function card(place, acts, says, close, turned, step) {
     words.show(named === undefined ? task.id : here, (part, signal) => said(task.id, named, part, signal), (text, goes) => {
       const at = named ?? rowIn(goes, task.id)
       return { says: 'about', task: task.id, ...(at !== undefined && { row: at }), text }
-    }, asked.show(named === undefined ? all : own, parts), named === undefined && big(task))
+    }, asked.show(named === undefined ? all : own, parts), named !== undefined ? 'none' : big(task) ? 'all' : 'ends')
   }
 
   return {

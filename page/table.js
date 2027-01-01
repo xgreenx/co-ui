@@ -648,10 +648,12 @@ function openOf(epic, row) {
   else if (talk === null) box.append(el('p', 'quiet', 'The comments did not load; they are read again with the table.'))
   else {
     const days = Map.groupBy(talk.said.toReversed(), (entry) => day(entry.at ?? entry.day))
-    const log = el('div', 'log', ...[...days].flatMap(([date, said]) => [el('h3', '', date), el('ul', '', ...said.map((entry) => line(entry, filesOf(row.key, entry), { acts: entry.kind === 'word' ? lead.at(entry.id, !!entry.to_lead) : [] })))]))
+    // A question stands on his own list: alone here, it still counts as seen.
+    const asked = days.size || !talk.newest ? [] : [el('ul', '', el('li', 'theirs', el('p', '', 'A question waits for you on your list.')))]
+    const log = el('div', 'log', ...asked, ...[...days].flatMap(([date, said]) => [el('h3', '', date), el('ul', '', ...said.map((entry) => line(entry, filesOf(row.key, entry), { acts: entry.kind === 'word' ? lead.at(entry.id, !!entry.to_lead) : [] })))]))
     // A newer talk may be read while this one still stands.
     log.dataset.newest = talk.newest
-    box.append(days.size ? log : el('p', 'quiet', 'No comment yet.'))
+    box.append(talk.newest ? log : el('p', 'quiet', 'No comment yet.'))
     if (talk.lacks) box.append(el('p', 'quiet', 'Some of what was said is not shown here.'))
   }
   const field = el('textarea', '')
@@ -769,7 +771,7 @@ async function left() {
 }
 
 /** Notes where the buttons that change the work stand now: one that came or moved just now takes no press. */
-const steady = still([list], '.cancel, .unset, .back')
+const steady = still([list], '.cancel, .unset, .back, .lead > .button')
 
 function draw() {
   if (!table) return

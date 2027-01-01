@@ -12,7 +12,7 @@ import { readBy } from './talk/reads.js'
 import { writing } from './talk/write.js'
 
 /** @import { Reads, Word } from './answers.js' */
-/** @import { Drawn } from './talk/line.js' */
+/** @import { Drawn, Names } from './talk/line.js' */
 /** @import { sending } from './say/sending.js' */
 /** @import { Read } from './talk/parts.js' */
 
@@ -68,8 +68,8 @@ export function talk(send, goes, seen) {
   /** What is read of it. */
   const its = parts(draw)
   const lead = handing(send, () => void (id && its.newest.again()))
-  /** Whether each entry says which piece it is about. */
-  let names = false
+  /** @type {Names} */
+  let names = 'none'
   /** The lines that stand in the log, in their order, each by its place in the talk or by what its question is `called`, with what it was drawn from and its files. @type {Map<string, { from: string, line: HTMLElement, sums: string, files: HTMLElement[] }>} */
   let lines = new Map()
   /** Each day's head and list. @type {Map<string, [HTMLElement, HTMLElement]>} */
@@ -154,7 +154,7 @@ export function talk(send, goes, seen) {
     for (const [date, own] of Map.groupBy(all, (one) => day('since' in one ? one.since : (one.at ?? one.day)))) {
       const list = own.map((entry) => {
         const key = 'since' in entry ? called(entry) : 'gap' in entry ? GAP : entry.place
-        const from = 'since' in entry || 'gap' in entry ? '' : JSON.stringify([entry, Number(patience(entry)) <= 0])
+        const from = 'since' in entry || 'gap' in entry ? '' : JSON.stringify([entry, Number(patience(entry)) <= 0, names])
         const stood = lines.get(key)
         // A question may have been drawn anew, in another element.
         const fits = 'since' in entry ? stood?.line === entry.place.parentElement : stood?.from === from
@@ -241,11 +241,12 @@ export function talk(send, goes, seen) {
      * Shows the talk named `name`, which `read` reads; what is typed below it goes out as `word`.
      * What waits on the owner in it stands among the sentences, by its time.
      * @param {string} name @param {Read} read @param {(text: string, goes: Reads | null | undefined) => Word} word gets whom a comment asks as it goes out @param {Asked[]} asked
-     * @param {boolean} several whether it is of several pieces: each entry then names its own
+     * @param {Names} naming
      */
-    show(name, read, word, asked, several) {
+    show(name, read, word, asked, naming) {
       const sorted = asked.toSorted((a, b) => Date.parse(a.since) - Date.parse(b.since))
-      const same = sorted.length === asks.length && sorted.every(({ place }, i) => place === asks[i]?.place)
+      const same = naming === names && sorted.length === asks.length && sorted.every(({ place }, i) => place === asks[i]?.place)
+      names = naming
       if (name === id) {
         asks = sorted
         // One that stays may have grown or been answered.
@@ -254,7 +255,6 @@ export function talk(send, goes, seen) {
       leave()
       asks = sorted
       id = name
-      names = several
       its.begin(read)
       foot.replaceChildren(reader, ...write(name, (text) => word(text, its.goes())))
       draw()

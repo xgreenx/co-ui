@@ -71,20 +71,22 @@ const sent = (stands, late) => {
   return to ? `Sent to ${to}` : 'Sent'
 }
 
-/** How a piece ended. @param {Extract<Drawn, { kind: 'ended' }>} entry @param {boolean} names */
+/** What of a talk names its piece: in that of a piece nothing, in that of a task its end, and where the task has several each entry. @typedef {'none' | 'ends' | 'all'} Names */
+
+/** How a piece ended. @param {Extract<Drawn, { kind: 'ended' }>} entry @param {Names} names */
 function ended({ row, end, into = [], prs }, names) {
-  const what = names ? row : 'This piece'
+  const what = names !== 'none' ? row : 'This piece'
   const how = { done: 'is done', dropped: 'was dropped', split: `was split into ${into.join(', ') || 'other pieces'}` }[end] ?? 'ended'
   return [`${what} ${how}`, ...(prs.length ? [': ', ...linked(prs.join(' '))] : [])]
 }
 
 /**
  * @param {Drawn} entry @param {HTMLElement[]} files as `attached` made them
- * @param {{ names?: boolean, acts?: HTMLElement[] }} [at] `names`: whether each says which piece it is about; `acts`: what he can do with it
+ * @param {{ names?: Names, acts?: HTMLElement[] }} [at] `acts`: what he can do with it
  */
-export function line(entry, files, { names = false, acts = [] } = {}) {
+export function line(entry, files, { names = 'none', acts = [] } = {}) {
   const time = entry.at ? clock(new Date(entry.at)) : ''
-  const of = names && 'row' in entry && entry.kind !== 'ended' ? (entry.row ?? '') : ''
+  const of = names === 'all' && 'row' in entry && entry.kind !== 'ended' ? (entry.row ?? '') : ''
   /** @param {...string} words */
   const foot = (...words) => el('small', 'quiet', [...words, of, time].filter(Boolean).join(' · '))
   switch (entry.kind) {

@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import type { Review, Said, Sent, Table, Talk } from '../page/answers.js'
 import { AGAIN_MS, SETTLES } from '../page/dom.js'
 import { REST_MS } from '../page/source.js'
-import { type Company, expect, hide, test } from './open.js'
+import { type Company, expect, hide, rest, test } from './open.js'
 
 /** The lines of an opened row's talk. */
 const SAID = '.log > ul > li'
@@ -1794,6 +1794,8 @@ test('a comment that nobody has read can be handed to the lead from the table', 
   await calendar.locator('.what').click()
   const ask = calendar.getByRole('button', { name: 'Ask the lead now' })
   await expect(ask).toBeVisible()
+  // It takes a press once it stood still.
+  await rest(page)
   await ask.click()
   await expect(ask).toHaveCount(0)
   expect(words(company)).toEqual([{ says: 'to_lead', word: 'W-0002' }])
@@ -1808,4 +1810,10 @@ test('a question newer than the last line counts as seen with it', async ({ comp
   await calendar.locator('.what').click()
   await toEnd(calendar)
   await expect.poll(() => company.seen.map(({ place }) => place)).toEqual(['3'])
+  // Alone it says where it stands, and counts as seen too.
+  company.answers['page.talk'] = { entries: [{ ...question, place: '4' }], next: null, hidden: 0 }
+  company.move('store')
+  await expect(calendar.locator(SAID)).toHaveText(['A question waits for you on your list.'])
+  await toEnd(calendar)
+  await expect.poll(() => company.seen.map(({ place }) => place)).toEqual(['3', '4'])
 })

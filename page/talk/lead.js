@@ -47,8 +47,12 @@ export function handing(send, went) {
       told.textContent = 'refused' in answer ? answer.refused : lost && offered ? LOST : ''
       sent = 'said' in answer
       if (!sent) return
+      // The keyboard stays where he pressed.
+      place.tabIndex = -1
+      if (document.activeElement === ask) place.focus({ preventScroll: true })
       ask.remove()
-      told.textContent = 'The lead is asked now.'
+      // Who has it now stands in the line above once the talk is read anew: it need not be a lead.
+      told.textContent = 'It was handed on.'
     }
 
     const one = {

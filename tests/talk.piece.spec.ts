@@ -219,11 +219,36 @@ test('an older comment that went to the lead is not offered again', async ({ com
   await expect(talk.locator('.lead')).toBeAttached()
   await rest(page)
   await talk.getByRole('button', { name: 'Ask the lead now' }).click()
-  await expect(talk.locator('.lead')).toHaveText('The lead is asked now.')
+  await expect(talk.locator('.lead')).toHaveText('It was handed on.')
   newest.entries.unshift(part(61, 61).entries[0]!)
   company.move('mail')
   await expect(talk.getByText('Sentence 61', { exact: true })).toBeAttached()
   await expect(talk.getByRole('button', { name: 'Ask the lead now' })).toHaveCount(0)
+})
+
+// Breaks: let the focus fall to the page as the button goes; or press it by the mouse alone.
+test('a press by the keyboard leaves the keyboard in the chat', async ({ company, page }) => {
+  pieces(company, { Walls: { entries: [waiting('W-0012')], next: null, hidden: 0, goes_to: working(null, false) } })
+  await company.open('/#task/T-0001%2FWalls')
+  const { talk } = await chat(page)
+  await talk.getByRole('button', { name: 'Ask the lead now' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(talk.locator('.lead')).toHaveText('It was handed on.')
+  expect(await talk.evaluate((one) => one.contains(document.activeElement))).toBe(true)
+})
+
+// Breaks: call a dropped piece "this" in the chat of a task with one piece left; or keep what the chat was told first once the task gets a second.
+test('the chat of a task names the piece that ended, and each entry’s once it has several', async ({ company, page }) => {
+  const ended: Said = { place: '2026-05-04T10:00:00/end-1', day: '2026-05-04', at: '2026-05-04T10:00:00+00:00', kind: 'ended', row: 'Fence', end: 'dropped', prs: [] }
+  pieces(company, { '': { entries: [ended, word('W-0011', 'Walls', 'How high?')], next: null, hidden: 0 } }, ['Walls'])
+  await company.open('/#task/T-0001')
+  const { talk } = await chat(page)
+  await expect(talk.locator('.theirs > p')).toHaveText('Fence was dropped')
+  const foot = talk.locator('.yours small')
+  await expect(foot).not.toContainText('Walls')
+  company.answers.tasks!.tasks[0]!.filled = { done: 0, all: 2 }
+  company.move('store')
+  await expect(foot).toContainText('Walls')
 })
 
 // Breaks: show the questions or decisions of the whole task, or of another piece; or leave a tile over another one.
