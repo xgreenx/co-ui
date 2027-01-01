@@ -84,10 +84,7 @@ function one(file) {
       .finally(() => (opening = false))
   })
   seen(link, async () => {
-    const none = () => {
-      link.className = ''
-      link.replaceChildren(...named)
-    }
+    const none = () => link.replaceChildren(...named)
     const found = await load().catch(() => null)
     if (found) link.append(picture(found, name, none))
     else none()

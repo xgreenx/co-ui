@@ -2,6 +2,7 @@
 
 import { day, el, fill } from './dom.js'
 import { attached } from './files.js'
+import { lifted } from './finger.js'
 import { reading as reads } from './source.js'
 import { svg } from './svg.js'
 import { deeper, joined } from './talk/joined.js'
@@ -130,7 +131,7 @@ export function talk(send, goes, seen) {
         // A question may have been drawn anew, in another element.
         const fits = 'since' in entry ? stood?.line === entry.place.parentElement : stood?.from === from
         const one = stood && fits ? stood : drew(entry, from, stood)
-        // A question grows, and a picture that does not come leaves its name alone.
+        // A question grows.
         if (one !== stood) where.watch(one.line)
         drawn.set(key, one)
         return one.line
@@ -140,8 +141,9 @@ export function talk(send, goes, seen) {
       dated.set(date, [head, body])
     }
     clearTimeout(ages)
+    ages = undefined
     const soon = entries.map(patience).filter((ms) => ms !== undefined && ms > 0)
-    if (soon.length) ages = setTimeout(draw, Math.min(...soon.map(Number)) + 50)
+    if (soon.length) ages = setTimeout(late, Math.min(...soon.map(Number)) + 50)
     const order = [...drawn.keys()]
     const last = Math.max(...[...lines.keys()].map((key) => order.indexOf(key)))
     /** What came at the end. */
@@ -153,6 +155,13 @@ export function talk(send, goes, seen) {
     fill(log, [...(next ? [earlier] : []), ...(hidden ? [less] : []), ...(days.size ? [...days.values()].flat() : [none])])
     refocus()
     stands(news)
+  }
+
+  /** A word is late by now, and says so once he presses nothing: its line is made anew, and its files go over into it. */
+  async function late() {
+    const mine = ages
+    await lifted()
+    if (mine === ages) draw()
   }
 
   /** Draws one anew. Its files stay the ones that stand there: a picture made again is blank until it has loaded. @param {Drawn | Asked} entry @param {string} from @param {{ sums: string, files: HTMLElement[] } | undefined} stood */
@@ -172,6 +181,7 @@ export function talk(send, goes, seen) {
     lines = new Map()
     days = new Map()
     clearTimeout(ages)
+    ages = undefined
   }
 
   /** @param {Talk | null} now */

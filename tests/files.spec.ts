@@ -1,6 +1,7 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import type { Attached, Sent } from '../page/answers.js'
 import { type Company, expect, test } from './open.js'
+import { grown } from './talk.js'
 
 interface Given {
   name: string
@@ -107,6 +108,99 @@ test('where the browser shows no PDF, a press saves it under its name and says w
   await expect(file.getByRole('status')).toHaveText('Goes to your downloads')
 })
 
+/** Presses `link` in the open chat, and lets go of it only after `meanwhile`: it stands where it stood. */
+async function pressed(page: Page, link: Locator, meanwhile: () => Promise<unknown>) {
+  await grown(page)
+  await link.scrollIntoViewIfNeeded()
+  await link.hover()
+  const before = await link.boundingBox()
+  await page.mouse.down()
+  await meanwhile()
+  // Two pictures of the screen: what would move has moved.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  expect(await link.boundingBox()).toEqual(before)
+  await page.mouse.up()
+}
+
+// Breaks: leave the width of `.picture` in card.css to what it holds; take its class off in files.js where no picture comes;
+// leave its `pointer-events` out.
+for (const [what, kind] of [['come', 'picture'], ['do not come', 'none'], ['are no pictures', 'text']] as const)
+  for (const on of ['plan.pdf', 's3.png'])
+    test(`a press on ${on} counts while the pictures ${what}`, async ({ company, page }) => {
+      await shows(page, false)
+      await company.open()
+      const pictures = ['s1', 's3', 's4', 's5']
+      const body = kind === 'text' ? Buffer.from('no picture') : await page.screenshot({ clip: { x: 0, y: 0, width: 300, height: 150 } })
+      if (kind !== 'none') for (const sum of pictures) company.files.set(sum, body)
+      const come = Promise.withResolvers<void>()
+      await page.route('**/files/*', async (route) => {
+        await come.promise
+        await route.fallback()
+      })
+      const talk = company.answers['page.talk']!
+      const [said] = talk.entries
+      if (said?.kind !== 'word') throw new Error('no word')
+      said.files = [...pictures.map((sum) => ({ sum, name: `${sum}.png`, kind: 'png' as const, size: 8 })), { sum: 's2', name: 'plan.pdf', kind: 'pdf', size: 8 }]
+      talk.entries = [said]
+      Object.assign(company.answers.waits!, { items: [], blockers: [] })
+      const asked = Promise.all(pictures.map((sum) => page.waitForRequest(`**/files/${sum}`)))
+      await page.evaluate(() => (location.hash = '#task/T-0001'))
+      await page.getByRole('button', { name: /^Chat/ }).click()
+      await grown(page)
+      const files = page.locator('#card .talk .files')
+      const small = files.first()
+      // The chat opens at its end, and each picture is asked for once it comes into sight.
+      for (const one of await small.getByRole('link').all()) await one.scrollIntoViewIfNeeded()
+      const all = await asked
+      await pressed(page, files.getByRole('link', { name: on }), async () => {
+        come.resolve()
+        await Promise.all(all.map(async (one) => (await one.response())?.finished()))
+        if (kind === 'picture') await expect.poll(() => small.locator('img').evaluateAll((all) => all.filter((one) => (one as HTMLImageElement).naturalWidth).length)).toBe(pictures.length)
+        else await expect(small.locator('.name')).toHaveCount(pictures.length)
+      })
+      if (on === 'plan.pdf') await expect(files.getByRole('status')).toHaveText('Goes to your downloads')
+      else await expect(page.getByRole('dialog', { name: on })).toBeVisible()
+    })
+
+/** The open chat with one message, which turns late after a minute and a half. */
+async function turning(company: Company, page: Page) {
+  await shows(page, false)
+  await page.clock.install({ time: '2026-05-04T12:00:00Z' })
+  const at = '2026-05-04T11:59:30Z'
+  company.answers['page.talk'] = {
+    entries: [{ place: 'p1', day: '2026-05-04', at, kind: 'word', id: 'W-0001', text: 'Hello', task: 'T-0001', readers: [], stands: { is: 'sent', to: 'lead-1', since: at }, files: [{ sum: 's2', name: 'plan.pdf', kind: 'pdf', size: 8 }], settled: [] }],
+    next: null,
+    hidden: 0,
+  }
+  await company.open('/#task/T-0001')
+  await page.getByRole('button', { name: /^Chat/ }).click()
+  const word = page.locator('#card .talk .yours small strong')
+  await expect(word).toHaveText('Sent to lead-1')
+  return word
+}
+
+// Break: give `draw` to the timer in talk.js.
+test('a press on a file counts while its message turns late', async ({ company, page }) => {
+  const word = await turning(company, page)
+  await pressed(page, page.locator('#card .talk .files').getByRole('link'), () => page.clock.runFor(100_000))
+  await expect(page.locator('#card .talk .files').getByRole('status')).toHaveText('Goes to your downloads')
+  await expect(word).toHaveText('lead-1 hasn’t read it yet')
+})
+
+// Break: leave `mine` out of `late` in talk.js.
+test('a chat that closes under a press as its message turns late stays empty', async ({ company, page }) => {
+  await turning(company, page)
+  const log = (await page.locator('#card .talk .log').elementHandle())!
+  await page.locator('#card .talk .log').hover()
+  await page.mouse.down()
+  await page.clock.runFor(100_000)
+  await page.evaluate(() => (location.hash = '#waits'))
+  await expect.poll(() => log.evaluate((one) => one.childElementCount)).toBe(0)
+  await page.mouse.up()
+  await page.clock.runFor(1_000)
+  expect(await log.evaluate((one) => one.childElementCount)).toBe(0)
+})
+
 // Break: open one at each press.
 test('a second press while the first still loads opens no second picture', async ({ company, page }) => {
   await company.open()
@@ -122,7 +216,7 @@ test('a second press while the first still loads opens no second picture', async
   await page.evaluate(() => (location.hash = '#task/T-0001'))
   await page.getByRole('button', { name: /^Chat/ }).click()
   const small = page.locator('#card .talk .files').getByRole('link', { name: 'oven.png' })
-  // The small picture loads in sight alone, and moves what a press has begun on.
+  // The small picture loads in sight alone.
   await small.scrollIntoViewIfNeeded()
   await expect(small.locator('img')).toBeVisible()
   const asked = page.waitForRequest('**/viewer.css')
