@@ -245,6 +245,7 @@
 .log > .button { display: block; margin: 0 auto 0.8rem; }
 .log .gap { justify-self: center; }
 .log > ul > [aria-current] { outline: none; }
+.log > ul > .asked { display: block; max-width: none; }
 .log [aria-current] > p:first-child { outline: 2.5px solid var(--bright); outline-offset: 2px; }
 .write { flex: none; padding: 0.6rem 1rem 0 0; }
 .readby { margin: 0 0 0.4rem; color: var(--quiet); font-size: 0.875rem; overflow-wrap: anywhere; }
