@@ -7,9 +7,10 @@ import { svg } from './svg.js'
 import { after, line, patience } from './talk/line.js'
 import { parts } from './talk/parts.js'
 import { called, stays } from './talk/place.js'
+import { readBy } from './talk/reads.js'
 import { writing } from './talk/write.js'
 
-/** @import { Word } from './answers.js' */
+/** @import { Reads, Word } from './answers.js' */
 /** @import { Drawn } from './talk/line.js' */
 /** @import { sending } from './say/sending.js' */
 /** @import { Read } from './talk/parts.js' */
@@ -31,6 +32,8 @@ export function talk(send, goes, seen) {
   log.role = 'region'
   log.ariaLabel = 'What was said'
   const foot = el('div', 'write')
+  /** Who will read what he writes. */
+  const reader = el('p', 'readby')
   /** How far he has seen each talk, as last told. @type {Map<string, string>} */
   const told = new Map()
   /** The talks where nobody heard of it: told once more when they are read again. @type {Set<string>} */
@@ -104,6 +107,8 @@ export function talk(send, goes, seen) {
       if (inside && activeElement instanceof HTMLElement && document.activeElement !== activeElement) (activeElement.isConnected ? activeElement : log).focus({ preventScroll: true })
     }
     const { read, gap: top, next, hidden, lacks, digs, failed } = its.now()
+    const by = readBy(its.goes())
+    if (reader.textContent !== by) reader.textContent = by
     if (!read) {
       const lost = read === null
       const again = el('button', 'button', 'Read again')
@@ -216,11 +221,11 @@ export function talk(send, goes, seen) {
   return {
     place,
     /**
-     * Shows the talk named `name`, which `reader` reads; what is typed below it goes out as `word`.
+     * Shows the talk named `name`, which `read` reads; what is typed below it goes out as `word`.
      * What waits on the owner in it stands among the sentences, by its time.
-     * @param {string} name @param {Read} reader @param {(text: string) => Word} word @param {Asked[]} asked
+     * @param {string} name @param {Read} read @param {(text: string, goes: Reads | null | undefined) => Word} word gets whom a comment asks as it goes out @param {Asked[]} asked
      */
-    show(name, reader, word, asked) {
+    show(name, read, word, asked) {
       const sorted = asked.toSorted((a, b) => Date.parse(a.since) - Date.parse(b.since))
       const same = sorted.length === asks.length && sorted.every(({ place }, i) => place === asks[i]?.place)
       if (name === id) {
@@ -231,8 +236,8 @@ export function talk(send, goes, seen) {
       this.clear()
       asks = sorted
       id = name
-      its.begin(reader)
-      foot.replaceChildren(...write(name, word))
+      its.begin(read)
+      foot.replaceChildren(reader, ...write(name, (text) => word(text, its.goes())))
       draw()
     },
     opened,
@@ -245,8 +250,8 @@ export function talk(send, goes, seen) {
       }
       its.newest.again()
     },
-    /** A member began or ended a turn, which only changes what stands at a word without an answer. */
-    turned: () => void (id && its.entries().some((one) => one.kind === 'word' && one.stands) && its.newest.again()),
+    /** A member began or ended a turn, which only changes what stands at a word without an answer, and who works on a piece. */
+    turned: () => void (id && (its.goes()?.is === 'piece' || its.entries().some((one) => one.kind === 'word' && one.stands)) && its.newest.again()),
     /** No text of a talk that may no longer be shown stays in the page. */
     clear() {
       its.clear(id)

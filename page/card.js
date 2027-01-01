@@ -16,10 +16,11 @@ import { TITLES, button, icon, tile } from './card/tile.js'
 import { held } from './held.js'
 import { another, called, el } from './dom.js'
 import { plan, said } from './source.js'
-import { planetOf } from './space/ids.js'
+import { placeOf, planetOf } from './space/ids.js'
 import { steady } from './steady.js'
 import { talk } from './talk.js'
-import { listed, opens } from './waiting.js'
+import { rowIn } from './talk/reads.js'
+import { listed } from './waiting.js'
 
 /** @import { Parts, Task } from './answers.js' */
 /** @import { buttons } from './press.js' */
@@ -67,7 +68,10 @@ export function card(place, acts, says, close, turned, step) {
   const goals = specified(features)
   const list = listing(pieces)
   const crew = working(team)
-  const words = (spoken ??= talk(says.send, says.goes, async (task, place) => (await import('./send.js')).seen(task, place)))
+  const words = (spoken ??= talk(says.send, (name) => says.goes(placeOf(name).task), async (name, place) => {
+    const { task, row } = placeOf(name)
+    return (await import('./send.js')).seen(task, place, row)
+  }))
   const plans = planned()
   /** What stands on the card. @type {Parameters<typeof show> | undefined} */
   let stood
@@ -110,7 +114,7 @@ export function card(place, acts, says, close, turned, step) {
   let waiting = 0
   /** The task that stands on it, or the piece by the id of its planet. @type {string | undefined} */
   let id
-  /** The name of the task whose piece stands on it; none for a task. Until a piece has a chat of its own, the task's chat is there. @type {string | undefined} */
+  /** The name of the task whose piece stands on it; none for a task. @type {string | undefined} */
   let within
 
   /** @param {Name} which @param {number} [stood] how far down it stood until the card was read anew: nothing leads him elsewhere then @param {string} [message] the id of the one that the chat opens at */
@@ -120,7 +124,7 @@ export function card(place, acts, says, close, turned, step) {
     const [box, whole] = [from.getBoundingClientRect(), home.getBoundingClientRect()]
     page.style.transformOrigin = `${box.x + box.width / 2 - whole.x}px ${box.y + box.height / 2 - whole.y}px`
     page.className = `page glass ${which}`
-    name.textContent = which === 'chat' && within ? `Chat of ${within}` : TITLES[which]
+    name.textContent = which === 'chat' && within && id && placeOf(id).row === undefined ? `Chat of ${within}` : TITLES[which]
     body.replaceChildren(...inside[which])
     page.hidden = false
     home.inert = drop.hidden = true
@@ -184,13 +188,13 @@ export function card(place, acts, says, close, turned, step) {
     if (within) features.place.hidden = true
     home.classList.toggle('piece', !!within)
 
-    const asksHim = listed(waits).filter((wait) => wait.task === task.id)
-    const own = within ? [] : asksHim
+    // No question says which piece it is about.
+    const own = within ? [] : listed(waits).filter((wait) => wait.task === task.id)
     const held = row === undefined ? task.rows : task.rows.filter((one) => one.id === row)
     unread.hidden = waits !== null
     first.show(own, waits !== null)
-    const left = within ? asksHim.filter(opens(acts, says)).length : first.left()
-    talks.show(left, within)
+    const left = first.left()
+    talks.show(left)
     asking.show(own, parts)
     waiting = own.length
 
@@ -202,7 +206,12 @@ export function card(place, acts, says, close, turned, step) {
       taken.show(task)
       goals.show(task)
     }
-    words.show(task.id, (part, signal) => said(task.id, part, signal), (text) => ({ says: 'about', task: task.id, text }), asked.show(asksHim, parts))
+    // A piece without a name has the chat of its task.
+    const { row: named } = placeOf(here)
+    words.show(named === undefined ? task.id : here, (part, signal) => said(task.id, named, part, signal), (text, goes) => {
+      const at = named ?? rowIn(goes, task.id)
+      return { says: 'about', task: task.id, ...(at !== undefined && { row: at }), text }
+    }, asked.show(own, parts))
   }
 
   return {

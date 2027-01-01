@@ -880,6 +880,19 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
                 "done": 18,
                 "all": 25
               },
+              "points": {
+                "open": 0,
+                "done": 36,
+                "open_without": 7,
+                "done_without": 0
+              },
+              "chain": {
+                "pieces": 1,
+                "elsewhere": 0,
+                "minutes": 0,
+                "at_least": true,
+                "stuck": 0
+              },
               "spec": null,
               "blockers": []
             },
@@ -908,6 +921,19 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
               "filled": {
                 "done": 9,
                 "all": 20
+              },
+              "points": {
+                "open": 0,
+                "done": 18,
+                "open_without": 11,
+                "done_without": 0
+              },
+              "chain": {
+                "pieces": 1,
+                "elsewhere": 0,
+                "minutes": 0,
+                "at_least": true,
+                "stuck": 0
               },
               "spec": null,
               "blockers": [
@@ -1296,6 +1322,11 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
                 "owner": "acme",
                 "repo": "site",
                 "number": 12,
+                "size": {
+                  "files": 6,
+                  "added": 228,
+                  "removed": 60
+                },
                 "registered_by": "dev-1",
                 "move": "merge",
                 "since": null,
@@ -1736,7 +1767,12 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
             "pr": {
               "owner": "acme",
               "repo": "site",
-              "number": 34
+              "number": 34,
+              "size": {
+                "files": 7,
+                "added": 646,
+                "removed": 170
+              }
             },
             "by": "rev-1",
             "since": "2026-05-04T09:41:00+00:00",
@@ -1748,7 +1784,12 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
             "pr": {
               "owner": "acme",
               "repo": "site",
-              "number": 28
+              "number": 28,
+              "size": {
+                "files": 1,
+                "added": 532,
+                "removed": 140
+              }
             },
             "at": "2026-05-04T08:50:20+00:00",
             "end": {
@@ -1766,7 +1807,12 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
             "pr": {
               "owner": "acme",
               "repo": "site",
-              "number": 29
+              "number": 29,
+              "size": {
+                "files": 2,
+                "added": 551,
+                "removed": 145
+              }
             },
             "at": "2026-05-04T09:30:20+00:00",
             "end": {
@@ -1904,6 +1950,18 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
             "what": "Merge the calendar",
             "recommend": "yes",
             "link": "https://github.com/acme/site/pull/12",
+            "requests": [
+              {
+                "owner": "acme",
+                "repo": "site",
+                "number": 12,
+                "size": {
+                  "files": 6,
+                  "added": 228,
+                  "removed": 60
+                }
+              }
+            ],
             "since": "2026-05-04T10:00:00+00:00",
             "details": {
               "task": "T-0001",
@@ -2828,6 +2886,7 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
       "id": "W-0003",
       "text": "Print the day on the bill too.",
       "task": "T-0001",
+      "browser": "browser",
       "readers": [
         {
           "member": "lead-1",
@@ -2875,6 +2934,7 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
       "id": "W-0002",
       "text": "When can I see the calendar?",
       "task": "T-0001",
+      "browser": "browser",
       "readers": [
         {
           "member": "lead-1",
@@ -2945,6 +3005,111 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
     }
   ],
   "next": null,
-  "hidden": 0
+  "hidden": 0,
+  "goes_to": {
+    "is": "member",
+    "lead": "lead-1",
+    "why": "epic"
+  }
+},
+'page.work': {
+  "chat": {
+    "who": "rev-1",
+    "runs": "2026-05-04T10:00:00+00:00",
+    "since": "2026-05-04T10:00:00+00:00",
+    "lines": [
+      {
+        "at": "2026-05-04T10:00:00+00:00",
+        "kind": "asked",
+        "by": {
+          "text": "co-watch"
+        },
+        "text": {
+          "text": "Please read https://github.com/acme/site/pull/12 of T-0001."
+        }
+      },
+      {
+        "at": "2026-05-04T10:01:30+00:00",
+        "kind": "said",
+        "text": {
+          "text": "I read the basket first."
+        }
+      },
+      {
+        "at": "2026-05-04T10:02:30+00:00",
+        "kind": "ran",
+        "text": {
+          "text": "Show the change"
+        }
+      },
+      {
+        "at": "2026-05-04T10:03:30+00:00",
+        "kind": "read",
+        "file": {
+          "text": "basket.rs"
+        }
+      },
+      {
+        "at": "2026-05-04T10:04:00+00:00",
+        "kind": "asked",
+        "by": {
+          "text": "dev-1"
+        },
+        "text": {
+          "text": "T-0001 now sells by weight too."
+        }
+      },
+      {
+        "at": "2026-05-04T10:04:30+00:00",
+        "kind": "searched"
+      },
+      {
+        "at": "2026-05-04T10:05:00+00:00",
+        "kind": "asked",
+        "by": {
+          "text": "dev-2"
+        },
+        "text": null
+      },
+      {
+        "at": "2026-05-04T10:05:30+00:00",
+        "kind": "browsed"
+      },
+      {
+        "at": "2026-05-04T10:06:30+00:00",
+        "kind": "delegated"
+      },
+      {
+        "at": "2026-05-04T10:07:30+00:00",
+        "kind": "changed",
+        "file": {
+          "text": "findings.md"
+        }
+      },
+      {
+        "at": "2026-05-04T10:08:30+00:00",
+        "kind": "used"
+      },
+      {
+        "at": "2026-05-04T10:09:30+00:00",
+        "kind": "ran",
+        "text": null
+      },
+      {
+        "at": "2026-05-04T10:10:30+00:00",
+        "kind": "said",
+        "text": "held"
+      },
+      {
+        "at": "2026-05-04T10:11:30+00:00",
+        "kind": "said",
+        "text": {
+          "text": "The weight is rounded twice."
+        }
+      }
+    ],
+    "more": false,
+    "broken": 0
+  }
 },
 }
