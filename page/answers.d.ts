@@ -368,7 +368,7 @@ export type Word =
   | { says: 'ask_back'; item: number; mark: string; text: string }
   | { says: 'task'; text: string }
   | { says: 'line'; to: string; text: string }
-  /** Something about a task: its team lead gets it, and the manager a copy. */
+  /** Something about a task or a row of it. It asks whom `goes_to` of that talk names. */
   | { says: 'about'; task: string; row?: string; text: string }
   | { says: 'staff'; role: string; more: boolean }
   /** `row` names one of the task's pieces. */

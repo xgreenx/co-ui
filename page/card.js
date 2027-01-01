@@ -124,7 +124,7 @@ export function card(place, acts, says, close, turned, step) {
     const [box, whole] = [from.getBoundingClientRect(), home.getBoundingClientRect()]
     page.style.transformOrigin = `${box.x + box.width / 2 - whole.x}px ${box.y + box.height / 2 - whole.y}px`
     page.className = `page glass ${which}`
-    name.textContent = TITLES[which]
+    name.textContent = which === 'chat' && within && id && placeOf(id).row === undefined ? `Chat of ${within}` : TITLES[which]
     body.replaceChildren(...inside[which])
     page.hidden = false
     home.inert = drop.hidden = true
@@ -206,8 +206,10 @@ export function card(place, acts, says, close, turned, step) {
       taken.show(task)
       goals.show(task)
     }
-    words.show(here, (part, signal) => said(task.id, row, part, signal), (text, goes) => {
-      const at = row ?? rowIn(goes, task.id)
+    // A piece without a name has the chat of its task.
+    const { row: named } = placeOf(here)
+    words.show(named === undefined ? task.id : here, (part, signal) => said(task.id, named, part, signal), (text, goes) => {
+      const at = named ?? rowIn(goes, task.id)
       return { says: 'about', task: task.id, ...(at !== undefined && { row: at }), text }
     }, asked.show(own, parts))
   }

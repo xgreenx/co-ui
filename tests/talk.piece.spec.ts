@@ -59,6 +59,22 @@ test('the card of each piece has its own chat, and a comment there is about that
   await expect((await chat(page)).text).toHaveValue('Not sent yet')
 })
 
+// Break: send the number that stands for a hidden name as a row, which co refuses.
+test('a piece whose name is hidden has the chat of its task', async ({ company, page }) => {
+  pieces(company, { '': { ...part(3, 1), goes_to: { is: 'member', lead: 'lead-1', why: 'epic' } } })
+  company.answers['page.rows'] = { rows: [row('Walls', 'held'), { ...row('Roof', 'held'), id: null, label: null, text: null }] }
+  await company.open('/#task/T-0001%2Frow%202')
+  const { talk, text, send, reader } = await chat(page)
+  await expect(page.locator('#card .page h3').first()).toHaveText(/^Chat of /)
+  await expect(talk.getByText('Sentence 3', { exact: true })).toBeVisible()
+  await expect(reader).toHaveText('lead-1 answers here')
+  await expect.poll(() => company.seen).toEqual([{ send: 'seen', task: 'T-0001', place: 'p3' }])
+  await text.fill('Which one is this?')
+  await send.click()
+  await expect(text).toHaveValue('')
+  expect(about(company).map(({ word }) => word)).toEqual([{ says: 'about', task: 'T-0001', text: 'Which one is this?' }])
+})
+
 // Breaks: guess a row in the chat of a task with two pieces; or send none where the single piece is the one asked.
 for (const [name, goes, sent] of [
   ['one piece names that piece', working('dev-3', true, 'Menu~2'), { row: 'Menu~2' }],

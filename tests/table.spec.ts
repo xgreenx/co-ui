@@ -350,9 +350,16 @@ test('the field of a row says who reads a comment, also while he writes', async 
   answer({ is: 'piece', key, by: null, works: false })
   await company.open('/table.html')
   const calendar = page.locator('.piece').first()
+  const come = Promise.withResolvers<void>()
+  company.held['page.talk'] = come.promise
   await calendar.locator('.what').click()
   const reader = calendar.locator('.readby')
+  // The line comes into room of its own, so the field stays under his hand.
+  const field = () => calendar.locator('.open').evaluate((open) => open.querySelector('textarea')!.offsetTop - (open.querySelector('.readby') as HTMLElement).offsetTop)
+  const before = await field()
+  come.resolve()
   await expect(reader).toHaveText('Waits, nobody works on it')
+  expect(await field()).toBe(before)
   await calendar.getByRole('textbox').fill('Sundays too?')
   answer({ is: 'piece', key, by: 'dev-1', works: false })
   company.move('store')
