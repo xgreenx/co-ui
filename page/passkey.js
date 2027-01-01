@@ -1,12 +1,12 @@
 // The owner's passkey: what it signs for a sign-in or a press.
 
+import { AGAIN_MS } from './dom.js'
+
 /** @import { Sent } from './answers.js' */
 
 /** What a passkey signs is good for two minutes. The page asks for another just before it holds one for old. */
 export const RENEW_MS = 85_000
 export const LASTS_MS = 100_000
-/** The wait before a renewal without an answer is asked for again. */
-const AGAIN_MS = 5_000
 /** The most presses that a challenge is kept for: each is asked for anew while its button stands. */
 const MOST = 8
 

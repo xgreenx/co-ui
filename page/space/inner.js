@@ -4,7 +4,9 @@
 
 import { called } from '../dom.js'
 import { firstTasks } from '../orbits.js'
+import { unfinished } from '../parts.js'
 import { asksOf } from '../waiting.js'
+import { pieceOf, planetOf } from './ids.js'
 
 /** @import { Chain, Members, Orbit, Parts, PlanRow, Task, Tasks } from '../answers.js' */
 /** @import { underWay } from '../orbits.js' */
@@ -15,35 +17,15 @@ const BIG = 2
 /** @param {Task} task */
 export const big = ({ filled }) => (filled?.all ?? 0) >= BIG
 
-/** What stands between a task's id and its piece's in the id of a planet. */
-const OF = '/'
-
-/** The task and the piece that a planet inside stands for. @param {string} id */
-export function pieceOf(id) {
-  const at = id.indexOf(OF)
-  return at < 0 ? undefined : { task: id.slice(0, at), piece: id.slice(at + OF.length) }
-}
-
-/**
- * What a planet stands for, as a word names it. A row's name is one word: a piece without one, numbered in two, is told as
- * its task.
- * @param {string} id @returns {{ task: string, row?: string }}
- */
-export function placeOf(id) {
-  const at = pieceOf(id)
-  if (!at) return { task: id }
-  return at.piece.includes(' ') ? { task: at.task } : { task: at.task, row: at.piece }
-}
-
 /** Whether a planet can be put on another orbit: a finished piece can't, nor one whose name is hidden. @param {Task} task */
 export const movable = ({ id, step, rows }) => !pieceOf(id) || (step !== 'done' && !!rows[0]?.id)
 
 /** The pieces that are not finished. @param {PlanRow[]} rows */
-const open = (rows) => rows.filter(({ state }) => state === 'waiting' || state === 'held')
+const open = (rows) => rows.filter(unfinished)
 
 /** Whether a piece comes after one that is still open, here or in another task. @param {PlanRow} row @param {Set<string | null>} ahead */
 const blocked = ({ after, elsewhere }, ahead) =>
-  after.some((id) => ahead.has(id)) || elsewhere.some(({ state }) => state === 'waiting' || state === 'held')
+  after.some((id) => ahead.has(id)) || elsewhere.some(unfinished)
 
 /** Each step from an open piece to an open one that waits for it. @param {PlanRow[]} rows all of the plan @returns {Chain['steps']} */
 export function steps(rows) {
@@ -84,7 +66,7 @@ export function inner(task, rows) {
     const own = task.rows.find((one) => one.id !== null && one.id === id)
     return [{
       ...task,
-      id: `${task.id}${OF}${id ?? `row ${i + 1}`}`,
+      id: planetOf(task.id, id ?? `row ${i + 1}`),
       title: label ?? id ?? 'A piece hidden on this page',
       number: undefined,
       goal: null,
@@ -115,7 +97,7 @@ export function here({ members }, task, pieces, tasks) {
       if (state === 'working') return first.get(name)?.id === task.id && at.has(name) ? [one] : []
       if (stands?.is !== 'waits') return [one]
       if ((stands.task ?? first.get(name)?.id) !== task.id) return []
-      const its = pieces.find(({ id }) => id === `${task.id}${OF}${stands.row}`) ?? at.get(name)
+      const its = pieces.find(({ id }) => id === planetOf(task.id, `${stands.row}`)) ?? at.get(name)
       return its ? [{ ...one, stands: { ...stands, task: its.id } }] : []
     }),
   }
@@ -180,7 +162,7 @@ export function systems({ show, read, open, went, returned, comes, into, moves }
     if (!task || !rows) return show(company)
     if (pieces?.of !== task || pieces.rows !== rows) {
       /** @param {string} piece */
-      const planet = (piece) => `${task.id}${OF}${piece}`
+      const planet = (piece) => planetOf(task.id, piece)
       pieces = { of: task, rows, tasks: { tasks: inner(task, rows), unread: 0 }, steps: steps(rows).map(([from, to]) => [planet(from), planet(to)]) }
     }
     const asks = asksOf(company.waits, task.id)
@@ -240,8 +222,9 @@ export function systems({ show, read, open, went, returned, comes, into, moves }
     },
     /** A press or Enter on a planet; with a page, on the sign at it. @param {string} id @param {'needs'} [page] */
     async press(id, page) {
-      const piece = pieceOf(id)
-      if (piece) return open(piece.task)
+      const at = pieceOf(id)
+      // One whose name is hidden has no address.
+      if (at) return open(rows?.some((row) => row.id === at.piece) ? id : at.task)
       const task = company?.tasks?.tasks.find((one) => one.id === id)
       if (!task || !big(task) || page) return open(id, page)
       // They are on their way already.

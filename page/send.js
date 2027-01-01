@@ -1,13 +1,12 @@
 // The only file that sends what the owner presses or says, and the files that go with it.
 
+import { PRESS } from './dom.js'
 import { keeps } from './fresh.js'
 import { loadOnce } from './once.js'
 import { answered, unanswered } from './stumble.js'
 
 /** A press is answered before its act ends, but GitHub is read first, for a list item by item; the server waits 60 s. */
 const PRESS_MS = 65_000
-/** Where the pass stays that goes with each press. */
-const PRESS = 'press'
 
 /** How many presses and files are on their way, from the click to the answer: the passkey is asked for in between. */
 let going = 0
@@ -119,7 +118,7 @@ const switching = (to) => ({ send: 'self_merge', switch: to })
 export const switchMerges = (to) => send(switching(to), to === 'on')
 
 /** Gets ready to turn it on. */
-export const expectMerges = () => expectPress(switching('on'), () => !!document.querySelector('#self-merge[data-to="on"]')?.getClientRects().length)
+export const expectMerges = () => expectPress(switching('on'), () => !!document.querySelector('#self-merge[data-mark="on"]')?.getClientRects().length)
 
 /**
  * The sentence of a word. It goes as a body: an address is kept in more places than the owner's words belong in.

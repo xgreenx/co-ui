@@ -16,20 +16,25 @@ const LAST = '9999'
 /**
  * Those of a task: at work first, the longest first, then who waits, then who is free, then who can't work.
  * @param {Task} task @param {Parts} parts @param {Map<string | null, string | null>} taken since when each row is taken
+ * @param {Row[]} [rows] those of them whose members are told, as for the card of one piece
  * @returns {Mate[]}
  */
-export function mates(task, { members, tasks, asks: open }, taken) {
+export function mates(task, { members, tasks, asks: open }, taken, rows = task.rows) {
   const at = (/** @type {Row} */ row) => taken.get(row.id) ?? ''
-  const all = [...new Set(task.rows.flatMap(({ owners }) => owners))].map((name) => {
+  const all = [...new Set(rows.flatMap(({ owners }) => owners))].map((name) => {
     const member = members?.members.find((one) => one.name === name)
     const works = !task.paused && member?.state === 'working'
     const held = works ? null : member?.stands
     const unable = held?.is === 'unable'
     const stuck = held === undefined && member?.state === 'stuck'
-    // Who took two has the later one in hand.
-    const [row] = task.rows.filter(({ owners }) => owners.includes(name)).sort((a, b) => at(b).localeCompare(at(a)))
+    const own = task.rows.filter(({ owners }) => owners.includes(name))
+    const holds = member?.holds
+    const inChat = holds?.task === task.id ? own.find(({ id }) => id !== null && id === holds.row) : undefined
+    // Who took two has the later one in hand, where their chat does not tell.
+    const hand = inChat ?? own.sort((a, b) => at(b).localeCompare(at(a)))[0]
+    const row = rows.includes(hand) ? hand : rows.find(({ owners }) => owners.includes(name))
     // One with pieces of several tasks may work on any of them.
-    const sure = works && !tasks?.tasks.some((other) => other.id !== task.id && other.rows.some(({ owners }) => owners.includes(name)))
+    const sure = works && row === hand && (holds ? !!inChat : !tasks?.tasks.some((other) => other.id !== task.id && other.rows.some(({ owners }) => owners.includes(name))))
     const asks = open?.filter((ask) => ask.from === name && ask.task === task.id && ask.state === 'waiting') ?? []
     const [ask] = works || stuck || held !== undefined ? [] : asks.sort((a, b) => a.since.localeCompare(b.since))
     const waits = held?.is === 'waits' || stuck || !!ask

@@ -174,6 +174,20 @@ const DOWNS = [0, -7, 7, -14, 14, -20, 20, -27, 27, -34, 34, -41, 41, -48, 48]
 const MEET = 2 * Math.max(...DOWNS) + TALL
 
 /**
+ * Tells `meet` of each two that lie less than `apart` from one another in height, the upper one first.
+ * @param {ArrayLike<number>} order all of them, from top to foot
+ * @param {ArrayLike<number>} ys the height of each
+ * @param {number} apart
+ * @param {(upper: number, lower: number) => void} meet
+ */
+function nearPairs(order, ys, apart, meet) {
+  for (let i = 0; i < order.length; i++) {
+    const from = ys[order[i]]
+    for (let k = i + 1; k < order.length && ys[order[k]] - from < apart; k++) meet(order[i], order[k])
+  }
+}
+
+/**
  * From where the whole system is seen, and how wide the card of each planet may be there so that it covers no other, no
  * sign and no planet.
  * @param {Seats} placed @param {(id: string) => { radius: number, mark: { hidden: unknown }, mail: unknown }} planet its red mark and its letter count where they stand @param {{ w: number, h: number, top: number, foot: number, right: number, touch?: boolean }} size of the space and what lies over it, px, and whether a finger points in it
@@ -258,13 +272,12 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
         const [x, y] = [xs[one], ys[one]]
         room[one] = Math.min(room[one], edge - x - begins[one])
         if (x < 0) room[one] = Math.min(room[one], beforeSun(x + begins[one], y, HIGH, sun))
-        for (let k = i + 1; k < count && ys[order[k]] - y < highest; k++) {
-          const other = order[k]
-          const [first, next] = x < xs[other] ? [one, other] : [other, one]
-          if (ys[other] - y >= HIGH / 2 + (next === one ? under : over)[next]) continue
-          room[first] = Math.min(room[first], xs[next] - xs[first] - left[next] - begins[first] - 4)
-        }
       }
+      nearPairs(order, ys, highest, (one, other) => {
+        const [first, next] = xs[one] < xs[other] ? [one, other] : [other, one]
+        if (ys[other] - ys[one] >= HIGH / 2 + (next === one ? under : over)[next]) return
+        room[first] = Math.min(room[first], xs[next] - xs[first] - left[next] - begins[first] - 4)
+      })
     }
     return room
   }
@@ -321,7 +334,17 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
       const [highest, lowest] = [middle - free / 2, middle + free / 2]
       const downs = spots.map(({ id }) => stood.get(id)?.down ?? 0)
       const high = spots.map(() => HIGH)
-      const close = spots.map((_, n) => spots.map((_, k) => k).filter((k) => k !== n && ways.some((now) => Math.abs(now[k].y - now[n].y) < MEET && Math.abs(now[k].x - now[n].x) < CARD.most + 60)))
+      /** Those that each card may meet on the way. */
+      const meets = spots.map(() => /** @type {Set<number>} */ (new Set()))
+      for (const now of ways) {
+        const ys = now.map(({ y }) => y)
+        nearPairs([...ys.keys()].sort((n, k) => ys[n] - ys[k]), ys, MEET, (n, k) => {
+          if (Math.abs(now[k].x - now[n].x) >= CARD.most + 60) return
+          meets[n].add(k)
+          meets[k].add(n)
+        })
+      }
+      const close = meets.map((some) => [...some].sort((n, k) => n - k))
       /** How wide one card may be beside another card. @param {number} n @param {number} k */
       const beside = (n, k) => {
         let wide = CARD.most

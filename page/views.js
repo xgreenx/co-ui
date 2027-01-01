@@ -7,8 +7,9 @@ import { readTo } from './visit.js'
 /** @import { DockerWish, Parts, Shape, Switching } from './answers.js' */
 
 /**
- * A view draws the answers, and the roles' view the one that the address names. One that holds a list can show an entry.
- * @typedef {{ update(parts: Parts, role?: string): void, show?(key: string): void }} View
+ * A view draws the answers, and the roles' view the one that the address names. One that holds a list can show an entry,
+ * and hears whether it is in sight: a card over it leaves it there.
+ * @typedef {{ update(parts: Parts, role?: string): void, show?(key: string, comes: boolean): void, seen?(on: boolean): void }} View
  */
 
 /** Each view's place and its link; the address names it, and the first where it names none. */
@@ -97,6 +98,7 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
       return {
         update: (parts) => list.update(parts, named()),
         show: list.show,
+        seen: list.seen,
       }
     },
     priorities: async (place) => (await styled(import('./priorities.js'), 'priorities.css')).priorities(place, card.open, says.send, moves),
@@ -161,9 +163,10 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
 
   /** The question that the address names. */
   const named = () => location.hash.match(/^#waits\/(.+)$/)?.[1]
-  function showNamed() {
+  /** @param {boolean} [comes] whether he came to the view just now */
+  function showNamed(comes = true) {
     const key = named()
-    if (key) opened.get('waits')?.show?.(key)
+    if (key) opened.get('waits')?.show?.(key, comes)
   }
 
   /** The views in the menu until the owner chooses, as many as the row holds: the table first, the disk with the room left last. @type {string[]} */
@@ -253,7 +256,10 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
     /** @type {readonly string[]} */
     const lists = enlisted() && view === 'shape' ? LISTS : []
     for (const [place, link] of VIEWS) {
-      byId(place).hidden = place !== view && !lists.includes(place)
+      const [it, hides] = [byId(place), place !== view && !lists.includes(place)]
+      const turns = it.hidden !== hides
+      it.hidden = hides
+      if (turns) opened.get(place)?.seen?.(!hides)
       const tab = byId(link)
       const opens = place === view && !tab.ariaCurrent
       tab.ariaCurrent = place === view ? 'page' : null

@@ -23,6 +23,9 @@
 .home, .page { position: absolute; inset: 0; }
 .home { display: grid; gap: 0.625rem; padding: 0.75rem; padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); grid-template: "top top" minmax(3.25rem, auto) "status status" minmax(var(--status, 5.4rem), 1.7fr) "needs needs" minmax(0, max-content) "decisions decisions" minmax(var(--decided, 4.6rem), 1.5fr) "parts team" var(--foot, minmax(5.5rem, 0.7fr)) / minmax(0, 1fr) minmax(0, 1fr); }
 .home.calm { grid-template: "top top" minmax(3.25rem, auto) "status status" minmax(0, 1.5fr) "decisions decisions" minmax(0, 1.4fr) "parts team" minmax(5.5rem, 0.6fr) / minmax(0, 1fr) minmax(0, 1fr); }
+/* A piece has no tiles of decisions and pieces: its state and its team take their room, in every layout. */
+.home.calm.piece > .status { grid-area: status-start / status-start / decisions-end / decisions-end; }
+.home.calm.piece > .team { grid-area: parts-start / parts-start / team-end / team-end; }
 /* Under an open page the tiles would shine through its glass. */
 .home[inert] { visibility: hidden; }
 /* The name stands on no glass: the ground darkens the planet behind it. */
@@ -60,6 +63,8 @@
 .some li { display: flex; align-items: baseline; justify-content: space-between; gap: 0.8rem; padding: 0.3rem 0; font-weight: 500; line-height: 1.25; }
 .some li + li { border-top: 1px solid #ffffff24; }
 .some li > span, p.some { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* What a piece waits for keeps its room under its words. */
+.some li.words { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .some li > :is(small, time) { flex: none; max-width: 40%; color: var(--quiet); font-size: 0.8125rem; font-weight: 400; }
 .steps { margin-top: 0.5rem; }
 /* The steps name the one that goes on. */
@@ -96,6 +101,8 @@
 .page .deploy + .deploy { margin-top: 1.4rem; }
 .aim { display: -webkit-box; overflow: hidden; margin-bottom: 0.35rem; color: var(--quiet); font-size: 0.9375rem; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
 .parts b { font-size: 1.35rem; line-height: 1.1; }
+.parts .body p { white-space: nowrap; }
+@container deck (max-width: 22rem) { .parts small { font-size: 0.75rem; letter-spacing: -0.02em; } }
 
 /* What waits on the owner is the one red thing, on a card of any colour: a red lid on a calm ground, on which its buttons show. */
 .needs.tile, .page .ask { --lid: #ff4d62; border: 0; background: linear-gradient(var(--lid) 0.22rem, transparent 0), linear-gradient(160deg, #ffffff24, #ffffff0d 45%, #ffffff1a), #0b1512c4; box-shadow: inset 0 0 0 1px #ffffff40, 0 -0.2rem 1.2rem -0.3rem var(--lid), 0 0.5rem 1.6rem #0006; }
@@ -346,6 +353,7 @@
   .what { line-height: 1.2; }
   .now { font-size: 1.1rem; }
   .some li { padding: 0; }
+  .some li.words { -webkit-line-clamp: 1; }
   .home .steps { display: none; }
   .bubble, .drop { top: 0.65rem; }
   /* The answers stand side by side. */

@@ -197,6 +197,24 @@ test('a new blocker to the owner is counted, though his list stands', async ({ c
   await expect(page.locator('#count b')).toHaveText('6')
 })
 
+// Breaks: say "0 points" where no piece says any; swap the open and the done ones; or tell a sum as whole that leaves pieces out.
+test('the tile of the pieces tells the points that are open and done, where any piece says some', async ({ company, page }) => {
+  await company.open('/#task/T-0001')
+  const lines = page.locator('#card .tile.parts .body p')
+  await expect(lines).toHaveText(['7 open', '18 done, 36 points'])
+  const task = company.answers.tasks!.tasks.find(({ id }) => id === 'T-0001')!
+  task.points = { open: 1, done: 0, open_without: 6, done_without: 18 }
+  company.move('store')
+  await expect(lines).toHaveText(['7 open, 1+ points', '18 done'])
+  await page.getByRole('button', { name: 'Open Pieces' }).click({ position: { x: 20, y: 12 } })
+  await expect(page.locator('#card .page')).toContainText('Without points, so in no sum: 6 open.')
+  await page.keyboard.press('Escape')
+  // An older co sends none.
+  delete task.points
+  company.move('store')
+  await expect(lines).toHaveText(['7 open', '18 done'])
+})
+
 test('the finished pieces are read once their line is opened, and again when one more is done', async ({ company, page }) => {
   await company.open('/#task/T-0001')
   await page.getByRole('button', { name: 'Open Pieces' }).click({ position: { x: 20, y: 12 } })

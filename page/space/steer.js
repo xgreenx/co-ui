@@ -92,7 +92,9 @@ export function steer(place, sky, layer, V, still, { sun, planets, crew, floor, 
         else if (thing === sun && thing.px > large) location.hash = '#waits'
         else if ('task' in thing) {
           const { id } = /** @type {Body} */ (thing)
-          if (!press?.(id)) open(id)
+          // A piece lights its chain, and its card opens all the same.
+          press?.(id)
+          open(id)
         }
         else {
           went?.()

@@ -2,13 +2,13 @@
 // of the page fails. co tells it each change by itself. It reads the talk of a row while that is opened; a comment goes
 // as the owner's word about that row.
 
-import { byId, clock, day, el, linked, moment, plainButton, prLink, styled } from './dom.js'
+import { AGAIN_MS, byId, clock, day, el, linked, moment, plainButton, prLink, styled } from './dom.js'
 import { finger, lifted } from './finger.js'
 import { store, stored } from './kept.js'
 import { sending } from './say/sending.js'
 import { askWord, say, seen } from './send.js'
 import { settle } from './settle.js'
-import { AGAIN_MS, REST_MS, follow, read } from './source.js'
+import { REST_MS, follow, read } from './source.js'
 import { still } from './still.js'
 import { Things } from './stream.js'
 import { summed } from './summed.js'
@@ -803,22 +803,21 @@ async function rest() {
 /** Draws the table, then again with what changed since, as co tells it. */
 async function run() {
   const things = new Things()
-  /** Whether the page says that it did not load. */
-  let failed = false
-  /** Whether the last answer brought something. */
-  let told = false
+  /** What the last ask came to; `failed` stays until the table loads again, since the page says so. @type {'nothing' | 'news' | 'failed'} */
+  let last = 'nothing'
   for (;;) {
-    if (told) await rest()
-    told = false
+    if (last === 'news') {
+      await rest()
+      last = 'nothing'
+    }
     const signal = await inView()
     const anew = pressed
     pressed = false
     try {
       const news = await things.next(['table'], signal, undefined, anew)
       if (things.unread('table')) throw new Error('co can’t read the table')
-      if (!news && !failed) continue
-      failed = false
-      told = true
+      if (!news && last !== 'failed') continue
+      last = 'news'
       table = summed(things)
       tellRead(`Read ${clock(new Date())}`)
       // The arrows moved it on the page already: drawn before co has the move, it would go back for a moment.
@@ -826,7 +825,7 @@ async function run() {
       draw()
     } catch {
       if (signal.aborted) continue
-      failed = true
+      last = 'failed'
       tellRead('The table did not load; it tries again by itself', true)
       await again()
     }

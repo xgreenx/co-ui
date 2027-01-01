@@ -31,6 +31,17 @@ function merge(company: Company) {
 }
 const button = (page: Page) => page.locator('#waits details[open] .press')
 
+/** Presses the button on the list where no passkey is shown: nothing goes out, the page says why, and the button comes back. */
+async function pressedWithout(company: Company, page: Page) {
+  merge(company)
+  company.challenge = () => 'AQID'
+  await company.open('/#waits/2')
+  await button(page).click()
+  await expect(page.locator('#waits details[open]')).toContainText('Nothing was pressed: your passkey was not shown.')
+  expect(company.sent).toEqual([])
+  await expect(button(page)).toBeEnabled()
+}
+
 // Break: ask the server for what the passkey signs once the button is clicked, and Safari offers none: the click is over.
 test('a press over the internet carries what the passkey signed, asked for before the click', async ({ company, page }) => {
   await device(page, true)
@@ -75,25 +86,13 @@ test('a press that the server cannot read says so before the passkey is asked', 
 
 test('without the passkey nothing is pressed, and the page says so', async ({ company, page }) => {
   await device(page, false)
-  merge(company)
-  company.challenge = () => 'AQID'
-  await company.open('/#waits/2')
-  await button(page).click()
-  await expect(page.locator('#waits details[open]')).toContainText('Nothing was pressed: your passkey was not shown.')
-  expect(company.sent).toEqual([])
-  await expect(button(page)).toBeEnabled()
+  await pressedWithout(company, page)
 })
 
 // Break: let what a browser without passkeys throws through, and the button never comes back.
 test('a browser without passkeys presses nothing, and the page says so', async ({ company, page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'credentials', { value: undefined }))
-  merge(company)
-  company.challenge = () => 'AQID'
-  await company.open('/#waits/2')
-  await button(page).click()
-  await expect(page.locator('#waits details[open]')).toContainText('Nothing was pressed: your passkey was not shown.')
-  expect(company.sent).toEqual([])
-  await expect(button(page)).toBeEnabled()
+  await pressedWithout(company, page)
 })
 
 test('at home a click presses, without the passkey', async ({ company, page }) => {

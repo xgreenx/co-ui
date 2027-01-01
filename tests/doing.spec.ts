@@ -8,7 +8,10 @@ const LONG = 'The days without delivery, with every holiday of each town the gar
 test('a member in the list says which piece they hold, of several the latest, and since when they are at work', async ({ company, page }, info) => {
   await page.clock.setFixedTime(NOW)
   // How each one stands, from its state alone, as a co before `stands` tells it.
-  for (const member of company.answers.members!.members) delete member.stands
+  for (const member of company.answers.members!.members) {
+    delete member.stands
+    delete member.holds
+  }
   const [shop, bus, , maps] = company.answers.tasks!.tasks
   const held = shop.rows[0]!
   const piece = (id: string, written: string | null, on_hold: string | null = null) => ({ ...held, id, label: id, taken: null, written, on_hold })
@@ -73,6 +76,7 @@ test('the list says what a member waits for, that they are free, or why they can
     [{ is: 'unable', why: 'limit' }, /Out of usage since/],
   ]
   member.state = 'idle'
+  member.holds = null
   for (const [stands, words] of told) {
     member.stands = stands
     await company.open('/#ring')
@@ -93,4 +97,33 @@ test('a member whom a question in their window holds up says so in the list', as
   await ring.getByRole('button', { name: 'dev-2' }).click()
   await expect(ring.locator('.told .doing')).toContainText('Waits for an answer in its own window since')
   await page.screenshot({ path: info.outputPath('stuck.png') })
+})
+
+// Breaks: name the piece written last in place of the one in their chat; say nothing of a review; or tell what another of their pieces waits for as what this one does.
+test('a member shows what their chat holds, and what that waits for', async ({ company, page }, info) => {
+  const member = company.answers.members!.members.find(({ name }) => name === 'dev-1')!
+  const [shop] = company.answers.tasks!.tasks
+  const held = shop.rows[0]!
+  const piece = (id: string, written: string) => ({ ...held, id, label: id, owners: ['dev-1'], taken: null, written, on_hold: null })
+  shop.rows = [piece('Till', '2026-05-04T08:00:00Z'), piece('Calendar', '2026-05-04T09:35:00Z')]
+  const till = { action: 'Till', task: shop.id, row: 'Till', waits: null }
+  const waits = { is: 'waits' as const, for: 'answer' as const, task: shop.id, row: 'Calendar', whom: [], since: member.since }
+  const told: [Partial<typeof member>, RegExp][] = [
+    [{ state: 'working', stands: null, holds: till }, /^Till.*At work/],
+    [{ state: 'idle', stands: waits, holds: { ...till, waits: 'its review' } }, /^Till.*Waits for its review$/],
+    [{ state: 'idle', stands: { ...waits, row: 'Till', for: 'merge' }, holds: { ...till, waits: 'its merge' } }, /^Till.*Waits for a merge since/],
+    [{ state: 'idle', stands: { ...waits, for: 'merge' }, holds: { action: 'review of site#12', task: shop.id, row: null, waits: null } }, /^Review of site#12Garden shopWaits for a merge for Calendar since/],
+    // Another task's piece of the same name is another piece.
+    [{ state: 'idle', stands: { ...waits, task: 'T-0002', row: 'Till', for: 'merge' }, holds: till }, /^Till.*Waits for a merge for Till since/],
+    [{ state: 'working', stands: null, holds: { action: 'review of site#12', task: shop.id, row: null, waits: null } }, /^Review of site#12Garden shop.*At work/],
+  ]
+  for (const [now, words] of told) {
+    Object.assign(member, now)
+    await company.open('/#ring')
+    await page.reload()
+    const ring = page.getByRole('region', { name: 'Interactions' })
+    await ring.getByRole('button', { name: 'dev-1' }).click()
+    await expect(ring.locator('.told .doing')).toHaveText(words)
+  }
+  await page.screenshot({ path: info.outputPath('review.png') })
 })

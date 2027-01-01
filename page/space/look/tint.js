@@ -16,8 +16,6 @@ const made = ({ sky, sun }) => {
   return { tones, second: new Vector2(...SKIES[sky].second), light, white: light.clone().lerp(WHITE, PALE) }
 }
 
-/** @typedef {ReturnType<typeof made>} Tones */
-
 /** Uniforms: whoever draws with them holds these very objects. */
 export const tint = (({ tones, second, light, white }) => ({
   tones: { value: tones },

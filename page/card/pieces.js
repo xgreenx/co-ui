@@ -2,6 +2,7 @@
 
 import { el } from '../dom.js'
 import { nameOf } from '../named.js'
+import { some } from '../parts.js'
 import { plan, reading } from '../source.js'
 import { fold, part } from './tile.js'
 
@@ -62,6 +63,9 @@ function finished() {
 /** @param {Row} row */
 export const pieceName = (row) => row.label ?? row.id ?? 'A piece hidden on this page'
 
+/** The points of so many pieces, `without` of which say none, so that there are more; nothing where no piece says any. @param {number} pieces @param {number} [points] @param {number} [without] */
+const worth = (pieces, points = 0, without = pieces) => (pieces <= without ? '' : without ? `, ${points}+ points` : `, ${some(points, 'point')}`)
+
 /** What is open and what is done. @param {ReturnType<typeof tile>} pieces */
 export function listing(pieces) {
   const rows = part('Open', 'rows')
@@ -70,13 +74,15 @@ export function listing(pieces) {
   reading.role = 'status'
   rows.place.querySelector('h3')?.append(reading)
   const done = finished()
+  /** How many say no points, where the sums leave them out. */
+  const unsaid = el('p', 'quiet', '')
   /** All that the label of each row says. @type {Map<string | null, string | null>} */
   let texts = new Map()
   /** The rows that are open to be read. @type {Set<string | null>} */
   const unfolded = new Set()
   let drawPieces = () => {}
   return {
-    page: [rows.place, done.place],
+    page: [unsaid, rows.place, done.place],
     /** Another task stands on the card: none of its pieces is unfolded. */
     fold: () => unfolded.clear(),
     /** Its plan is on the way. */
@@ -96,8 +102,19 @@ export function listing(pieces) {
     },
     /** @param {Task} task */
     show(task) {
-      pieces.fill(el('p', '', el('b', '', `${task.rows.length}`), ' open'), el('p', 'quiet', `${task.filled?.done ?? 0} done`))
-      drawPieces = () => rows.fill(task.rows.length ? [el('ul', 'pieces', ...task.rows.map((row) => el('li', '', piece(row), el('span', 'quiet', state(row)))))] : [])
+      const { points, rows: { length: open } } = task
+      const ended = task.filled?.done ?? 0
+      pieces.fill(
+        el('p', '', el('b', '', `${open}`), ' open', el('small', '', worth(open, points?.open, points?.open_without))),
+        el('p', 'quiet', `${ended} done${worth(ended, points?.done, points?.done_without)}`),
+      )
+      const none = [
+        ...(points?.open_without && open > points.open_without ? [`${points.open_without} open`] : []),
+        ...(points?.done_without && ended > points.done_without ? [`${points.done_without} done`] : []),
+      ]
+      unsaid.textContent = none.length ? `Without points, so in no sum: ${none.join(', ')}.` : ''
+      unsaid.hidden = !none.length
+      drawPieces = () => rows.fill(open ? [el('ul', 'pieces', ...task.rows.map((row) => el('li', '', piece(row), el('span', 'quiet', state(row)))))] : [])
       /** The name of a piece with the sentence on it; behind a press all that the plan says. @param {Row} row */
       const piece = (row) => {
         const name = [el('span', '', pieceName(row)), ...(row.says ? [el('small', '', row.says)] : [])]
@@ -109,7 +126,7 @@ export function listing(pieces) {
         return all
       }
       drawPieces()
-      done.show(task.id, task.filled?.done ?? 0)
+      done.show(task.id, ended)
     },
     clear: done.clear,
   }

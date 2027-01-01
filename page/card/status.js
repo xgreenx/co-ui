@@ -1,7 +1,7 @@
 // How a task stands: whether somebody works on it, its deployments, what holds it up, and what the owner can do with it.
 
 import { deployments } from '../deploys.js'
-import { day, el, moment, swap } from '../dom.js'
+import { day, el, linked, moment, short, swap } from '../dom.js'
 import { STEPS } from '../map/planet.js'
 import { nameOf } from '../named.js'
 import { past } from '../past.js'
@@ -10,7 +10,8 @@ import { history } from '../source.js'
 import { pieceName } from './pieces.js'
 import { SHOWN, edge, part } from './tile.js'
 
-/** @import { Parts, Task } from '../answers.js' */
+/** @import { Parts, Task, TaskPr } from '../answers.js' */
+/** @import { Piece } from './piece.js' */
 /** @import { ways } from '../say/ways.js' */
 /** @import { Wait } from '../waiting.js' */
 /** @import { tile } from './tile.js' */
@@ -46,12 +47,15 @@ export function standing(status, says, back) {
   let drawDeploys = () => {}
   const deploys = deployments(() => drawDeploys())
   const before = past(history)
+  /** @param {TaskPr[]} all */
+  const requests = (all) => prs.fill(all.map((pr) => el('div', '', request(pr), el('p', 'quiet', MOVES[pr.move]))))
   return {
     page: [goal, rules, runs.place, holds.place, prs.place, turns, before.place],
     /** Its page opens. */
     opened: before.show,
     /** @param {Task} task @param {Parts} parts @param {Wait[]} own what waits on the owner in it @param {number} left how many of them are open @param {Set<string>} busy who works on it */
     show(task, parts, own, left, busy) {
+      before.place.hidden = false
       goal.textContent = task.goal
       goal.hidden = !task.goal
       const working = !task.paused && busy.size > 0
@@ -83,7 +87,40 @@ export function standing(status, says, back) {
         .filter((blocker) => !own.some((wait) => wait.key === `${task.id}-${blocker.id}`))
         .map(({ id, what, to }) => el('li', '', el('span', '', what ?? id ?? 'Hidden on this page'), el('span', 'quiet', to ? `waits for ${nameOf(to)}` : '')))
       holds.fill(others.length ? [el('ul', 'pieces', ...others)] : [])
-      prs.fill(task.prs.map((pr) => el('div', '', request(pr), el('p', 'quiet', MOVES[pr.move]))))
+      requests(task.prs)
+    },
+    /**
+     * A piece of a task. The deployments, the history and the forms are the whole task's, and so is the time of what
+     * happened last.
+     * @param {Piece | string} piece as the plan has it, or why it is not there @param {boolean} working whether somebody works on it
+     * @param {string | null} paused since when its task is
+     */
+    piece(piece, working, paused) {
+      const { words, done, hold, waits, after, prs } = typeof piece === 'string' ? { words: null, done: false, hold: null, waits: [], after: [], prs: [] } : piece
+      /** What comes first, each with what is known of it. @param {(word: string) => (Node | string)[]} told */
+      const first = (told) => [
+        ...waits.map((name) => ({ what: [name], how: 'comes first' })),
+        ...after.map((word) => ({ what: told(word), how: 'it comes after this' })),
+      ]
+      deploys.clear()
+      drawDeploys = () => {}
+      before.place.hidden = true
+      now.textContent = typeof piece === 'string' ? piece : done ? 'Done' : hold ? 'On hold' : paused ? 'Its task is paused' : working ? 'In work' : waits.length ? 'Waits for another piece' : after.length ? 'Waits' : 'Nobody works on it now'
+      aim.textContent = hold
+      aim.hidden = !hold
+      status.more.textContent = ''
+      work.hidden = done || !!hold || !working
+      doing.hidden = false
+      swap(steps, el('div', ''))
+      runs.fill([])
+      swap(doing, el('ul', '', ...(words ? [el('li', 'words', el('span', '', words))] : []), ...first((word) => [short(word)]).map(({ what, how }) => el('li', '', el('span', '', ...what), el('small', '', how)))))
+      goal.textContent = words ?? (typeof piece === 'string' ? piece : '')
+      goal.hidden = !goal.textContent
+      swap(rules, el('div', '', ...(hold ? [el('p', '', `On hold: ${hold}`)] : []), ...(paused && !done ? [el('p', '', `Its task is paused since ${moment(paused)}: nothing new starts in it.`)] : [])))
+      swap(turns, el('div', ''), back)
+      const all = first(linked)
+      holds.fill(all.length ? [el('ul', 'pieces', ...all.map(({ what, how }) => el('li', '', el('span', '', ...what), el('span', 'quiet', how))))] : [])
+      requests(prs)
     },
     /** Reads its deployments anew. */
     deployed: deploys.again,

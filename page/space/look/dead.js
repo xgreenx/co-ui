@@ -4,6 +4,7 @@
 import { Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from '../../three/three.js'
 import { COLOURS, towards } from '../../planets/colours.js'
 import { kind } from '../../planets.js'
+import { MOST } from '../look.js'
 import { colour, MIXED, square } from './square.js'
 import { tint } from './tint.js'
 import { CORNER, skin } from './worlds.js'
@@ -11,8 +12,6 @@ import { CORNER, skin } from './worlds.js'
 /** @import { WebGLRenderer } from 'three' */
 /** @import { Balls, Planet } from '../look.js' */
 
-/** So many are drawn: more than any task has pieces. */
-const MOST = 1024
 /** The kind whose ground they all have. */
 const GROUND = 'craters'
 

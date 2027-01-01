@@ -1,7 +1,7 @@
 // The test runs on one line of time: GitHub's checks of the open requests, then this computer's queue, and how the last ones
 // ended.
 
-import { called, clock, el, moment, plainButton, prLink, swap } from './dom.js'
+import { called, clock, el, MINUTE, moment, plainButton, prLink, swap } from './dom.js'
 import { nameOf } from './named.js'
 import { absent, some, taskOf } from './parts.js'
 import { sigil } from './sigils.js'
@@ -9,7 +9,6 @@ import { sigil } from './sigils.js'
 /** @import { Parts, QueuedRun, TestCheck, TestedRequest, TestRuns } from './answers.js' */
 /** @typedef {{ from: number, now: number }} Span */
 
-const MINUTE = 60_000
 /** The least that the line of time shows. */
 const SHOWN_MS = 30 * MINUTE
 /** How often the bars grow while somebody looks. */

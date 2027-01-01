@@ -1,7 +1,8 @@
 // What shines behind the planets, and the planets that wait on nobody, reached by the keys alone.
 
 import type { Page } from '@playwright/test'
-import type { LiveNote, OwnerSaid } from '../page/answers.js'
+import type { OwnerSaid } from '../page/answers.js'
+import { note } from './companies.js'
 import { type Company, drawNothing, expect as soon, names, test } from './open.js'
 
 test.use({ deep: true })
@@ -12,11 +13,6 @@ test.beforeEach(({ isMobile }) => {
 const expect = soon.configure({ timeout: 30_000 })
 
 const said = (id: number): OwnerSaid => ({ id: `P-${id}`, day: '2026-05-02', task: null, words: `Words ${id}.`, settles: null, replaced_by: null })
-const note = (id: number): LiveNote => ({
-  id: `N-${id}`, text: `Note ${id}.`, by: 'dev-1', since: '2026-05-01T15:00:00+00:00', repositories: [], roles: [], event: null, question: null, program: null,
-  learned_in: null, source: null,
-  shown: { times: 0, members: 0, last: null },
-})
 
 const words = (page: Page) => page.locator('.space-said')
 const heard = (page: Page) => page.locator('.space-sky [role="status"]')

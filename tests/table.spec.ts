@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import type { Review, Said, Sent, Table } from '../page/answers.js'
-import { SETTLES } from '../page/dom.js'
-import { AGAIN_MS, REST_MS } from '../page/source.js'
+import { AGAIN_MS, SETTLES } from '../page/dom.js'
+import { REST_MS } from '../page/source.js'
 import { type Company, expect, hide, test } from './open.js'
 
 /** The talk co answers for the calendar row: its word and the answer to it. */

@@ -2,13 +2,11 @@
 
 import { BufferAttribute, BufferGeometry, Points, ShaderMaterial } from '../../three/three.js'
 import { within } from '../../map/camera.js'
-import { FULL, GONE } from '../look.js'
+import { FULL, GONE, MOST } from '../look.js'
 import { colour, MIXED } from './square.js'
 
 /** @import { Far } from '../look.js' */
 
-/** So many are drawn: more than any task has pieces. */
-const MOST = 1024
 /** The least radius of a light that names none, px. */
 const LEAST = 3
 

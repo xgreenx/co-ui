@@ -3,20 +3,23 @@
 
 import { behind } from './behind.js'
 import { asks, questions } from './card/asks.js'
+import { bubble, glass } from './card/corner.js'
 import { decided } from './card/decisions.js'
 import { urgent } from './card/first.js'
+import { heading } from './card/head.js'
+import { planned } from './card/piece.js'
 import { listing } from './card/pieces.js'
 import { specified } from './card/spec.js'
 import { standing } from './card/status.js'
 import { working } from './card/team.js'
-import { TITLES, button, icon, ring, tile } from './card/tile.js'
-import { slider } from './glass.js'
+import { TITLES, button, icon, tile } from './card/tile.js'
 import { held } from './held.js'
 import { another, called, el } from './dom.js'
 import { plan, said } from './source.js'
+import { planetOf } from './space/ids.js'
 import { steady } from './steady.js'
 import { talk } from './talk.js'
-import { listed } from './waiting.js'
+import { listed, opens } from './waiting.js'
 
 /** @import { Parts, Task } from './answers.js' */
 /** @import { buttons } from './press.js' */
@@ -41,12 +44,7 @@ let spoken
  * @param {{ open: (page: Name) => void, shut: () => void, on: () => (() => void) | undefined }} step a page of it opens by a step that "back" takes again; `on` leads to a question on another card, where one waits
  */
 export function card(place, acts, says, close, turned, step) {
-  const title = el('h2', '')
-  title.id = 'card-title'
-  title.tabIndex = -1
-  const share = ring()
-  const sub = el('p', 'quiet')
-  const top = el('div', 'top', share.place, el('div', '', title, sub), button('round glass', 'Close', close, icon('close')))
+  const top = heading(button('round glass', 'Close', close, icon('close')))
 
   const status = tile('status', step.open)
   const needs = tile('needs', step.open)
@@ -54,27 +52,11 @@ export function card(place, acts, says, close, turned, step) {
   const features = tile('spec', step.open)
   const pieces = tile('parts', step.open)
   const team = tile('team', step.open)
-  const mark = el('span', 'mark')
-  const firm = slider()
-  firm.hidden = true
-  /** Whether the slider was open. */
-  const fold = () => {
-    const was = !firm.hidden
-    firm.hidden = true
-    drop.ariaExpanded = 'false'
-    return was
-  }
-  const drop = button('drop glass', 'Glass', () => {
-    if (fold()) return
-    firm.hidden = false
-    drop.ariaExpanded = 'true'
-    firm.querySelector('input')?.focus()
-  }, icon('drop'))
-  drop.ariaExpanded = 'false'
-  const chat = button('bubble glass', 'Chat', () => step.open('chat'), icon('chat'), mark)
-  chat.dataset.opens = ''
+  const { firm, drop, fold, beside } = glass()
+  const talks = bubble(() => step.open('chat'))
+  const chat = talks.place
   const unread = el('p', 'tile glass unread', 'What waits for you can’t be read right now.')
-  const home = el('div', 'home', top, ...[status, needs, decisions, pieces, team, features].map((one) => one.place), unread)
+  const home = el('div', 'home', top.place, ...[status, needs, decisions, pieces, team, features].map((one) => one.place), unread)
   const first = urgent(needs, home, acts, says, turned, step.on)
 
   const back = button('round glass', 'Back', step.shut, icon('back'))
@@ -86,13 +68,22 @@ export function card(place, acts, says, close, turned, step) {
   const list = listing(pieces)
   const crew = working(team)
   const words = (spoken ??= talk(says.send, says.goes, async (task, place) => (await import('./send.js')).seen(task, place)))
+  const plans = planned()
+  /** What stands on the card. @type {Parameters<typeof show> | undefined} */
+  let stood
+  /** A piece is told by the plan alone. */
+  const again = () => void (stood?.[2] !== undefined && show(...stood))
   const takes = held(plan, ({ rows, spec }) => {
+    plans.read(rows)
     goals.read(spec)
     crew.read(rows)
     list.read(rows)
+    again()
   }, () => {
+    plans.lost()
     list.lost()
     goals.lost()
+    again()
   })
   /** What each page holds. @type {Record<Name, HTMLElement[]>} */
   const inside = {
@@ -110,18 +101,17 @@ export function card(place, acts, says, close, turned, step) {
   page.hidden = true
   const planet = behind(() => deck)
   const deck = el('article', 'deck', planet.place, home, page, drop, chat, firm)
-  // A touch beside the slider closes it.
-  deck.addEventListener('pointerdown', ({ target }) => {
-    if (target instanceof Node && !firm.contains(target) && !drop.contains(target)) fold()
-  })
+  deck.addEventListener('pointerdown', beside)
   place.replaceChildren(deck)
 
   /** The page that is open. @type {Name | undefined} */
   let at
   /** How many questions its page holds, those answered just now among them. */
   let waiting = 0
-  /** @type {string | undefined} */
+  /** The task that stands on it, or the piece by the id of its planet. @type {string | undefined} */
   let id
+  /** The name of the task whose piece stands on it; none for a task. Until a piece has a chat of its own, the task's chat is there. @type {string | undefined} */
+  let within
 
   /** @param {Name} which @param {number} [stood] how far down it stood until the card was read anew: nothing leads him elsewhere then */
   function open(which, stood) {
@@ -130,7 +120,7 @@ export function card(place, acts, says, close, turned, step) {
     const [box, whole] = [from.getBoundingClientRect(), home.getBoundingClientRect()]
     page.style.transformOrigin = `${box.x + box.width / 2 - whole.x}px ${box.y + box.height / 2 - whole.y}px`
     page.className = `page glass ${which}`
-    name.textContent = TITLES[which]
+    name.textContent = which === 'chat' && within ? `Chat of ${within}` : TITLES[which]
     body.replaceChildren(...inside[which])
     page.hidden = false
     home.inert = drop.hidden = true
@@ -139,7 +129,7 @@ export function card(place, acts, says, close, turned, step) {
     body.scrollTop = stood ?? 0
     if (which === 'chat') words.opened({ anew: stood !== undefined })
     if (which === 'needs' && stood === undefined) asking.to(first.asks())
-    if (which === 'status' && id) stands.opened(id)
+    if (which === 'status' && id && !within) stands.opened(id)
     if (stood === undefined) back.focus({ preventScroll: true })
   }
 
@@ -154,56 +144,67 @@ export function card(place, acts, says, close, turned, step) {
     asked.left()
     home.inert = drop.hidden = chat.hidden = false
     // The tile of an answered question may be gone.
-    ;(from.checkVisibility() ? from : title).focus({ preventScroll: true })
+    ;(from.checkVisibility() ? from : top.title).focus({ preventScroll: true })
   }
 
-  /** @param {Task} task @param {Parts} parts */
-  function show(task, parts) {
-    steady(body, body, () => fill(task, parts))
+  /** @param {Task} task @param {Parts} parts @param {string} [row] the id of the piece of it that stands here in its place */
+  function show(task, parts, row) {
+    stood = [task, parts, row]
+    steady(body, body, () => fill(task, parts, row))
   }
 
-  /** @param {Task} task @param {Parts} parts */
-  function fill(task, parts) {
+  /** @param {Task} task @param {Parts} parts @param {string} [row] */
+  function fill(task, parts, row) {
     const { waits, members } = parts
-    if (task.id !== id) {
-      id = task.id
+    const here = row === undefined ? task.id : planetOf(task.id, row)
+    if (here !== id) {
+      id = here
       another()
-      planet.show(task.id)
+      planet.show(here)
       asking.clear()
       asked.clear()
       first.clear()
       list.fold()
       shut()
     }
-    title.textContent = called(task)
-    share.place.hidden = !task.filled
-    sub.textContent = task.filled ? `${task.filled.done} of ${task.filled.all} pieces done` : ''
-    if (task.filled) share.fill(task.filled.done / task.filled.all)
-
-    const own = listed(waits).filter((wait) => wait.task === task.id)
-    const on = [...new Set(task.rows.flatMap((row) => row.owners))]
-    const busy = new Set(on.filter((name) => members?.members.find((member) => member.name === name)?.state === 'working'))
-    unread.hidden = waits !== null
-    first.show(own, waits !== null)
-    const left = first.left()
-    stands.show(task, parts, own, left, busy)
-    mark.textContent = left ? `${left}` : ''
-    mark.hidden = !left
-    chat.ariaLabel = left ? `Chat, ${left} ${left === 1 ? 'question waits' : 'questions wait'} for you` : 'Chat'
-    asking.show(own, parts)
-    waiting = own.length
-
     // Another plan may have pieces of the same names.
     if (takes.show(task.id)) {
+      plans.clear()
       goals.another()
       crew.another()
       list.another()
     }
-    crew.show(task, parts, on.length)
-    list.show(task)
-    taken.show(task)
-    goals.show(task)
-    words.show(task.id, (before, signal) => said(task.id, before, signal), (text) => ({ says: 'about', task: task.id, text }), asked.show(own, parts))
+    const piece = row === undefined ? undefined : plans.piece(task, row, parts)
+    within = row === undefined ? undefined : called(task)
+    if (row === undefined) top.task(task)
+    else top.piece(task, row, piece)
+    // The server tells which decisions, features and questions are the task's, and of no piece.
+    for (const one of [pieces, decisions]) one.place.hidden = !!within
+    // Of a task its own tile says whether it stands, and until then it moves no other.
+    if (within) features.place.hidden = true
+    home.classList.toggle('piece', !!within)
+
+    const asksHim = listed(waits).filter((wait) => wait.task === task.id)
+    const own = within ? [] : asksHim
+    const held = row === undefined ? task.rows : task.rows.filter((one) => one.id === row)
+    const on = [...new Set(held.flatMap((row) => row.owners))]
+    const busy = new Set(on.filter((name) => members?.members.find((member) => member.name === name)?.state === 'working'))
+    unread.hidden = waits !== null
+    first.show(own, waits !== null)
+    const left = within ? asksHim.filter(opens(acts, says)).length : first.left()
+    talks.show(left, within)
+    asking.show(own, parts)
+    waiting = own.length
+
+    const works = crew.show(task, parts, on.length, held)
+    if (within) stands.piece(piece ?? plans.why(), works, task.paused)
+    else {
+      stands.show(task, parts, own, left, busy)
+      list.show(task)
+      taken.show(task)
+      goals.show(task)
+    }
+    words.show(task.id, (before, signal) => said(task.id, before, signal), (text) => ({ says: 'about', task: task.id, text }), asked.show(asksHim, parts))
   }
 
   return {
@@ -253,6 +254,8 @@ export function card(place, acts, says, close, turned, step) {
       stands.clear()
       takes.clear()
       crew.clear()
+      plans.clear()
+      stood = undefined
       place.replaceChildren()
     },
   }
