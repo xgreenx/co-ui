@@ -3,6 +3,7 @@
 // as the owner's word about that row.
 
 import { AGAIN_MS, byId, clock, day, el, linked, moment, plainButton, prLink, styled } from './dom.js'
+import { attached } from './files.js'
 import { finger, lifted } from './finger.js'
 import { store, stored } from './kept.js'
 import { sending } from './say/sending.js'
@@ -12,9 +13,11 @@ import { REST_MS, follow, read } from './source.js'
 import { still } from './still.js'
 import { Things } from './stream.js'
 import { summed } from './summed.js'
+import { known, line } from './talk/line.js'
 import { readBy } from './talk/reads.js'
 
-/** @import { Answered, Awaited, Marks, Named, Review, RowRequest, Said, Table, TableCancelled, TableEpic, TableRow, TableStage, Talk, TimePart, TimeUsed, Word } from './answers.js' */
+/** @import { Drawn } from './talk/line.js' */
+/** @import { Answered, Awaited, Marks, Named, Review, RowRequest, Table, TableCancelled, TableEpic, TableRow, TableStage, Talk, TimePart, TimeUsed, Word } from './answers.js' */
 
 /** What each stage is called for the reader, in their order. @type {Record<TableStage, string>} */
 const STAGES = {
@@ -48,7 +51,7 @@ const drafts = new Map()
 const told = new Map()
 /** The rows whose comment is on its way. */
 const going = new Set()
-/** The comments of each opened row with their answers, by key, as last read, and who reads a new one; null where they did not load. @type {Map<string, { said: Said[], goes: Talk['goes_to'] } | null>} */
+/** The talk of each opened row by key, as last read: its entries that the page can draw, the newest first, and who reads a new comment; null where it did not load. @type {Map<string, { said: Drawn[], goes: Talk['goes_to'] } | null>} */
 const talks = new Map()
 /** Each epic's place on the page and its head, which stay from one read to the next. @type {Map<string, { section: HTMLElement, head: HTMLButtonElement, sums: HTMLElement, place: Place }>} */
 const sections = new Map()
@@ -627,24 +630,28 @@ const worded = (text) =>
   text.split(/(`[^`\n]*`)/).flatMap((piece, code) =>
     code % 2 ? linked(piece) : piece.split(/\*\*([^\n]+?)\*\*/).flatMap((part, i) => /** @type {(string | HTMLElement)[]} */ (i % 2 ? [el('strong', '', ...linked(part))] : linked(part))))
 
-/** The row's comments with their answers, and the field for a new one. @param {TableEpic} epic @param {TableRow} row */
+/** The files of each entry as they were made: a picture made again is blank until it has loaded. @type {Map<string, HTMLElement[]>} */
+const files = new Map()
+/** @param {string} key of its row @param {Drawn} entry */
+function filesOf(key, entry) {
+  if (!('files' in entry) || !entry.files?.length) return []
+  const name = JSON.stringify([key, entry.place, entry.files])
+  const made = files.get(name) ?? attached(entry.files)
+  files.set(name, made)
+  return made
+}
+
+/** The row's talk, the newest last, and the field for a new comment. @param {TableEpic} epic @param {TableRow} row */
 function openOf(epic, row) {
   const box = el('div', 'open')
   const talk = talks.get(row.key)
   if (talk === undefined) box.append(el('p', 'quiet', 'The comments are being read…'))
   else if (talk === null) box.append(el('p', 'quiet', 'The comments did not load; they are read again with the table.'))
   else {
-    const words = talk.said.filter((said) => said.kind === 'word')
-    if (!words.length) box.append(el('p', 'quiet', 'No comment yet.'))
-    for (const word of words) {
-      if (word.kind !== 'word') continue
-      box.append(el('div', 'said', el('span', 'quiet', `You, ${word.at ? moment(word.at) : day(word.day)}`), ...worded(word.text)))
-      for (const answer of talk.said) {
-        if (answer.kind === 'answer' && answer.to === word.id) {
-          box.append(el('div', 'said answer', el('span', 'quiet', `${answer.by ?? 'A member'}, ${answer.at ? moment(answer.at) : day(answer.day)}`), ...worded(answer.text ?? '')))
-        }
-      }
-    }
+    const days = Map.groupBy(talk.said.toReversed(), (entry) => day(entry.at ?? entry.day))
+    box.append(days.size
+      ? el('div', 'talk', ...[...days].flatMap(([date, said]) => [el('p', 'quiet', date), el('ul', '', ...said.map((entry) => line(entry, filesOf(row.key, entry), worded)))]))
+      : el('p', 'quiet', 'No comment yet.'))
   }
   const field = el('textarea', '')
   field.rows = 2
@@ -687,21 +694,22 @@ async function sent(word) {
 
 /** The newest place of each row's talk that co heard he was shown. @type {Map<string, string>} */
 const marked = new Map()
-/**
- * Tells co that he was shown a row's talk down to its newest entry, so its answers count as new no more.
- * @param {string} key @param {{ task: string, row: string }} at @param {string | undefined} place
- */
-function shown(key, at, place) {
-  if (!place || document.hidden || !opened.has(key) || marked.get(key) === place) return
-  marked.set(key, place)
-  seen(at.task, place, at.row).catch(() => marked.delete(key))
+/** Tells co how far he was shown the talk of each opened row that stands in the table: down to its newest entry drawn. */
+function shown() {
+  if (document.hidden) return
+  for (const [key, at] of opened) {
+    const place = pieces.get(key)?.node.isConnected ? talks.get(key)?.said[0]?.place : undefined
+    if (!place || marked.get(key) === place) continue
+    marked.set(key, place)
+    seen(at.task, place, at.row).catch(() => marked.delete(key))
+  }
 }
 
-/** Reads the comments of an opened row with their answers, every part of them. @param {string} key */
+/** Reads the talk of an opened row, every part of it. @param {string} key */
 async function talkOf(key) {
   const at = opened.get(key)
   if (!at) return
-  /** @type {Said[]} */
+  /** @type {Drawn[]} */
   const all = []
   /** @type {Talk['goes_to']} */
   let goes
@@ -712,14 +720,13 @@ async function talkOf(key) {
       /** @type {Talk} */
       const part = await read('page.talk', new AbortController().signal, { task: at.task, row: at.row, ...(before && { before }) })
       goes ??= part.goes_to
-      all.push(...part.entries)
+      all.push(...part.entries.filter(known))
       before = part.next
     } while (before)
     talks.set(key, { said: all, goes })
     // Nothing is drawn anew while he writes, and then he wants to know who reads it.
     const by = pieces.get(key)?.node.querySelector('.readby')
     if (by && by.textContent !== readBy(goes)) by.textContent = readBy(goes)
-    shown(key, at, all[0]?.place)
   } catch {
     talks.set(key, null)
   }
@@ -765,9 +772,9 @@ function draw() {
   all.disabled = !!words
   all.textContent = anyOpen() ? 'Close all' : 'Open all'
   const { sum } = table
-  const shown = epics.reduce((all, [, rows]) => all + rows.length, 0)
+  const drawn = epics.reduce((all, [, rows]) => all + rows.length, 0)
   const gones = table.epics.reduce((all, epic) => all + epic.cancelled.length, 0)
-  byId('sum').textContent = `${counted(table.epics.length, 'epic')}, ${shown < sum.rows ? `${shown} shown of ` : ''}${counted(sum.rows, 'piece')}, ${counted(sum.points, 'point')}` +
+  byId('sum').textContent = `${counted(table.epics.length, 'epic')}, ${drawn < sum.rows ? `${drawn} shown of ` : ''}${counted(sum.rows, 'piece')}, ${counted(sum.points, 'point')}` +
     (gones ? `, ${gones} cancelled` : '') +
     (table.hidden ? `. ${table.hidden} not shown: their words name something this page never shows` : '') +
     (table.unread_in.length ? `. Not read: ${table.unread_in.join(', ')}` : '')
@@ -780,6 +787,7 @@ function draw() {
   if (moved) inSight(nodeOf(moved))
   aimNow()
   steady()
+  shown()
 }
 
 /** Ends the waits for a change once the page is hidden. */
@@ -839,6 +847,12 @@ async function run() {
   }
 }
 
+/** Whether what stands at a row's talk changes as a member begins or ends a turn. @param {string} key */
+function follows(key) {
+  const talk = talks.get(key)
+  return talk?.goes?.is === 'piece' || !!talk?.said.some((one) => one.kind === 'word' && one.stands)
+}
+
 let hearing = false
 /** Reads the talk of each opened row again when something was said, while one is opened. */
 async function hear() {
@@ -851,9 +865,9 @@ async function hear() {
     try {
       const next = await follow(marks, signal)
       const moved = !marks || TALKS.some((mark) => next[mark] !== marks?.[mark])
-      // A turn that began or ended changes only who works on a piece.
+      // A turn that began or ended changes only who works on a piece, and who has a word without an answer.
       const turned = next.staff !== marks?.staff
-      for (const key of opened.keys()) if (moved || (turned && talks.get(key)?.goes?.is === 'piece')) void talkOf(key)
+      for (const key of opened.keys()) if (moved || (turned && follows(key))) void talkOf(key)
       marks = next
     } catch {
       if (!signal.aborted) await again()

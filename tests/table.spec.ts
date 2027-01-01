@@ -4,6 +4,8 @@ import { AGAIN_MS, SETTLES } from '../page/dom.js'
 import { REST_MS } from '../page/source.js'
 import { type Company, expect, hide, test } from './open.js'
 
+/** The lines of an opened row's talk. */
+const SAID = '.talk > ul > li'
 /** The talk co answers for the calendar row: its word and the answer to it. */
 const talk = (): Said[] => [
   { place: '1', day: '2026-05-04', at: '2026-05-04T09:00:00+00:00', kind: 'word', id: 'W-0002', text: 'When can I see the calendar?', task: 'T-0001', row: 'Calendar', readers: [], settled: [] },
@@ -60,13 +62,13 @@ test('an epic closes, and stays closed when the page is loaded again', async ({ 
 })
 
 test('a row opens to its comments with their answers, and a new comment goes as a word about that row', async ({ company, page }) => {
-  company.answers['page.talk'] = { entries: talk(), next: null, hidden: 0 }
+  company.answers['page.talk'] = { entries: talk().reverse(), next: null, hidden: 0 }
   company.press = (sent: Sent) =>
     sent.send === 'ask' ? { ask: { sentence: 'About Calendar: Sundays too?', mark: 'm1' } } : { said: { id: 'W-0004', sentence: 'x', undoable: false } }
   await company.open('/table.html')
   const calendar = page.locator('.piece').first()
   await calendar.locator('.what').click()
-  await expect(calendar.locator('.said')).toHaveText([/^You, .*When can I see the calendar\?$/, /^manager, .*Today at noon\.$/])
+  await expect(calendar.locator(SAID)).toHaveText([/^When can I see the calendar\?On its way · /, /^Today at noon\.manager · /])
   expect(company.queries['page.talk']).toBe('?task=T-0001&row=Calendar')
   await calendar.getByRole('textbox').fill('Sundays too?')
   await calendar.getByRole('button', { name: 'Send comment' }).click()
@@ -86,16 +88,76 @@ test('a row opened is told to co as seen down to its newest entry, once', async 
   await expect.poll(() => company.seen).toEqual([{ send: 'seen', task: 'T-0001', row: 'Calendar', place: '2' }])
   await page.locator('.piece').first().locator('.what').click()
   await page.locator('.piece').first().locator('.what').click()
-  await expect(page.locator('.piece').first().locator('.said')).toHaveCount(2)
+  await expect(page.locator('.piece').first().locator(SAID)).toHaveCount(2)
   // A newer entry is told once more; the row opened again, and each read before it, told nothing.
   const newer = { ...talk()[1]!, place: '3', text: 'Or at one.' }
   company.answers['page.talk'] = { entries: [newer, ...talk().reverse()], next: null, hidden: 0 }
   company.move('store')
-  await expect(page.locator('.piece').first().locator('.said')).toHaveCount(3)
+  await expect(page.locator('.piece').first().locator(SAID)).toHaveCount(3)
   await expect.poll(() => company.seen).toEqual([
     { send: 'seen', task: 'T-0001', row: 'Calendar', place: '2' },
     { send: 'seen', task: 'T-0001', row: 'Calendar', place: '3' },
   ])
+})
+
+/** Breaks: draw words and answers alone. */
+test("a row's talk shows its notes and merges in their order, and the files of each", async ({ company, page }, info) => {
+  const at = { day: '2026-05-04', at: '2026-05-04T10:00:00+00:00' }
+  await company.open('/table.html')
+  company.files.set('s1', await page.screenshot())
+  company.answers['page.talk'] = {
+    entries: [
+      { ...at, place: '4', kind: 'merged', prs: ['https://github.com/acme/site/pull/12'] },
+      { ...at, place: '3', kind: 'note', by: 'dev-1', text: 'The days stand in **one** list.', files: [{ sum: 's1', name: 'days.png', kind: 'png', size: 8 }, { sum: 's2', name: 'days.txt', kind: 'text', size: 8 }] },
+      ...talk().reverse(),
+    ],
+    next: null,
+    hidden: 0,
+  }
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  await expect(calendar.locator(SAID)).toHaveText([/^When can I see the calendar\?/, /^Today at noon\./, /^The days stand in one list\..*dev-1 · /, /^acme\/site\/pull\/12Merged · /])
+  await expect.poll(() => company.seen.map(({ place }) => place)).toEqual(['4'])
+  const small = calendar.getByRole('link', { name: 'days.png' })
+  await small.scrollIntoViewIfNeeded()
+  await expect.poll(() => small.locator('img').evaluate((one: HTMLImageElement) => one.naturalWidth)).toBeGreaterThan(0)
+  await expect(calendar.getByRole('link', { name: 'Save days.txt' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await calendar.screenshot({ path: info.outputPath('row-talk.png') })
+  await small.click()
+  await expect(page.getByRole('dialog', { name: 'days.png' })).toBeVisible()
+})
+
+/** Breaks: send `seen` with the place of the newest entry of any kind. */
+test('an entry of a kind that the table does not know stays unread', async ({ company, page }) => {
+  const later = { ...talk()[1]!, place: '3', kind: 'later' } as unknown as Said
+  company.answers['page.talk'] = { entries: [later, ...talk().reverse()], next: null, hidden: 0 }
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  await expect(calendar.locator(SAID)).toHaveCount(2)
+  await expect.poll(() => company.seen).toEqual([{ send: 'seen', task: 'T-0001', row: 'Calendar', place: '2' }])
+})
+
+/** Breaks: send `seen` as the talk is read, before it is drawn. */
+test('an answer that comes while he writes counts as seen once it is drawn', async ({ company, page }) => {
+  company.answers['page.talk'] = { entries: talk().reverse(), next: null, hidden: 0 }
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  await expect.poll(() => company.seen.map(({ place }) => place)).toEqual(['2'])
+  const field = calendar.getByRole('textbox')
+  await field.fill('Sundays too?')
+  const newer = { ...talk()[1]!, place: '3', text: 'Or at one.' }
+  company.answers['page.talk'] = { entries: [newer, ...talk().reverse()], next: null, hidden: 0, goes_to: { is: 'piece', key: null, by: 'dev-1', works: true } }
+  company.move('store')
+  // The talk was read: its reader stands at the field.
+  await expect(calendar.locator('.readby')).toHaveText('dev-1 works on it')
+  await expect(calendar.locator(SAID)).toHaveCount(2)
+  expect(company.seen.map(({ place }) => place)).toEqual(['2'])
+  await field.blur()
+  await expect(calendar.locator(SAID)).toHaveCount(3)
+  await expect.poll(() => company.seen.map(({ place }) => place)).toEqual(['2', '3'])
 })
 
 /** Moves marks as a write in the company does, and has the table ask at once: it comes back into view. */
@@ -229,7 +291,7 @@ test('a press while an ask waits is followed by an ask at once', async ({ compan
 
 // Breaks: go on asking while nobody sees the page; ask on for an opened row's talk; or read all anew once it is seen.
 test('a hidden table asks for nothing, and once seen again it takes what changed', async ({ company, page }) => {
-  company.answers['page.talk'] = { entries: talk(), next: null, hidden: 0 }
+  company.answers['page.talk'] = { entries: talk().reverse(), next: null, hidden: 0 }
   const waits: string[] = []
   page.on('request', (request) => {
     const name = new URL(request.url()).pathname.split('/').pop()!
@@ -239,7 +301,7 @@ test('a hidden table asks for nothing, and once seen again it takes what changed
   await company.open('/table.html')
   const first = page.locator('.piece').first()
   await first.locator('.what').click()
-  await expect(first.locator('.said')).toHaveCount(2)
+  await expect(first.locator(SAID)).toHaveCount(2)
   await page.clock.fastForward(REST_MS)
   // Each has its first answer and waits for a change.
   await expect.poll(() => waits.toSorted()).toEqual(['page.follow', 'page.follow', 'page.stream', 'page.stream'])
@@ -263,26 +325,26 @@ test('a hidden table asks for nothing, and once seen again it takes what changed
 test('the words of a comment between two stars stand bold', async ({ company, page }) => {
   const entries = talk()
   Object.assign(entries[1]!, { text: 'Today at **noon**, see https://github.com/acme/site/pull/12' })
-  company.answers['page.talk'] = { entries, next: null, hidden: 0 }
+  company.answers['page.talk'] = { entries: entries.reverse(), next: null, hidden: 0 }
   await company.open('/table.html')
   const calendar = page.locator('.piece').first()
   await calendar.locator('.what').click()
-  await expect(calendar.locator('.said strong')).toHaveText('noon')
-  await expect(calendar.locator('.said').last()).not.toContainText('**')
-  await expect(calendar.locator('.said a')).toHaveText('acme/site/pull/12')
+  await expect(calendar.locator('.talk p strong')).toHaveText('noon')
+  await expect(calendar.locator(SAID).last()).not.toContainText('**')
+  await expect(calendar.locator('.talk p a')).toHaveText('acme/site/pull/12')
 })
 
 // Break: let the stars of a path between backticks, or of another line, begin a bold word.
 test('stars between backticks, or across a line, stand as they came', async ({ company, page }) => {
   const entries = talk()
   Object.assign(entries[1]!, { text: 'Files under `gate/**` and `**/x**` move.\n**Today** at noon, and ** tomorrow\nat ** two' })
-  company.answers['page.talk'] = { entries, next: null, hidden: 0 }
+  company.answers['page.talk'] = { entries: entries.reverse(), next: null, hidden: 0 }
   await company.open('/table.html')
   const calendar = page.locator('.piece').first()
   await calendar.locator('.what').click()
-  await expect(calendar.locator('.said strong')).toHaveText('Today')
-  await expect(calendar.locator('.said').last()).toContainText('`gate/**` and `**/x**` move.')
-  await expect(calendar.locator('.said').last()).toContainText('** tomorrow')
+  await expect(calendar.locator('.talk p strong')).toHaveText('Today')
+  await expect(calendar.locator(SAID).last()).toContainText('`gate/**` and `**/x**` move.')
+  await expect(calendar.locator(SAID).last()).toContainText('** tomorrow')
 })
 
 // Break: leave a link drawn as a button with its words at the top, underlined.
@@ -385,7 +447,7 @@ test("a row's comments come in every part co sends", async ({ company, page }) =
   })
   const calendar = page.locator('.piece').first()
   await calendar.locator('.what').click()
-  await expect(calendar.locator('.said')).toHaveText([/When can I see the calendar\?$/, /Today at noon\.$/])
+  await expect(calendar.locator(SAID)).toHaveText([/^When can I see the calendar\?/, /^Today at noon\./])
 })
 
 // Break: draw a new read at once when the field loses the focus to a press.

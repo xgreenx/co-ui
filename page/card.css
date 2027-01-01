@@ -267,12 +267,6 @@
 .log .files .picture > * { pointer-events: none; }
 .log .files img { width: 100%; height: 100%; object-fit: contain; }
 .log .writing { color: var(--work); }
-.dots { display: inline-flex; gap: 0.2rem; margin-right: 0.4rem; }
-.dots i { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: currentColor; animation: dots 1.2s infinite; }
-.dots i:nth-child(2) { animation-delay: 0.15s; }
-.dots i:nth-child(3) { animation-delay: 0.3s; }
-@keyframes dots { 30% { transform: translateY(-0.25rem); } 60% { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }
 .log .name { min-width: 0; overflow-wrap: anywhere; unicode-bidi: isolate; }
 .log .files a { min-width: 0; }
 .log .files .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
