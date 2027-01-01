@@ -9,7 +9,7 @@ import { still } from '../still.js'
 /** @import { Asked } from '../talk.js' */
 /** @import { Drawn } from './line.js' */
 
-/** What the log shows: which talk, its lines from the oldest, the entries they were drawn from, the newest first, the questions among them, whether it was read, and whether older ones can be. @typedef {{ name: string | undefined, lines: Map<string, { line: HTMLElement }>, entries: Drawn[], asks: Asked[], read: boolean, more: boolean }} Stands */
+/** What the log shows: which talk, its lines from the oldest, the entries they were drawn from, the newest first, the questions among them, whether it was read, whether older ones can be, and which line a link leads to. @typedef {{ name: string | undefined, lines: Map<string, { line: HTMLElement }>, entries: Drawn[], asks: Asked[], read: boolean, more: boolean, linked?: string }} Stands */
 
 /** What a question is called among the lines of the log. No place in a talk begins so. @param {{ key: string }} asked */
 export const called = ({ key }) => `?${key}`
@@ -29,7 +29,7 @@ export function stays(log, ended, signal) {
   let marks = []
   /** How far down he was then, and how high all of it. */
   let [stood, tall] = [0, 0]
-  /** Where his press leads once the talk is read: to its end, to a question, or back to where he stood in it. @type {'end' | 'back' | { key: string } | undefined} */
+  /** Where his press leads once the talk is read: to its end, to the line of his link, to a question, or back to where he stood in it. @type {'end' | 'link' | 'back' | { key: string } | undefined} */
   let goal
   /** Where he stood when the log was emptied. @type {{ name: string, key: string, below: number } | undefined} */
   let left
@@ -165,10 +165,14 @@ export function stays(log, ended, signal) {
         const back = goal === 'back' && left?.name === now.name ? left : undefined
         const stands = back && lines.get(back.key)?.line
         if (back && !stands && more) return false
+        const meant = goal === 'link' && now.linked !== undefined ? lines.get(now.linked)?.line : undefined
         const { key } = typeof goal === 'object' ? goal : {}
         const asked = asks.find((one) => one.key === key)?.place
         goal = undefined
-        put(back && stands ? top(stands) - back.below : asked ? top(asked) - 12 : log.scrollHeight)
+        const to = meant ?? asked
+        put(back && stands ? top(stands) - back.below : to ? top(to) - 12 : log.scrollHeight)
+        // He may have begun to write meanwhile.
+        if (!document.activeElement?.matches('input, textarea')) meant?.focus({ preventScroll: true })
         return true
       }
       const ends = tall - stood - log.clientHeight < 24
@@ -179,9 +183,9 @@ export function stays(log, ended, signal) {
       if (ends) put(log.scrollHeight)
       return true
     },
-    /** His press opened the talk, or led to its question of this key; or the page drew it anew, and he stands where he stood. @param {Stands} drawn @param {{ key?: string, anew?: boolean }} how @returns {boolean} as `drew` */
-    opened(drawn, { key, anew }) {
-      goal = key !== undefined ? { key } : anew ? 'back' : 'end'
+    /** His press opened the talk, or led to its question of this key or to the line of his link; or the page drew it anew, and he stands where he stood. @param {Stands} drawn @param {{ key?: string, link?: boolean, anew?: boolean }} how @returns {boolean} as `drew` */
+    opened(drawn, { key, link, anew }) {
+      goal = key !== undefined ? { key } : link ? 'link' : anew ? 'back' : 'end'
       return this.drew(drawn)
     },
     /** His own sentence was written down, and is what he sees next. @param {string} said @param {boolean} stands whether it stands here already */

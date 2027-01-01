@@ -113,8 +113,8 @@ export function card(place, acts, says, close, turned, step) {
   /** The name of the task whose piece stands on it; none for a task. Until a piece has a chat of its own, the task's chat is there. @type {string | undefined} */
   let within
 
-  /** @param {Name} which @param {number} [stood] how far down it stood until the card was read anew: nothing leads him elsewhere then */
-  function open(which, stood) {
+  /** @param {Name} which @param {number} [stood] how far down it stood until the card was read anew: nothing leads him elsewhere then @param {string} [message] the id of the one that the chat opens at */
+  function open(which, stood, message) {
     at = which
     const from = which === 'chat' ? chat : { status, needs, decisions, spec: features, parts: pieces, team }[which].place
     const [box, whole] = [from.getBoundingClientRect(), home.getBoundingClientRect()]
@@ -127,10 +127,10 @@ export function card(place, acts, says, close, turned, step) {
     fold()
     chat.hidden = which === 'chat'
     body.scrollTop = stood ?? 0
-    if (which === 'chat') words.opened({ anew: stood !== undefined })
+    if (which === 'chat') words.opened({ anew: stood !== undefined, said: message })
     if (which === 'needs' && stood === undefined) asking.to(first.asks())
     if (which === 'status' && id && !within) stands.opened(id)
-    if (stood === undefined) back.focus({ preventScroll: true })
+    if (stood === undefined && !words.place.contains(document.activeElement)) back.focus({ preventScroll: true })
   }
 
   /** Goes back to the tiles. */
@@ -202,7 +202,7 @@ export function card(place, acts, says, close, turned, step) {
       taken.show(task)
       goals.show(task)
     }
-    words.show(task.id, (before, signal) => said(task.id, before, signal), (text) => ({ says: 'about', task: task.id, text }), asked.show(asksHim, parts))
+    words.show(task.id, (part, signal) => said(task.id, part, signal), (text) => ({ says: 'about', task: task.id, text }), asked.show(asksHim, parts))
   }
 
   return {
@@ -229,11 +229,12 @@ export function card(place, acts, says, close, turned, step) {
     fold,
     /** Whether something waits on the owner. */
     asked: () => !!first.left(),
-    /** Shows this page of it, or the tiles; false for the page of what waits where nothing stands there. An open one stays. @param {Name} [which] */
-    turn(which) {
+    /** Shows this page of it, or the tiles; false for the page of what waits where nothing stands there. An open one stays. @param {Name} [which] @param {string} [message] the id of the one that the chat leads to */
+    turn(which, message) {
       if (which === 'needs' && !waiting && at !== which) return false
       if (!which) shut()
-      else if (which !== at) open(which)
+      else if (which !== at) open(which, undefined, message)
+      else if (message !== undefined) words.opened({ said: message })
       return true
     },
     /** The key of the question that stands, and the way to another. */

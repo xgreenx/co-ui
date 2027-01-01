@@ -14,6 +14,15 @@ export function joined(fresh, held) {
   return { entries: [...fresh.entries, ...older], next: held.next, hidden: Math.max(fresh.hidden, held.hidden) }
 }
 
+/** Whether nothing is missing between the newest entries that are held and an older part. @param {Talk} held @param {Talk} part */
+export function meets(held, part) {
+  const [first, last] = [part.entries[0]?.place, held.entries.at(-1)?.place]
+  return held.next === null || (first !== undefined && last !== undefined && first >= last)
+}
+
+/** Whether a part goes on after the newest entry that is held, which is behind then. @param {Talk} held @param {Talk} part */
+export const ahead = (held, part) => (part.entries[0]?.place ?? '') > (held.entries[0]?.place ?? '')
+
 /**
  * What is held with an earlier part behind it, unless its end has moved since `before`, below which that part was read.
  * @template {Past | Talk} T
