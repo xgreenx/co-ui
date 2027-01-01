@@ -110,6 +110,8 @@ test('a member shows what their chat holds, and what that waits for', async ({ c
   const waits = { is: 'waits' as const, for: 'answer' as const, task: shop.id, row: 'Calendar', whom: [], since: member.since }
   const told: [Partial<typeof member>, RegExp][] = [
     [{ state: 'working', stands: null, holds: till }, /^Till.*At work/],
+    // Between two turns they work on it still, and nothing says since when.
+    [{ state: 'idle', stands: null, holds: till }, /^Till.*At work$/],
     [{ state: 'idle', stands: waits, holds: { ...till, waits: 'its review' } }, /^Till.*Waits for its review$/],
     [{ state: 'idle', stands: { ...waits, row: 'Till', for: 'merge' }, holds: { ...till, waits: 'its merge' } }, /^Till.*Waits for a merge since/],
     [{ state: 'idle', stands: { ...waits, for: 'merge' }, holds: { action: 'review of site#12', task: shop.id, row: null, waits: null } }, /^Review of site#12Garden shopWaits for a merge for Calendar since/],

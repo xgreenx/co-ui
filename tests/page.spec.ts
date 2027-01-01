@@ -25,10 +25,10 @@ test('the card opens by a press, tells the task, and closes by "back"', async ({
   await expect(card).toContainText('18 of 25 pieces done')
   await expect(card.locator('.needs')).toContainText('Offer delivery on Sundays?')
   await expect(card.locator('.status')).toContainText('In work')
-  await expect(card.locator('.status li')).toHaveText(['Days without deliverydev-1'])
+  await expect(card.locator('.status li')).toHaveText(['Days without deliverydev-1', 'review of site#12dev-2, waits for its merge'])
   await page.screenshot({ path: info.outputPath('card.png') })
   await card.getByRole('button', { name: 'Open Team' }).click({ position: { x: 20, y: 12 } })
-  await expect(card.locator('.page .mates li')).toHaveText([/^developer, dev-1Days without deliverysince [\d:]+, Calendar2 h 25 min$/, /^reviewer, rev-1Waits for a test runsince [\d:]+, has Seeds by weight, Basket1 h 52 min$/, 'developer, dev-2Freehas Seeds by weight, Basket'])
+  await expect(card.locator('.page .mates li')).toHaveText([/^developer, dev-1Days without deliverysince [\d:]+, Calendar2 h 25 min$/, /^reviewer, rev-1Waits for a test run for something elsesince [\d:]+, has Seeds by weight, Basket1 h 52 min$/, 'developer, dev-2Waits for its mergereview of site#12'])
   await card.getByRole('button', { name: 'Back' }).click()
   await card.getByRole('button', { name: 'Open Status' }).click({ position: { x: 20, y: 12 } })
   await expect(card.locator('.prs').getByRole('link').first()).toHaveAttribute('href', 'https://github.com/acme/site/pull/12')
@@ -302,7 +302,7 @@ test('the status opens with how far the task is and whom it waits for', async ({
   await expect(card.locator('.page .goal')).toHaveText('discovery only.')
 })
 
-// Breaks, each in turn: let `quietSince` in page/card/status.js name the day from the first hour, or its date alone; leave `task.paused` or `working` out in page/card/status.js.
+// Breaks, each in turn: let `quietSince` in page/card/status.js name the day from the first hour, or its date alone; leave `task.paused` or the turn of each member out of `quiet` there.
 test('the card of a task in which nothing happened for a day says since when', async ({ company, page }) => {
   // A Thursday.
   await page.clock.setFixedTime('2026-05-07T12:00:00Z')

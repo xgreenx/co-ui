@@ -2,7 +2,7 @@
 
 import { firstTasks } from './orbits.js'
 
-/** @import { Act, Day, Happened, Members, Moves, Moved, OpenAsk, Standing, Still, Tasks } from './answers.js' */
+/** @import { Act, Day, Happened, Member, Members, Moves, Moved, OpenAsk, Standing, Still, Tasks } from './answers.js' */
 
 /** The owner, as a blocker names whom it goes to. */
 const OWNER = 'owner'
@@ -10,10 +10,18 @@ const OWNER = 'owner'
 /** Two meet over an ask that stands so long; about half are answered sooner. */
 const MEETS_MS = 60_000
 
+/** Whether what a member waits for is not for what their chat holds. @param {Pick<Member, 'stands' | 'holds'>} member */
+export const elsewhere = ({ stands, holds }) =>
+  !!holds && stands?.is === 'waits' && ((stands.task ?? holds.task) !== holds.task || (stands.row !== null && stands.row !== holds.row))
+
+/** Whether a member works: who has something in their chat does so between two turns too, unless that waits or they can't. @param {Pick<Member, 'state' | 'stands' | 'holds'>} member */
+export const works = (member) =>
+  member.state === 'working' || (!!member.holds && !member.holds.waits && (!member.stands || elsewhere(member)))
+
 /**
- * How each member stands: at work, waiting, at rest, or not able to work; and at which task, by what it waits for or its
- * first open row. Where the daemon doesn't say why one stands still, its last ask does. Who asks and who is asked meet at
- * the task of the first.
+ * How each member stands: at work, waiting, at rest, or not able to work; and at which task: that of what their chat
+ * holds, else by what it waits for or its first open row. Where the daemon doesn't say why one stands still, its last ask
+ * does. Who asks and who is asked meet at the task of the first.
  * @param {Members} members
  * @param {Tasks} tasks
  * @param {OpenAsk[]} asks the open ones
@@ -22,10 +30,15 @@ const MEETS_MS = 60_000
  */
 export function standings({ members }, { tasks }, asks, now) {
   const first = firstTasks(tasks)
-  const all = members.map(({ name, role, state, stands: why }) => {
-    const its = first.get(name)?.id ?? null
-    if (why !== undefined && state !== 'working') return { name, role, ...still(why, its), meets: null }
-    const working = state === 'working'
+  const all = members.map((member) => {
+    const { name, role, stands: why, holds } = member
+    const held = tasks.find(({ id }) => id === holds?.task)?.id
+    const its = held ?? first.get(name)?.id ?? null
+    const working = works(member)
+    // What their chat waits for is told by `holds` alone where something else is why they stand still.
+    const own = why && !elsewhere(member) ? why : null
+    if (!working && holds?.waits && !own) return { name, role, .../** @type {const} */ ({ state: 'wait', stays: true }), task: its, to: undefined, meets: null }
+    if (!working && why !== undefined) return { name, role, ...still(why, its, held), meets: null }
     const ask = working ? undefined : last(asks.filter((ask) => ask.from === name && ask.state === 'waiting'))
     /** @type {Standing} */
     const stands = { name, role, state: working ? 'work' : ask ? 'wait' : 'rest', task: ask?.task ?? its, to: ask?.to ?? null, meets: null }
@@ -35,11 +48,11 @@ export function standings({ members }, { tasks }, asks, now) {
   return all
 }
 
-/** How one stands that doesn't work. @param {Still | null} why what holds it @param {string | null} task its own @returns {Pick<Standing, 'state' | 'task' | 'to' | 'stays'>} */
-function still(why, task) {
+/** How one stands that doesn't work. @param {Still | null} why what holds it @param {string | null} task its own @param {string} [held] that of what its chat holds @returns {Pick<Standing, 'state' | 'task' | 'to' | 'stays'>} */
+function still(why, task, held) {
   if (!why) return { state: 'rest', task, to: undefined }
   if (why.is === 'unable') return { state: 'unable', task: null, to: undefined }
-  return { state: 'wait', task: why.task ?? task, to: why.whom[0], stays: true }
+  return { state: 'wait', task: held ?? why.task ?? task, to: why.whom[0], stays: true }
 }
 
 /**

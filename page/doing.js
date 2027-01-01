@@ -2,26 +2,44 @@
 
 import { lasted } from './deploys.js'
 import { called, el, moment } from './dom.js'
+import { elsewhere, works } from './life.js'
 import { nameOf } from './named.js'
 
 /** @import { Member, Parts, Row, Still } from './answers.js' */
 
+export const AT_WORK = 'At work'
+
 /** How a member stands, in words, where nothing says why. */
-const STANDS = { working: 'At work', idle: 'At rest', stuck: 'Waits for an answer in its own window', headless: 'Asleep until a message comes', down: 'Not running', off: 'Out of usage for now' }
+const STANDS = { working: AT_WORK, idle: 'At rest', stuck: 'Waits for an answer in its own window', headless: 'Asleep until a message comes', down: 'Not running', off: 'Out of usage for now' }
 
 const WAITS = { run: 'Waits for a test run', review: 'Waits for a review', answer: 'Waits for an answer', merge: 'Waits for a merge' }
 const UNABLE = { off: 'Switched off', limit: 'Out of usage', question: STANDS.stuck, down: STANDS.down }
 
 /** What holds one, in words. @param {Still} stands */
-function why(stands) {
+export function why(stands) {
   if (stands.is === 'unable') return UNABLE[stands.why]
   const whom = stands.whom.map(nameOf).join(' and ')
   if (!whom) return stands.for ? WAITS[stands.for] : 'Waits'
   return stands.for === 'review' ? `Waits for a review by ${whom}` : `Waits for ${whom}`
 }
 
+/** What only their chat tells that its piece waits for: where they wait for more than one thing, that counts. @param {Member} member */
+function byChat({ state, stands, holds }) {
+  if (!holds?.waits || state === 'working' || stands?.is === 'unable') return ''
+  const same = stands && stands.row === holds.row && (stands.task ?? holds.task) === holds.task
+  return same ? '' : `Waits for ${holds.waits.replaceAll('`', '')}`
+}
+
 /** How a member stands, in words. @param {Member} member */
-export const standing = ({ state, stands }) => (state === 'working' || stands === undefined ? STANDS[state] : stands ? why(stands) : 'Free')
+export function standing(member) {
+  const { state, stands } = member
+  if (state === 'working') return STANDS.working
+  const told = byChat(member)
+  if (told) return told
+  if (stands) return why(stands)
+  if (works(member)) return STANDS.working
+  return stands === undefined ? STANDS[state] : 'Free'
+}
 
 /**
  * The pieces a member holds, the one written last first. One on hold is none of them; one that the plan has after
@@ -43,12 +61,12 @@ const long = ({ taken }) => (taken ? `for ${lasted(Math.max(60_000, Date.now() -
 const stands = (member) => {
   if (!member) return ''
   const { holds, stands, state } = member
-  // Where they wait for more than one thing, that of the piece in their chat counts.
-  const same = stands?.is === 'waits' && stands.row === holds?.row && (stands.task ?? holds?.task) === holds?.task
-  if (holds?.waits && state !== 'working' && stands?.is !== 'unable' && !same) return `Waits for ${holds.waits.replaceAll('`', '')}`
-  const since = stands?.is === 'waits' ? stands.since : member.since
+  const told = byChat(member)
+  if (told) return told
+  // Between two turns nothing says since when they work.
+  const since = stands?.is === 'waits' ? stands.since : state !== 'working' && works(member) ? null : member.since
   // What another piece waits for is not told of the one in their chat.
-  const other = holds && state !== 'working' && stands?.is === 'waits' && !same && stands.row
+  const other = state !== 'working' && stands?.is === 'waits' && elsewhere(member) && stands.row
   return [standing(member), other && `for ${other}`, since && `since ${moment(since)}`].filter(Boolean).join(' ')
 }
 

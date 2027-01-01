@@ -155,7 +155,7 @@ export function card(place, acts, says, close, turned, step) {
 
   /** @param {Task} task @param {Parts} parts @param {string} [row] */
   function fill(task, parts, row) {
-    const { waits, members } = parts
+    const { waits } = parts
     const here = row === undefined ? task.id : planetOf(task.id, row)
     if (here !== id) {
       id = here
@@ -187,8 +187,6 @@ export function card(place, acts, says, close, turned, step) {
     const asksHim = listed(waits).filter((wait) => wait.task === task.id)
     const own = within ? [] : asksHim
     const held = row === undefined ? task.rows : task.rows.filter((one) => one.id === row)
-    const on = [...new Set(held.flatMap((row) => row.owners))]
-    const busy = new Set(on.filter((name) => members?.members.find((member) => member.name === name)?.state === 'working'))
     unread.hidden = waits !== null
     first.show(own, waits !== null)
     const left = within ? asksHim.filter(opens(acts, says)).length : first.left()
@@ -196,10 +194,10 @@ export function card(place, acts, says, close, turned, step) {
     asking.show(own, parts)
     waiting = own.length
 
-    const works = crew.show(task, parts, on.length, held)
-    if (within) stands.piece(piece ?? plans.why(), works, task.paused)
+    const mates = crew.show(task, parts, held)
+    if (within) stands.piece(piece ?? plans.why(), mates, task)
     else {
-      stands.show(task, parts, own, left, busy)
+      stands.show(task, parts, own, left, mates)
       list.show(task)
       taken.show(task)
       goals.show(task)

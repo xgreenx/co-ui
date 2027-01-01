@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { Happened, Member, OpenAsk } from '../page/answers.js'
+import type { Happened, Member, OpenAsk, Standing } from '../page/answers.js'
 import { acts, standings } from '../page/life.js'
 import { sample } from './answers.js'
 
@@ -56,6 +56,28 @@ test('what holds a member is what the daemon says, not its last ask', () => {
     ['di', 'wait', 'T-0004', undefined, true, 'ana'],
     ['eve', 'unable', null, undefined, false, undefined],
   ])
+})
+
+// Breaks: go by the turn alone, or put a member at the first task with a piece of theirs.
+test('a member is at the task that their chat holds, at work between two turns too', () => {
+  const [task] = sample().tasks.tasks
+  const row = { ...task.rows[0], owners: ['dev-1'] }
+  const all = { tasks: [{ ...task, id: 'T-0001', rows: [row] }, { ...task, id: 'T-0002', rows: [row] }], unread: 0 }
+  const waits = { is: 'waits', for: 'run', task: 'T-0001', row: null, whom: [], since: null } satisfies Member['stands']
+  const now = (member: Partial<Member>) => {
+    const one: Member = { name: 'dev-1', role: null, state: 'idle', since: null, stands: null, holds: { action: 'Till', task: 'T-0002', row: 'Till', waits: null }, ...member }
+    const [{ state, task }] = standings({ members: [one] }, all, [], 0) as [Standing]
+    return `${state} ${task}`
+  }
+  expect(now({})).toBe('work T-0002')
+  expect(now({ state: 'working' })).toBe('work T-0002')
+  expect(now({ holds: { action: 'Till', task: 'T-0002', row: 'Till', waits: 'its review' } })).toBe('wait T-0002')
+  expect(now({ stands: { ...waits, task: 'T-0002' } })).toBe('wait T-0002')
+  expect(now({ stands: waits }), 'something else waits').toBe('work T-0002')
+  expect(now({ stands: { is: 'unable', why: 'limit' } })).toBe('unable null')
+  expect(now({ holds: null })).toBe('rest T-0001')
+  expect(now({ holds: null, state: 'working' })).toBe('work T-0001')
+  expect(now({ holds: { action: 'Till', task: 'T-0009', row: 'Till', waits: null } }), 'a task that is not shown').toBe('work T-0001')
 })
 
 /** Breaks, each in turn: let a review, a parked ask or one of the last minute bring two together; pair the newest ask

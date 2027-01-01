@@ -1,5 +1,6 @@
 // Who works with whom, from the page's answers.
 
+import { works } from '../life.js'
 import { taskOf } from '../parts.js'
 import { all, waiting } from '../waiting.js'
 
@@ -54,7 +55,7 @@ export function links(parts) {
     }
   }
   const held = onOwner(parts)
-  const known = new Map(members.members.map(({ name, role, state }) => [name, { name, role: role ?? '', working: state === 'working' }]))
+  const known = new Map(members.members.map((member) => [member.name, { name: member.name, role: member.role ?? '', working: works(member) }]))
   const linked = [...asks.flatMap(({ from, to }) => [from, to]), ...[...pairs.values()].flatMap(({ one, other }) => [one, other]), ...held]
   for (const name of linked) if (!known.has(name)) known.set(name, { name, role: '', working: false })
   return {
