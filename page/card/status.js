@@ -109,13 +109,14 @@ export function standing(status, says, back) {
     /**
      * A piece of a task. The deployments, the history and the forms are the whole task's, and so is the time of what
      * happened last.
-     * @param {Piece | string} piece as the plan has it, or why it is not there @param {Mate[]} mates those named for it @param {Task} task
+     * @param {Piece | string} piece as the plan has it, or why it is not there @param {Mate[]} mates those named for it @param {Task} task @param {number} left how many questions about it wait on the owner
      */
-    piece(piece, mates, task) {
+    piece(piece, mates, task, left) {
       const { paused } = task
       const its = mates.flatMap((mate) => mate.has.map((row) => ({ name: nameOf(mate.name), says: stance(mate, row, task) })))
       const { words, done, hold, waits, after, prs } = typeof piece === 'string' ? { words: null, done: false, hold: null, waits: [], after: [], prs: [] } : piece
       const working = typeof piece !== 'string' && !done && !hold && !paused && its.length > 0
+      const busy = working && its.some(({ says }) => says === AT_WORK)
       /** What comes first, each with what is known of it. @param {(word: string) => (Node | string)[]} told */
       const first = (told) => [
         ...waits.map((name) => ({ what: [name], how: 'comes first' })),
@@ -124,11 +125,11 @@ export function standing(status, says, back) {
       deploys.clear()
       drawDeploys = () => {}
       before.place.hidden = true
-      now.textContent = typeof piece === 'string' ? piece : done ? 'Done' : hold ? 'On hold' : paused ? 'Its task is paused' : working ? 'In work' : waits.length ? 'Waits for another piece' : after.length ? 'Waits' : 'Nobody works on it now'
+      now.textContent = typeof piece === 'string' ? piece : done ? 'Done' : hold ? 'On hold' : paused ? 'Its task is paused' : busy || (working && !left) ? 'In work' : left ? 'Waits for you' : waits.length ? 'Waits for another piece' : after.length ? 'Waits' : 'Nobody works on it now'
       aim.textContent = hold
       aim.hidden = !hold
       status.more.textContent = ''
-      work.hidden = !working || !its.some(({ says }) => says === AT_WORK)
+      work.hidden = !busy
       doing.hidden = false
       swap(steps, el('div', ''))
       runs.fill([])

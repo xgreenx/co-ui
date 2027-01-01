@@ -82,6 +82,8 @@ test('an act that is the owner\'s to do says what it is', async ({ company, page
 test('what is answered keeps its words and its place, and waits no more', async ({ company, page }, info) => {
   const [asked] = company.answers.waits!.items
   asked.answered = { at: '2026-05-04T10:00:00Z', words: 'Yes, from June.' }
+  // The first answer to a question of a task ends it; this one can be changed.
+  delete asked.question
   await company.open()
   await expect(page.locator('#count')).toHaveText(/^4things? wait/)
   await page.getByRole('link', { name: 'Waits for you' }).click()

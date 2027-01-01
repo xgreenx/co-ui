@@ -30,8 +30,8 @@ export const tasks: Tasks = {
       filled: { done: 18, all: 25 },
       prs: [{ owner: 'acme', repo: 'site', number: 12, registered_by: 'dev-1', move: 'merge', since: null, rows: [] }],
       decisions: [
-        { id: 'P-0002', day: '2026-05-04', text: 'Seeds are sold by weight.' },
-        { id: 'P-0001', day: '2026-05-02', text: 'The shop opens in one country first.' },
+        { id: 'P-0002', day: '2026-05-04', text: 'Seeds are sold by weight.', rows: ['Calendar'] },
+        { id: 'P-0001', day: '2026-05-02', text: 'The shop opens in one country first.', rows: ['Calendar'] },
       ],
       rows: [
         row('T-0001', 'Calendar', 1, 1, { label: 'Days without delivery', owners: ['dev-1'], free_for: null, taken: '2026-05-04T09:35:00+00:00', state: 'taken' }),

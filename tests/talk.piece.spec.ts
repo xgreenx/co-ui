@@ -2,9 +2,9 @@
 
 import type { Page } from '@playwright/test'
 import type { Reads, Said, Talk } from '../page/answers.js'
-import { type Company, expect, test } from './open.js'
+import { type Company, expect, rest, test } from './open.js'
 import { row } from './pieces.js'
-import { about, answering, page as part } from './talk.js'
+import { about, answering, grown, page as part } from './talk.js'
 
 const word = (id: string, of: string, text: string): Said =>
   ({ place: `2026-05-04T09:00:00/${id}`, day: '2026-05-04', at: '2026-05-04T09:00:00+00:00', kind: 'word', id, text, task: 'T-0001', row: of, readers: [], settled: [] })
@@ -73,6 +73,8 @@ test('a piece whose name is hidden has the chat of its task', async ({ company, 
   await send.click()
   await expect(text).toHaveValue('')
   expect(about(company).map(({ word }) => word)).toEqual([{ says: 'about', task: 'T-0001', text: 'Which one is this?' }])
+  // It is the chat of the task, with its questions.
+  await expect(talk).toContainText('Offer delivery on Sundays?')
 })
 
 // Breaks: guess a row in the chat of a task with two pieces; or send none where the single piece is the one asked.
@@ -143,4 +145,153 @@ test('who reads him stays once older entries are read', async ({ company, page }
   await expect(talk.getByText('Sentence 61', { exact: true })).toBeAttached()
   await expect(talk.getByText('Sentence 1', { exact: true })).toBeAttached()
   await expect(reader).toHaveText('dev-3 works on it')
+})
+
+const waiting = (id: string): Said => ({ ...word(id, 'Walls', 'How high?'), to_lead: true, stands: { is: 'sent', to: null, since: '2026-05-04T09:00:00+00:00' } } as Said)
+const sends = (company: Company) => about(company).map(({ form, word }) => ({ form, word }))
+
+// Breaks: draw the button where co does not offer it; lose why a press was refused once the talk is read anew; or name the piece on its own card.
+test('a comment that nobody has read goes to the lead, and a refusal says who has it', async ({ company, page }, info) => {
+  const ended: Said = { place: '2026-05-04T08:00:00/end-1', day: '2026-05-04', at: '2026-05-04T08:00:00+00:00', kind: 'ended', row: 'Walls', end: 'done', prs: ['https://github.com/acme/site/pull/12'] }
+  const talks: Record<string, Talk> = { Walls: { entries: [waiting('W-0012'), word('W-0011', 'Walls', 'Why?'), ended], next: null, hidden: 0, goes_to: working(null, false) } }
+  pieces(company, talks)
+  await company.open('/#task/T-0001%2FWalls')
+  const { talk } = await chat(page)
+  const ask = talk.getByRole('button', { name: 'Ask the lead now' })
+  await grown(page)
+  await rest(page)
+  await expect(ask).toHaveCount(1)
+  await expect(talk.locator('.theirs > p')).toHaveText('This piece is done: acme/site/pull/12')
+  await expect(talk.locator('.yours small').first()).not.toContainText('Walls')
+  await page.screenshot({ path: info.outputPath('ask.png') })
+
+  const answer = Promise.withResolvers<void>()
+  company.press = async (sent) => {
+    if (sent.send === 'ask') return { ask: { sentence: 'Ask the lead now', mark: 'c4' } }
+    await answer.promise
+    return { refused: 'dev-3 has read W-0012' }
+  }
+  await ask.click()
+  const told = talk.locator('.lead [role=status]')
+  await expect(told).toHaveText('Sent. Waiting for the answer…')
+  // Somebody reads it while the press is on its way.
+  talks.Walls!.entries[0] = { ...word('W-0012', 'Walls', 'How high?'), stands: { is: 'taken', by: 'dev-3', role: 'developer', since: null } } as Said
+  company.move('mail')
+  await expect(ask).toHaveCount(0)
+  answer.resolve()
+  await expect(told).toHaveText('dev-3 has read W-0012')
+  await expect(talk).toContainText('dev-3 has read it')
+  expect(sends(company).map(({ word }) => word)).toEqual([{ says: 'to_lead', word: 'W-0012' }])
+})
+
+// Break: begin a new press after one without an answer, which would ask the lead twice; or forget it in another chat.
+test('a press without an answer goes again as it was, from another chat too', async ({ company, page }) => {
+  const talks: Record<string, Talk> = Object.fromEntries(['', 'Walls'].map((of) => [of, { entries: [waiting('W-0012')], next: null, hidden: 0, goes_to: working(null, false) }]))
+  pieces(company, talks)
+  company.press = (sent) => (sent.send === 'ask' ? { ask: { sentence: 'Ask the lead now', mark: 'c4' } } : undefined)
+  await company.open('/#task/T-0001%2FWalls')
+  const { talk } = await chat(page)
+  await grown(page)
+  await rest(page)
+  await talk.getByRole('button', { name: 'Ask the lead now' }).click()
+  await expect(page.locator('#card .talk .lead')).toContainText('No answer came.')
+  await page.evaluate(() => { location.hash = '#task/T-0001' })
+  await expect(page.locator('#card-title')).not.toHaveText('The Walls')
+  const again = (await chat(page)).talk.getByRole('button', { name: 'Send it again' })
+  await grown(page)
+  await rest(page)
+  answering(company)
+  await again.click()
+  await expect(again).toHaveCount(0)
+  const [first, second, ...others] = sends(company)
+  expect([second, others]).toEqual([first, []])
+})
+
+// Break: go by the entry alone, which an older part of the talk holds as it was before the press.
+test('an older comment that went to the lead is not offered again', async ({ company, page }) => {
+  const newest = part(60, 11, 'p11')
+  pieces(company, {})
+  company.part = (asked) => ({ ...(asked.has('before') ? { entries: [waiting('W-0012')], next: null, hidden: 0 } : newest), goes_to: working(null, false) })
+  await company.open('/#task/T-0001%2FWalls')
+  const { talk } = await chat(page)
+  await grown(page)
+  await talk.getByRole('button', { name: 'Earlier' }).click()
+  await expect(talk.locator('.lead')).toBeAttached()
+  await rest(page)
+  await talk.getByRole('button', { name: 'Ask the lead now' }).click()
+  await expect(talk.locator('.lead')).toHaveText('It was handed on.')
+  newest.entries.unshift(part(61, 61).entries[0]!)
+  company.move('mail')
+  await expect(talk.getByText('Sentence 61', { exact: true })).toBeAttached()
+  await expect(talk.getByRole('button', { name: 'Ask the lead now' })).toHaveCount(0)
+})
+
+// Breaks: let the focus fall to the page as the button goes; or press it by the mouse alone.
+test('a press by the keyboard leaves the keyboard in the chat', async ({ company, page }) => {
+  pieces(company, { Walls: { entries: [waiting('W-0012')], next: null, hidden: 0, goes_to: working(null, false) } })
+  await company.open('/#task/T-0001%2FWalls')
+  const { talk } = await chat(page)
+  await talk.getByRole('button', { name: 'Ask the lead now' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(talk.locator('.lead')).toHaveText('It was handed on.')
+  expect(await talk.evaluate((one) => one.contains(document.activeElement))).toBe(true)
+})
+
+// Breaks: call a dropped piece "this" in the chat of a task with one piece left; or keep what the chat was told first once the task gets a second.
+test('the chat of a task names the piece that ended, and each entry’s once it has several', async ({ company, page }) => {
+  const ended: Said = { place: '2026-05-04T10:00:00/end-1', day: '2026-05-04', at: '2026-05-04T10:00:00+00:00', kind: 'ended', row: 'Fence', end: 'dropped', prs: [] }
+  pieces(company, { '': { entries: [ended, word('W-0011', 'Walls', 'How high?')], next: null, hidden: 0 } }, ['Walls'])
+  await company.open('/#task/T-0001')
+  const { talk } = await chat(page)
+  await expect(talk.locator('.theirs > p')).toHaveText('Fence was dropped')
+  const foot = talk.locator('.yours small')
+  await expect(foot).not.toContainText('Walls')
+  company.answers.tasks!.tasks[0]!.filled = { done: 0, all: 2 }
+  company.move('store')
+  await expect(foot).toContainText('Walls')
+})
+
+// Breaks: show the questions or decisions of the whole task, or of another piece; or leave a tile over another one.
+test('the card of a piece has its own questions and decisions', async ({ company, page }, info) => {
+  pieces(company, { '': part(1, 1), Walls: part(1, 1), Roof: part(1, 1) })
+  const [first] = company.answers.tasks!.tasks
+  first!.decisions = [
+    { id: 'P-0003', day: '2026-05-04', text: 'All of it is red.', rows: [] },
+    { id: 'P-0002', day: '2026-05-04', text: 'Brick, not wood.', rows: ['Walls', 'Roof'] },
+  ]
+  const [item] = company.answers.waits!.items
+  company.answers.waits!.items = [{ ...item!, n: 1, what: 'How high are the walls?', row: 'Walls' }, { ...item!, n: 2, what: 'Who pays?', row: undefined }]
+  const card = page.locator('#card')
+  const apart = () => card.locator('.home > .tile:visible').evaluateAll((all) => {
+    const boxes = all.map((one) => one.getBoundingClientRect())
+    return boxes.every((a, i) => boxes.every((b, j) => i === j || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1))
+  })
+  const sizes = [{ width: 1280, height: 800 }, { width: 393, height: 659 }, { width: 760, height: 360 }]
+  await company.open('/#task/T-0001%2FWalls')
+  for (const [piece, asks, decides] of [['Walls', true, true], ['Roof', false, true], ['Walls', true, false]] as const) {
+    if (!decides) {
+      first!.decisions = []
+      company.move('store')
+    }
+    await page.evaluate((to) => { location.hash = `#task/T-0001%2F${to}` }, piece)
+    await expect(page.locator('#card-title')).toHaveText(`The ${piece}`)
+    await expect(card.locator('.tile.needs')).toBeVisible({ visible: asks })
+    await expect(card.locator('.tile.decisions')).toBeVisible({ visible: decides })
+    for (const size of sizes) {
+      await page.setViewportSize(size)
+      await rest(page)
+      expect(await apart(), `${piece} at ${size.width}`).toBe(true)
+      await page.screenshot({ path: info.outputPath(`${piece}-${decides}-${size.width}.png`) })
+    }
+    await page.setViewportSize(sizes[0]!)
+    if (asks) await expect(card.locator('.tile.needs .say')).toHaveText('How high are the walls?')
+    if (decides) await expect(card.locator('.tile.decisions li')).toHaveText([/^Brick, not wood\./])
+  }
+  await expect(card.locator('.tile.status .now')).toHaveText('Waits for you')
+  const { talk } = await chat(page)
+  await expect(talk).toContainText('How high are the walls?')
+  await expect(talk).not.toContainText('Who pays?')
+  await page.evaluate(() => { location.hash = '#task/T-0001' })
+  await expect((await chat(page)).talk).toContainText('Who pays?')
+  await expect(page.locator('#card .talk')).toContainText('How high are the walls?')
 })

@@ -28,6 +28,8 @@ test('each that waits is one line with its yes and no, which unfolds at a press'
 
 // Break: open the line at a press on its button, or leave what he said off it.
 test('"no" on the line is written down, and the line says so', async ({ company, page }) => {
+  // The first answer to a question of a task ends it; one that is none can be changed.
+  delete company.answers.waits!.items[0]!.question
   writes(company)
   await company.open('/#waits')
   await rest(page)
@@ -83,6 +85,8 @@ for (const [where, width, height] of [['a phone', 390, 844], ['a laptop', 1440, 
 
 // Breaks: keep in the page alone what he is about to change; or forget there that he keeps his answer.
 test('an answer that he began to change is open after a reload too, until he keeps it', async ({ company, page }) => {
+  // The first answer to a question of a task ends it; one that is none can be changed.
+  delete company.answers.waits!.items[0]!.question
   const [first] = company.answers.waits!.items
   first!.answered = { at: '2026-05-04T10:00:00Z', words: 'no' }
   await company.open('/#waits')
@@ -102,6 +106,8 @@ test('an answer that he began to change is open after a reload too, until he kee
 
 // Break: leave the button that changes the answer inside.
 test('an answer is changed on its line', async ({ company, page }) => {
+  // The first answer to a question of a task ends it; one that is none can be changed.
+  delete company.answers.waits!.items[0]!.question
   writes(company)
   await company.open('/#waits')
   await rest(page)
@@ -223,6 +229,8 @@ test('the button under the pointer stays there when a line above it grows', asyn
 
 // Break: leave the line closed.
 test('an answer other than yes and no is changed where the others stand', async ({ company, page }) => {
+  // The first answer to a question of a task ends it; one that is none can be changed.
+  delete company.answers.waits!.items[0]!.question
   const [first] = company.answers.waits!.items
   first!.details!.choices.forEach((choice, i) => { choice.say = ['In June', 'In July'][i]! })
   first!.answered = { at: '2026-05-04T08:00:00Z', words: 'In June.' }

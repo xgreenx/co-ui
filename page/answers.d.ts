@@ -184,6 +184,8 @@ export interface Decision {
   /** The day it was said. */
   day: string
   text: string | null
+  /** The rows of the plan that it is for, by their ids; empty for one that is for the whole task. */
+  rows: string[]
 }
 
 /** `page.decisions`: what the owner decided, the last recorded first. */
@@ -262,6 +264,8 @@ export interface Item {
   wrote?: { at: string; words: string | null }
   /** Set where it asks a question of a task, which the first answer ends: nothing is left to change then. */
   question?: boolean
+  /** The row of its task's plan that the question is about; none for the whole task. */
+  row?: string | null
 }
 
 /** Where a button stands. */
@@ -370,6 +374,8 @@ export type Word =
   | { says: 'line'; to: string; text: string }
   /** Something about a task or a row of it. It asks whom `goes_to` of that talk names. */
   | { says: 'about'; task: string; row?: string; text: string }
+  /** Hands a comment that nobody has read to the team lead. */
+  | { says: 'to_lead'; word: string }
   | { says: 'staff'; role: string; more: boolean }
   /** `row` names one of the task's pieces. */
   | { says: 'assign'; member: string; task: string; row?: string }
@@ -1092,9 +1098,10 @@ export interface TableRow {
   late?: LateAnswer
   requests: RowRequest[]
   plain: { what: string | null; why: string | null; gives: string | null } | null
-  /** The owner's words at the row, and the answers to them that he has not seen. */
+  /** The owner's words at the row. */
   comments: number
-  unseen: number
+  /** The answers to them that he has not seen: the mail counts all that is new at a row. */
+  unseen?: number
 }
 
 /** A row's pull request. */
@@ -1185,7 +1192,7 @@ export interface LateAnswer {
 
 /** The open tasks with something in their talk that the owner has not read, and how much. */
 export interface Mail {
-  tasks: { task: string; unread: number }[]
+  tasks: { task: string; unread: number; /** The rows of its plan with something unread in their own talk, ended ones too. */ rows: { row: string; unread: number }[] }[]
 }
 
 /** A part of the page: its answer, or none when its route gave none. */
@@ -1413,17 +1420,19 @@ export type Reads =
 /** One thing said. `place` is its key in the order; `at` is none where only the day was written down. */
 export type Said = { place: string; day: string; at: string | null } & (
   /** A sentence or a press of the owner's on the page. */
-  | { kind: 'word'; id: string; text: string; files?: Attached[]; task: string | null; row?: string | null; /** The browser it was written in, as he named it. */ browser?: string | null; readers: WordReader[]; stands?: Stands; settled: Settled[] }
+  | { kind: 'word'; id: string; text: string; files?: Attached[]; task: string | null; row?: string | null; /** The browser it was written in, as he named it. */ browser?: string | null; readers: WordReader[]; /** Whether he can hand it to the team lead now. */ to_lead?: boolean; stands?: Stands; settled: Settled[] }
   /** What the owner said elsewhere; `message` is the id of the whole message that it is, none where that is not known. */
   | { kind: 'said'; message?: string; text: string; settled: Settled[] }
   /** An answer to a word. */
-  | { kind: 'answer'; to: string; by: string | null; text: string | null; files?: Attached[] }
+  | { kind: 'answer'; to: string; row?: string | null; by: string | null; text: string | null; files?: Attached[] }
   /** What a member tells him unasked. */
-  | { kind: 'note'; by: string | null; text: string | null; files?: Attached[]; /** What it answers: why that row's time ran out, and which part took it. */ late?: { row: string; part: TimePart } }
+  | { kind: 'note'; row?: string | null; by: string | null; text: string | null; files?: Attached[]; /** What it answers: why that row's time ran out, and which part took it. */ late?: { row: string; part: TimePart } }
   /** One that waits on him: `n` is its number on his list, which it leaves once it ends. */
-  | { kind: 'question'; n: number; by: string | null; text: string | null }
+  | { kind: 'question'; n: number; row?: string | null; by: string | null; text: string | null }
   /** What was merged that day. */
   | { kind: 'merged'; prs: string[] }
+  /** How a row of the plan ended; `into` names the rows it was split into, `prs` its requests that merged. */
+  | { kind: 'ended'; row: string; end: 'done' | 'dropped' | 'split'; into?: string[]; prs: string[] }
 )
 
 /**

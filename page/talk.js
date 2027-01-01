@@ -4,6 +4,7 @@ import { day, el, fill } from './dom.js'
 import { attached } from './files.js'
 import { lifted } from './finger.js'
 import { svg } from './svg.js'
+import { handing } from './talk/lead.js'
 import { after, aging, line, patience, turns } from './talk/line.js'
 import { parts } from './talk/parts.js'
 import { called, stays } from './talk/place.js'
@@ -11,7 +12,7 @@ import { readBy } from './talk/reads.js'
 import { writing } from './talk/write.js'
 
 /** @import { Reads, Word } from './answers.js' */
-/** @import { Drawn } from './talk/line.js' */
+/** @import { Drawn, Names } from './talk/line.js' */
 /** @import { sending } from './say/sending.js' */
 /** @import { Read } from './talk/parts.js' */
 
@@ -20,6 +21,17 @@ import { writing } from './talk/write.js'
 const GAP = '…'
 
 /** One that waits on the owner, with the buttons that answer it. @typedef {{ key: string, place: HTMLElement, since: string, open: boolean }} Asked */
+
+/** Marks the line that a link leads to, which can take the keyboard. @param {HTMLElement} line @param {boolean} on */
+function marks(line, on) {
+  if (on === (line.ariaCurrent === 'true')) return
+  line.ariaCurrent = on ? 'true' : null
+  if (on) line.tabIndex = -1
+  else line.removeAttribute('tabindex')
+}
+
+/** The line of one that waits on him. @param {Asked} one */
+const waits = ({ place }) => place.parentElement ?? el('li', 'asked', place)
 
 /**
  * @param {ReturnType<typeof sending>} send
@@ -55,6 +67,9 @@ export function talk(send, goes, seen) {
   let id
   /** What is read of it. */
   const its = parts(draw)
+  const lead = handing(send, () => void (id && its.newest.again()))
+  /** @type {Names} */
+  let names = 'none'
   /** The lines that stand in the log, in their order, each by its place in the talk or by what its question is `called`, with what it was drawn from and its files. @type {Map<string, { from: string, line: HTMLElement, sums: string, files: HTMLElement[] }>} */
   let lines = new Map()
   /** Each day's head and list. @type {Map<string, [HTMLElement, HTMLElement]>} */
@@ -139,7 +154,7 @@ export function talk(send, goes, seen) {
     for (const [date, own] of Map.groupBy(all, (one) => day('since' in one ? one.since : (one.at ?? one.day)))) {
       const list = own.map((entry) => {
         const key = 'since' in entry ? called(entry) : 'gap' in entry ? GAP : entry.place
-        const from = 'since' in entry || 'gap' in entry ? '' : JSON.stringify([entry, Number(patience(entry)) <= 0])
+        const from = 'since' in entry || 'gap' in entry ? '' : JSON.stringify([entry, Number(patience(entry)) <= 0, names])
         const stood = lines.get(key)
         // A question may have been drawn anew, in another element.
         const fits = 'since' in entry ? stood?.line === entry.place.parentElement : stood?.from === from
@@ -173,14 +188,6 @@ export function talk(send, goes, seen) {
     stands(news)
   }
 
-  /** Marks the line that a link leads to, which can take the keyboard. @param {HTMLElement} line @param {boolean} on */
-  function marks(line, on) {
-    if (on === (line.ariaCurrent === 'true')) return
-    line.ariaCurrent = on ? 'true' : null
-    if (on) line.tabIndex = -1
-    else line.removeAttribute('tabindex')
-  }
-
   /** A word is late by now, and says so once he presses nothing: its line is made anew, and its files go over into it. */
   async function late() {
     const mine = ages
@@ -195,11 +202,21 @@ export function talk(send, goes, seen) {
     const own = ('files' in entry && entry.files) || []
     const sums = JSON.stringify(own)
     const files = stood?.sums === sums ? stood.files : attached(own)
-    return { from, line: line(entry, files), sums, files }
+    const acts = entry.kind === 'word' ? lead.at(entry.id, !!entry.to_lead) : []
+    return { from, line: line(entry, files, { names, acts }), sums, files }
   }
 
-  /** @param {Asked} one */
-  const waits = ({ place }) => place.parentElement ?? el('li', 'asked', place)
+  /** Lets go of the talk that stands here. */
+  function leave() {
+    its.clear(id)
+    id = undefined
+    asks = []
+    begun = false
+    where.clear()
+    forget()
+    log.replaceChildren()
+    foot.replaceChildren()
+  }
 
   /** Nothing that was drawn stands any more. */
   function forget() {
@@ -224,16 +241,18 @@ export function talk(send, goes, seen) {
      * Shows the talk named `name`, which `read` reads; what is typed below it goes out as `word`.
      * What waits on the owner in it stands among the sentences, by its time.
      * @param {string} name @param {Read} read @param {(text: string, goes: Reads | null | undefined) => Word} word gets whom a comment asks as it goes out @param {Asked[]} asked
+     * @param {Names} naming
      */
-    show(name, read, word, asked) {
+    show(name, read, word, asked, naming) {
       const sorted = asked.toSorted((a, b) => Date.parse(a.since) - Date.parse(b.since))
-      const same = sorted.length === asks.length && sorted.every(({ place }, i) => place === asks[i]?.place)
+      const same = naming === names && sorted.length === asks.length && sorted.every(({ place }, i) => place === asks[i]?.place)
+      names = naming
       if (name === id) {
         asks = sorted
         // One that stays may have grown or been answered.
         return same ? stands([]) : draw()
       }
-      this.clear()
+      leave()
       asks = sorted
       id = name
       its.begin(read)
@@ -254,14 +273,8 @@ export function talk(send, goes, seen) {
     turned: () => void (id && turns(its.goes(), its.entries()) && its.newest.again()),
     /** No text of a talk that may no longer be shown stays in the page. */
     clear() {
-      its.clear(id)
-      id = undefined
-      asks = []
-      begun = false
-      where.clear()
-      forget()
-      log.replaceChildren()
-      foot.replaceChildren()
+      leave()
+      lead.clear()
     },
   }
 }

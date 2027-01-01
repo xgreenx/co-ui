@@ -17,6 +17,7 @@ import { held } from './held.js'
 import { another, called, el } from './dom.js'
 import { plan, said } from './source.js'
 import { placeOf, planetOf } from './space/ids.js'
+import { big } from './space/inner.js'
 import { steady } from './steady.js'
 import { talk } from './talk.js'
 import { rowIn } from './talk/reads.js'
@@ -182,14 +183,18 @@ export function card(place, acts, says, close, turned, step) {
     within = row === undefined ? undefined : called(task)
     if (row === undefined) top.task(task)
     else top.piece(task, row, piece)
-    // The server tells which decisions, features and questions are the task's, and of no piece.
-    for (const one of [pieces, decisions]) one.place.hidden = !!within
-    // Of a task its own tile says whether it stands, and until then it moves no other.
+    // A decision for the whole task stands on the task's card alone.
+    const settled = row === undefined ? task.decisions : task.decisions.filter((one) => one.rows.includes(row))
+    pieces.place.hidden = !!within
+    decisions.place.hidden = !!within && !settled.length
+    // The features are the whole task's. Its own tile says whether it stands, and until then it moves no other.
     if (within) features.place.hidden = true
     home.classList.toggle('piece', !!within)
+    home.classList.toggle('bare', decisions.place.hidden)
 
-    // No question says which piece it is about.
-    const own = within ? [] : listed(waits).filter((wait) => wait.task === task.id)
+    // What blocks a task is about no piece of it.
+    const all = listed(waits).filter((wait) => wait.task === task.id)
+    const own = row === undefined ? all : all.filter((wait) => wait.row === row)
     const held = row === undefined ? task.rows : task.rows.filter((one) => one.id === row)
     unread.hidden = waits !== null
     first.show(own, waits !== null)
@@ -199,11 +204,11 @@ export function card(place, acts, says, close, turned, step) {
     waiting = own.length
 
     const mates = crew.show(task, parts, held)
-    if (within) stands.piece(piece ?? plans.why(), mates, task)
+    taken.show(settled)
+    if (within) stands.piece(piece ?? plans.why(), mates, task, left)
     else {
       stands.show(task, parts, own, left, mates)
       list.show(task)
-      taken.show(task)
       goals.show(task)
     }
     // A piece without a name has the chat of its task.
@@ -211,7 +216,7 @@ export function card(place, acts, says, close, turned, step) {
     words.show(named === undefined ? task.id : here, (part, signal) => said(task.id, named, part, signal), (text, goes) => {
       const at = named ?? rowIn(goes, task.id)
       return { says: 'about', task: task.id, ...(at !== undefined && { row: at }), text }
-    }, asked.show(own, parts))
+    }, asked.show(named === undefined ? all : own, parts), named !== undefined ? 'none' : big(task) ? 'all' : 'ends')
   }
 
   return {

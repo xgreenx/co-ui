@@ -13,6 +13,7 @@ import { REST_MS, follow, read } from './source.js'
 import { still } from './still.js'
 import { Things } from './stream.js'
 import { summed } from './summed.js'
+import { handing } from './talk/lead.js'
 import { aging, known, line, patience, turns } from './talk/line.js'
 import { readBy } from './talk/reads.js'
 
@@ -43,6 +44,8 @@ const shut = new Set()
 // Only this browser keeps them; a kept value that is no list of names closes none.
 const kept = stored(SHUT)
 if (Array.isArray(kept)) for (const id of kept) if (typeof id === 'string') shut.add(id)
+/** How much he has not read at each row, by key. @type {Map<string, number>} */
+let unread = new Map()
 /** The rows he opened, by key, with their epic and row, and what he has written in each but not sent. @type {Map<string, { task: string, row: string }>} */
 const opened = new Map()
 /** @type {Map<string, string>} */
@@ -51,7 +54,7 @@ const drafts = new Map()
 const told = new Map()
 /** The rows whose comment is on its way. */
 const going = new Set()
-/** The talk of each opened row by key, as last read: its entries that the page can draw, the newest first, whether it has others, and who reads a new comment; null where it did not load. @type {Map<string, { said: Drawn[], lacks: boolean, goes: Talk['goes_to'] } | null>} */
+/** The talk of each opened row by key, as last read: its entries that the page can draw, the newest first, the place of the newest one that he sees here or on his own list, whether it has others, and who reads a new comment; null where it did not load. @type {Map<string, { said: Drawn[], newest: string | undefined, lacks: boolean, goes: Talk['goes_to'] } | null>} */
 const talks = new Map()
 /** How many reads of a talk have begun. */
 let asks = 0
@@ -546,7 +549,8 @@ function goneOf(epic, row) {
 function pieceOf(epic, row) {
   // Talk not read yet and talk that did not load are told apart, which JSON's null for both would not.
   const talk = talks.has(row.key) ? talks.get(row.key) ?? 'lost' : 'unread'
-  const from = JSON.stringify([epic.id, row, opened.has(row.key), talk, talks.get(row.key)?.said.map((entry) => Number(patience(entry)) <= 0), told.get(row.key) ?? null, going.has(row.key),
+  const news = unread.get(`${epic.id}/${row.id}`) ?? 0
+  const from = JSON.stringify([epic.id, row, news, opened.has(row.key), talk, talks.get(row.key)?.said.map((entry) => Number(patience(entry)) <= 0), told.get(row.key) ?? null, going.has(row.key),
     // A piece it waits for is a button only while the table has it.
     (row.waits ?? []).map((one) => one.kind === 'piece' && !!rowNow(one.key))])
   const was = pieces.get(row.key)
@@ -564,8 +568,8 @@ function pieceOf(epic, row) {
   })
   const body = el('div', '', what)
   if (row.plain) for (const [heading, text] of /** @type {const} */ ([['Why: ', row.plain.why], ['Gives us: ', row.plain.gives]])) if (text) body.append(el('p', 'why', el('b', '', heading), text))
-  if (row.comments) {
-    body.append(el('span', 'talked', counted(row.comments, 'comment'), ...(row.unseen ? [', ', el('span', 'new', `${counted(row.unseen, 'new answer')}`)] : [])))
+  if (row.comments || news) {
+    body.append(el('span', 'talked', ...(row.comments ? [counted(row.comments, 'comment')] : []), ...(row.comments && news ? [', '] : []), ...(news ? [el('span', 'new', `${news} new`)] : [])))
   }
 
   const stage = el('div', 'stage', el('span', `tag ${row.stage ?? ''}`, row.stage ? STAGES[row.stage] : 'not read yet'))
@@ -644,10 +648,12 @@ function openOf(epic, row) {
   else if (talk === null) box.append(el('p', 'quiet', 'The comments did not load; they are read again with the table.'))
   else {
     const days = Map.groupBy(talk.said.toReversed(), (entry) => day(entry.at ?? entry.day))
-    const log = el('div', 'log', ...[...days].flatMap(([date, said]) => [el('h3', '', date), el('ul', '', ...said.map((entry) => line(entry, filesOf(row.key, entry))))]))
+    // A question stands on his own list: alone here, it still counts as seen.
+    const asked = days.size || !talk.newest ? [] : [el('ul', '', el('li', 'theirs', el('p', '', 'A question waits for you on your list.')))]
+    const log = el('div', 'log', ...asked, ...[...days].flatMap(([date, said]) => [el('h3', '', date), el('ul', '', ...said.map((entry) => line(entry, filesOf(row.key, entry), { acts: entry.kind === 'word' ? lead.at(entry.id, !!entry.to_lead) : [] })))]))
     // A newer talk may be read while this one still stands.
-    log.dataset.newest = talk.said[0]?.place
-    box.append(days.size ? log : el('p', 'quiet', 'No comment yet.'))
+    log.dataset.newest = talk.newest
+    box.append(talk.newest ? log : el('p', 'quiet', 'No comment yet.'))
     if (talk.lacks) box.append(el('p', 'quiet', 'Some of what was said is not shown here.'))
   }
   const field = el('textarea', '')
@@ -680,6 +686,7 @@ function openOf(epic, row) {
 }
 
 const sends = sending(askWord, say)
+const lead = handing(sends, () => { for (const key of opened.keys()) void talkOf(key) })
 /** Sends a word; gives why it did not go, or nothing. @param {Word} word @returns {Promise<string | null>} */
 async function sent(word) {
   const went = await sends(word, [])
@@ -726,6 +733,8 @@ async function talkOf(key) {
   /** @type {Drawn[]} */
   const all = []
   let lacks = false
+  /** @type {string | undefined} */
+  let newest
   /** @type {Talk['goes_to']} */
   let goes
   try {
@@ -735,13 +744,14 @@ async function talkOf(key) {
       /** @type {Talk} */
       const part = await read('page.talk', new AbortController().signal, { task: at.task, row: at.row, ...(before && { before }) })
       goes ??= part.goes_to
+      newest ??= part.entries.find((entry) => known(entry) || entry.kind === 'question')?.place
       all.push(...part.entries.filter(known))
       // A question stands on his own list.
       lacks ||= part.hidden > 0 || part.entries.some((entry) => !known(entry) && entry.kind !== 'question')
       before = part.next
     } while (before)
     if (outdated()) return
-    talks.set(key, { said: all, lacks, goes })
+    talks.set(key, { said: all, newest, lacks, goes })
     askedAs.set(key, mine)
     // Nothing is drawn anew while he writes, and then he wants to know who reads it.
     const by = pieces.get(key)?.node.querySelector('.readby')
@@ -761,7 +771,7 @@ async function left() {
 }
 
 /** Notes where the buttons that change the work stand now: one that came or moved just now takes no press. */
-const steady = still([list], '.cancel, .unset, .back')
+const steady = still([list], '.cancel, .unset, .back, .lead > .button')
 
 function draw() {
   if (!table) return
@@ -865,12 +875,13 @@ async function run() {
     const anew = pressed
     pressed = false
     try {
-      const news = await things.next(['table'], signal, undefined, anew)
+      const news = await things.next(['table', 'mail'], signal, undefined, anew)
       if (things.unread('table')) throw new Error('co can’t read the table')
       if (!news && last !== 'failed') continue
       last = 'news'
       table = summed(things)
-      tellRead(`Read ${clock(new Date())}`)
+      unread = new Map(things.mail().tasks.flatMap(({ task, rows }) => rows.map((one) => [`${task}/${one.row}`, one.unread])))
+      tellRead(`Read ${clock(new Date())}${things.unread('mail') ? ', but not what is new in the comments' : ''}`)
       // The arrows moved it on the page already: drawn before co has the move, it would go back for a moment.
       if (moving?.arrows && moving.landed() === undefined) continue
       draw()

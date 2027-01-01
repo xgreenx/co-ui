@@ -17,6 +17,9 @@ type Answer = Stand | PressedList | Freeing | Measuring | DockerAsked | Switched
 /** The topics that a test speaks of as reads, each by the answer that it gives them. */
 const READS = { switches: 'switches', notes: 'notes', gripes: 'gripes', wishes: 'wishes', roles: 'roles', messages: 'traffic', day: 'page.day' } as const
 
+/** Whether the table's own page asks, which reads the mail beside it. */
+const tableAlone = (topics: StreamTopic[]) => topics.includes('table') && !topics.includes('staff')
+
 export class Company {
   answers: Partial<Answers> = sample()
   /** The table that `page.stream` tells; without one it has no answer. */
@@ -153,7 +156,7 @@ export class Company {
               await this.held[answer]
             }
           if (changes.held.topics.includes('disk')) await this.held['disk.look']
-          const answer = this.table || !changes.held.topics.includes('table') || changes.held.topics.length > 1 ? { json: changes, headers: this.headers() } : { status: 503 }
+          const answer = this.table || !tableAlone(changes.held.topics) ? { json: changes, headers: this.headers() } : { status: 503 }
           return route.fulfill(answer).catch(() => {})
         }
         const part = name === 'page.talk' ? await this.part(url.searchParams) : undefined
@@ -236,14 +239,14 @@ export class Company {
   /** What the page that asked with `known` lacks of its topics; none where it lacks nothing. */
   changes(known: URLSearchParams): Changes | undefined {
     const topics = known.get('topics')!.split(',') as StreamTopic[]
-    const alone = topics.join() === 'table'
+    const alone = tableAlone(topics)
     const same = known.get('started') === this.marks.started
     const [held, before] = [known.get('of')?.split(',') ?? [], Number(known.get('change'))]
     const next = this.change + 1
     const lacks: Changes['topics'] = {}
     for (const topic of topics) {
       const all = new Map(this.entries(topic, alone).map((entry) => [JSON.stringify(keyOf(entry)), entry]))
-      const name = alone ? 'alone' : topic
+      const name = alone && topic === 'table' ? 'alone' : topic
       const told = this.told.get(name) ?? new Map<string, { entry?: TopicChange['set'][number]; change: number }>()
       this.told.set(name, told)
       for (const key of new Set([...told.keys(), ...all.keys()]))
