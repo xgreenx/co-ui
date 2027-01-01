@@ -55,15 +55,16 @@ test('a word that the server cannot read says so, and not that no answer came', 
 // Breaks: tell a press without an answer by its kind alone; or tell what he typed.
 test('a press without an answer is told with its form and what came instead', async ({ company, page }) => {
   await page.clock.install()
-  const kinds: (() => 'unfit' | undefined)[] = [() => 'unfit', () => undefined]
-  for (const answer of kinds) {
-    company.press = answer
-    await page.goto('about:blank')
-    await company.open('/#waits/1')
-    await page.locator('#waits details[open]').getByRole('button', { name: 'Answer: yes' }).click()
-    await expect(dialog(page)).toContainText('othing went out')
-    await page.clock.runFor(EVERY_MS)
-  }
+  company.press = () => 'unfit'
+  await company.open('/#waits/1')
+  // The installed clock may lag, and by it a button that just moved takes no press yet.
+  await page.clock.runFor(SETTLES)
+  await page.locator('#waits details[open]').getByRole('button', { name: 'Answer: yes' }).click()
+  await expect(dialog(page)).toContainText('could not read what this page sent')
+  company.press = () => undefined
+  await press(page, 'Try again')
+  await expect(dialog(page)).toContainText('No answer came. Nothing went out.')
+  await page.clock.runFor(EVERY_MS)
   await expect.poll(() => company.stumbles.flatMap(({ stumbles }) => stumbles).filter(({ kind }) => kind === 'unanswered')).toEqual([
     { kind: 'unanswered', press: 'ask', says: 'answer', why: 'unfit', times: 1 },
     { kind: 'unanswered', press: 'ask', says: 'answer', why: 'unserved', times: 1 },
