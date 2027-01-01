@@ -8,8 +8,8 @@ import { readTo } from './visit.js'
 
 /**
  * A view draws the answers, and the roles' view the one that the address names. One that holds a list can show an entry,
- * and hears that he left it; a card over it leaves it in sight.
- * @typedef {{ update(parts: Parts, role?: string): void, show?(key: string): void, left?(): void }} View
+ * and hears whether it is in sight: a card over it leaves it there.
+ * @typedef {{ update(parts: Parts, role?: string): void, show?(key: string): void, seen?(on: boolean): void }} View
  */
 
 /** Each view's place and its link; the address names it, and the first where it names none. */
@@ -98,7 +98,7 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
       return {
         update: (parts) => list.update(parts, named()),
         show: list.show,
-        left: list.left,
+        seen: list.seen,
       }
     },
     priorities: async (place) => (await styled(import('./priorities.js'), 'priorities.css')).priorities(place, card.open, says.send, moves),
@@ -256,9 +256,9 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
     const lists = enlisted() && view === 'shape' ? LISTS : []
     for (const [place, link] of VIEWS) {
       const [it, hides] = [byId(place), place !== view && !lists.includes(place)]
-      const leaves = hides && !it.hidden
+      const turns = it.hidden !== hides
       it.hidden = hides
-      if (leaves) opened.get(place)?.left?.()
+      if (turns) opened.get(place)?.seen?.(!hides)
       const tab = byId(link)
       const opens = place === view && !tab.ariaCurrent
       tab.ariaCurrent = place === view ? 'page' : null

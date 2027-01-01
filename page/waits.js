@@ -42,14 +42,8 @@ export function waits(view, acts, above, says) {
   // Its tab leads back to the list with the question still open. A question that is named before it is read keeps its name.
   addEventListener('hashchange', () => {
     if (location.hash === '#waits') name()
-    if (away && !view.hidden) {
-      away = false
-      settle.anew()
-    }
   })
 
-  /** Whether he left the view since: its lines may stand elsewhere when he comes back. */
-  let away = false
   /** The keys of the list as it was read last, in its order. @type {string[]} */
   let order = []
 
@@ -131,9 +125,10 @@ export function waits(view, acts, above, says) {
 
   return {
     show,
-    left() {
-      away = true
-      left()
+    /** He came to the view, where its lines may stand elsewhere than before, or left it. @param {boolean} on */
+    seen(on) {
+      if (on) settle.anew()
+      else left()
     },
     /**
      * @param {Parts} parts

@@ -73,6 +73,9 @@ for (const [where, width, height] of [['a phone', 390, 844], ['a laptop', 1440, 
     await rest(page)
     await quick(page, first!.what).getByRole('button', { name: 'no' }).click()
     await expect(line(page, first!.what).locator('summary strong')).toHaveText(`You said no: ${first!.what}`)
+    // The page stays where he answered, which may leave the first words above its edge.
+    await line(page, first!.what).locator('summary strong').evaluate((words) => words.scrollIntoView({ block: 'center' }))
+    await rest(page)
     await all()
     await page.screenshot({ path: info.outputPath('answered.png') })
   })

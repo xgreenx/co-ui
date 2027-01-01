@@ -58,7 +58,7 @@ function line({ held: { pr, by, since, reason }, title, height }) {
     '',
     ...named(pr, title),
     el('p', '', ...linked(reason ?? `The reason is hidden on this page; ask the ${nameOf('manager')}.`)),
-    el('p', 'quiet', height ? 'No longer on hold.' : `Put on hold by ${by ? nameOf(by) : 'a member'}, ${moment(since)}`),
+    el('p', 'quiet', height ? 'This hold has ended.' : `Put on hold by ${by ? nameOf(by) : 'a member'}, ${moment(since)}`),
   )
   if (height) made.style.minHeight = height
   return made
@@ -104,7 +104,9 @@ export function merges(place, press, expect) {
   let titles = []
   /** The holds in the order of their lines, which each keeps until he leaves the view. @type {Stood[]} */
   let stood = []
-  const settle = still([place])
+  const settle = still([body])
+  // Whatever moves the button changes its height.
+  new ResizeObserver(settle).observe(body)
 
   /** @param {HeldRequest['pr']} pr */
   const titleOf = ({ owner, repo, number }) =>
@@ -179,8 +181,9 @@ export function merges(place, press, expect) {
   }
 
   return {
-    /** He left the view: what has ended goes. */
-    left() {
+    /** As he leaves the view, what has ended goes. @param {boolean} on */
+    seen(on) {
+      if (on) return
       stood = []
       stand()
       draw()
