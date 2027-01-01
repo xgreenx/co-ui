@@ -2,6 +2,7 @@
 
 import { called, el } from '../dom.js'
 import { some } from '../parts.js'
+import { chainTime } from '../progress.js'
 import { ring } from './tile.js'
 
 /** @import { Task } from '../answers.js' */
@@ -19,10 +20,11 @@ export function heading(close) {
     place: el('div', 'top', share.place, el('div', '', title, sub), close),
     /** @param {Task} task */
     task(task) {
-      const { filled } = task
+      const { filled, chain } = task
+      const time = chain && chainTime(chain)
       title.textContent = called(task)
       share.place.hidden = !filled
-      sub.textContent = filled ? `${filled.done} of ${filled.all} pieces done` : ''
+      sub.textContent = filled ? `${filled.done} of ${filled.all} pieces done${time ? `, longest chain ${time}` : ''}` : ''
       if (filled) share.fill(filled.done / filled.all)
     },
     /** A piece; while the plan has none, its id alone. @param {Task} task @param {string} id @param {Piece | undefined} piece */
