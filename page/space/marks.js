@@ -30,7 +30,7 @@ export function mark() {
 export function marked({ task, asks, mark }) {
   mark.ariaLabel = asks ? 'Waits for you' : 'Blocked'
   const hidden = !asks && !task.blockers.length
-  // Safari looks through the page's rules anew at each write, one that changes nothing too.
+  // Written only where it changes: some rules of the page ask for it, and Safari takes long to look through them for many.
   if (mark.hidden !== hidden) mark.hidden = hidden
   mark.classList.toggle('space-asks', !!asks)
 }
