@@ -7,9 +7,7 @@ import { kind, numbered, settle } from '../page/planets.js'
 import { pieceIn } from '../page/card/piece.js'
 import { chain, here, inner, movable, steps, systems } from '../page/space/inner.js'
 import { sample } from './answers.js'
-
-const row = (id: string, state: PlanRow['state'], ...after: string[]): PlanRow =>
-  ({ id, label: `The ${id}`, text: id, owners: [], taken: null, state, after, elsewhere: [], words: [] })
+import { row } from './pieces.js'
 
 /** 20 open pieces, of which `Piece 5` and those after it wait for the one before; 7 finished and one dropped. */
 const ROWS = [

@@ -1,22 +1,11 @@
 // The finished pieces inside a big task are dead worlds: one program and one draw for all of them.
 
 import type { Page } from '@playwright/test'
-import type { PlanRow } from '../page/answers.js'
 import { type Company, expect, test } from './open.js'
+import { big } from './pieces.js'
 
 test.use({ deep: true })
 test.beforeEach(() => test.setTimeout(180_000))
-
-const row = (id: string, state: PlanRow['state']): PlanRow =>
-  ({ id, label: `The ${id}`, text: id, owners: [], taken: null, state, after: [], elsewhere: [], words: [] })
-
-/** A task with 4 open pieces and `over` finished ones. */
-function big(company: Company, over: number) {
-  const [first, ...others] = company.answers.tasks!.tasks
-  first!.filled = { done: over, all: over + 4 }
-  for (const task of others) task.filled = null
-  company.answers['page.rows'] = { rows: [...Array.from({ length: over }, (_, i) => row(`Old ${i}`, 'done')), ...Array.from({ length: 4 }, (_, i) => row(`Piece ${i}`, 'waiting'))] }
-}
 
 /** Counts from before the page loads: the programs made. */
 const counts = (page: Page) =>

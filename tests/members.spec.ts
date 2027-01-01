@@ -159,7 +159,7 @@ test('one whose planet goes flies on from where it was', () => {
   expect(wide(home)).toBeCloseTo(SUNS, 3)
 })
 
-// Break: `MOST` of 256 in `far.js`.
+// Break: cut the lights to 256 in `frame` of `far.js`.
 test('of 300 pieces far away the last has a light too, as large as it was asked for', () => {
   const all = lights()
   const pieces = Array.from({ length: 300 }, (_, i) => ({ at: { x: i, y: 0, z: 0 }, px: 1, tone: '#ffffff', light: 1, least: i === 299 ? SEEN : undefined }))

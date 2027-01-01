@@ -11,7 +11,7 @@ import { asksOf } from '../waiting.js'
 import { big } from './inner.js'
 import { letter, mark, marked } from './marks.js'
 import { seed } from './numbers.js'
-import { seated } from './seats.js'
+import { LARGE, seated } from './seats.js'
 import { touch } from './touch.js'
 
 /** @import { Scene } from 'three' */
@@ -62,6 +62,8 @@ export function bodies(scene, layer, look, still, pictures, { moves, open, light
    * @type {Map<string | undefined, Map<string, Pick<Body, 'planet' | 'touch' | 'pieces'>>>}
    */
   const left = new Map()
+  /** The names and signs made and not in the page yet. */
+  const words = document.createDocumentFragment()
 
   /** Puts every planet on its way round the sun. @param {number} dt seconds */
   function travel(dt) {
@@ -92,7 +94,7 @@ export function bodies(scene, layer, look, still, pictures, { moves, open, light
     title.dataset.task = task.id
     title.addEventListener('click', ({ target }) => open(task.id, target instanceof Element && target.closest('em') ? 'needs' : undefined))
     const sign = mark()
-    layer.append(title, sign)
+    words.append(title, sign)
     planet.group.visible = false
     if (known) scene.add(planet.group)
     /** @type {Body} */
@@ -137,13 +139,17 @@ export function bodies(scene, layer, look, still, pictures, { moves, open, light
     // Inside a big task the pieces have no number, and the company's stay: its star among them.
     if (!system) numbered(shown)
     assign(shown.map(({ id }) => id))
+    const shownById = new Map(shown.map((task) => [task.id, task]))
     for (const one of [...all.values()]) {
-      const task = shown.find(({ id }) => id === one.id)
+      const task = shownById.get(one.id)
       // With its second piece a planet becomes a system, with its end a dead world.
       if (!task || big(task) !== big(one.task) || (!!look.dead && ended(task, system) !== !!one.planet.over)) drop(one)
     }
     const fresh = new Set(shown.filter(({ id }) => !all.has(id)))
     for (const task of fresh) all.set(task.id, body(task, system))
+    // So many names take long to be laid out: they come a picture after the planets have their places.
+    if (fresh.size > LARGE) requestAnimationFrame(() => layer.append(words))
+    else layer.append(words)
     const radius = (/** @type {string} */ id) => all.get(id)?.radius ?? 0
     const own = seated(read, radius, settled)
     const now = shown === read ? own : seated(shown, radius, settled)
@@ -162,7 +168,10 @@ export function bodies(scene, layer, look, still, pictures, { moves, open, light
       one.awake = awake(task, one.asks)
       one.planet.part(one.share)
       one.planet.wake(light(one))
-      one.title.children[0].textContent = called(task)
+      // The same words written again would have all names laid out anew.
+      const [name] = one.title.children
+      const says = called(task)
+      if (name.textContent !== says) name.textContent = says
       one.title.classList.toggle('space-done', task.step === 'done')
       one.mail?.remove()
       // Where something waits on him, the red sign says enough.

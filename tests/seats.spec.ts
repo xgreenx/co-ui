@@ -11,7 +11,7 @@ const tasks = (many: number) => Array.from({ length: many }, (_, i) => ({ id: `T
 const radius = (id: string) => (Number(id.slice(2)) % 3 ? 40 : 100)
 
 // Breaks, each in turn, in seats.js: put each on its orbit's middle, or all in one plane; let `fits` answer yes to any.
-for (const many of [5, 39, 60, 250]) {
+for (const many of [5, 39, 60, 250, 2000]) {
   test(`${many} planets stand in groups and gaps, over and under the plane, none in another`, () => {
     const { at } = seated(tasks(many), radius)
     expect(at.size).toBe(many)
@@ -115,6 +115,18 @@ test('while the cards are shown no second line comes, and few go', () => {
   }
   expect(had).toBeGreaterThan(13 * 20)
   expect(went).toBeLessThan(had / 10)
+})
+
+// Breaks, each in turn, in seats.js: seek no room in any large system; seek it in each.
+test('of 300 planets many have a wide card on a large screen, and on a small one none is sought', () => {
+  const spread = seated(tasks(300), () => 40)
+  const planet = () => ({ radius: 40, mark: { hidden: true }, mail: null })
+  const wide = (w: number, h: number) => {
+    const { cards } = measure(spread, planet, { w, h, top: 60, foot: 60, right: 60 })
+    return [...cards(1, 0.16).values()].filter(({ wide }) => wide > 120).length
+  }
+  expect(wide(2560, 1300)).toBeGreaterThan(100)
+  expect(wide(1440, 850)).toBe(0)
 })
 
 // Break: leave `touch` out of the least in `measure`: a phone on its side, wider than a narrow window, cuts names to a
