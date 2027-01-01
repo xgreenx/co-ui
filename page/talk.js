@@ -72,6 +72,9 @@ export function talk(send, goes, seen) {
   between.addEventListener('click', () => void its.fills())
   const gap = el('li', 'gap', between)
   const missing = el('p', 'none quiet', 'The message of this link isn’t in this chat, or can’t be shown right now.')
+  const seek = el('button', 'button', 'Read again')
+  seek.dataset.opens = ''
+  seek.addEventListener('click', () => void opened({ said: its.link() }))
 
   /**
    * Tells that all of a talk down to its newest entry was seen. One that this page cannot draw counts too: else it stays new for good.
@@ -160,7 +163,7 @@ export function talk(send, goes, seen) {
       one.textContent = digs === into ? 'Reading…' : failed === into ? 'No answer. Read again' : words
       one.ariaDisabled = String(!!digs)
     }
-    fill(log, [...(next ? [earlier] : []), ...(hidden ? [less] : []), ...(days.size ? [...days.values()].flat() : [none]), ...(lacks ? [missing] : [])])
+    fill(log, [...(next ? [earlier] : []), ...(hidden ? [less] : []), ...(days.size ? [...days.values()].flat() : [none]), ...(lacks ? [missing] : []), ...(lacks === 'lost' ? [seek] : [])])
     refocus()
     stands(news)
   }
@@ -201,6 +204,15 @@ export function talk(send, goes, seen) {
     ages = undefined
   }
 
+  /** Reads it. @param {{ key?: string, anew?: boolean, said?: string }} [how] as `opened` of its place; `said` is the id of the message that a link leads to */
+  function opened({ key, anew, said } = {}) {
+    const link = its.opened(id, said, anew)
+    if (!where.opened(now(), { key, anew, link })) void its.older()
+    if (begun) return
+    begun = true
+    its.newest.again()
+  }
+
   return {
     place,
     /**
@@ -223,14 +235,7 @@ export function talk(send, goes, seen) {
       foot.replaceChildren(...write(name, word))
       draw()
     },
-    /** Reads it. @param {{ key?: string, anew?: boolean, said?: string }} [how] as `opened` of its place; `said` is the id of the message that a link leads to */
-    opened({ key, anew, said } = {}) {
-      const link = its.opened(id, said, anew)
-      if (!where.opened(now(), { key, anew, link })) void its.older()
-      if (begun) return
-      begun = true
-      its.newest.again()
-    },
+    opened,
     /** Reads what was said since. */
     again() {
       if (!begun || !id) return

@@ -2,7 +2,7 @@
 // stands apart until all between is read too.
 
 import { reading } from '../source.js'
-import { deeper, joined, meets } from './joined.js'
+import { ahead, deeper, joined, meets } from './joined.js'
 import { known } from './line.js'
 
 /** @import { Said, Talk } from '../answers.js' */
@@ -22,6 +22,8 @@ export function parts(draw) {
   let link
   /** The read of the part that holds it. @type {AbortController | undefined} */
   let seeks
+  /** How the last read for the message ended without it: with a part that lacks it, or with no answer. @type {'none' | 'lost' | undefined} */
+  let missed
   /** The link of a talk that was cleared, whether its part stood apart, and whether he was still on his way to it. @type {{ name: string, link: string, apart: boolean, comes: boolean } | undefined} */
   let was
   /** The read of older entries that is on its way, before all that are held or into the gap. @type {{ into: 'start' | 'gap', control: AbortController } | undefined} */
@@ -47,8 +49,10 @@ export function parts(draw) {
   /** Holds the newest entries, in one with the part that stood apart once nothing is missing between them. @param {Talk | null | undefined} now */
   function holds(now) {
     held = now
-    if (!held || !apart || !meets(held, apart)) return
-    held = joined(held, apart)
+    if (!held || !apart) return
+    if (ahead(held, apart)) held = joined(apart, held)
+    else if (meets(held, apart)) held = joined(held, apart)
+    else return
     apart = undefined
   }
 
@@ -109,8 +113,15 @@ export function parts(draw) {
     if (signal.aborted) return
     seeks = undefined
     // A part without it is no way to it.
-    if (answer?.entries.some((entry) => known(entry) && meant(entry))) apart = answer
-    holds(held)
+    if (!answer?.entries.some((entry) => known(entry) && meant(entry))) missed = answer ? 'none' : 'lost'
+    else {
+      apart = answer
+      // What is held is behind: how much is missing between the two only the newest entries tell.
+      if (held && ahead(held, answer)) {
+        held = undefined
+        newest.again()
+      } else holds(held)
+    }
     draw()
   }
 
@@ -129,13 +140,15 @@ export function parts(draw) {
       /** Whether there are older ones, and whether some are hidden. */
       next: !!(apart ?? held)?.next,
       hidden: !!held?.hidden || !!apart?.hidden,
-      /** Whether the message of the link is none of them. */
-      lacks: link !== undefined && !entries().some(meant),
+      /** How the read for the message of the link ended, where it is none of them. */
+      lacks: entries().some(meant) ? undefined : missed,
       digs: digs?.into,
       failed,
     }),
     /** The place of the newest entry. */
     last: () => held?.entries[0]?.place,
+    /** The id of the message that the link leads to. */
+    link: () => link,
     /** It is the one that `reader` reads from here on. @param {Read} reader */
     begin(reader) { read = reader },
     /**
@@ -148,6 +161,7 @@ export function parts(draw) {
       const comes = said !== undefined || !!back?.comes
       const had = link
       link = said ?? back?.link
+      missed = undefined
       rests()
       if (link !== undefined && (comes || back?.apart)) void seek(link)
       if (had !== undefined || link !== undefined) draw()
@@ -159,7 +173,7 @@ export function parts(draw) {
       newest.stop()
       digs?.control.abort()
       rests()
-      digs = read = held = apart = link = failed = undefined
+      digs = read = held = apart = link = missed = failed = undefined
     },
   }
 }

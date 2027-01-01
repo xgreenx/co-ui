@@ -11,7 +11,7 @@ const id = (n: number) => `0a1b2c3d-0000-4000-8000-000000000${number(n)}`
 
 /**
  * A talk of 300 messages that comes in parts as co sends them, with the one of `hidden` counted alone. Every tenth is a
- * sentence from the page. Answers the asks as they came.
+ * sentence from the page. Answers the asks as they came, and `ends`, which says what the newest one is from then on.
  */
 function long(company: Company, hidden?: number) {
   Object.assign(company.answers.waits!, { items: [], blockers: [] })
@@ -21,17 +21,19 @@ function long(company: Company, hidden?: number) {
     return n % 10 ? { ...at, kind: 'said', message: id(n) } : { ...at, kind: 'word', id: `W-0${number(n)}`, task: 'T-0001', readers: [] }
   })
   const asks: string[] = []
+  let newest = 300
   company.part = (asked) => {
     asks.push(`${asked}`)
     const [before, said] = [asked.get('before'), asked.get('said')]
     const at = all.findIndex((one) => (one.kind === 'said' && one.message === said) || (one.kind === 'word' && one.id === said))
     if (said && at < 0) return null
-    const from = said ? Math.max(0, at - MOST / 2) : before ? all.findIndex(({ place }) => place < before) : 0
+    const first = 300 - newest
+    const from = said ? Math.max(first, at - MOST / 2) : before ? all.findIndex(({ place }) => place < before) : first
     const part = all.slice(from, from + MOST)
     const entries = part.filter(({ place }) => place !== `2026-05-01T${number(hidden ?? 0)}`)
     return { entries, next: from + MOST < all.length ? part.at(-1)!.place : null, hidden: part.length - entries.length }
   }
-  return asks
+  return Object.assign(asks, { ends: (n: number) => { newest = n } })
 }
 
 const log = (page: Page) => page.getByRole('region', { name: 'What was said' })
@@ -150,4 +152,41 @@ test('what he types while the message is read keeps the keyboard', async ({ comp
   comes.resolve()
   await expect(line(page, 103)).toBeInViewport({ ratio: 1 })
   await expect(text).toBeFocused()
+})
+
+// Break: say that it is not there wherever it is not held.
+test('a card that is read anew says nothing of a message that he was led to', async ({ company, page }) => {
+  const asks = long(company)
+  await company.open('/#task/T-0001/said/W-0240')
+  await stands(page, 240)
+  await log(page).evaluate((one) => { one.scrollTop = one.scrollHeight })
+  await page.waitForTimeout(600)
+  asks.length = 0
+  company.move('unnamed')
+  await expect.poll(() => asks.length).toBe(1)
+  await expect(line(page, 300)).toBeInViewport()
+  await expect(page.getByText(MISSING)).toHaveCount(0)
+})
+
+for (const [what, n, held] of [['the newest', 299, 290], ['far from what it holds', 201, 120]] as const)
+  test(`a link leads to a message newer than what the chat holds, ${what}`, async ({ company, page }) => {
+    const asks = long(company)
+    asks.ends(held)
+    await company.open(`/#task/T-0001/said/${id(held - 1)}`)
+    await stands(page, held - 1)
+    asks.ends(300)
+    await page.evaluate((to) => { location.hash = to }, `#task/T-0001/said/${id(n)}`)
+    await stands(page, n)
+    await expect(line(page, 300)).toBeAttached()
+  })
+
+test('a message whose read got no answer is read again by a press', async ({ company, page }) => {
+  long(company)
+  const { part } = company
+  company.part = (asked) => (asked.has('said') ? null : part(asked))
+  await company.open(`/#task/T-0001/said/${id(103)}`)
+  await expect(page.getByText(MISSING)).toBeInViewport()
+  company.part = part
+  await log(page).getByRole('button', { name: 'Read again' }).click()
+  await stands(page, 103)
 })

@@ -20,6 +20,9 @@ export function meets(held, part) {
   return held.next === null || (first !== undefined && last !== undefined && first >= last)
 }
 
+/** Whether a part goes on after the newest entry that is held, which is behind then. @param {Talk} held @param {Talk} part */
+export const ahead = (held, part) => (part.entries[0]?.place ?? '') > (held.entries[0]?.place ?? '')
+
 /**
  * What is held with an earlier part behind it, unless its end has moved since `before`, below which that part was read.
  * @template {Past | Talk} T
