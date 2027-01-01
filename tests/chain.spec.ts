@@ -1,7 +1,7 @@
 // A press on a piece inside a big task: what it waits for and what it holds up shine, and the rest steps back.
 
-import type { PlanRow } from '../page/answers.js'
 import { type Company, drawNothing, expect as soon, names, rest, test } from './open.js'
+import { row } from './pieces.js'
 
 test.use({ deep: true })
 test.beforeEach(() => test.slow())
@@ -9,9 +9,6 @@ const expect = soon.configure({ timeout: 30_000 })
 
 /** So far left of its card a planet stands, px. */
 const BESIDE = 10
-
-const row = (id: string, state: PlanRow['state'], ...after: string[]): PlanRow =>
-  ({ id, label: `The ${id}`, text: id, owners: [], taken: null, state, after, elsewhere: [], words: [] })
 
 /** Two chains of open pieces, and a finished one before the first. */
 const ROWS = [
