@@ -46,8 +46,8 @@ html { --bar: 4rem; scroll-padding-top: calc(var(--bar) + var(--touch)); }
 .unset { min-height: 1.6rem; color: var(--quiet); }
 .cancel { display: block; min-height: 1.6rem; margin-top: 0.3rem; color: var(--quiet); font-size: var(--t-small); font-weight: 400; text-decoration: underline; }
 /* Where a dragged thing goes: above this one, or under it. */
-.over { box-shadow: inset 0 3px 0 var(--press); }
-.under { box-shadow: inset 0 -3px 0 var(--press); }
+:is(.piece, .epic).over { box-shadow: inset 0 3px 0 var(--press); }
+:is(.piece, .epic).under { box-shadow: inset 0 -3px 0 var(--press); }
 .dragging { opacity: 0.5; }
 .place b { color: var(--ink); }
 .what { font: inherit; font-weight: 600; color: inherit; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; }

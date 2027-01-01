@@ -13,7 +13,7 @@ import { REST_MS, follow, read } from './source.js'
 import { still } from './still.js'
 import { Things } from './stream.js'
 import { summed } from './summed.js'
-import { known, line, patience, turns } from './talk/line.js'
+import { aging, known, line, patience, turns } from './talk/line.js'
 import { readBy } from './talk/reads.js'
 
 /** @import { Drawn } from './talk/line.js' */
@@ -184,7 +184,7 @@ const EDGE = 80
 const FASTEST = 3
 /** Takes away the mark of where it would go: nothing is sent from here. */
 function unaim() {
-  for (const one of list.querySelectorAll('.over, .under')) one.classList.remove('over', 'under')
+  for (const one of list.querySelectorAll(':is(.piece, .epic):is(.over, .under)')) one.classList.remove('over', 'under')
 }
 /** Where a dragged thing would go: before this node or after it. @param {Element} node @param {{ clientY: number }} event */
 function aim(node, event) {
@@ -640,9 +640,10 @@ function openOf(epic, row) {
   else if (talk === null) box.append(el('p', 'quiet', 'The comments did not load; they are read again with the table.'))
   else {
     const days = Map.groupBy(talk.said.toReversed(), (entry) => day(entry.at ?? entry.day))
-    box.append(days.size
-      ? el('div', 'log', ...[...days].flatMap(([date, said]) => [el('h3', '', date), el('ul', '', ...said.map((entry) => line(entry, filesOf(row.key, entry))))]))
-      : el('p', 'quiet', 'No comment yet.'))
+    const log = el('div', 'log', ...[...days].flatMap(([date, said]) => [el('h3', '', date), el('ul', '', ...said.map((entry) => line(entry, filesOf(row.key, entry))))]))
+    // A newer talk may be read while this one still stands.
+    log.dataset.newest = talk.said[0]?.place
+    box.append(days.size ? log : el('p', 'quiet', 'No comment yet.'))
     if (talk.lacks) box.append(el('p', 'quiet', 'Some of what was said is not shown here.'))
   }
   const field = el('textarea', '')
@@ -698,8 +699,9 @@ function shown() {
     for (const { isIntersecting, target } of all) if (isIntersecting && !document.hidden) ends.get(target)?.()
   }, { rootMargin: `${-Math.ceil(sight(true).top)}px 0px 0px` })
   for (const [key, at] of opened) {
-    const place = talks.get(key)?.said[0]?.place
-    const end = pieces.get(key)?.node.querySelector('.log > ul:last-of-type > li:last-child > :last-child')
+    const log = pieces.get(key)?.node.querySelector('.log')
+    const place = log instanceof HTMLElement ? log.dataset.newest : undefined
+    const end = log?.querySelector(':scope > ul:last-of-type > li:last-child > :last-child')
     if (!place || !end?.isConnected || marked.get(key) === place) continue
     ends.set(end, () => {
       if (marked.get(key) === place) return
@@ -796,6 +798,18 @@ function draw() {
   aimNow()
   steady()
   shown()
+  clearTimeout(ages)
+  const soon = aging([...opened.keys()].flatMap((key) => talks.get(key)?.said ?? []))
+  ages = soon === undefined ? undefined : setTimeout(late, soon)
+}
+
+/** Until the next comment that nobody has read is late. @type {ReturnType<typeof setTimeout> | undefined} */
+let ages
+/** A comment is late by now, and says so once he presses nothing. */
+async function late() {
+  const mine = ages
+  await lifted()
+  if (mine === ages) draw()
 }
 
 /** Ends the waits for a change once the page is hidden. */

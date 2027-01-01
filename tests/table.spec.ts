@@ -200,11 +200,44 @@ test('an answer that comes while he writes counts as seen once it is drawn', asy
   // The talk was read: its reader stands at the field.
   await expect(calendar.locator('.readby')).toHaveText('dev-1 works on it')
   await expect(calendar.locator(SAID)).toHaveCount(2)
+  // He looks at another window and comes back to the field.
+  await hide(page, true)
+  await hide(page, false)
+  await page.waitForTimeout(300)
+  await expect(field).toBeFocused()
   expect(company.seen.map(({ place }) => place)).toEqual(['2'])
   await field.blur()
   await expect(calendar.locator(SAID)).toHaveCount(3)
   await toEnd(calendar)
   await expect.poll(() => company.seen.map(({ place }) => place)).toEqual(['2', '3'])
+})
+
+/** Breaks: leave the table without a timer of its own. */
+test('a comment that nobody reads says so once it is late, though nothing changes', async ({ company, page }) => {
+  await page.clock.install({ time: '2026-05-04T09:01:00Z' })
+  const word = { ...talk()[0]!, readers: [{ member: 'dev-1', asked: true, read: false, until: null }], stands: { is: 'sent', to: 'dev-1', since: '2026-05-04T09:00:30Z' } } as Said
+  company.answers['page.talk'] = { entries: [word], next: null, hidden: 0 }
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  await expect(calendar.locator(SAID)).toContainText('Sent to dev-1')
+  await page.clock.runFor(120_000)
+  await expect(calendar.locator(SAID)).toContainText('dev-1 hasn’t read it yet')
+})
+
+/** Breaks: take `.piece` and `.epic` from the rules of `.over` in table.css, or from `unaim`. */
+test('a replaced decision keeps its look as a piece is dragged', async ({ company, page }) => {
+  company.press = takes
+  const word = { ...talk()[0]!, settled: [{ id: 'P-0001', text: 'At the door.', replaced_by: 'P-0002' }] } as Said
+  company.answers['page.talk'] = { entries: [word], next: null, hidden: 0 }
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  const replaced = calendar.locator('.settled.over')
+  await expect(replaced).toHaveCSS('box-shadow', 'none')
+  await page.getByRole('button', { name: /^Move Receipt:/ }).dragTo(page.locator('.piece[data-key="T-0001/Basket"]'), { targetPosition: { x: 40, y: 4 } })
+  await expect(page.locator('#read')).toHaveText('Moving Receipt: done')
+  await expect(replaced).toHaveCount(1)
 })
 
 /** Moves marks as a write in the company does, and has the table ask at once: it comes back into view. */

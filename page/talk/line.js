@@ -28,6 +28,12 @@ export const patience = (entry) => (entry.kind === 'word' && (entry.stands?.is =
  */
 export const turns = (goes, entries) => goes?.is === 'piece' || entries.some((one) => one.kind === 'word' && one.stands)
 
+/** How long until the next word that nobody has read is late and looks otherwise, in ms; none where there is none. @param {Said[]} entries */
+export function aging(entries) {
+  const soon = entries.map(patience).filter((ms) => ms !== undefined && ms > 0)
+  return soon.length ? Math.min(...soon.map(Number)) + 50 : undefined
+}
+
 /** The decisions that stand on a sentence. @param {Settled[]} settled */
 const outcome = (settled) =>
   settled.map(({ id, text, replaced_by }) =>

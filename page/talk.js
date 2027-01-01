@@ -4,7 +4,7 @@ import { day, el, fill } from './dom.js'
 import { attached } from './files.js'
 import { lifted } from './finger.js'
 import { svg } from './svg.js'
-import { after, line, patience, turns } from './talk/line.js'
+import { after, aging, line, patience, turns } from './talk/line.js'
 import { parts } from './talk/parts.js'
 import { called, stays } from './talk/place.js'
 import { readBy } from './talk/reads.js'
@@ -156,8 +156,8 @@ export function talk(send, goes, seen) {
     }
     clearTimeout(ages)
     ages = undefined
-    const soon = entries.map(patience).filter((ms) => ms !== undefined && ms > 0)
-    if (soon.length) ages = setTimeout(late, Math.min(...soon.map(Number)) + 50)
+    const soon = aging(entries)
+    if (soon !== undefined) ages = setTimeout(late, soon)
     const order = [...drawn.keys()]
     const last = Math.max(...[...lines.keys()].map((key) => order.indexOf(key)))
     /** What came at the end. */
