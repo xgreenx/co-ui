@@ -184,6 +184,38 @@ test('what is said at an opened row of a closed epic counts as seen once the epi
   await expect.poll(() => company.seen.map(({ place }) => place)).toEqual(['2', '3'])
 })
 
+// Break: store each talk as it comes, whichever was asked for first.
+test('a talk asked for earlier that comes last does not take the place of a newer one', async ({ company, page }) => {
+  const newer = { ...talk()[1]!, place: '3', text: 'Or at one.' }
+  company.answers['page.talk'] = { entries: [newer, ...talk().reverse()], next: null, hidden: 0 }
+  const late = Promise.withResolvers<Talk>()
+  let asks = 0
+  // The first ask is answered last, with what stood when it was asked.
+  company.part = () => (asks++ ? undefined : late.promise)
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  await expect(calendar.locator(SAID)).toHaveCount(3)
+  const read = page.waitForResponse(/answers\/page\.talk/)
+  late.resolve({ entries: talk().reverse(), next: null, hidden: 0 })
+  await (await read).finished()
+  await page.waitForTimeout(300)
+  await expect(calendar.locator(SAID)).toHaveCount(3)
+})
+
+// Break: count a read that failed as the newest answer.
+test('a talk that comes after a later ask for it failed is shown', async ({ company, page }) => {
+  const late = Promise.withResolvers<Talk>()
+  let asks = 0
+  company.part = () => (asks++ ? null : late.promise)
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  await expect(calendar.locator('.open > .quiet')).toHaveText(/^The comments did not load/)
+  late.resolve({ entries: talk().reverse(), next: null, hidden: 0 })
+  await expect(calendar.locator(SAID)).toHaveCount(2)
+})
+
 /** Breaks: send `seen` as the talk is read, before it is drawn. */
 test('an answer that comes while he writes counts as seen once it is drawn', async ({ company, page }) => {
   company.answers['page.talk'] = { entries: talk().reverse(), next: null, hidden: 0 }
