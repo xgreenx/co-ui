@@ -223,7 +223,7 @@ test('a key held down presses once', async ({ company, page }) => {
 })
 test('the space bar at a link of an item never presses its button, whatever is drawn again', async ({ company, page }) => {
   await company.open('/#waits/2')
-  const link = open(page).getByRole('link', { name: 'Open it on GitHub' })
+  const link = open(page).locator('.request a')
   await expect(button(page)).toHaveText('Merge')
   await link.focus()
   merge(company).details!.because = 'Both reviewers have approved it.'
@@ -418,7 +418,7 @@ test('a held merge stands on the card with its grey button and why, and a line w
   const card = page.locator('#card')
   await expect(card.locator('.needs').getByRole('button', { name: 'On hold' })).toBeDisabled()
   await expect(card.locator('.needs')).toContainText('It comes today.')
-  await expect(card.locator('.needs').getByRole('link', { name: 'acme/site#12' })).toBeInViewport({ ratio: 1 })
+  await expect(card.locator('.needs .request a')).toBeInViewport({ ratio: 1 })
   await page.screenshot({ path: info.outputPath('held.png') })
   const cut = await card.locator('.status .some').evaluate((list) => [...list.children].some((line) => {
     const [all, one] = [list.getBoundingClientRect(), line.getBoundingClientRect()]
@@ -465,7 +465,7 @@ test('what changed while a card was open is marked on it, whatever the list show
 function two(company: Company) {
   const waits = company.answers.waits!
   const first = merge(company)
-  const second = { ...structuredClone(first), n: 7, what: 'Merge the bill', link: 'https://github.com/acme/site/pull/14' }
+  const second = { ...structuredClone(first), n: 7, what: 'Merge the bill', link: 'https://github.com/acme/site/pull/14', requests: [{ ...first.requests![0]!, number: 14 }] }
   if (second.stand?.is === 'ready') second.stand.mark = 'c3d4'
   waits.items = [first, second]
   return { first, second }
@@ -480,7 +480,7 @@ test('the red tile merges at once beside its link, and stays there', async ({ co
   await expect(tile).toContainText('Merge the calendar')
   await page.clock.pauseAt('2026-05-04T12:01:00Z')
   await expect(tile).toContainText('1 more')
-  await expect(tile.getByRole('link', { name: 'acme/site#12' })).toHaveAttribute('href', 'https://github.com/acme/site/pull/12')
+  await expect(tile.locator('.request a')).toHaveAttribute('href', 'https://github.com/acme/site/pull/12')
   await tile.locator('.press').click()
   await expect(tile).toContainText('It is on its way.')
   await expect(tile).toContainText('You pressed')

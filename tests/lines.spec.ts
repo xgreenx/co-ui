@@ -307,25 +307,25 @@ test('a tap on a line that has just moved away sends nothing for the one that to
 })
 
 // Break: draw each link to one address.
-test('one address has one link, the button before the words', async ({ company, page }) => {
+test('one address is a link in the line of its request and in its button, never in the words', async ({ company, page }) => {
   const second = company.answers.waits!.items[1]!
   second.stand = null
   await company.open('/#waits')
   await line(page, 'Merge the calendar').locator('summary').click()
   const links = line(page, 'Merge the calendar').getByRole('link')
-  await expect(links).toHaveText(['Merge acme/site/pull/12'])
+  await expect(links).toHaveText(['https://github.com/acme/site/pull/12', 'Merge acme/site/pull/12'])
   await expect(line(page, 'Merge the calendar').locator('ol')).toContainText('acme/site/pull/12')
 })
 
 // Break: draw each link to one address on the card.
-test('on the card too, one address has one link', async ({ company, page }) => {
+test('on the card too, one address is no link in the words', async ({ company, page }) => {
   const second = company.answers.waits!.items[1]!
   second.stand = null
   await company.open(`/#task/${second.details!.task}/needs`)
   const item = page.locator('#card section.ask').filter({ hasText: second.what })
   await item.locator('summary').click()
   await expect(item).toContainText(second.details!.undo)
-  await expect(item.locator('a[href="https://github.com/acme/site/pull/12"]')).toHaveText(['Merge acme/site/pull/12'])
+  await expect(item.locator('a[href="https://github.com/acme/site/pull/12"]')).toHaveText(['https://github.com/acme/site/pull/12', 'Merge acme/site/pull/12'])
   await expect(item.locator('details')).toContainText('acme/site/pull/12')
 })
 

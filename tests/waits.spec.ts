@@ -116,7 +116,8 @@ test('one opens at a time, and its steps link to GitHub alone', async ({ company
   await page.getByText('Merge the calendar').click()
   const open = page.locator('#waits details[open]')
   await expect(open).toHaveCount(1)
-  await expect(open.getByRole('link')).toHaveText(['Merge acme/site/pull/12'])
+  // The request's own line, then the button.
+  await expect(open.getByRole('link')).toHaveText(['https://github.com/acme/site/pull/12', 'Merge acme/site/pull/12'])
   for (const link of await open.getByRole('link').all())
     await expect(link).toHaveAttribute('href', 'https://github.com/acme/site/pull/12')
 })
@@ -168,7 +169,7 @@ test('a link that leads elsewhere now is drawn anew', async ({ company, page }) 
   item.link = undefined
   item.details!.act = ['Approve https://github.com/acme/site/actions/runs/5']
   await company.open('/#waits/2')
-  const link = page.locator('#waits details[open]').getByRole('link')
+  const link = page.locator('#waits details[open] ol').getByRole('link')
   await expect(link).toHaveText('acme/site/actions/runs/5')
   await expect(page.locator('#read')).toContainText('Read at')
   item.details!.act = ['Approve https://github.com/acme/site/actions/runs/6']
