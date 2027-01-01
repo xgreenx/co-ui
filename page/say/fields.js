@@ -2,7 +2,7 @@
 
 import { called, el } from '../dom.js'
 import { nameOf } from '../named.js'
-import { pieceOf, placeOf } from '../space/inner.js'
+import { pieceOf, placeOf } from '../space/ids.js'
 import { field } from './field.js'
 import { form } from './form.js'
 import { stamp } from './words.js'

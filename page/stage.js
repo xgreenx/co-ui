@@ -6,6 +6,7 @@ import { gentle } from './gentle.js'
 import { nextCard, REST, stops } from './needs.js'
 import { loadOnce } from './once.js'
 import './sight.js'
+import { pieceOf } from './space/ids.js'
 import { gone } from './window.js'
 
 /** @import { Parts, Shape } from './answers.js' */
@@ -63,7 +64,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   }
   /** The address of the card that stands, once the page it names was opened. */
   let stood = ''
-  /** The task of the card that the address names. */
+  /** The task or piece of the card that the address names. */
   const here = () => addressed() ?? REST
   const inRound = () => !!history.state?.round
   const waits = () => stops(now())
@@ -160,11 +161,13 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
 
   /** Shows the card of the task that the address names. */
   async function drawCard() {
-    // Only a task or piece the server sent has a card, so a made-up address asks for nothing.
+    // Only a task the server sent has a card, so a made-up address asks for nothing. Its card knows its pieces.
     const named = () => {
       const id = addressed()
       if (!id) return undefined
-      return reading.parts().tasks?.tasks.find((one) => one.id === id) ?? shape().piece?.(id) ?? (shown && had?.id === id ? had : undefined)
+      const { task: of, piece } = pieceOf(id) ?? { task: id }
+      const task = reading.parts().tasks?.tasks.find((one) => one.id === of) ?? (shown && had?.id === of ? had : undefined)
+      return task && { task, piece }
     }
     const { tasks, waits: list } = reading.parts()
     // While the tasks are read the card's files load, and no card stands with what may no longer be shown. One that stood
@@ -226,7 +229,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
       made = loaded
       side.turns(() => void drawCard())
     }
-    const task = named()
+    const { task, piece } = named() ?? {}
     const hand = held()
     if (!task) {
       shown?.clear()
@@ -239,7 +242,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
     if (made && hand && task) {
       shown ??= made.card(stage, hand.acts, hand.says, close, far, { open: toPage, shut: () => void leave(), on })
       had = task
-      shown.show(task, reading.parts())
+      shown.show(task, reading.parts(), piece)
       if (stands) shown.stay(stands)
       stands = undefined
       // A step forward may lead to a page where nothing waits any more. While they are read nobody knows.
@@ -262,7 +265,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
     stood = location.hash
     if (task) {
       // A link that opened the page has nothing under its card to go back to.
-      if (shape().card?.(task.id) && history.state?.card) went()
+      if (shape().card?.(here()) && history.state?.card) went()
     }
     if (stood.endsWith('/needs') && shown?.asked() && !history.state?.page) toPage('needs')
   }

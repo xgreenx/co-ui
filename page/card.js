@@ -5,6 +5,7 @@ import { behind } from './behind.js'
 import { asks, questions } from './card/asks.js'
 import { decided } from './card/decisions.js'
 import { urgent } from './card/first.js'
+import { pieceIn } from './card/piece.js'
 import { listing } from './card/pieces.js'
 import { specified } from './card/spec.js'
 import { standing } from './card/status.js'
@@ -12,14 +13,14 @@ import { working } from './card/team.js'
 import { TITLES, button, icon, ring, tile } from './card/tile.js'
 import { slider } from './glass.js'
 import { held } from './held.js'
-import { another, called, el } from './dom.js'
+import { another, called, counted, el } from './dom.js'
 import { plan, said } from './source.js'
-import { pieceOf } from './space/inner.js'
+import { planetOf } from './space/ids.js'
 import { steady } from './steady.js'
 import { talk } from './talk.js'
-import { listed } from './waiting.js'
+import { listed, opens } from './waiting.js'
 
-/** @import { Parts, Task } from './answers.js' */
+/** @import { Parts, PlanRow, Task } from './answers.js' */
 /** @import { buttons } from './press.js' */
 /** @import { ways } from './say/ways.js' */
 /** @typedef {import('./card/tile.js').Name} Name */
@@ -87,13 +88,27 @@ export function card(place, acts, says, close, turned, step) {
   const list = listing(pieces)
   const crew = working(team)
   const words = (spoken ??= talk(says.send, says.goes, async (task, place) => (await import('./send.js')).seen(task, place)))
-  const takes = held(plan, ({ rows, spec }) => {
+  /** All rows of its plan; none until they are read. @type {PlanRow[] | undefined} */
+  let rows
+  /** Whether the last read of it got no answer. */
+  let missed = false
+  /** What stands on the card. @type {Parameters<typeof show> | undefined} */
+  let stood
+  /** A piece is told by the plan alone. */
+  const planned = () => void (stood?.[2] !== undefined && show(...stood))
+  const takes = held(plan, (came) => {
+    const { spec } = came
+    rows = came.rows
+    missed = false
     goals.read(spec)
     crew.read(rows)
     list.read(rows)
+    planned()
   }, () => {
+    missed = true
     list.lost()
     goals.lost()
+    planned()
   })
   /** What each page holds. @type {Record<Name, HTMLElement[]>} */
   const inside = {
@@ -121,7 +136,7 @@ export function card(place, acts, says, close, turned, step) {
   let at
   /** How many questions its page holds, those answered just now among them. */
   let waiting = 0
-  /** @type {string | undefined} */
+  /** The task that stands on it, or the piece by the id of its planet. @type {string | undefined} */
   let id
   /** The name of the task whose piece stands on it; none for a task. Until a piece has a chat of its own, the task's chat is there. @type {string | undefined} */
   let within
@@ -142,7 +157,7 @@ export function card(place, acts, says, close, turned, step) {
     body.scrollTop = stood ?? 0
     if (which === 'chat') words.opened({ anew: stood !== undefined })
     if (which === 'needs' && stood === undefined) asking.to(first.asks())
-    if (which === 'status' && id && !pieceOf(id)) stands.opened(id)
+    if (which === 'status' && id && !within) stands.opened(id)
     if (stood === undefined) back.focus({ preventScroll: true })
   }
 
@@ -160,42 +175,53 @@ export function card(place, acts, says, close, turned, step) {
     ;(from.checkVisibility() ? from : title).focus({ preventScroll: true })
   }
 
-  /** @param {Task} task @param {Parts} parts */
-  function show(task, parts) {
-    steady(body, body, () => fill(task, parts))
+  /** @param {Task} task @param {Parts} parts @param {string} [row] the id of the piece of it that stands here in its place */
+  function show(task, parts, row) {
+    stood = [task, parts, row]
+    steady(body, body, () => fill(task, parts, row))
   }
 
-  /** @param {Task} task @param {Parts} parts */
-  function fill(task, parts) {
+  /** @param {Task} task @param {Parts} parts @param {string} [row] */
+  function fill(task, parts, row) {
     const { waits, members } = parts
-    if (task.id !== id) {
-      id = task.id
+    const here = row === undefined ? task.id : planetOf(task.id, row)
+    if (here !== id) {
+      id = here
       another()
-      planet.show(task.id)
+      planet.show(here)
       asking.clear()
       asked.clear()
       first.clear()
       list.fold()
       shut()
     }
-    // What is read or said goes to the task of a piece: the server knows no piece's own.
-    const of = pieceOf(task.id)?.task
-    const about = of ?? task.id
-    const big = parts.tasks?.tasks.find((one) => one.id === of)
-    within = of && (big ? called(big) : of)
-    title.textContent = called(task)
+    // Another plan may have pieces of the same names.
+    if (takes.show(task.id)) {
+      rows = undefined
+      missed = false
+      goals.another()
+      crew.another()
+      list.another()
+    }
+    const piece = row === undefined ? undefined : rows && pieceIn(task, rows, row, parts.tasks?.tasks)
+    within = row === undefined ? undefined : called(task)
+    title.textContent = piece?.name ?? row ?? called(task)
     share.place.hidden = !task.filled || !!within
-    sub.textContent = within ? `A piece of ${within}` : task.filled ? `${task.filled.done} of ${task.filled.all} pieces done` : ''
+    // On a narrow card the end of a long name is cut, and not the points.
+    sub.textContent = within ? (piece && piece.points !== null ? `${counted(piece.points, 'point')}, a piece of ${within}` : `A piece of ${within}`) : task.filled ? `${task.filled.done} of ${task.filled.all} pieces done` : ''
     if (task.filled) share.fill(task.filled.done / task.filled.all)
-    pieces.place.hidden = !!within
+    // The server tells which decisions, features and questions are the task's, and of no piece.
+    for (const one of [pieces, decisions, features]) one.place.hidden = !!within
+    home.classList.toggle('piece', !!within)
 
-    const own = listed(waits).filter((wait) => wait.task === task.id)
-    const on = [...new Set(task.rows.flatMap((row) => row.owners))]
+    const asksHim = listed(waits).filter((wait) => wait.task === task.id)
+    const own = within ? [] : asksHim
+    const held = row === undefined ? task.rows : task.rows.filter((one) => one.id === row)
+    const on = [...new Set(held.flatMap((row) => row.owners))]
     const busy = new Set(on.filter((name) => members?.members.find((member) => member.name === name)?.state === 'working'))
     unread.hidden = waits !== null
     first.show(own, waits !== null)
-    const left = first.left()
-    stands.show(task, parts, own, left, busy, !!within)
+    const left = within ? asksHim.filter(opens(acts, says)).length : first.left()
     mark.textContent = left ? `${left}` : ''
     mark.hidden = !left
     const talk = within ? `Chat of ${within}` : 'Chat'
@@ -203,17 +229,15 @@ export function card(place, acts, says, close, turned, step) {
     asking.show(own, parts)
     waiting = own.length
 
-    // Another plan may have pieces of the same names.
-    if (takes.show(about)) {
-      goals.another()
-      crew.another()
-      list.another()
+    const works = crew.show(task, parts, on.length, held)
+    if (within) stands.piece(piece ?? (rows ? 'This piece is not in the plan' : missed ? 'The plan can’t be read right now' : 'Reading the plan…'), works)
+    else {
+      stands.show(task, parts, own, left, busy)
+      list.show(task)
+      taken.show(task)
+      goals.show(task)
     }
-    crew.show(task, parts, on.length)
-    if (!within) list.show(task)
-    taken.show(task)
-    goals.show(task)
-    words.show(about, (before, signal) => said(about, before, signal), (text) => ({ says: 'about', task: about, text }), asked.show(own, parts))
+    words.show(task.id, (before, signal) => said(task.id, before, signal), (text) => ({ says: 'about', task: task.id, text }), asked.show(asksHim, parts))
   }
 
   return {
@@ -263,6 +287,7 @@ export function card(place, acts, says, close, turned, step) {
       stands.clear()
       takes.clear()
       crew.clear()
+      rows = stood = undefined
       place.replaceChildren()
     },
   }
