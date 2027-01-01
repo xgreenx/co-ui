@@ -2,7 +2,7 @@
   "private": true,
   "license": "FSL-1.1-ALv2",
   "type": "module",
-  "co": "dd88cad26a74add05ed38eaa158237c63ae130ac",
+  "co": "2ffbf6e02d08eeb59d69f888f2b016b0b9013fc9",
   "scripts": {
     "check": "tsc && node size.ts",
     "samples": "node samples.ts",
@@ -11,7 +11,6 @@
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
-    "@sourcegraph/scip-typescript": "0.6.2",
     "@types/node": "26.6.12",
     "@types/three": "0.187.0",
     "esbuild": "0.28.2",

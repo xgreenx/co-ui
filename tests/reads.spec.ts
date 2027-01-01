@@ -131,7 +131,7 @@ test('the page says when it has no connection', async ({ company, page }) => {
 // The reading by itself, on a page without its script. Break: leave the ask under way as a press is answered,
 // and what stood before the press is drawn once more.
 test('what co told before a press was answered is not drawn after it', async ({ company, page }) => {
-  company.missing = { file: 'main.js', told: true }
+  company.missing = { files: ['main.js'], told: true }
   await company.open()
   const waits = company.answers.waits
   if (!waits) throw new Error('nothing waits')

@@ -7,6 +7,10 @@ import { rested } from './steady.js'
 const ANSWER_MS = 15_000
 /** The wait before a read that got no answer goes out again: nothing announces when one can come. */
 export const AGAIN_MS = 5_000
+/** The wait after an answer that brought the table changes: those that come meanwhile come in one. */
+export const REST_MS = 5_000
+/** The wait after an answer that tells the chat of a review: nothing announces a new line. */
+export const NEXT_MS = 2_000
 /** The server ends its wait after 60 s; a longer one hangs on a network that is gone. */
 const LONGEST_WAIT_MS = 75_000
 
@@ -31,6 +35,9 @@ export const writesSpeech = () => writes
  * @type {Map<string, { address: string, tag: string, text: string }>}
  */
 const held = new Map()
+
+/** Drops the text of a route's last answer. @param {keyof Routes} route */
+export const forget = (route) => void held.delete(route)
 
 /**
  * The answer of a route; it throws when there is none in time. One that comes while he presses something waits until he

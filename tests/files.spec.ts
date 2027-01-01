@@ -107,6 +107,35 @@ test('where the browser shows no PDF, a press saves it under its name and says w
   await expect(file.getByRole('status')).toHaveText('Goes to your downloads')
 })
 
+// Break: open one at each press.
+test('a second press while the first still loads opens no second picture', async ({ company, page }) => {
+  await company.open()
+  company.files.set('s1', await page.screenshot())
+  const said = company.answers['page.talk']?.entries[0]
+  if (said?.kind !== 'word') throw new Error('no word')
+  said.files = [{ sum: 's1', name: 'oven.png', kind: 'png', size: 8 }]
+  const style = Promise.withResolvers<void>()
+  await page.route('**/viewer.css', async (route) => {
+    await style.promise
+    await route.fallback()
+  })
+  await page.evaluate(() => (location.hash = '#task/T-0001'))
+  await page.getByRole('button', { name: /^Chat/ }).click()
+  const small = page.locator('#card .talk .files').getByRole('link', { name: 'oven.png' })
+  // The small picture loads in sight alone, and moves what a press has begun on.
+  await small.scrollIntoViewIfNeeded()
+  await expect(small.locator('img')).toBeVisible()
+  const asked = page.waitForRequest('**/viewer.css')
+  await small.click()
+  await asked
+  await small.click()
+  style.resolve()
+  const viewer = page.getByRole('dialog', { name: 'oven.png' })
+  await expect(viewer.locator('img')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(viewer).toHaveCount(0)
+})
+
 // Break, in WebKit: leave `link.focus` out of files.js.
 test('the picture of an answer opens large, scrolls and is saved from there', async ({ company, page }, info) => {
   await company.open()

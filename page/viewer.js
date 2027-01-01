@@ -1,13 +1,10 @@
 // A picture of a talk, large: as wide as the window lets it be, and one scrolls through what is longer.
 
-import { el, plainButton, style } from './dom.js'
+import { el, plainButton } from './dom.js'
 import { picture as drawn } from './files.js'
 import { inSight } from './say/words.js'
 
 /** @import { Attached } from './answers.js' */
-
-// The style comes with the script: a picture is never shown without it.
-await style('viewer.css')
 
 /** Opens the picture over the page. @param {Attached} file @param {() => Promise<Blob>} load reads its bytes */
 export function view({ sum, name }, load) {

@@ -5,6 +5,7 @@ import { called } from '../dom.js'
 import { orbitOf } from '../named.js'
 import { ORBITS } from '../orbits.js'
 import { Plane, Vector3 } from '../three/three.js'
+import { movable } from './inner.js'
 
 /** @import { Orbit, Task } from '../answers.js' */
 /** @import { ground } from './ground.js' */
@@ -105,7 +106,7 @@ export function pull(V, floor, { lines, say, hush, move }) {
 
   return {
     /** Whether a hand can pull it to another orbit from here. @param {Thing | null} thing @returns {thing is Pulled} */
-    can: (thing) => !!thing && 'task' in thing && !!thing.touch && thing.px < FILLS && !!lines()?.some(Boolean),
+    can: (thing) => !!thing && 'task' in thing && !!thing.touch && movable(/** @type {Task} */ (thing.task)) && thing.px < FILLS && !!lines()?.some(Boolean),
     /** @param {Pulled} one @param {boolean} touch a finger @param {{ x: number, y: number }} q */
     take(one, touch, q) {
       const now = lines()

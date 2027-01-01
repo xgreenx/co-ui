@@ -1,6 +1,6 @@
 // Who works with whom: the members in a ring, a line for each ask that waits, a faint one where two wrote.
 
-import { called, el, moment, plainButton, style } from '../dom.js'
+import { called, el, moment, plainButton } from '../dom.js'
 import { doing } from '../doing.js'
 import { nameOf } from '../named.js'
 import { some, taskOf } from '../parts.js'
@@ -12,9 +12,6 @@ import { svg } from '../svg.js'
 /** @import { Parts } from '../answers.js' */
 /** @import { Ball } from './lines.js' */
 /** @import { Links } from './links.js' */
-
-// The style comes with the script: the ring is never drawn without it.
-await style('ring/ring.css')
 
 /** The most lights sent at once. */
 const MOST_SENT = 12

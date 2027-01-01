@@ -17,7 +17,7 @@ const EVERYWHERE = new Set(['table', 'staff', 'mail', 'switches', 'messages'])
 const LIVELY = new Set(['day', 'notes'])
 /** The parts without which nothing was read. */
 const ALWAYS = /** @type {const} */ (['tasks', 'members'])
-/** No mark tells of new versions, so their open view asks for them each minute. */
+/** No mark tells of the room left on the disk, so it is asked for each minute. */
 const MINUTE_MS = 60_000
 /** By then the stream has told what a move of the store changed. */
 const SETTLES_MS = 1_000
@@ -183,7 +183,6 @@ export function reader(page) {
     page.tell()
     turn()
     if (page.view() === 'disk') looking?.abort()
-    if (page.view() === 'versions' && (opens || !versioned)) readVersions()
     if (page.view() === 'merges' && (opens || !parts.titles || titledAt !== told?.prs)) takeTitles()
     if (page.view() === 'missed' && !parts.missed) void readMissed()
   }
@@ -197,31 +196,6 @@ export function reader(page) {
   function besideAgain() {
     clearTimeout(later)
     later = setTimeout(() => running && readOpened(), AGAIN_MS)
-  }
-  /** The ask for the versions under way. @type {{ stop: AbortController, signal: AbortSignal } | undefined} */
-  let asked
-  /** Whether the last one got an answer, or is on its way. */
-  let versioned = false
-
-  /** Reads the versions by themselves, since the daemon may look at GitHub first. An ask that is under way stays. */
-  function readVersions() {
-    if (!running || (asked && !asked.signal.aborted)) return
-    const stop = new AbortController()
-    const mine = { stop, signal: AbortSignal.any([stop.signal, running.signal]) }
-    asked = mine
-    versioned = true
-    // At once: a page that is back may look before the read has ended.
-    mine.signal.onabort = () => { versioned = false }
-    void take('versions', 'versions.read', mine.signal)
-      .catch(() => null)
-      .then((came) => {
-        mine.signal.onabort = null
-        if (asked !== mine) return
-        asked = undefined
-        if (!came) versioned = false
-        // One that was ended goes again once the page is back.
-        if (came === false) besideAgain()
-      })
   }
 
   /** The last ask for the titles of the merges. @type {AbortController | undefined} */
@@ -326,10 +300,7 @@ export function reader(page) {
       looking = new AbortController()
       void take('disk', 'disk.look', AbortSignal.any([looking.signal, signal])).catch(() => {})
     }
-    const minutely = setInterval(() => {
-      room()
-      if (page.view() === 'versions') readVersions()
-    }, MINUTE_MS)
+    const minutely = setInterval(room, MINUTE_MS)
     signal.addEventListener('abort', () => clearInterval(minutely))
     room()
     while (!signal.aborted) {
@@ -344,7 +315,6 @@ export function reader(page) {
         const starts = !!before && before.started !== next.started
         if (starts) {
           marks = settled = undefined
-          versioned = false
           titledAt = undefined
           if (parts.missed) void readMissed()
         } else if (before && before.unnamed !== next.unnamed) {
@@ -355,7 +325,6 @@ export function reader(page) {
           telling = undefined
           work.forget()
           owners.forget()
-          asked?.stop.abort()
           titling?.abort()
           missing?.abort()
           missing = undefined

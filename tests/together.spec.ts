@@ -18,7 +18,7 @@ const start = (network: string, mark: string): Ready => ({
     passkey: false,
   },
 })
-const READY: Record<number, Ready> = { 1: start('testnet', 'aa'), 2: start('mainnet', 'bb'), 3: start('backup', 'cc') }
+const READY: Record<number, Ready> = { 1: start('staging', 'aa'), 2: start('production', 'bb'), 3: start('backup', 'cc') }
 
 /** Three items that can be pressed. */
 function three(company: Company) {
@@ -65,8 +65,8 @@ test('all are chosen at once, stand there in full, and one press sends them', as
   await expect(several(page).locator('dl')).toHaveCount(0)
   await several(page).getByLabel('All of them').check()
   await expect(several(page).locator('.chosen')).toHaveText([
-    /^ Offer delivery on Sundays\?.*Networktestnet/,
-    /^ Merge the calendar.*Networkmainnet.*Version1\.4\.0/,
+    /^ Offer delivery on Sundays\?.*Networkstaging/,
+    /^ Merge the calendar.*Networkproduction.*Version1\.4\.0/,
     /^ Order new paper.*Networkbackup/,
   ])
   await page.screenshot({ path: info.outputPath('choice.png'), fullPage: true })
@@ -221,7 +221,7 @@ test('some are chosen, in the order of the list; one that changes is chosen no l
   await several(page).getByLabel('Order new paper').check()
   await several(page).getByLabel('Offer delivery on Sundays?').check()
   await expect(several(page).locator('.chosen')).toHaveText([/^ Offer delivery/, /^ Order new paper/])
-  company.answers.waits!.items[0].stand = { is: 'ready', ...start('testnet', 'dd') }
+  company.answers.waits!.items[0].stand = { is: 'ready', ...start('staging', 'dd') }
   company.move('waits')
   await expect(several(page)).toContainText('Offer delivery on Sundays?: changed, and no longer chosen.')
   await expect(several(page).getByLabel('Offer delivery on Sundays?')).not.toBeChecked()
@@ -256,7 +256,7 @@ test('the button for several takes no press that was meant for others than it st
     await page.mouse.move(x + width / 2, y + height / 2, { steps: 4 })
   }
   await over()
-  company.answers.waits!.items[0]!.stand = { is: 'ready', ...start('testnet', 'dd') }
+  company.answers.waits!.items[0]!.stand = { is: 'ready', ...start('staging', 'dd') }
   company.move('waits')
   await expect(box('Offer delivery on Sundays?')).not.toBeChecked()
   await box('Order new paper').press('Space')
@@ -289,7 +289,7 @@ test('a list that stopped offers what its item allows, each way names the item, 
   lists(company, pressed(stopped, done, { is: 'failed', at: AT, why: 'A check is red.', link: RUN, next: READY[2] }, listed))
   await expect(ways).toHaveText(['Try this one again', 'Skip this one, do the rest', 'Stop here, do none of the rest'])
   await expect(several(page).locator('.here')).toContainText('A check is red.')
-  await expect(several(page).locator('.here')).toContainText('Networkmainnet')
+  await expect(several(page).locator('.here')).toContainText('Networkproduction')
   await page.screenshot({ path: info.outputPath('stopped.png') })
   company.press = ({ send }) => pressed(send === 'end' ? { is: 'ended', at: AT } : { is: 'runs' }, done, listed, listed)
   await ways.first().click()
@@ -355,7 +355,7 @@ test('without an answer the items say what started, and only what did not is off
 
 test('what failed before says so where several are chosen', async ({ company, page }) => {
   three(company)
-  const again = start('testnet', 'dd')
+  const again = start('staging', 'dd')
   again.shown.failed = AT
   company.answers.waits!.items[0].stand = { is: 'ready', ...again }
   await company.open('/#waits')
@@ -367,7 +367,7 @@ test('what failed before says so where several are chosen', async ({ company, pa
 test('a refused list says why, and what changed is chosen no longer', async ({ company, page }) => {
   three(company)
   company.press = () => {
-    company.answers.waits!.items[1].stand = { is: 'ready', ...start('mainnet', 'dd') }
+    company.answers.waits!.items[1].stand = { is: 'ready', ...start('production', 'dd') }
     return { refused: 'item 2 has changed since it was read' }
   }
   await company.open('/#waits')

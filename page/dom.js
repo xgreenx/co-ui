@@ -48,6 +48,10 @@ export function style(href) {
   return one
 }
 
+// No script waits as it loads: Safari gives it to a second `import()` before it ran.
+/** A script and its styles. @template T @param {Promise<T>} script @param {...string} hrefs */
+export const styled = async (script, ...hrefs) => (await Promise.all([script, ...hrefs.map(style)]))[0]
+
 /**
  * Draws a place anew. The keyboard stays at the button or link with the same words; where that is gone it goes to one
  * that starts nothing by itself, since the next key may fall on it.

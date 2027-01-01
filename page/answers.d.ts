@@ -308,11 +308,16 @@ export interface Place { file: string; line: number; column: number }
 export type Stumble =
   | { kind: 'error'; name?: string; at?: Place; times: number }
   /** A promise nobody caught. */
-  | { kind: 'promise'; times: number }
+  | { kind: 'promise'; name?: string; at?: Place; times: number }
   /** The space's picture was lost. */
   | { kind: 'picture'; times: number }
   /** A press answered after more than a second; `ms` is the longest wait. */
   | { kind: 'slow'; press: Sent['send']; ms: number; times: number }
+  /** A press without an answer: `says` is the form of its word, `why` what came instead. */
+  | { kind: 'unanswered'; press: Sent['send']; says?: Word['says']; why: NoAnswer; times: number }
+
+/** The server could not read what came, said that it has no answer, gave none in time, or was not reached. */
+export type NoAnswer = 'unfit' | 'unserved' | 'late' | 'lost'
 
 /** What the page sends; each names the item it is about. */
 export type Sent =
@@ -351,8 +356,11 @@ export type Word =
   /** Something about a task: its team lead gets it, and the manager a copy. */
   | { says: 'about'; task: string; row?: string; text: string }
   | { says: 'staff'; role: string; more: boolean }
-  | { says: 'assign'; member: string; task: string }
+  /** `row` names one of the task's pieces. */
+  | { says: 'assign'; member: string; task: string; row?: string }
   | { says: 'orbit'; task: string; to: Orbit }
+  /** Puts one piece of a task on another orbit inside it. */
+  | { says: 'row_orbit'; task: string; row: string; to: Orbit }
   | { says: 'stop' }
   /** Ends a stop of all work. */
   | { says: 'go_on' }
@@ -475,35 +483,6 @@ export interface Details {
 export type Owned = 'earlier' | { act: string } | { topic: string } | { decision: { id: string; keeps: string } }
 
 export type Hold = { member: string } | { row: { task: string; row: string } } | { wait: number }
-
-/** `versions.read`: what each of the two places pins. */
-export interface Versions {
-  /** The newest report read; none before the first. */
-  report: Report | null
-  /** Set where the last look brought none. */
-  failed: { why: string | null } | null
-}
-
-export interface Report {
-  run: string
-  at: string
-  /** The names of the two places, the one that a new version reaches first before the other; testnet and mainnet without it. */
-  places?: [string, string]
-  images: Image[]
-}
-
-/** An image on both places: `testnet` stands for the one that a new version reaches first, `mainnet` for the other. */
-export interface Image {
-  name: string
-  state: 'same' | 'testnet_ahead' | 'testnet_only' | 'mainnet_ahead' | 'digest' | 'older' | 'unparsed'
-  /** The newest version pinned; none where no tag is one. */
-  testnet: string | null
-  mainnet: string | null
-  /** The leave of a gap to stand, until its last day. */
-  hold: { reason: string | null; owner: string | null; expires: string; pr: string | null } | null
-  /** The tag of each release between the two. */
-  releases: string[]
-}
 
 /** The standing members, by role then name. */
 export interface Members {
@@ -741,6 +720,8 @@ export type Happened = { at: string; task: string; by: string | null } & (
   | { kind: 'taken'; row: string | null }
   | { kind: 'stepped'; step: string | null }
   | { kind: 'moved'; to: Orbit }
+  /** A piece went to an orbit, or back to where its plan has it. */
+  | { kind: 'row_moved'; row: string; to: Orbit | null }
   | { kind: 'blocked'; to: string | null }
 )
 
@@ -871,7 +852,6 @@ export interface Routes {
   'page.history': Past
   'page.decisions': Decisions
   'page.look': PageLook
-  'versions.read': Versions
   'page.day': Day
   'page.follow': Marks
   'disk.look': DiskLook
@@ -880,6 +860,7 @@ export interface Routes {
   /** Asked with `by_topic`, whose sample has a name of its own. */
   'page.stream': Changes
   'page.stream.by_topic': Changes
+  'page.review': ReviewAnswer
 }
 
 /** Which state of co's a page holds. */
@@ -1081,12 +1062,74 @@ export interface TableRow {
   time?: TimeUsed
   /** The newest answer in its talk to why its time ran out. */
   late?: LateAnswer
-  requests: (Pick<TaskPr, 'owner' | 'repo' | 'number'> & { state: 'draft' | 'open' | 'merged' })[]
+  requests: RowRequest[]
   plain: { what: string | null; why: string | null; gives: string | null } | null
   /** The owner's words at the row, and the answers to them that he has not seen. */
   comments: number
   unseen: number
 }
+
+/** A row's pull request. */
+export interface RowRequest extends Pick<TaskPr, 'owner' | 'repo' | 'number'> {
+  state: 'draft' | 'open' | 'merged'
+  /** The reviews that it needs, those that wait first; none where co calls nobody for it, has not looked yet, or is older. */
+  reviews?: Review[]
+}
+
+/** A review that a request needs. */
+export type Review = {
+  /** The roles, any of which gives it. */
+  group: string[]
+  /** What each reviewer answered last in it before that, oldest first. */
+  before: Answered[]
+} & (
+  | ({ stands: 'given' } & Answered)
+  | { stands: 'read'; by: Named; since: string }
+  | { stands: 'free'; since: string }
+  /** `waits_for_design`: it begins once the question about the design is answered; `stopped`: the work on the request is. */
+  | { stands: 'waits_for_design' | 'nobody_can' | 'stopped' }
+)
+
+/** A member; `held` where the page does not name them. */
+export type Named = { known: string } | 'held'
+
+/** A reviewer's answer on a request. */
+export interface Answered {
+  by: Named
+  decision: 'approve' | 'changes'
+  at: string
+}
+
+/**
+ * The chat of a reviewer for one request. `over`: nobody of that name has the review now. `not_shown`: they have other work
+ * that the page never names, or a session that can't be read.
+ */
+export type ReviewAnswer = { chat: ReviewChat } | 'over' | 'not_shown'
+
+export interface ReviewChat {
+  /** Since when they have the review. */
+  since: string
+  /** Its newest lines, at most 500, the oldest first. */
+  lines: ChatLine[]
+  /** Whether there are earlier ones. */
+  more: boolean
+  /** How many lines of the session could not be read. */
+  broken: number
+}
+
+/** A line of the chat: what the reader was asked, wrote or did. */
+export type ChatLine = { at: string } & (
+  /** Without a text it is about other work. */
+  | { kind: 'asked'; by: ShownText; text: ShownText | null }
+  | { kind: 'said'; text: ShownText }
+  /** What the command is for; none where they did not say. */
+  | { kind: 'ran'; text: ShownText | null }
+  | { kind: 'read' | 'changed'; file: ShownText }
+  | { kind: 'searched' | 'browsed' | 'delegated' | 'used' }
+)
+
+/** A text; `held` where it is held back. */
+export type ShownText = { text: string } | 'held'
 
 /** A part of a row's time. */
 export type TimePart = 'work' | 'reviews' | 'queues'
@@ -1137,7 +1180,6 @@ export interface Parts {
   day?: RecentDay | null
   /** The open asks between members. */
   asks?: OpenAsk[] | null
-  versions?: Versions | null
   /** What happened since the visit before this one. */
   missed?: Missed | null
   notes?: Notes | null
@@ -1220,6 +1262,8 @@ export interface DiskLook {
   kinds: DiskKind[]
   /** Docker gave no answer: nobody knows what its containers use, so every folder stays. */
   docker_off: boolean
+  /** Why nobody knows who uses what, so everything stays; missing from a daemon that does not say it. */
+  users_unknown?: string | null
   /** Since when a run goes on. Missing, like the two below, from a daemon that deletes nothing yet. */
   freeing?: string | null
   /** The last run; one without an end while none goes on was cut off. */

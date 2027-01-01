@@ -3,7 +3,7 @@
 import type { Task } from '../page/answers.js'
 import type { Answers } from './answers.js'
 
-const AT = '2026-05-04T10:00:00+00:00'
+export const AT = '2026-05-04T10:00:00+00:00'
 
 const task = (id: string, more: Partial<Task>): Task => ({
   id,
@@ -39,10 +39,10 @@ export const bakery = (): Answers => ({
   'page.decisions': { decisions: [], next: null, unread: 0 },
   switches: { stopped: null, quiet: null },
   wishes: { wishes: [], unread: 0 },
-  'versions.read': { report: null, failed: null },
   traffic: { messages: [], more: false },
   asks: [],
   'page.day': { events: [], titles: {}, next: null, unread: 0 },
+  'page.review': 'over',
   'disk.look': { looked_at: AT, looking: false, failed: null, free: 90_000_000_000, kinds: [], docker_off: true },
   merges: { switched: null, repos: null, holds: [], hidden: 0, merged: [], merged_days: 7, merged_more: 0, merged_hidden: 0 },
   runs: { since: AT, requests: [], here: null },

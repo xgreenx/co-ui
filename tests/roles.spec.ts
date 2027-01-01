@@ -89,7 +89,7 @@ test('who holds a role follows the staff', async ({ company, page }) => {
   await expect(role).toContainText('dev-9')
   // Nothing tells of this one, but the view is opened again.
   company.answers.roles!.roles[0]!.members = [{ name: 'dev-8', current: true }]
-  await company.see('Versions')
+  await company.see('What we know')
   await company.see('Roles')
   await expect(role).toContainText('dev-8')
 })

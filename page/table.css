@@ -61,6 +61,15 @@ html { --bar: 4rem; scroll-padding-top: calc(var(--bar) + var(--touch)); }
 .tag.stopped, .tag.waiting { color: var(--you); }
 .next { margin-top: 0.2rem; overflow-wrap: anywhere; color: var(--quiet); }
 ul.next { margin-bottom: 0; padding-left: 1.1rem; }
+/* Who reads a request, and what they answered. */
+ul.reviews { list-style: none; padding-left: 0.6rem; border-left: 2px solid var(--rim); }
+.reviews li + li { margin-top: 0.2rem; }
+/* A name or a time goes to the next line whole, and breaks only where a line is too short for it. */
+.reviews b, .reviews span { display: inline-block; }
+.reviews b, .reviews .to { color: var(--ink); font-weight: 600; }
+.reviews .approve { color: var(--done); }
+.reviews .changes, .reviews .nobody_can { color: var(--you); }
+.reviews .before { padding-left: 0.6rem; }
 /* A piece that another waits for: its words lead to its line. */
 .to { vertical-align: top; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 .who { font-size: var(--t-small); overflow-wrap: anywhere; }

@@ -1,6 +1,7 @@
 // The forms the owner speaks with, and what opens one.
 
-import { button, plainButton } from '../dom.js'
+import { button, plainButton, styled } from '../dom.js'
+import { loadOnce } from '../once.js'
 
 /** @import { Word } from '../answers.js' */
 /** @import { sending } from './sending.js' */
@@ -14,17 +15,12 @@ export function forms(load, find) {
   /** Sends a word that has no form. @type {ReturnType<typeof sending>} */
   const send = (word, files) =>
     load().then((go) => go(word, files), () => ({ refused: 'What sends it did not load. Load the page again.' }))
-  /** The files of the forms, with what sends. @type {Promise<ReturnType<typeof fields>> | undefined} */
-  let made
   let opening = false
-  /** Fetches them; one that failed is fetched again the next time. */
-  const fetched = () =>
-    (made ??= Promise.all([import('./fields.js'), load()])
-      .then(([{ fields }, go]) => fields(go, find))
-      .catch((failed) => {
-        made = undefined
-        throw failed
-      }))
+  /** Fetches the files of the forms, with what sends. */
+  const fetched = loadOnce(async () => {
+    const [{ fields }, go] = await Promise.all([styled(import('./fields.js'), 'ask.css', 'say/field.css'), load()])
+    return fields(go, find)
+  })
 
   /** Hands over the forms once they are there; false where they did not load. @param {(form: ReturnType<typeof fields>) => void} press */
   async function reach(press) {

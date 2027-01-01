@@ -12,7 +12,7 @@ import { type Answers, marks, said, sample, table, told } from './answers.js'
 const TYPES: Record<string, string> = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp' }
 
 /** What a press is answered. */
-type Answer = Stand | PressedList | Freeing | Measuring | DockerAsked | Switched | Refused | AskedWord | SaidWord | undefined
+type Answer = Stand | PressedList | Freeing | Measuring | DockerAsked | Switched | Refused | AskedWord | SaidWord | 'unfit' | undefined
 
 /** The topics that a test speaks of as reads, each by the answer that it gives them. */
 const READS = { switches: 'switches', notes: 'notes', gripes: 'gripes', wishes: 'wishes', roles: 'roles', messages: 'traffic', day: 'page.day' } as const
@@ -34,8 +34,8 @@ export class Company {
   sum = 'a'.repeat(64)
   /** The bytes that `co` would send for the page's own files that the browser asked for. */
   bytes = 0
-  /** A file of the page that does not come, and whether the browser hears that. */
-  missing: { file: string; told: boolean } | null = null
+  /** The files of the page that do not come, and whether the browser hears that. */
+  missing: { files: string[]; told: boolean } | null = null
   /** What the browser gets in place of a style. */
   styled = (css: string) => css
   /** A route here answers only once its promise has resolved. */
@@ -56,9 +56,9 @@ export class Company {
   stumbled = 204
   /** What the page asked for before a press. */
   challenged: Sent[] = []
-  /** What the passkey signs for a press; null at home, none where nobody answers. */
+  /** What the passkey signs for a press; null at home, none where nobody answers, `unfit` where the server can't read it. */
   challenge: (sent: Sent) => string | null | undefined = () => null
-  /** Answers a press; none where nobody does. */
+  /** Answers a press; none where nobody does, `unfit` where the server can't read it. */
   press: (sent: Sent) => Answer | Promise<Answer> = () => undefined
   /** The files the server keeps, by their sums: here `s1` for the first. */
   files = new Map<string, Buffer>()
@@ -169,6 +169,7 @@ export class Company {
         const signed = route.request().headers()['press-signed']
         this.signed.push(signed && JSON.parse(Buffer.from(signed, 'base64url').toString()))
         const json = await this.press(sent)
+        if (json === 'unfit') return route.fulfill({ status: 400 }).catch(() => {})
         return (json ? route.fulfill({ json }) : route.fulfill({ status: 503 })).catch(() => {})
       }
       if (url.pathname === '/stumble') {
@@ -192,6 +193,7 @@ export class Company {
         const sent: Sent = route.request().postDataJSON()
         this.challenged.push(sent)
         const json = this.challenge(sent)
+        if (json === 'unfit') return route.fulfill({ status: 400 })
         return json === undefined ? route.fulfill({ status: 503 }) : route.fulfill({ json })
       }
       if (url.pathname.startsWith('/door/') && route.request().method() === 'POST') {
@@ -199,7 +201,7 @@ export class Company {
         return json ? route.fulfill({ json }) : route.fulfill({ status: 502 })
       }
       const asked = url.pathname.slice(1)
-      if (asked === this.missing?.file) return this.missing.told ? route.abort() : undefined
+      if (this.missing?.files.includes(asked)) return this.missing.told ? route.abort() : undefined
       const seen = this.inside || list.open.includes(asked)
       const file = asked.startsWith('door/') || !seen ? list.stranger : asked || list.owner
       const read = await readFile(new URL(`../page/${file}`, import.meta.url))
@@ -330,7 +332,11 @@ export const test = base.extend<{ company: Company; deep: boolean }>({
   deep: [false, { option: true }],
   page: async ({ page }, use, info) => {
     page.screenshot = pictures(page.screenshot.bind(page), (path) => info.annotations.push({ type: 'no picture', description: path }))
+    const warned: string[] = []
+    page.on('console', (said) => { if (/^(warning|error)$/.test(said.type())) warned.push(said.text()) })
     await use(page)
+    // A browser says why it gave no 3D here alone.
+    if (info.status !== info.expectedStatus && warned.length) await info.attach('console', { body: warned.join('\n'), contentType: 'text/plain' })
   },
   company: async ({ page, deep }, use) => {
     await use(new Company(page, deep))

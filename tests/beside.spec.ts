@@ -1,5 +1,6 @@
 // The card beside the space, and over the whole of a phone.
 
+import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { type Company, drawNothing, expect as soon, names, plain, test } from './open.js'
 
@@ -49,6 +50,35 @@ test.describe('on a laptop', () => {
     expect(x).toBeGreaterThan(600)
     expect(y).toBeGreaterThan((await box(page, 'header .switch')).height)
     await page.screenshot({ path: info.outputPath('beside.png') })
+  })
+
+  /**
+   * Each drawing asks for the card, and one ask for its script serves them all. Break: leave `loadOnce` out of stage.js.
+   */
+  test('a card that the page opens with stands beside the space, however late its style comes', async ({ company, page }) => {
+    plain(company)
+    await company.open()
+    const [style, tasks] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+    await page.route('**/card.css', async (route) => {
+      await style.promise
+      await route.fallback()
+    })
+    const script = await readFile(new URL('../page/stage.js', import.meta.url), 'utf8')
+    await page.route('**/stage.js', (route) => route.fulfill({ contentType: 'text/javascript', body: script.replaceAll("import('./card.js')", "(globalThis.asks = (globalThis.asks ?? 0) + 1, $&)") }))
+    company.held.tasks = tasks.promise
+    await page.evaluate(() => { location.hash = '#task/T-0001' })
+    const asked = page.waitForRequest('**/card.css')
+    await page.reload({ waitUntil: 'commit' })
+    await asked
+    await expect(page.locator('#card')).toContainText('Reading the task…')
+    tasks.resolve()
+    // With the tasks the card is drawn anew, while its script still waits.
+    await expect(page.locator('.space-title[data-task="T-0001"]')).toBeAttached()
+    style.resolve()
+    await expect(card(page)).toBeVisible()
+    await expect(edge(page)).toBeVisible()
+    expect((await box(page, '#card')).x).toBeGreaterThan(500)
+    expect(await page.evaluate(() => (globalThis as { asks?: number }).asks)).toBe(1)
   })
 
   /** Break: open the card at the press instead of where the hand lets go without a way. */
