@@ -2,7 +2,7 @@
 // timed, and each piece is drawn.
 
 import type { CDPSession, Page } from '@playwright/test'
-import { type Company, expect, test } from './open.js'
+import { type Company, expect, names, test } from './open.js'
 import { big, row } from './pieces.js'
 
 test.use({ deep: true })
@@ -58,6 +58,23 @@ for (const [over, sought] of [[20, true], [300, false]] as const) {
     expect(shown.beside > 0).toBe(sought)
   })
 }
+
+// Break: in cards.js give the widths while the names are not in the page yet: each is cut to the least width.
+test('with the names held on the way into a task of many pieces each has room for its first two words', async ({ company, page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const rows = big(company, 300)
+  for (const one of rows) one.label = `Considerable improvements of ${one.id}`
+  await into(company, page, () => names(page))
+  const shown = page.locator('.space-title[data-task^="T-0001/"]:not(.space-unseen)')
+  await expect(shown).not.toHaveCount(0, { timeout: 60_000 })
+  const cut = await shown.evaluateAll((all) => all.filter(({ firstElementChild: name }) => {
+    const two = document.createRange()
+    two.setStart(name!.firstChild!, 0)
+    two.setEnd(name!.firstChild!, /^\S+ \S+/.exec(name!.textContent!)![0].length)
+    return two.getBoundingClientRect().right > name!.getBoundingClientRect().right
+  }).length)
+  expect(cut).toBe(0)
+})
 
 // Breaks: in bodies.js write each name whether or not it changed; in marks.js write `hidden` each time.
 test('a change of the plan writes nothing at the pieces that stay as they are', async ({ company, page }) => {

@@ -96,10 +96,12 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
    * card come the names of those at its planet. @param {(Named & { place: string | null })[]} fliers the members in the picture */
   function write(fliers) {
     const { named: asked, turned, pointed, told, came, chain, order, begun, drawn, thumbs, decided, coming } = now()
-    const gives = asked && (due || Math.abs(turned - widened) > (STRETCH / lap) * 2 * Math.PI)
+    // A name that is not in the page yet has no width to ask for.
+    const waits = asked && order.some(({ title }) => !title.isConnected)
+    const gives = asked && !waits && (due || Math.abs(turned - widened) > (STRETCH / lap) * 2 * Math.PI)
     if (gives) give()
     // The many cards of a large system get their widths in one picture and come with the next: both take long.
-    const named = asked && (stood || !gives || order.length <= LARGE)
+    const named = asked && !waits && (stood || !gives || order.length <= LARGE)
     if (asked && !named) ask()
     stood = named
     const { w, h } = V.size

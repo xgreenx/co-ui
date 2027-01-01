@@ -29,8 +29,13 @@ const HEIGHTS = [1, 0.6, 0.3]
 const TOGETHER = 0.6
 const LOOSE = 1.18
 const TRIES = 800
-/** More planets than this are a large system: nearly none of its cards would find room with the whole in sight, so none is sought. */
+/** More planets than this are a large system: its seats and its view are chosen without a look at the cards, which takes long and is done at each change. */
 export const LARGE = 160
+/**
+ * In a large system room is sought for the cards where the screen has so much for each planet, px². With half of it few
+ * cards are wider for the search, and it takes half a second with 300 planets; with much more it takes a tenth.
+ */
+const ROOMY = 5000
 /** So much of the plane each planet needs at least, px²: nearer to the sun not all found a place. */
 const AREA = 5000
 /** The orbits, and outside them that of the finished pieces, which has no line. */
@@ -214,7 +219,7 @@ function nearPairs(order, ys, apart, meet) {
 
 /**
  * From where the whole system is seen, and how wide the card of each planet may be there so that it covers no other, no
- * sign and no planet. In a large system each is as wide as a narrow one, and the view has the most room for the planets.
+ * sign and no planet. In a large system the view has the most room for the planets, and where they stand close each card is as wide as a narrow one.
  * @param {Seats} placed @param {(id: string) => { radius: number, mark: { hidden: unknown }, mail: unknown }} planet its red mark and its letter count where they stand @param {{ w: number, h: number, top: number, foot: number, right: number, touch?: boolean }} size of the space and what lies over it, px, and whether a finger points in it
  */
 export function measure({ at }, planet, { w: all, h, top, foot, right: end, touch }) {
@@ -354,7 +359,7 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
      * @param {number} turned @param {number} on @returns {Map<string, { wide: number, down: number, tall: boolean }>}
      */
     cards(turned, on) {
-      if (large) return new Map(spots.map(({ id }) => [id, { wide: CARD.narrow, down: 0, tall: false }]))
+      if (large && w * free < ROOMY * spots.length) return new Map(spots.map(({ id }) => [id, { wide: CARD.narrow, down: 0, tall: false }]))
       const px = spots.map(({ planet }) => (planet.radius * lens) / far)
       const things = spots.map(({ planet }, n) => ({ left: signs(px[n]), begins: past(px[n]), over: Math.max(px[n] + 2, planet.mark.hidden ? 0 : signs(px[n])), under: Math.max(px[n] + 2, planet.mail ? signs(px[n]) : 0) }))
       const ways = Array.from({ length: AHEAD }, (_, i) => spots.map(({ r, a, y }) => seen(r, a + turned + (i / (AHEAD - 1)) * on, y, best)))
