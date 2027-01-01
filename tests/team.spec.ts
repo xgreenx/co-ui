@@ -287,7 +287,6 @@ for (const width of [1280, 700]) {
   })
 }
 
-// Break: go by when each piece was taken, whatever the chat holds.
 // Breaks: go by the turn alone; leave out for what a member waits; say "Free" of who has a piece; or leave out who reviews.
 test('a task that somebody has is in work between two turns too, with who has it and what they wait for', async ({ company, page }, info) => {
   three(company)
@@ -325,7 +324,34 @@ test('a task that somebody has is in work between two turns too, with who has it
   dev!.stands = { is: 'unable', why: 'limit' }
   await says('In work', ['Calendar: a piecedev-1, out of usage', 'Basket: a piecedev-1, out of usage'])
 
-  task.rows.find(({ id }) => id === 'Calendar')!.taken = null
+  // What one piece waits for is not told of another.
+  for (const id of ['Calendar', 'Basket']) task.rows.find((row) => row.id === id)!.taken = since
+  Object.assign(dev!, { holds: null, stands: { is: 'waits', for: 'review', task: task.id, row: 'Calendar', whom: [], since } })
+  await says('In work', ['Calendar: a piecedev-1, waits for a review', 'Basket: a piecedev-1, waits for a review for Calendar'])
+  const light = status.locator(':scope > .runs')
+  await expect(light).toBeHidden()
+  // At work on another task, they leave what waits for the owner in its place, and the team says the same.
+  Object.assign(dev!, { state: 'working', stands: null, holds: { action: 'Stops', task: 'T-0002', row: 'Stops', waits: null } })
+  answers.waits!.items = items.slice(0, 1)
+  await says('Waits for you', ['Calendar: a piecedev-1, has something else in hand', 'Basket: a piecedev-1, has something else in hand'])
+  await expect(light).toBeHidden()
+  await page.locator('#card .team').getByRole('button', { name: 'Open Team' }).click({ position: { x: 20, y: 12 } })
+  await expect(people.first().locator('b')).toHaveText('Has something else in hand')
+  dev!.holds = { action: 'Basket', task: task.id, row: 'Basket', waits: null }
+  await says('In work', ['Calendar: a piecedev-1, has something else in hand', 'Basket: a piecedev-1'])
+  await expect(light).toBeVisible()
+  answers.waits!.items = []
+  // Of an owner who is not among the members nothing is known but that they have it.
+  answers.members!.members = [two!, rev!]
+  await says('In work', ['Calendar: a piecedev-1, not known here', 'Basket: a piecedev-1, not known here'])
+  await expect(light).toBeHidden()
+  answers.members!.members = [dev!, two!, rev!]
+  // A piece on hold is nobody's work.
+  Object.assign(dev!, { state: 'idle', holds: null })
+  for (const row of task.rows) Object.assign(row, { on_hold: row.taken && 'until spring' })
+  await says('Nobody works on it now', [])
+
+  for (const row of task.rows) Object.assign(row, { on_hold: null, taken: null })
   Object.assign(dev!, { stands: null, holds: null })
   rev!.holds = { action: 'review of site#12', task: task.id, row: null, waits: null }
   await says('In work', ['review of site#12rev-1'])
@@ -338,6 +364,7 @@ test('a task that somebody has is in work between two turns too, with who has it
   await says('Nobody works on it now', [])
 })
 
+// Break: go by when each piece was taken, whatever the chat holds.
 test('of one with several pieces a task names the one in their chat', async ({ company, page }) => {
   three(company)
   const [task] = company.answers.tasks!.tasks

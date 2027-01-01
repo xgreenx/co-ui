@@ -7,8 +7,10 @@ import { nameOf } from './named.js'
 
 /** @import { Member, Parts, Row, Still } from './answers.js' */
 
+export const AT_WORK = 'At work'
+
 /** How a member stands, in words, where nothing says why. */
-const STANDS = { working: 'At work', idle: 'At rest', stuck: 'Waits for an answer in its own window', headless: 'Asleep until a message comes', down: 'Not running', off: 'Out of usage for now' }
+const STANDS = { working: AT_WORK, idle: 'At rest', stuck: 'Waits for an answer in its own window', headless: 'Asleep until a message comes', down: 'Not running', off: 'Out of usage for now' }
 
 const WAITS = { run: 'Waits for a test run', review: 'Waits for a review', answer: 'Waits for an answer', merge: 'Waits for a merge' }
 const UNABLE = { off: 'Switched off', limit: 'Out of usage', question: STANDS.stuck, down: STANDS.down }

@@ -35,7 +35,7 @@ export function working(team) {
         const all = mates(task, parts, since, rows)
         team.more.textContent = all.length ? `${all.length}` : ''
         team.fill(crew(all, parts))
-        swap(people, everyone(all, parts))
+        swap(people, everyone(all, parts, task))
         return all
       }
       return drawTeam()

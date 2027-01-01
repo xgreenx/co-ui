@@ -124,7 +124,6 @@ test('the pieces of a task the company numbered have planets of their own', () =
   numbered([])
 })
 
-// Breaks: leave out the first task of all, or whether a piece is theirs.
 // Breaks: leave the task's id where a piece's planet belongs, or show who has something of another task.
 test('inside a task a member is at the piece that their chat holds, between two turns too', () => {
   const { tasks } = company()
@@ -141,6 +140,7 @@ test('inside a task a member is at the piece that their chat holds, between two 
   expect(at({ task: 'T-0099', row: 'Paths' })).toEqual([])
 })
 
+// Breaks: leave out the first task of all, or whether a piece is theirs.
 test('inside a task those at work are who works on a piece of it now', () => {
   const { tasks } = company()
   const owned = (id: string, ...owners: string[]) => ({ ...tasks[0]!.rows[0]!, id, owners })

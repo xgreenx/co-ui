@@ -1,4 +1,6 @@
-import type { Moved, OpenAsk } from '../page/answers.js'
+import type { InChat, Member, Moved, OpenAsk } from '../page/answers.js'
+import { links } from '../page/ring/links.js'
+import { sample } from './answers.js'
 import { expect, test } from './open.js'
 
 const line = (kind: string) => `#ring .line.${kind}`
@@ -26,6 +28,15 @@ test('the ring shows who waits for whom, and a member tells what it waits for', 
   await page.screenshot({ path: info.outputPath('ring.png') })
   await ring.getByRole('button', { name: 'Garden shop' }).click()
   await expect(page.getByRole('dialog', { name: 'Garden shop' })).toBeVisible()
+})
+
+// Breaks: go by the turn alone in page/ring/links.js.
+test('a member between two turns on a piece is not told from one in a turn', () => {
+  const holds = { action: 'Till', task: 'T-0001', row: 'Till', waits: null }
+  const member = (name: string, holds: InChat | null): Member => ({ name, role: null, state: 'idle', since: null, stands: null, holds })
+  const members = { members: [member('has', holds), member('waits', { ...holds, waits: 'its review' }), member('free', null)] }
+  const traffic = { ...sample().traffic, since: '2026-05-04T10:00:00Z', messages: [] }
+  expect(links({ members, traffic, asks: [], waits: null })!.members.map(({ name, working }) => [name, working])).toEqual([['has', true], ['waits', false], ['free', false]])
 })
 
 // Break: say that nobody waits for a member whose only question is an old one.

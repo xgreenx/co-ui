@@ -58,8 +58,6 @@ test('what holds a member is what the daemon says, not its last ask', () => {
   ])
 })
 
-/** Breaks, each in turn: let a review, a parked ask or one of the last minute bring two together; pair the newest ask
- * first; or let one be in two meetings. */
 // Breaks: go by the turn alone, or put a member at the first task with a piece of theirs.
 test('a member is at the task that their chat holds, at work between two turns too', () => {
   const [task] = sample().tasks.tasks
@@ -82,6 +80,8 @@ test('a member is at the task that their chat holds, at work between two turns t
   expect(now({ holds: { action: 'Till', task: 'T-0009', row: 'Till', waits: null } }), 'a task that is not shown').toBe('work T-0001')
 })
 
+/** Breaks, each in turn: let a review, a parked ask or one of the last minute bring two together; pair the newest ask
+ * first; or let one be in two meetings. */
 test('who asks and who is asked meet at the task of the first', () => {
   const { tasks } = sample().tasks
   const [task] = tasks
