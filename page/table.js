@@ -55,7 +55,7 @@ const going = new Set()
 const talks = new Map()
 /** How many reads of a talk have begun. */
 let asks = 0
-/** Which of them gave each row what `talks` has, by key. @type {Map<string, number>} */
+/** Which of them gave each row the last talk that came, by key. @type {Map<string, number>} */
 const askedAs = new Map()
 /** Each epic's place on the page and its head, which stay from one read to the next. @type {Map<string, { section: HTMLElement, head: HTMLButtonElement, sums: HTMLElement, place: Place }>} */
 const sections = new Map()
@@ -742,6 +742,7 @@ async function talkOf(key) {
     } while (before)
     if (outdated()) return
     talks.set(key, { said: all, lacks, goes })
+    askedAs.set(key, mine)
     // Nothing is drawn anew while he writes, and then he wants to know who reads it.
     const by = pieces.get(key)?.node.querySelector('.readby')
     if (by && by.textContent !== readBy(goes)) by.textContent = readBy(goes)
@@ -749,7 +750,6 @@ async function talkOf(key) {
     if (outdated()) return
     talks.set(key, null)
   }
-  askedAs.set(key, mine)
   draw()
 }
 

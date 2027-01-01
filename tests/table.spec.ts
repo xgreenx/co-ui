@@ -203,6 +203,19 @@ test('a talk asked for earlier that comes last does not take the place of a newe
   await expect(calendar.locator(SAID)).toHaveCount(3)
 })
 
+// Break: count a read that failed as the newest answer.
+test('a talk that comes after a later ask for it failed is shown', async ({ company, page }) => {
+  const late = Promise.withResolvers<Talk>()
+  let asks = 0
+  company.part = () => (asks++ ? null : late.promise)
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  await expect(calendar.locator('.open > .quiet')).toHaveText(/^The comments did not load/)
+  late.resolve({ entries: talk().reverse(), next: null, hidden: 0 })
+  await expect(calendar.locator(SAID)).toHaveCount(2)
+})
+
 /** Breaks: send `seen` as the talk is read, before it is drawn. */
 test('an answer that comes while he writes counts as seen once it is drawn', async ({ company, page }) => {
   company.answers['page.talk'] = { entries: talk().reverse(), next: null, hidden: 0 }
