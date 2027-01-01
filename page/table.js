@@ -5,6 +5,7 @@
 import { AGAIN_MS, byId, clock, day, el, linked, moment, plainButton, prLink, styled } from './dom.js'
 import { finger, lifted } from './finger.js'
 import { store, stored } from './kept.js'
+import { chained, finished, lasting } from './progress.js'
 import { sending } from './say/sending.js'
 import { askWord, say, seen } from './send.js'
 import { settle } from './settle.js'
@@ -49,7 +50,7 @@ const told = new Map()
 const going = new Set()
 /** The comments of each opened row with their answers, by key, as last read; null where they did not load. @type {Map<string, Said[] | null>} */
 const talks = new Map()
-/** Each epic's place on the page and its head, which stay from one read to the next. @type {Map<string, { section: HTMLElement, head: HTMLButtonElement, sums: HTMLElement, place: Place }>} */
+/** Each epic's place on the page and its head, which stay from one read to the next. @type {Map<string, { section: HTMLElement, head: HTMLButtonElement, sums: HTMLElement, chain: HTMLElement, place: Place }>} */
 const sections = new Map()
 /** Each piece as last drawn, with what it was drawn from: one whose answer is the same stays as it is. Its minutes count on by themselves. @type {Map<string, { from: string, node: HTMLElement, counts: Count[] }>} */
 const pieces = new Map()
@@ -470,16 +471,19 @@ function epicOf(epic, rows) {
     const place = placeField(`Place of ${name} among all epics`, (at) =>
       table && press({ says: 'place_task', task: epic.id, at, base: table.bases.board }, `Moving ${epic.id}`))
     const sums = el('p', 'quiet sums')
-    const section = el('section', 'epic', el('h2', '', handle, place.node, head), sums)
+    const chain = el('p', 'quiet chain')
+    const section = el('section', 'epic', el('h2', '', handle, place.node, head), sums, chain)
     section.dataset.epic = epic.id
-    at = { section, head, sums, place }
+    at = { section, head, sums, chain, place }
     sections.set(epic.id, at)
   }
   // The head stays and its words change, so the keyboard stays on it; its arrow is drawn by its style.
   at.head.textContent = at.head.title = epic.title ?? epic.id
   at.place.holds(epic.place)
   const part = rows.length < epic.sum.rows ? `${rows.length} shown of ` : ''
-  at.sums.textContent = [`${part}${counted(epic.sum.rows, 'piece')}, ${counted(epic.sum.points, 'point')}`, stages(epic.sum)].filter(Boolean).join(' · ')
+  at.sums.textContent = [`${part}${counted(epic.sum.rows, 'piece')}, ${counted(epic.sum.points, 'point')}`, epic.filled ? finished(epic) : '', stages(epic.sum)].filter(Boolean).join(' · ')
+  at.chain.textContent = chained(epic.chain)
+  at.chain.hidden = !at.chain.textContent
   at.head.ariaExpanded = `${!closed}`
   const words = sought()
   at.head.ariaDisabled = `${!!words}`
@@ -490,7 +494,7 @@ function epicOf(epic, rows) {
   for (const row of here.sort((one, other) => (struck.get(one.key) ?? 0) - (struck.get(other.key) ?? 0))) {
     drawn.splice(Math.min(struck.get(row.key) ?? 0, drawn.length), 0, goneOf(epic, row))
   }
-  settle(at.section, [at.section.firstElementChild ?? at.head, at.sums, ...drawn, ...gones])
+  settle(at.section, [at.section.firstElementChild ?? at.head, at.sums, at.chain, ...drawn, ...gones])
   return at.section
 }
 
@@ -875,9 +879,6 @@ addEventListener('keydown', (event) => {
 new ResizeObserver(() => document.documentElement.style.setProperty('--bar', `${bar.offsetHeight}px`)).observe(bar)
 void run()
 
-/** Minutes as co writes them: `0 min`, `1 h`, `10 h 5 min`. @param {number} minutes */
-const minutes = (minutes) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`)
-
 /** Whole minutes from `at` to `now`. @param {string} at @param {number} now */
 const since = (at, now) => Math.max(0, Math.floor((now - Date.parse(at)) / 60_000))
 
@@ -886,9 +887,9 @@ function timeOf({ given, parts, at, runs, merged }, now) {
   const grown = (/** @type {TimePart} */ part) => (runs === part ? since(at, now) : 0)
   const [work, reviews, queue] = [parts.work + grown('work'), parts.reviews + grown('reviews'), parts.queue + grown('queues')]
   const used = work + reviews + queue
-  const left = used <= given ? `${minutes(given - used)} left` : `${minutes(used - given)} over`
-  const ago = merged ? `; merged ${minutes(since(merged, now))} ago` : ''
-  return `${minutes(used)} of ${minutes(given)} used: ${minutes(work)} of work, ${minutes(reviews)} for reviews, ${minutes(queue)} in queues; ${left}${ago}`
+  const left = used <= given ? `${lasting(given - used)} left` : `${lasting(used - given)} over`
+  const ago = merged ? `; merged ${lasting(since(merged, now))} ago` : ''
+  return `${lasting(used)} of ${lasting(given)} used: ${lasting(work)} of work, ${lasting(reviews)} for reviews, ${lasting(queue)} in queues; ${left}${ago}`
 }
 
 /** A text that changes with the minutes. @typedef {{ node: HTMLElement, says: (now: number) => string }} Count */
@@ -936,7 +937,7 @@ function chatOf(request, name) {
 const answerOf = ({ by, decision, at }, counts) => [
   reader(by), ' ',
   el('span', decision, decision === 'approve' ? 'approved' : 'asked for changes'), ' ',
-  ticking(counts, el('span', ''), (now) => `${minutes(since(at, now))} ago`),
+  ticking(counts, el('span', ''), (now) => `${lasting(since(at, now))} ago`),
 ]
 
 /** How a review stands: who reads it, what was answered, or why nobody reads it. @param {RowRequest} request @param {Review} review @param {Count[]} counts @returns {(Node | string)[]} */
@@ -945,9 +946,9 @@ function standingOf(request, review, counts) {
     case 'given':
       return answerOf(review, counts)
     case 'read':
-      return [review.by === 'held' ? reader(review.by) : chatOf(request, review.by.known), ' ', ticking(counts, el('span', ''), (now) => `reads for ${minutes(since(review.since, now))}`)]
+      return [review.by === 'held' ? reader(review.by) : chatOf(request, review.by.known), ' ', ticking(counts, el('span', ''), (now) => `reads for ${lasting(since(review.since, now))}`)]
     case 'free':
-      return [ticking(counts, el('span', ''), (now) => `free for ${minutes(since(review.since, now))}`)]
+      return [ticking(counts, el('span', ''), (now) => `free for ${lasting(since(review.since, now))}`)]
     case 'waits_for_design':
       return ['waits for the answer about the design']
     case 'nobody_can':

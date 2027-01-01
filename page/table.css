@@ -27,7 +27,7 @@ html { --bar: 4rem; scroll-padding-top: calc(var(--bar) + var(--touch)); }
 .epic-head::before { content: '▾ '; }
 .epic-head[aria-expanded=false]::before { content: '▸ '; }
 /* How much the epic holds goes with its pieces: its head alone stays. */
-.sums { margin: 0; padding: 0 1rem 0.5rem; font-size: var(--t-small); background: var(--soft); }
+.sums, .chain { margin: 0; padding: 0 1rem 0.5rem; font-size: var(--t-small); background: var(--soft); }
 
 .piece { display: grid; grid-template-columns: 5.5rem 1fr 13rem 7rem; gap: 0.5rem 1rem; padding: 0.75rem 1rem; border-top: 1px solid var(--line); }
 .piece.off .what { text-decoration: line-through; opacity: 0.55; }

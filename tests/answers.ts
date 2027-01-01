@@ -106,9 +106,9 @@ export const said = {
     return [
       { table: { epics: keyed.map(({ task }) => task.id), bases: all.bases ?? { board: 0, global: 0 }, hidden: 0, unread_in: [], partly_in } },
       { order: order.map(({ key }) => key) },
-      ...keyed.map(({ task: { last: _, goal, orbit, placed, merges_without_owner, filled, spec, decisions, prs, blockers, ...task }, rows }) =>
+      ...keyed.map(({ task: { last: _, goal, orbit, placed, merges_without_owner, filled, points, chain, spec, decisions, prs, blockers, ...task }, rows }) =>
         ({ epic: { ...task, new: task.new ?? false, base: task.base ?? 0, cancelled: [], rows: rows.map(({ key }) => key),
-          more: { goal, orbit, placed, merges_without_owner, filled, spec, blockers } } })),
+          more: { goal, orbit, placed, merges_without_owner, filled, points, chain, spec, blockers } } })),
       ...keyed.map(({ task: { id, decisions } }) => ({ decided: { task: id, decisions } })),
       ...keyed.map(({ task: { id, prs } }) => ({ requests: { task: id, prs } })),
       ...keyed.map(({ task: { id, last } }) => ({ last: { task: id, last } })),
@@ -129,8 +129,13 @@ export function told({ epics, sum: _, ...head }: Table): TopicChange['set'] {
   return [
     { table: { ...head, epics: placed(epics, ({ place }) => place, ({ id }) => id) } },
     { order: placed(rows, ({ global }) => global, ({ key }) => key) },
-    ...epics.map(({ place: _, sum: __, rows, ...epic }) =>
-      ({ epic: { ...epic, rows: placed(rows, ({ place }) => place, ({ key }) => key), more: null } })),
+    // What co reads beside the table comes in `more`, where a test gives some of it.
+    ...epics.map(({ place: _, sum: __, rows, filled, points, chain, ...epic }) => {
+      const more = filled || chain
+        ? { goal: null, orbit: null, placed: null, merges_without_owner: false, filled: filled ?? null, points, chain, blockers: [] }
+        : null
+      return { epic: { ...epic, rows: placed(rows, ({ place }) => place, ({ key }) => key), more } }
+    }),
     ...rows.map(({ place: _, global: __, ...row }) => ({ row: { ...row, more: null } })),
   ]
 }

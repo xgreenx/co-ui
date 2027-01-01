@@ -198,7 +198,7 @@ test('a new blocker to the owner is counted, though his list stands', async ({ c
 })
 
 // Breaks: say "0 points" where no piece says any; swap the open and the done ones; or tell a sum as whole that leaves pieces out.
-test('the tile of the pieces tells the points that are open and done, where any piece says some', async ({ company, page }) => {
+test('the tile of the pieces tells the points that are open and done, where any piece says some', async ({ company, page }, info) => {
   await company.open('/#task/T-0001')
   const lines = page.locator('#card .tile.parts .body p')
   await expect(lines).toHaveText(['7 open', '18 done, 36 points'])
@@ -206,11 +206,18 @@ test('the tile of the pieces tells the points that are open and done, where any 
   task.points = { open: 1, done: 0, open_without: 6, done_without: 18 }
   company.move('store')
   await expect(lines).toHaveText(['7 open, 1+ points', '18 done'])
+  // The tile has room for the time alone, its page says the whole.
+  task.chain = { pieces: 4, elsewhere: 1, minutes: 200, without: 1, stuck: 0 }
+  company.move('store')
+  await expect(lines).toHaveText(['7 open, 1+ points', '18 done', 'chain: at least 3 h 20 min'])
+  await page.locator('#card .tile.parts').screenshot({ path: info.outputPath('tile.png') })
   await page.getByRole('button', { name: 'Open Pieces' }).click({ position: { x: 20, y: 12 } })
   await expect(page.locator('#card .page')).toContainText('Without points, so in no sum: 6 open.')
+  await expect(page.locator('#card .page')).toContainText('Longest chain: 4 pieces, 1 of other epics, at least 3 h 20 min')
   await page.keyboard.press('Escape')
   // An older co sends none.
   delete task.points
+  delete task.chain
   company.move('store')
   await expect(lines).toHaveText(['7 open', '18 done'])
 })
