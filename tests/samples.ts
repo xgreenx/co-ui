@@ -1340,7 +1340,13 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
             "role": "developer",
             "state": "working",
             "since": "2026-05-04T10:00:00+00:00",
-            "stands": null
+            "stands": null,
+            "holds": {
+              "action": "Calendar",
+              "task": "T-0001",
+              "row": "Calendar",
+              "waits": null
+            }
           }
         },
         {
@@ -1349,7 +1355,13 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
             "role": "developer",
             "state": "idle",
             "since": "2026-05-02T09:00:00+00:00",
-            "stands": null
+            "stands": null,
+            "holds": {
+              "action": "review of site#12",
+              "task": "T-0001",
+              "row": null,
+              "waits": "its merge"
+            }
           }
         },
         {
@@ -1361,7 +1373,8 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
             "stands": {
               "is": "unable",
               "why": "off"
-            }
+            },
+            "holds": null
           }
         },
         {
@@ -1377,7 +1390,8 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
               "row": null,
               "whom": [],
               "since": "2026-05-04T10:08:00+00:00"
-            }
+            },
+            "holds": null
           }
         }
       ],

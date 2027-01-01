@@ -8,7 +8,10 @@ const LONG = 'The days without delivery, with every holiday of each town the gar
 test('a member in the list says which piece they hold, of several the latest, and since when they are at work', async ({ company, page }, info) => {
   await page.clock.setFixedTime(NOW)
   // How each one stands, from its state alone, as a co before `stands` tells it.
-  for (const member of company.answers.members!.members) delete member.stands
+  for (const member of company.answers.members!.members) {
+    delete member.stands
+    delete member.holds
+  }
   const [shop, bus, , maps] = company.answers.tasks!.tasks
   const held = shop.rows[0]!
   const piece = (id: string, written: string | null, on_hold: string | null = null) => ({ ...held, id, label: id, taken: null, written, on_hold })
@@ -73,6 +76,7 @@ test('the list says what a member waits for, that they are free, or why they can
     [{ is: 'unable', why: 'limit' }, /Out of usage since/],
   ]
   member.state = 'idle'
+  member.holds = null
   for (const [stands, words] of told) {
     member.stands = stands
     await company.open('/#ring')
