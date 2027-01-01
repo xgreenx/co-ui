@@ -339,11 +339,12 @@ addEventListener('popstate', ({ state }) => {
   if (turned(state)) return
   const before = views.view()
   views.draw()
-  if (views.view() !== before) scrollTo({ top: 0, behavior: 'instant' })
+  const turns = views.view() !== before
+  if (turns) scrollTo({ top: 0, behavior: 'instant' })
   views.role()
-  reading.opened(views.view() !== before)
+  reading.opened(turns)
   void card.draw()
-  views.entry()
+  views.entry(turns)
   if (state?.page) return
   if (owed) {
     owed = false

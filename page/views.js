@@ -9,7 +9,7 @@ import { readTo } from './visit.js'
 /**
  * A view draws the answers, and the roles' view the one that the address names. One that holds a list can show an entry,
  * and hears whether it is in sight: a card over it leaves it there.
- * @typedef {{ update(parts: Parts, role?: string): void, show?(key: string): void, seen?(on: boolean): void }} View
+ * @typedef {{ update(parts: Parts, role?: string): void, show?(key: string, comes: boolean): void, seen?(on: boolean): void }} View
  */
 
 /** Each view's place and its link; the address names it, and the first where it names none. */
@@ -163,9 +163,10 @@ export function viewed({ reading, now, tools, sends, says, moves, sending, draw,
 
   /** The question that the address names. */
   const named = () => location.hash.match(/^#waits\/(.+)$/)?.[1]
-  function showNamed() {
+  /** @param {boolean} [comes] whether he came to the view just now */
+  function showNamed(comes = true) {
     const key = named()
-    if (key) opened.get('waits')?.show?.(key)
+    if (key) opened.get('waits')?.show?.(key, comes)
   }
 
   /** The views in the menu until the owner chooses, as many as the row holds: the table first, the disk with the room left last. @type {string[]} */

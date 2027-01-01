@@ -79,10 +79,10 @@ export function waits(view, acts, above, says) {
     one.over()
   }
 
-  /** Opens the one that his press named, and leads there. @param {string} key */
-  function show(key) {
+  /** Opens the one that the address names, and leads there; he may read in the middle of one that stands open. @param {string} key @param {boolean} comes whether he came to the view just now */
+  function show(key, comes) {
     const one = drawn.get(key)
-    if (!one) return
+    if (!one || (one.item.open && !comes)) return
     one.item.open = true
     one.line.scrollIntoView({ block: 'start' })
   }
@@ -139,7 +139,7 @@ export function waits(view, acts, above, says) {
       draw(parts)
       const its = named === undefined ? undefined : drawn.get(named)
       if (first && its) {
-        if (!stood) show(/** @type {string} */ (named))
+        if (!stood) show(/** @type {string} */ (named), true)
         else its.item.open = true
       }
       stood ||= drawn.size > 0
