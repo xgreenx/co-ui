@@ -5,23 +5,23 @@ import { behind } from './behind.js'
 import { asks, questions } from './card/asks.js'
 import { decided } from './card/decisions.js'
 import { urgent } from './card/first.js'
-import { pieceIn } from './card/piece.js'
+import { heading } from './card/head.js'
+import { planned } from './card/piece.js'
 import { listing } from './card/pieces.js'
 import { specified } from './card/spec.js'
 import { standing } from './card/status.js'
 import { working } from './card/team.js'
-import { TITLES, button, icon, ring, tile } from './card/tile.js'
+import { TITLES, button, icon, tile } from './card/tile.js'
 import { slider } from './glass.js'
 import { held } from './held.js'
 import { another, called, el } from './dom.js'
-import { some } from './parts.js'
 import { plan, said } from './source.js'
 import { planetOf } from './space/ids.js'
 import { steady } from './steady.js'
 import { talk } from './talk.js'
 import { listed, opens } from './waiting.js'
 
-/** @import { Parts, PlanRow, Task } from './answers.js' */
+/** @import { Parts, Task } from './answers.js' */
 /** @import { buttons } from './press.js' */
 /** @import { ways } from './say/ways.js' */
 /** @typedef {import('./card/tile.js').Name} Name */
@@ -44,12 +44,7 @@ let spoken
  * @param {{ open: (page: Name) => void, shut: () => void, on: () => (() => void) | undefined }} step a page of it opens by a step that "back" takes again; `on` leads to a question on another card, where one waits
  */
 export function card(place, acts, says, close, turned, step) {
-  const title = el('h2', '')
-  title.id = 'card-title'
-  title.tabIndex = -1
-  const share = ring()
-  const sub = el('p', 'quiet')
-  const top = el('div', 'top', share.place, el('div', '', title, sub), button('round glass', 'Close', close, icon('close')))
+  const top = heading(button('round glass', 'Close', close, icon('close')))
 
   const status = tile('status', step.open)
   const needs = tile('needs', step.open)
@@ -77,7 +72,7 @@ export function card(place, acts, says, close, turned, step) {
   const chat = button('bubble glass', 'Chat', () => step.open('chat'), icon('chat'), mark)
   chat.dataset.opens = ''
   const unread = el('p', 'tile glass unread', 'What waits for you can’t be read right now.')
-  const home = el('div', 'home', top, ...[status, needs, decisions, pieces, team, features].map((one) => one.place), unread)
+  const home = el('div', 'home', top.place, ...[status, needs, decisions, pieces, team, features].map((one) => one.place), unread)
   const first = urgent(needs, home, acts, says, turned, step.on)
 
   const back = button('round glass', 'Back', step.shut, icon('back'))
@@ -89,27 +84,22 @@ export function card(place, acts, says, close, turned, step) {
   const list = listing(pieces)
   const crew = working(team)
   const words = (spoken ??= talk(says.send, says.goes, async (task, place) => (await import('./send.js')).seen(task, place)))
-  /** All rows of its plan; none until they are read. @type {PlanRow[] | undefined} */
-  let rows
-  /** Whether the last read of it got no answer. */
-  let missed = false
+  const plans = planned()
   /** What stands on the card. @type {Parameters<typeof show> | undefined} */
   let stood
   /** A piece is told by the plan alone. */
-  const planned = () => void (stood?.[2] !== undefined && show(...stood))
-  const takes = held(plan, (came) => {
-    const { spec } = came
-    rows = came.rows
-    missed = false
+  const again = () => void (stood?.[2] !== undefined && show(...stood))
+  const takes = held(plan, ({ rows, spec }) => {
+    plans.read(rows)
     goals.read(spec)
     crew.read(rows)
     list.read(rows)
-    planned()
+    again()
   }, () => {
-    missed = true
+    plans.lost()
     list.lost()
     goals.lost()
-    planned()
+    again()
   })
   /** What each page holds. @type {Record<Name, HTMLElement[]>} */
   const inside = {
@@ -173,7 +163,7 @@ export function card(place, acts, says, close, turned, step) {
     asked.left()
     home.inert = drop.hidden = chat.hidden = false
     // The tile of an answered question may be gone.
-    ;(from.checkVisibility() ? from : title).focus({ preventScroll: true })
+    ;(from.checkVisibility() ? from : top.title).focus({ preventScroll: true })
   }
 
   /** @param {Task} task @param {Parts} parts @param {string} [row] the id of the piece of it that stands here in its place */
@@ -198,19 +188,15 @@ export function card(place, acts, says, close, turned, step) {
     }
     // Another plan may have pieces of the same names.
     if (takes.show(task.id)) {
-      rows = undefined
-      missed = false
+      plans.clear()
       goals.another()
       crew.another()
       list.another()
     }
-    const piece = row === undefined ? undefined : rows && pieceIn(task, rows, row, parts)
+    const piece = row === undefined ? undefined : plans.piece(task, row, parts)
     within = row === undefined ? undefined : called(task)
-    title.textContent = piece?.name ?? row ?? called(task)
-    share.place.hidden = !task.filled || !!within
-    // On a narrow card the end of a long name is cut, and not the points.
-    sub.textContent = within ? (piece && piece.points !== null ? `${some(piece.points, 'point')}, a piece of ${within}` : `A piece of ${within}`) : task.filled ? `${task.filled.done} of ${task.filled.all} pieces done` : ''
-    if (task.filled) share.fill(task.filled.done / task.filled.all)
+    if (row === undefined) top.task(task)
+    else top.piece(task, row, piece)
     // The server tells which decisions, features and questions are the task's, and of no piece.
     for (const one of [pieces, decisions]) one.place.hidden = !!within
     // Of a task its own tile says whether it stands, and until then it moves no other.
@@ -233,7 +219,7 @@ export function card(place, acts, says, close, turned, step) {
     waiting = own.length
 
     const works = crew.show(task, parts, on.length, held)
-    if (within) stands.piece(piece ?? (rows ? 'This piece is not in the plan' : missed ? 'The plan can’t be read right now' : 'Reading the plan…'), works)
+    if (within) stands.piece(piece ?? plans.why(), works)
     else {
       stands.show(task, parts, own, left, busy)
       list.show(task)
@@ -290,7 +276,8 @@ export function card(place, acts, says, close, turned, step) {
       stands.clear()
       takes.clear()
       crew.clear()
-      rows = stood = undefined
+      plans.clear()
+      stood = undefined
       place.replaceChildren()
     },
   }

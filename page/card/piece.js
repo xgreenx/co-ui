@@ -26,3 +26,28 @@ export function pieceIn(task, rows, id, parts = {}) {
     prs: task.prs.filter((pr) => pr.rows?.includes(id)),
   }
 }
+
+/** The plan that a card reads, for the piece that stands on it. */
+export function planned() {
+  /** All its rows; none until they are read. @type {PlanRow[] | undefined} */
+  let rows
+  /** Whether the last read got no answer. */
+  let missed = false
+  return {
+    /** @param {PlanRow[]} came */
+    read(came) {
+      rows = came
+      missed = false
+    },
+    lost: () => void (missed = true),
+    /** Another task's is on its way, or the card is gone. */
+    clear() {
+      rows = undefined
+      missed = false
+    },
+    /** @param {Task} task @param {string} id @param {Parts} parts */
+    piece: (task, id, parts) => rows && pieceIn(task, rows, id, parts),
+    /** Why it has no such piece. */
+    why: () => (rows ? 'This piece is not in the plan' : missed ? 'The plan can’t be read right now' : 'Reading the plan…'),
+  }
+}
