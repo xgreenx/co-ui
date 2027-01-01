@@ -5,7 +5,9 @@ import { REST_MS } from '../page/source.js'
 import { type Company, expect, hide, test } from './open.js'
 
 /** The lines of an opened row's talk. */
-const SAID = '.talk > ul > li'
+const SAID = '.log > ul > li'
+/** Brings the newest one in sight. */
+const toEnd = (piece: Locator) => piece.locator(SAID).last().scrollIntoViewIfNeeded()
 /** The talk co answers for the calendar row: its word and the answer to it. */
 const talk = (): Said[] => [
   { place: '1', day: '2026-05-04', at: '2026-05-04T09:00:00+00:00', kind: 'word', id: 'W-0002', text: 'When can I see the calendar?', task: 'T-0001', row: 'Calendar', readers: [], settled: [] },
@@ -85,6 +87,7 @@ test('a row opened is told to co as seen down to its newest entry, once', async 
   company.answers['page.talk'] = { entries: talk().reverse(), next: null, hidden: 0 }
   await company.open('/table.html')
   await page.locator('.piece').first().locator('.what').click()
+  await toEnd(page.locator('.piece').first())
   await expect.poll(() => company.seen).toEqual([{ send: 'seen', task: 'T-0001', row: 'Calendar', place: '2' }])
   await page.locator('.piece').first().locator('.what').click()
   await page.locator('.piece').first().locator('.what').click()
@@ -94,6 +97,7 @@ test('a row opened is told to co as seen down to its newest entry, once', async 
   company.answers['page.talk'] = { entries: [newer, ...talk().reverse()], next: null, hidden: 0 }
   company.move('store')
   await expect(page.locator('.piece').first().locator(SAID)).toHaveCount(3)
+  await toEnd(page.locator('.piece').first())
   await expect.poll(() => company.seen).toEqual([
     { send: 'seen', task: 'T-0001', row: 'Calendar', place: '2' },
     { send: 'seen', task: 'T-0001', row: 'Calendar', place: '3' },
@@ -117,6 +121,7 @@ test("a row's talk shows its notes and merges in their order, and the files of e
   const calendar = page.locator('.piece').first()
   await calendar.locator('.what').click()
   await expect(calendar.locator(SAID)).toHaveText([/^When can I see the calendar\?/, /^Today at noon\./, /^The days stand in one list\..*dev-1 · /, /^acme\/site\/pull\/12Merged · /])
+  await toEnd(calendar)
   await expect.poll(() => company.seen.map(({ place }) => place)).toEqual(['4'])
   const small = calendar.getByRole('link', { name: 'days.png' })
   await small.scrollIntoViewIfNeeded()
@@ -136,7 +141,47 @@ test('an entry of a kind that the table does not know stays unread', async ({ co
   const calendar = page.locator('.piece').first()
   await calendar.locator('.what').click()
   await expect(calendar.locator(SAID)).toHaveCount(2)
+  await expect(calendar.getByText('Some of what was said is not shown here.')).toBeVisible()
+  await toEnd(calendar)
   await expect.poll(() => company.seen).toEqual([{ send: 'seen', task: 'T-0001', row: 'Calendar', place: '2' }])
+})
+
+/** Breaks: send `seen` as the talk is drawn, wherever it stands. */
+test('the end of a long talk counts as seen once it is in sight', async ({ company, page }) => {
+  const long = Array.from({ length: 40 }, (_, i): Said => ({ place: `${40 - i}`, day: '2026-05-04', at: '2026-05-04T10:00:00+00:00', kind: 'note', by: 'dev-1', text: `Note ${40 - i}` }))
+  company.answers['page.talk'] = { entries: long, next: null, hidden: 0 }
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  await expect(calendar.locator(SAID)).toHaveCount(40)
+  await expect(calendar.locator(SAID).last()).not.toBeInViewport()
+  await page.waitForTimeout(300)
+  expect(company.seen).toEqual([])
+  await toEnd(calendar)
+  await expect.poll(() => company.seen.map(({ place }) => place)).toEqual(['40'])
+})
+
+/** Breaks: take the place from what was read, not from what stands in the table. */
+test('what is said at an opened row of a closed epic counts as seen once the epic opens', async ({ company, page }) => {
+  company.answers['page.talk'] = { entries: talk().reverse(), next: null, hidden: 0 }
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  await toEnd(calendar)
+  await expect.poll(() => company.seen.map(({ place }) => place)).toEqual(['2'])
+  const head = page.locator('.epic-head').first()
+  await head.click()
+  await expect(calendar.locator(SAID)).toHaveCount(0)
+  const newer = { ...talk()[1]!, place: '3', text: 'Or at one.' }
+  company.answers['page.talk'] = { entries: [newer, ...talk().reverse()], next: null, hidden: 0 }
+  const read = page.waitForResponse(/answers\/page\.talk/)
+  company.move('store')
+  await (await read).finished()
+  await page.waitForTimeout(300)
+  expect(company.seen.map(({ place }) => place)).toEqual(['2'])
+  await head.click()
+  await toEnd(calendar)
+  await expect.poll(() => company.seen.map(({ place }) => place)).toEqual(['2', '3'])
 })
 
 /** Breaks: send `seen` as the talk is read, before it is drawn. */
@@ -145,6 +190,7 @@ test('an answer that comes while he writes counts as seen once it is drawn', asy
   await company.open('/table.html')
   const calendar = page.locator('.piece').first()
   await calendar.locator('.what').click()
+  await toEnd(calendar)
   await expect.poll(() => company.seen.map(({ place }) => place)).toEqual(['2'])
   const field = calendar.getByRole('textbox')
   await field.fill('Sundays too?')
@@ -157,6 +203,7 @@ test('an answer that comes while he writes counts as seen once it is drawn', asy
   expect(company.seen.map(({ place }) => place)).toEqual(['2'])
   await field.blur()
   await expect(calendar.locator(SAID)).toHaveCount(3)
+  await toEnd(calendar)
   await expect.poll(() => company.seen.map(({ place }) => place)).toEqual(['2', '3'])
 })
 
@@ -329,9 +376,9 @@ test('the words of a comment between two stars stand bold', async ({ company, pa
   await company.open('/table.html')
   const calendar = page.locator('.piece').first()
   await calendar.locator('.what').click()
-  await expect(calendar.locator('.talk p strong')).toHaveText('noon')
+  await expect(calendar.locator('.log p strong')).toHaveText('noon')
   await expect(calendar.locator(SAID).last()).not.toContainText('**')
-  await expect(calendar.locator('.talk p a')).toHaveText('acme/site/pull/12')
+  await expect(calendar.locator('.log p a')).toHaveText('acme/site/pull/12')
 })
 
 // Break: let the stars of a path between backticks, or of another line, begin a bold word.
@@ -342,7 +389,7 @@ test('stars between backticks, or across a line, stand as they came', async ({ c
   await company.open('/table.html')
   const calendar = page.locator('.piece').first()
   await calendar.locator('.what').click()
-  await expect(calendar.locator('.talk p strong')).toHaveText('Today')
+  await expect(calendar.locator('.log p strong')).toHaveText('Today')
   await expect(calendar.locator(SAID).last()).toContainText('`gate/**` and `**/x**` move.')
   await expect(calendar.locator(SAID).last()).toContainText('** tomorrow')
 })
@@ -417,11 +464,11 @@ test('the field of a row says who reads a comment, also while he writes', async 
   await calendar.locator('.what').click()
   const reader = calendar.locator('.readby')
   // The line comes into room of its own, so the field stays under his hand.
-  const field = () => calendar.locator('.open').evaluate((open) => open.querySelector('textarea')!.offsetTop - (open.querySelector('.readby') as HTMLElement).offsetTop)
+  const field = () => calendar.locator('.open').evaluate((open) => open.querySelector('textarea')!.getBoundingClientRect().top - open.querySelector('.readby')!.getBoundingClientRect().top)
   const before = await field()
   come.resolve()
   await expect(reader).toHaveText('Waits, nobody works on it')
-  expect(await field()).toBe(before)
+  expect(await field()).toBeCloseTo(before, 1)
   await calendar.getByRole('textbox').fill('Sundays too?')
   answer({ is: 'piece', key, by: 'dev-1', works: false })
   company.move('store')

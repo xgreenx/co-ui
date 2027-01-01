@@ -4,7 +4,7 @@ import { day, el, fill } from './dom.js'
 import { attached } from './files.js'
 import { lifted } from './finger.js'
 import { svg } from './svg.js'
-import { after, line, patience } from './talk/line.js'
+import { after, line, patience, turns } from './talk/line.js'
 import { parts } from './talk/parts.js'
 import { called, stays } from './talk/place.js'
 import { readBy } from './talk/reads.js'
@@ -251,7 +251,7 @@ export function talk(send, goes, seen) {
       its.newest.again()
     },
     /** A member began or ended a turn, which only changes what stands at a word without an answer, and who works on a piece. */
-    turned: () => void (id && (its.goes()?.is === 'piece' || its.entries().some((one) => one.kind === 'word' && one.stands)) && its.newest.again()),
+    turned: () => void (id && turns(its.goes(), its.entries()) && its.newest.again()),
     /** No text of a talk that may no longer be shown stays in the page. */
     clear() {
       its.clear(id)

@@ -1,0 +1,36 @@
+/* What line.js draws, in the chat and in the table. */
+.log > h3 { margin: 1rem 0 0.6rem; text-align: center; }
+.log > ul { display: grid; gap: 0.8rem; }
+.log > ul > li { display: grid; gap: 0.3rem; max-width: 88%; }
+.log > ul > .asked { display: block; max-width: none; }
+.log > ul > li > p:first-child { padding: 0.6rem 0.9rem; border-radius: 1.1rem; white-space: pre-wrap; unicode-bidi: isolate; }
+.log .theirs { justify-self: start; justify-items: start; }
+.log .theirs > p { background: var(--soft); }
+.log .yours { justify-self: end; justify-items: end; }
+.log .yours > p:first-child { background: color-mix(in srgb, var(--glow) 26%, var(--base)); }
+.log .files { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; min-width: 0; max-width: 100%; }
+.log .files + .files { flex-direction: column; align-items: flex-end; }
+.log .files li { display: flex; align-items: center; gap: 0.4rem; max-width: 100%; }
+.log .theirs .files { justify-content: flex-start; }
+.log .theirs .files + .files { align-items: flex-start; }
+.log .files a { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.5rem 0.8rem; border-radius: 1rem; background: var(--soft); }
+/* Of one size before its picture comes, with it and without: nothing moves under a finger, and what comes takes no press from it. */
+.log .files .picture { width: 16rem; max-width: 100%; height: 11rem; overflow: hidden; }
+.log .files .picture:has(img) { padding: 0; }
+.log .files .picture > * { pointer-events: none; }
+.log .files img { width: 100%; height: 100%; object-fit: contain; }
+.log .writing { color: var(--work); }
+.log .name { min-width: 0; overflow-wrap: anywhere; unicode-bidi: isolate; }
+.log .files a { min-width: 0; }
+.log .files .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log .files :is(small, .save) { flex: none; }
+.log .settled { justify-self: stretch; padding: 0.5rem 0.8rem; border-left: 3px solid var(--bright); border-radius: 0.3rem 0.8rem 0.8rem 0.3rem; background: var(--soft); font-weight: 600; }
+.log .settled small { display: block; color: var(--quiet); font-weight: 400; }
+.log .over { border-color: var(--line); color: var(--quiet); font-weight: 400; }
+/* Three dots that move while somebody writes. */
+.dots { display: inline-flex; gap: 0.2rem; margin-right: 0.4rem; }
+.dots i { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: currentColor; animation: dots 1.2s infinite; }
+.dots i:nth-child(2) { animation-delay: 0.15s; }
+.dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes dots { 30% { transform: translateY(-0.25rem); } 60% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }
