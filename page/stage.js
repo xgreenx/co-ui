@@ -12,17 +12,22 @@ import { gone } from './window.js'
 /** @import { Parts, Shape } from './answers.js' */
 
 /**
- * The task or piece whose card the address names; none where its id does not decode. Its parts are split before they
- * are decoded, so that a piece's id never names a page.
+ * A part of the address; none where it does not decode. The parts are split before they are decoded, so that a piece's
+ * id never names a page.
+ * @param {RegExp} part
  */
-function addressed() {
-  const id = location.hash.match(/^#task\/([^/]*)/)?.[1]
+function segment(part) {
+  const id = location.hash.match(part)?.[1]
   try {
     return id === undefined ? undefined : decodeURIComponent(id)
   } catch {
     return undefined
   }
 }
+/** The task or piece whose card the address names. */
+const addressed = () => segment(/^#task\/([^/]*)/)
+/** The id of the message that the address names in the chat of its card. */
+const linked = () => segment(/^#task\/[^/]*\/said\/([^/]+)$/)
 
 /** The address of the card of a task or piece, at a page of it. @param {string} id @param {string} [page] */
 export const address = (id, page) => `#task/${encodeURIComponent(id)}${page ? `/${page}` : ''}`
@@ -64,6 +69,8 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
   }
   /** The address of the card that stands, once the page it names was opened. */
   let stood = ''
+  /** The address whose message he was led to. A card that is drawn anew leads him there no second time. */
+  let led = ''
   /** The task or piece of the card that the address names. */
   const here = () => addressed() ?? REST
   const inRound = () => !!history.state?.round
@@ -245,8 +252,15 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
       shown.show(task, reading.parts(), piece)
       if (stands) shown.stay(stands)
       stands = undefined
+      const message = led === location.hash || ![undefined, 'chat'].includes(history.state?.page) ? undefined : linked()
+      if (message !== undefined && !history.state?.page) {
+        const wait = gone()
+        if (wait) return void wait.then(drawCard)
+        history.pushState({ ...history.state, page: 'chat' }, '')
+      }
+      led = location.hash
       // A step forward may lead to a page where nothing waits any more. While they are read nobody knows.
-      if (!shown.turn(history.state?.page) && reading.parts().waits !== undefined) void leave()
+      if (!shown.turn(history.state?.page, message) && reading.parts().waits !== undefined) void leave()
       far()
     } else if (made && hand && last()) {
       rests ??= made.rest(stage, hand.acts, hand.says, close)
@@ -254,7 +268,7 @@ export function staged({ reading, now, tools, held, shape, view, went }) {
       far()
     } else {
       round?.hide()
-      stood = ''
+      stood = led = ''
       if (side) side.hide()
       else dialog.close()
       shape().card?.()

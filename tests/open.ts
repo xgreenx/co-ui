@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { test as base, type Page } from '@playwright/test'
-import type { AskedWord, AtDoor, Changes, DockerAsked, Freeing, Measuring, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, StreamTopic, Stumbles, Switched, Table, TopicChange } from '../page/answers.js'
+import type { AskedWord, AtDoor, Changes, DockerAsked, Freeing, Measuring, PressedList, Refused, SaidWord, Sent, SignInStart, Stand, Stored, StreamTopic, Stumbles, Switched, Table, Talk, TopicChange } from '../page/answers.js'
 import list from '../page/page.json' with { type: 'json' }
 import { keyOf } from '../page/stream.js'
 import { sent } from '../size.js'
@@ -40,6 +40,8 @@ export class Company {
   styled = (css: string) => css
   /** A route here answers only once its promise has resolved. */
   held: Partial<Record<keyof Answers, Promise<void>>> = {}
+  /** The part of a talk that an ask gets, null for none; nothing where `answers` has the talk. */
+  part: (asked: URLSearchParams) => Talk | null | undefined | Promise<Talk | null> = () => undefined
   /** The query of the last ask for each route. */
   queries: Record<string, string> = {}
   /** What the page sent. */
@@ -154,7 +156,8 @@ export class Company {
           const answer = this.table || !changes.held.topics.includes('table') || changes.held.topics.length > 1 ? { json: changes, headers: this.headers() } : { status: 503 }
           return route.fulfill(answer).catch(() => {})
         }
-        const json = structuredClone(this.answers[name as keyof Answers])
+        const part = name === 'page.talk' ? await this.part(url.searchParams) : undefined
+        const json = part === undefined ? structuredClone(this.answers[name as keyof Answers]) : part
         await this.held[name as keyof Answers]
         return (json ? route.fulfill({ json, headers: this.headers() }) : route.fulfill({ status: 503 })).catch(() => {})
       }

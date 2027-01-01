@@ -1390,8 +1390,8 @@ export interface Talk {
 export type Said = { place: string; day: string; at: string | null } & (
   /** A sentence or a press of the owner's on the page. */
   | { kind: 'word'; id: string; text: string; files?: Attached[]; task: string | null; row?: string | null; readers: WordReader[]; stands?: Stands; settled: Settled[] }
-  /** What the owner said elsewhere. */
-  | { kind: 'said'; text: string; settled: Settled[] }
+  /** What the owner said elsewhere; `message` is the id of the whole message that it is, none where that is not known. */
+  | { kind: 'said'; message?: string; text: string; settled: Settled[] }
   /** An answer to a word. */
   | { kind: 'answer'; to: string; by: string | null; text: string | null; files?: Attached[] }
   /** What a member tells him unasked. */

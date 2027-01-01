@@ -146,13 +146,12 @@ export const history = (task, before, signal) => read('page.history', signal, { 
 export const deploys = (task, signal) => read('page.deploys', signal, { task })
 
 /**
- * What was said about a task, the newest first.
- * @param {string} task
- * @param {string | undefined} before the place below which the answer starts
- * @param {AbortSignal} signal
+ * Which part of a talk: below a place in it, or around the message of the owner's with an id; else the newest.
+ * @typedef {{ before: string } | { said: string } | {}} Part
  */
-export const said = (task, before, signal) =>
-  read('page.talk', signal, { task, ...(before && { before }) })
+
+/** What was said about a task, the newest first. @param {string} task @param {Part} part @param {AbortSignal} signal */
+export const said = (task, part, signal) => read('page.talk', signal, { task, ...part })
 
 /**
  * The marks as soon as one differs from those held, or the same ones when the server's wait ends.

@@ -243,6 +243,9 @@
 /* What is new below. */
 .fresh > :last-child { grid-column: 2; justify-self: start; }
 .log > .button { display: block; margin: 0 auto 0.8rem; }
+.log .gap { justify-self: center; }
+.log > ul > [aria-current] { outline: none; }
+.log [aria-current] > p:first-child { outline: 2.5px solid var(--bright); outline-offset: 2px; }
 .log > h3 { margin: 1rem 0 0.6rem; text-align: center; }
 .log > ul { display: grid; gap: 0.8rem; }
 .log > ul > li { display: grid; gap: 0.3rem; max-width: 88%; }
