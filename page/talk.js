@@ -22,6 +22,17 @@ const GAP = '…'
 
 /** One that waits on the owner, with the buttons that answer it. @typedef {{ key: string, place: HTMLElement, since: string, open: boolean }} Asked */
 
+/** Marks the line that a link leads to, which can take the keyboard. @param {HTMLElement} line @param {boolean} on */
+function marks(line, on) {
+  if (on === (line.ariaCurrent === 'true')) return
+  line.ariaCurrent = on ? 'true' : null
+  if (on) line.tabIndex = -1
+  else line.removeAttribute('tabindex')
+}
+
+/** The line of one that waits on him. @param {Asked} one */
+const waits = ({ place }) => place.parentElement ?? el('li', 'asked', place)
+
 /**
  * @param {ReturnType<typeof sending>} send
  * @param {(name: string) => boolean} goes whether the talk of this name can still be opened
@@ -177,14 +188,6 @@ export function talk(send, goes, seen) {
     stands(news)
   }
 
-  /** Marks the line that a link leads to, which can take the keyboard. @param {HTMLElement} line @param {boolean} on */
-  function marks(line, on) {
-    if (on === (line.ariaCurrent === 'true')) return
-    line.ariaCurrent = on ? 'true' : null
-    if (on) line.tabIndex = -1
-    else line.removeAttribute('tabindex')
-  }
-
   /** A word is late by now, and says so once he presses nothing: its line is made anew, and its files go over into it. */
   async function late() {
     const mine = ages
@@ -202,9 +205,6 @@ export function talk(send, goes, seen) {
     const acts = entry.kind === 'word' ? lead.at(entry.id, !!entry.to_lead) : []
     return { from, line: line(entry, files, { names, acts }), sums, files }
   }
-
-  /** @param {Asked} one */
-  const waits = ({ place }) => place.parentElement ?? el('li', 'asked', place)
 
   /** Lets go of the talk that stands here. */
   function leave() {
