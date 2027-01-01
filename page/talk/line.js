@@ -87,19 +87,25 @@ export function line(entry, files, { names = false, acts = [] } = {}) {
   const of = names && 'row' in entry && entry.kind !== 'ended' ? (entry.row ?? '') : ''
   /** @param {...string} words */
   const foot = (...words) => el('small', 'quiet', [...words, of, time].filter(Boolean).join(' · '))
-  if (entry.kind === 'ended') return el('li', 'theirs', el('p', '', ...ended(entry, names)), foot())
-  if (entry.kind === 'merged') return el('li', 'theirs', el('p', '', ...linked(entry.prs.join(' '))), foot('Merged'))
-  if (entry.kind === 'answer' || entry.kind === 'note') {
-    return el('li', 'theirs', el('p', '', ...(entry.text === null ? [`${entry.kind === 'note' ? 'A note' : 'An answer'} that is hidden on this page`] : [...(entry.kind === 'note' && entry.late ? [el('b', '', `Why ${entry.late.row} ran over, ${entry.late.part}: `)] : []), ...worded(entry.text)])), ...files, foot(entry.by ? nameOf(entry.by) : 'A member'))
+  switch (entry.kind) {
+    case 'ended':
+      return el('li', 'theirs', el('p', '', ...ended(entry, names)), foot())
+    case 'merged':
+      return el('li', 'theirs', el('p', '', ...linked(entry.prs.join(' '))), foot('Merged'))
+    case 'answer':
+    case 'note':
+      return el('li', 'theirs', el('p', '', ...(entry.text === null ? [`${entry.kind === 'note' ? 'A note' : 'An answer'} that is hidden on this page`] : [...(entry.kind === 'note' && entry.late ? [el('b', '', `Why ${entry.late.row} ran over, ${entry.late.part}: `)] : []), ...worded(entry.text)])), ...files, foot(entry.by ? nameOf(entry.by) : 'A member'))
+    case 'said':
+      return el('li', 'yours', el('p', '', ...worded(entry.text)), ...files, foot(), ...outcome(entry.settled))
+    case 'word': {
+      const { stands, readers } = entry
+      // A browser that isn't his shows by its name.
+      const from = entry.browser ? [`from ${entry.browser}`] : []
+      const words = foot(...(stands ? [] : [reading(readers)]), ...from)
+      if (stands) words.prepend(stands.is === 'sent' || stands.is === 'unsent' ? el('strong', 'sent', sent(stands, Number(patience(entry)) <= 0)) : having(stands, readers), ...(words.textContent ? [' · '] : []))
+      return el('li', 'yours', el('p', '', ...worded(entry.text)), ...files, words, ...acts, ...outcome(entry.settled))
+    }
   }
-  // A browser that isn't his shows by its name.
-  const from = entry.kind === 'word' && entry.browser ? [`from ${entry.browser}`] : []
-  const words = entry.kind === 'word' && !entry.stands ? foot(reading(entry.readers), ...from) : foot(...from)
-  if (entry.kind === 'word' && entry.stands) {
-    const { stands, readers } = entry
-    words.prepend(stands.is === 'sent' || stands.is === 'unsent' ? el('strong', 'sent', sent(stands, Number(patience(entry)) <= 0)) : having(stands, readers), ...(words.textContent ? [' · '] : []))
-  }
-  return el('li', 'yours', el('p', '', ...worded(entry.text)), ...files, words, ...acts, ...outcome(entry.settled))
 }
 
 /** Whether a sentence was said after `since`; one without a time stands at the start of its day. @param {Said} entry @param {string} since */
