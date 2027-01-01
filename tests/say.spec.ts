@@ -623,7 +623,8 @@ test('the card and its page stay when the task and its last question leave the l
 
 test('the last answer ends "Waits for you", also where nobody works', async ({ company, page }) => {
   writes(company, 'Item 1: yes')
-  company.answers.members!.members.forEach((member) => { member.state = 'idle' })
+  company.answers.members!.members.forEach((member) => Object.assign(member, { state: 'idle', holds: null }))
+  for (const row of company.answers.tasks!.tasks[0].rows) row.taken = null
   company.answers['page.deploys']!.deploys = []
   company.answers.waits!.items = company.answers.waits!.items.slice(0, 1)
   await company.open('/#task/T-0001')

@@ -137,6 +137,12 @@ test('the card of a piece says why it is on hold, and has its own requests and i
   await shows(page, 'Walls', task)
   for (const tile of ['decisions', 'parts', 'spec']) await expect(card.locator(`.tile.${tile}`)).toBeHidden()
   await expect(card.locator('.tile.status .now')).toHaveText('In work')
+  await expect(card.locator('.tile.status li').nth(1)).toHaveText('dev-3at work')
+  const [member] = company.answers.members!.members
+  Object.assign(member!, { state: 'idle', stands: { is: 'waits', for: 'run', task: null, row: null, whom: [], since: null } })
+  company.move('staff')
+  await expect(card.locator('.tile.status li').nth(1)).toHaveText('dev-3waits for a test run')
+  await expect(card.locator('.tile.status .now')).toHaveText('In work')
   // At a laptop's size and a phone's the two tiles that are left fill the card.
   for (const size of [{ width: 1280, height: 800 }, { width: 393, height: 659 }, { width: 760, height: 360 }]) {
     await page.setViewportSize(size)
@@ -156,7 +162,7 @@ test('the card of a piece says why it is on hold, and has its own requests and i
   await expect(card.locator('.page')).not.toContainText('22')
   await card.getByRole('button', { name: 'Back' }).click()
   await card.locator('.tile.team').click()
-  await expect(card.locator('.mates li')).toContainText('dev-3The Walls')
+  await expect(card.locator('.mates li')).toContainText('dev-3Waits for a test run')
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await expect(card).toBeHidden()

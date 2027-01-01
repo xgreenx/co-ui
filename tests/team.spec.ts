@@ -1,3 +1,4 @@
+import { sample } from './answers.js'
 import type { Company } from './open.js'
 import { expect, rest, test } from './open.js'
 import { SIGILS } from '../page/sigils.js'
@@ -287,6 +288,56 @@ for (const width of [1280, 700]) {
 }
 
 // Break: go by when each piece was taken, whatever the chat holds.
+// Breaks: go by the turn alone; leave out for what a member waits; say "Free" of who has a piece; or leave out who reviews.
+test('a task that somebody has is in work between two turns too, with who has it and what they wait for', async ({ company, page }, info) => {
+  three(company)
+  const { answers } = company
+  const [task] = answers.tasks!.tasks
+  const [dev, two, rev] = answers.members!.members
+  const since = '2026-05-04T11:30:00Z'
+  const status = page.locator('#card .status')
+  const people = page.locator('#card .mates li')
+  const says = async (now: string, lines: string[]) => {
+    await page.goto('about:blank')
+    await company.open('/#task/T-0001')
+    await expect(status.locator('.now')).toHaveText(now)
+    await expect(status.locator('.some li')).toHaveText(lines)
+  }
+  answers.asks = []
+  Object.assign(answers.waits!, { items: [], blockers: [] })
+  for (const one of [dev!, two!, rev!]) Object.assign(one, { state: 'idle', stands: null, holds: null })
+  task.rows = task.rows.filter(({ id }) => id !== 'Look')
+  await says('Nobody works on it now', [])
+
+  dev!.holds = { action: 'Basket', task: task.id, row: 'Basket', waits: null }
+  await says('In work', ['Basket: a piecedev-1'])
+  dev!.stands = { is: 'waits', for: 'run', task: task.id, row: 'Basket', whom: [], since }
+  await says('In work', ['Basket: a piecedev-1, waits for a test run'])
+  await page.screenshot({ path: info.outputPath('waits.png') })
+  const { items } = structuredClone(sample().waits!)
+  answers.waits!.items = items.slice(0, 1)
+  await says('Waits for you', ['Basket: a piecedev-1, waits for a test run'])
+  answers.waits!.items = []
+  // What they took before is theirs still.
+  task.rows.find(({ id }) => id === 'Calendar')!.taken = since
+  Object.assign(dev!, { stands: null, holds: { ...dev!.holds, waits: 'its review' } })
+  await says('In work', ['Calendar: a piecedev-1, has something else in hand', 'Basket: a piecedev-1, waits for its review'])
+  dev!.stands = { is: 'unable', why: 'limit' }
+  await says('In work', ['Calendar: a piecedev-1, out of usage', 'Basket: a piecedev-1, out of usage'])
+
+  task.rows.find(({ id }) => id === 'Calendar')!.taken = null
+  Object.assign(dev!, { stands: null, holds: null })
+  rev!.holds = { action: 'review of site#12', task: task.id, row: null, waits: null }
+  await says('In work', ['review of site#12rev-1'])
+  await expect(page.locator('#card .team').getByRole('img', { name: '2 developers, 1 reviewer' })).toBeVisible()
+  await page.locator('#card .team').getByRole('button', { name: 'Open Team' }).click({ position: { x: 20, y: 12 } })
+  await expect(people.first()).toHaveText('reviewer, rev-1review of site#12')
+  // At work on another task, they are not at work on this one.
+  rev!.holds = null
+  Object.assign(dev!, { state: 'working', holds: { action: 'Stops', task: 'T-0002', row: 'Stops', waits: null } })
+  await says('Nobody works on it now', [])
+})
+
 test('of one with several pieces a task names the one in their chat', async ({ company, page }) => {
   three(company)
   const [task] = company.answers.tasks!.tasks

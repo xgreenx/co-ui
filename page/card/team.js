@@ -26,20 +26,19 @@ export function working(team) {
       drawTeam()
     },
     /**
-     * @param {Task} task @param {Parts} parts @param {number} on how many have a piece of it
-     * @param {Task['rows']} rows its open pieces, or the one whose card it is
-     * @returns {boolean} whether it is known that somebody works on one of them
+     * @param {Task} task @param {Parts} parts @param {Task['rows']} rows its open pieces, or the one whose card it is
+     * @returns who they are
      */
-    show(task, parts, on, rows) {
-      team.more.textContent = on ? `${on}` : ''
+    show(task, parts, rows) {
       minutes ??= setInterval(() => drawTeam(), COUNTS)
       drawTeam = () => {
         const all = mates(task, parts, since, rows)
+        team.more.textContent = all.length ? `${all.length}` : ''
         team.fill(crew(all, parts))
         swap(people, everyone(all, parts))
         return all
       }
-      return drawTeam().some(({ sure }) => sure)
+      return drawTeam()
     },
     clear() {
       clearInterval(minutes)

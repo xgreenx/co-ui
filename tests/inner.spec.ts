@@ -2,6 +2,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { Members, Parts, PlanRow, Row, Task } from '../page/answers.js'
+import { standings } from '../page/life.js'
 import { underWay } from '../page/orbits.js'
 import { kind, numbered, settle } from '../page/planets.js'
 import { pieceIn } from '../page/card/piece.js'
@@ -124,6 +125,22 @@ test('the pieces of a task the company numbered have planets of their own', () =
 })
 
 // Breaks: leave out the first task of all, or whether a piece is theirs.
+// Breaks: leave the task's id where a piece's planet belongs, or show who has something of another task.
+test('inside a task a member is at the piece that their chat holds, between two turns too', () => {
+  const { tasks } = company()
+  const garden = { ...tasks[0]!, rows: ['Beds', 'Paths'].map((id) => ({ ...tasks[0]!.rows[0]!, id, owners: ['Ada'] })) }
+  const pieces = inner(garden, ['Beds', 'Paths'].map((id) => ({ ...row(id, 'held'), owners: ['Ada'] })))
+  const at = (holds: object, stands: object | null = null) => {
+    const staff = { members: [{ name: 'Ada', role: null, state: 'idle', since: null, stands, holds: { action: '', task: garden.id, row: null, waits: null, ...holds } }] } as Members
+    return standings(here(staff, garden, pieces, [garden]), { tasks: pieces, unread: 0 }, [], 0).map(({ state, task }) => `${state} ${task}`)
+  }
+  expect(at({ row: 'Paths' })).toEqual([`work ${garden.id}/Paths`])
+  expect(at({ row: 'Paths', waits: 'its review' })).toEqual([`wait ${garden.id}/Paths`])
+  expect(at({ row: 'Paths' }, { is: 'waits', for: 'run', task: garden.id, row: null, whom: [], since: null })).toEqual([`wait ${garden.id}/Paths`])
+  expect(at({}), 'a review').toEqual([`work ${garden.id}/Beds`])
+  expect(at({ task: 'T-0099', row: 'Paths' })).toEqual([])
+})
+
 test('inside a task those at work are who works on a piece of it now', () => {
   const { tasks } = company()
   const owned = (id: string, ...owners: string[]) => ({ ...tasks[0]!.rows[0]!, id, owners })

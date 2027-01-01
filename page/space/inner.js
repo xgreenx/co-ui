@@ -3,6 +3,7 @@
 // What is finished goes round outside them all.
 
 import { called } from '../dom.js'
+import { elsewhere } from '../life.js'
 import { firstTasks } from '../orbits.js'
 import { unfinished } from '../parts.js'
 import { asksOf } from '../waiting.js'
@@ -84,8 +85,8 @@ export function inner(task, rows) {
 }
 
 /**
- * Who is seen inside `task`: of those at work only who works on one of its pieces, and of those that wait only who does it
- * here, each at the piece it waits with.
+ * Who is seen inside `task`: of those whose chat holds something only who has it of this task, at that piece; of others
+ * at work only who works on one of its pieces, and of those that wait only who does it here, each at the piece it waits with.
  * @param {Members} members @param {Task} task @param {Task[]} pieces @param {Task[]} tasks the company's @returns {Members}
  */
 export function here({ members }, task, pieces, tasks) {
@@ -93,7 +94,13 @@ export function here({ members }, task, pieces, tasks) {
   const at = firstTasks(pieces)
   return {
     members: members.flatMap((one) => {
-      const { name, state, stands } = one
+      const { name, state, stands, holds } = one
+      if (holds && stands?.is !== 'unable') {
+        if (holds.task !== task.id) return []
+        // A review has no piece of its own: who does it is at the first of theirs.
+        const its = pieces.find(({ id }) => id === planetOf(task.id, `${holds.row}`)) ?? at.get(name)
+        return its ? [{ ...one, holds: { ...holds, task: its.id }, ...(stands && !elsewhere(one) ? { stands: { ...stands, task: its.id } } : {}) }] : []
+      }
       if (state === 'working') return first.get(name)?.id === task.id && at.has(name) ? [one] : []
       if (stands?.is !== 'waits') return [one]
       if ((stands.task ?? first.get(name)?.id) !== task.id) return []

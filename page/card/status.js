@@ -7,17 +7,25 @@ import { nameOf } from '../named.js'
 import { past } from '../past.js'
 import { request } from '../request.js'
 import { history } from '../source.js'
+import { pause } from '../team.js'
 import { pieceName } from './pieces.js'
 import { SHOWN, edge, part } from './tile.js'
 
 /** @import { Parts, Task, TaskPr } from '../answers.js' */
 /** @import { Piece } from './piece.js' */
 /** @import { ways } from '../say/ways.js' */
+/** @import { Mate } from '../team.js' */
 /** @import { Wait } from '../waiting.js' */
 /** @import { tile } from './tile.js' */
 
 /** Who moves next on a pull request, in words. */
 const MOVES = { author: 'its author works on it', reviewers: 'waits for its reviewers', merge: 'ready to merge' }
+
+/** As it stands behind a name. @param {string} words */
+const lower = (words) => words.replace(/^./, (first) => first.toLowerCase())
+
+/** A member with why they don't work on it right now. @param {Mate} mate @param {string} why */
+const behind = ({ name }, why) => [nameOf(name), lower(why)].filter(Boolean).join(', ')
 
 const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long' })
 const DAY = 86_400_000
@@ -53,18 +61,21 @@ export function standing(status, says, back) {
     page: [goal, rules, runs.place, holds.place, prs.place, turns, before.place],
     /** Its page opens. */
     opened: before.show,
-    /** @param {Task} task @param {Parts} parts @param {Wait[]} own what waits on the owner in it @param {number} left how many of them are open @param {Set<string>} busy who works on it */
-    show(task, parts, own, left, busy) {
+    /** @param {Task} task @param {Parts} parts @param {Wait[]} own what waits on the owner in it @param {number} left how many of them are open @param {Mate[]} mates */
+    show(task, parts, own, left, mates) {
       before.place.hidden = false
       goal.textContent = task.goal
       goal.hidden = !task.goal
-      const working = !task.paused && busy.size > 0
+      const had = mates.filter(({ has, act }) => has.length || act)
+      const working = !task.paused && had.length > 0
+      // What waits on the owner is told before a piece whose member waits too.
+      const first = left && !had.some(({ works }) => works)
       deploys.show(task.id)
       const holding = task.blockers.find((blocker) => blocker.to && !own.some((wait) => wait.key === `${task.id}-${blocker.id}`))?.to
-      const quiet = task.paused || working ? '' : quietSince(task.last)
+      const quiet = task.paused || mates.some(({ member }) => member?.state === 'working') ? '' : quietSince(task.last)
       drawDeploys = () => {
         const goes = deploys.now()
-        now.textContent = goes ? goes.name : task.paused ? 'Paused' : working ? 'In work' : left ? 'Waits for you' : 'Nobody works on it now'
+        now.textContent = goes ? goes.name : task.paused ? 'Paused' : working && !first ? 'In work' : left ? 'Waits for you' : 'Nobody works on it now'
         aim.textContent = goes ? (goes.title === goes.name ? '' : goes.title) : [STEPS[task.step], ...(holding ? [`waits for ${nameOf(holding)}`] : []), ...(quiet ? [`quiet since ${quiet}`] : [])].join(', ')
         aim.hidden = !aim.textContent
         status.more.textContent = goes?.place ?? ''
@@ -74,8 +85,13 @@ export function standing(status, says, back) {
         runs.fill(deploys.all())
       }
       drawDeploys()
-      const underWay = task.rows.filter((row) => row.owners.some((owner) => busy.has(owner)))
-      swap(doing, el('ul', '', ...(working ? underWay : []).slice(0, SHOWN).map((row) => el('li', '', el('span', '', pieceName(row)), el('small', '', row.owners.map(nameOf).join(', '))))))
+      const line = (/** @type {string} */ what, /** @type {string} */ who) => el('li', '', el('span', '', what), el('small', '', who))
+      const underWay = task.rows.flatMap((row) => {
+        const its = mates.filter(({ has }) => has.includes(row))
+        return its.length ? [line(pieceName(row), its.map((mate) => behind(mate, pause(mate, row, task))).join('; '))] : []
+      })
+      const acts = mates.flatMap((mate) => (mate.act ? [line(mate.act, behind(mate, pause(mate, null, task)))] : []))
+      swap(doing, el('ul', '', ...(working ? [...underWay, ...acts] : []).slice(0, SHOWN)))
 
       swap(rules, el('div', '',
         ...(task.paused ? [el('p', '', `Paused since ${moment(task.paused)}: nothing new starts in it.`)] : []),
@@ -92,10 +108,12 @@ export function standing(status, says, back) {
     /**
      * A piece of a task. The deployments, the history and the forms are the whole task's, and so is the time of what
      * happened last.
-     * @param {Piece | string} piece as the plan has it, or why it is not there @param {boolean} working whether somebody works on it
-     * @param {string | null} paused since when its task is
+     * @param {Piece | string} piece as the plan has it, or why it is not there @param {Mate[]} mates those named for it @param {Task} task
      */
-    piece(piece, working, paused) {
+    piece(piece, mates, task) {
+      const { paused } = task
+      const its = mates.flatMap((mate) => mate.has.map((row) => ({ name: nameOf(mate.name), why: lower(pause(mate, row, task)) })))
+      const working = its.length > 0
       const { words, done, hold, waits, after, prs } = typeof piece === 'string' ? { words: null, done: false, hold: null, waits: [], after: [], prs: [] } : piece
       /** What comes first, each with what is known of it. @param {(word: string) => (Node | string)[]} told */
       const first = (told) => [
@@ -113,7 +131,7 @@ export function standing(status, says, back) {
       doing.hidden = false
       swap(steps, el('div', ''))
       runs.fill([])
-      swap(doing, el('ul', '', ...(words ? [el('li', 'words', el('span', '', words))] : []), ...first((word) => [short(word)]).map(({ what, how }) => el('li', '', el('span', '', ...what), el('small', '', how)))))
+      swap(doing, el('ul', '', ...(words ? [el('li', 'words', el('span', '', words))] : []), ...(now.textContent === 'In work' ? its : []).map(({ name, why }) => el('li', '', el('span', '', name), el('small', '', why || 'at work'))), ...first((word) => [short(word)]).map(({ what, how }) => el('li', '', el('span', '', ...what), el('small', '', how)))))
       goal.textContent = words ?? (typeof piece === 'string' ? piece : '')
       goal.hidden = !goal.textContent
       swap(rules, el('div', '', ...(hold ? [el('p', '', `On hold: ${hold}`)] : []), ...(paused && !done ? [el('p', '', `Its task is paused since ${moment(paused)}: nothing new starts in it.`)] : [])))
