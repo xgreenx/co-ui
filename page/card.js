@@ -3,6 +3,7 @@
 
 import { behind } from './behind.js'
 import { asks, questions } from './card/asks.js'
+import { bubble, glass } from './card/corner.js'
 import { decided } from './card/decisions.js'
 import { urgent } from './card/first.js'
 import { heading } from './card/head.js'
@@ -12,7 +13,6 @@ import { specified } from './card/spec.js'
 import { standing } from './card/status.js'
 import { working } from './card/team.js'
 import { TITLES, button, icon, tile } from './card/tile.js'
-import { slider } from './glass.js'
 import { held } from './held.js'
 import { another, called, el } from './dom.js'
 import { plan, said } from './source.js'
@@ -52,25 +52,9 @@ export function card(place, acts, says, close, turned, step) {
   const features = tile('spec', step.open)
   const pieces = tile('parts', step.open)
   const team = tile('team', step.open)
-  const mark = el('span', 'mark')
-  const firm = slider()
-  firm.hidden = true
-  /** Whether the slider was open. */
-  const fold = () => {
-    const was = !firm.hidden
-    firm.hidden = true
-    drop.ariaExpanded = 'false'
-    return was
-  }
-  const drop = button('drop glass', 'Glass', () => {
-    if (fold()) return
-    firm.hidden = false
-    drop.ariaExpanded = 'true'
-    firm.querySelector('input')?.focus()
-  }, icon('drop'))
-  drop.ariaExpanded = 'false'
-  const chat = button('bubble glass', 'Chat', () => step.open('chat'), icon('chat'), mark)
-  chat.dataset.opens = ''
+  const { firm, drop, fold, beside } = glass()
+  const talks = bubble(() => step.open('chat'))
+  const chat = talks.place
   const unread = el('p', 'tile glass unread', 'What waits for you can’t be read right now.')
   const home = el('div', 'home', top.place, ...[status, needs, decisions, pieces, team, features].map((one) => one.place), unread)
   const first = urgent(needs, home, acts, says, turned, step.on)
@@ -117,10 +101,7 @@ export function card(place, acts, says, close, turned, step) {
   page.hidden = true
   const planet = behind(() => deck)
   const deck = el('article', 'deck', planet.place, home, page, drop, chat, firm)
-  // A touch beside the slider closes it.
-  deck.addEventListener('pointerdown', ({ target }) => {
-    if (target instanceof Node && !firm.contains(target) && !drop.contains(target)) fold()
-  })
+  deck.addEventListener('pointerdown', beside)
   place.replaceChildren(deck)
 
   /** The page that is open. @type {Name | undefined} */
@@ -211,10 +192,7 @@ export function card(place, acts, says, close, turned, step) {
     unread.hidden = waits !== null
     first.show(own, waits !== null)
     const left = within ? asksHim.filter(opens(acts, says)).length : first.left()
-    mark.textContent = left ? `${left}` : ''
-    mark.hidden = !left
-    const talk = within ? `Chat of ${within}` : 'Chat'
-    chat.ariaLabel = left ? `${talk}, ${left} ${left === 1 ? 'question waits' : 'questions wait'} for you` : talk
+    talks.show(left, within)
     asking.show(own, parts)
     waiting = own.length
 
