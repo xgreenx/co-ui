@@ -19,8 +19,8 @@ export interface LongestChain {
   elsewhere: number
   /** Their time by their points. */
   minutes: number
-  /** How many of them have no time. */
-  without: number
+  /** Whether the epic may take longer, as nobody can tell the time of all that it waits for. */
+  at_least: boolean
   /** How many open pieces of the epic can never begin, and so stand in no chain. */
   stuck: number
 }

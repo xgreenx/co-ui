@@ -17,8 +17,8 @@ export function finished({ filled, points }) {
   return `${done} done${worth(done, points?.done, points?.done_without)}`
 }
 
-/** The time of a chain: at least so much where a piece has none; nothing where no piece has one. @param {LongestChain} chain */
-export const chainTime = ({ minutes, without }) => (minutes ? `${without ? 'at least ' : ''}${lasting(minutes)}` : '')
+/** The time of a chain, by its points; nothing where no piece of it has one. @param {LongestChain} chain */
+export const chainTime = ({ minutes, at_least }) => (minutes ? `${at_least ? 'at least ' : ''}${lasting(minutes)}` : '')
 
 /**
  * The longest chain of an epic's open pieces in a sentence, and how many never begin; nothing from an older co, or where

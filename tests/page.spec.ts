@@ -207,7 +207,7 @@ test('the tile of the pieces tells the points that are open and done, where any 
   company.move('store')
   await expect(lines).toHaveText(['7 open, 1+ points', '18 done'])
   // The card's head has the time, and the page of the pieces the whole.
-  task.chain = { pieces: 4, elsewhere: 1, minutes: 200, without: 1, stuck: 0 }
+  task.chain = { pieces: 4, elsewhere: 1, minutes: 200, at_least: true, stuck: 0 }
   company.move('store')
   const head = page.locator('#card .top p')
   await expect(head).toHaveText('18 of 25 pieces done, longest chain at least 3 h 20 min')

@@ -1382,7 +1382,7 @@ test("an epic's number can be typed", async ({ company, page }) => {
 // has none; or keep quiet about pieces that can never begin.
 test('each epic says what of it is done and how long its longest chain still takes', async ({ company, page }, info) => {
   const [shop, bus] = company.table!.epics
-  const chain = { pieces: 3, elsewhere: 0, minutes: 135, without: 0, stuck: 0 }
+  const chain = { pieces: 3, elsewhere: 0, minutes: 135, at_least: false, stuck: 0 }
   for (const old of ['filled', 'points', 'chain'] as const) delete bus![old]
   Object.assign(shop!, { filled: { done: 18, all: 22 }, points: { open: 10, done: 36, open_without: 1, done_without: 0 }, chain })
   await company.open('/table.html')
@@ -1395,8 +1395,8 @@ test('each epic says what of it is done and how long its longest chain still tak
   await page.screenshot({ path: info.outputPath('chain.png') })
 
   for (const [now, says] of [
-    [{ ...chain, elsewhere: 2, without: 1 }, 'Longest chain: 3 pieces, 2 of other epics, at least 2 h 15 min'],
-    [{ ...chain, pieces: 1, minutes: 0, without: 1, stuck: 2 }, 'Longest chain: 1 piece, no time known without points. 2 pieces can never begin: the plan has to change'],
+    [{ ...chain, elsewhere: 2, at_least: true }, 'Longest chain: 3 pieces, 2 of other epics, at least 2 h 15 min'],
+    [{ ...chain, pieces: 1, minutes: 0, at_least: true, stuck: 2 }, 'Longest chain: 1 piece, no time known without points. 2 pieces can never begin: the plan has to change'],
     [{ ...chain, pieces: 0, minutes: 0, stuck: 1 }, '1 piece can never begin: the plan has to change'],
   ] as const) {
     Object.assign(bus!, { filled: { done: 0, all: 4 }, chain: now })
