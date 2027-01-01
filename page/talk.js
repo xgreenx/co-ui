@@ -3,19 +3,16 @@
 import { day, el, fill } from './dom.js'
 import { attached } from './files.js'
 import { lifted } from './finger.js'
-import { reading as reads } from './source.js'
 import { svg } from './svg.js'
-import { deeper, joined, meets } from './talk/joined.js'
-import { after, known, line, patience } from './talk/line.js'
+import { after, line, patience } from './talk/line.js'
+import { parts } from './talk/parts.js'
 import { called, stays } from './talk/place.js'
 import { writing } from './talk/write.js'
 
-/** @import { Said, Talk, Word } from './answers.js' */
+/** @import { Word } from './answers.js' */
 /** @import { Drawn } from './talk/line.js' */
 /** @import { sending } from './say/sending.js' */
-/** @import { Part } from './source.js' */
-
-/** Reads a part of a talk. @typedef {(part: Part, signal: AbortSignal) => Promise<Talk>} Read */
+/** @import { Read } from './talk/parts.js' */
 
 /** Where entries between two parts of a talk are not read: it stands at the day of the one above it. @typedef {{ gap: true, day: string, at: string | null }} Gap */
 /** What the line of a gap is called among the lines of the log. No place in a talk begins so. */
@@ -43,28 +40,18 @@ export function talk(send, goes, seen) {
   function wrote(name, said) {
     // Another talk may stand here by now.
     if (name !== id) return
-    where.sent(said, !!held?.entries.some((one) => one.kind === 'word' && one.id === said))
-    newest.again()
+    where.sent(said, its.entries().some((one) => one.kind === 'word' && one.id === said))
+    its.newest.again()
   }
   const write = writing(send, goes, wrote)
 
-  const where = stays(log, () => id && tell(id, held?.entries[0]?.place))
+  const where = stays(log, () => id && tell(id, its.last()))
   const place = el('section', 'talk', log, el('div', 'fresh', ...where.signs), foot)
 
   /** Which talk stands here. @type {string | undefined} */
   let id
-  /** @type {Read | undefined} */
-  let read
-  /** Its talk; none while the first answer is on its way, null when that did not come. @type {Talk | null | undefined} */
-  let held
-  /** An older part with the message that a link leads to, until the entries between it and those held are read too. @type {Talk | undefined} */
-  let apart
-  /** The id of the message that a link leads to. @type {string | undefined} */
-  let link
-  /** The read of the part that holds it. @type {AbortController | undefined} */
-  let seeks
-  /** The link of a talk that was cleared, whether its part stood apart, and whether he was still on his way to it. @type {{ name: string, link: string, apart: boolean, comes: boolean } | undefined} */
-  let was
+  /** What is read of it. */
+  const its = parts(draw)
   /** The lines that stand in the log, in their order, each by its place in the talk or by what its question is `called`, with what it was drawn from and its files. @type {Map<string, { from: string, line: HTMLElement, sums: string, files: HTMLElement[] }>} */
   let lines = new Map()
   /** Each day's head and list. @type {Map<string, [HTMLElement, HTMLElement]>} */
@@ -79,18 +66,12 @@ export function talk(send, goes, seen) {
   let begun = false
   const earlier = el('button', 'button')
   earlier.dataset.opens = ''
-  earlier.addEventListener('click', () => void older())
+  earlier.addEventListener('click', () => void its.older())
   const between = el('button', 'button')
   between.dataset.opens = ''
-  between.addEventListener('click', () => void fills())
+  between.addEventListener('click', () => void its.fills())
   const gap = el('li', 'gap', between)
   const missing = el('p', 'none quiet', 'The message of this link isn’t in this chat, or can’t be shown right now.')
-  /** Reads the newest entries. What was read stays when a later answer does not come. */
-  const newest = reads((signal) => /** @type {Read} */ (read)({}, signal), (answer) => put(held ? joined(answer, held) : answer), () => put(held ?? null))
-  /** The read of older entries that is on its way, before all that are held or into the gap. @type {{ into: 'start' | 'gap', control: AbortController } | undefined} */
-  let digs
-  /** Which of them got no answer last. @type {'start' | 'gap' | undefined} */
-  let failed
 
   /**
    * Tells that all of a talk down to its newest entry was seen. One that this page cannot draw counts too: else it stays new for good.
@@ -102,15 +83,15 @@ export function talk(send, goes, seen) {
     seen(name, last).catch(() => unheard.add(name))
   }
 
-  /** Whether a link leads to it. @param {Said} entry */
-  const meant = (entry) => link !== undefined && ((entry.kind === 'word' && entry.id === link) || (entry.kind === 'said' && entry.message === link))
-  /** All that is held, the newest first. */
-  const entries = () => [...(held?.entries ?? []), ...(apart?.entries ?? [])].filter(known)
   /** What stands in the log now. */
-  const now = () => ({ name: id, lines, entries: entries(), asks, read: !!held && !seeks, more: !!(apart ?? held)?.next && failed !== 'start', linked: entries().find(meant)?.place })
+  function now() {
+    const { read, next, failed } = its.now()
+    const entries = its.entries()
+    return { name: id, lines, entries, asks, read: !!read, more: next && failed !== 'start', linked: entries.find(its.meant)?.place }
+  }
   /** It was drawn. @param {string[]} news what came at the end */
   function stands(news) {
-    if (!where.drew(now(), news)) void older()
+    if (!where.drew(now(), news)) void its.older()
   }
 
   function draw() {
@@ -119,30 +100,29 @@ export function talk(send, goes, seen) {
     const refocus = () => {
       if (inside && activeElement instanceof HTMLElement && document.activeElement !== activeElement) (activeElement.isConnected ? activeElement : log).focus({ preventScroll: true })
     }
-    if (!held || seeks) {
+    const { read, gap: top, next, hidden, lacks, digs, failed } = its.now()
+    if (!read) {
+      const lost = read === null
       const again = el('button', 'button', 'Read again')
       again.dataset.opens = ''
-      again.addEventListener('click', newest.again)
+      again.addEventListener('click', its.newest.again)
       forget()
       log.replaceChildren(
-        el('p', 'none quiet', held === null && !seeks ? 'The talk can’t be read right now.' : 'Reading the talk…'),
-        ...(held === null && !seeks ? [again] : []),
-        ...(asks.length && held === null && !seeks ? [el('ul', '', ...asks.map(waits))] : []),
+        el('p', 'none quiet', lost ? 'The talk can’t be read right now.' : 'Reading the talk…'),
+        ...(lost ? [again] : []),
+        ...(asks.length && lost ? [el('ul', '', ...asks.map(waits))] : []),
       )
       refocus()
       return stands([])
     }
-    const { next } = apart ?? held
-    const hidden = held.hidden + (apart?.hidden ?? 0)
-    const both = entries()
+    const entries = its.entries()
     /** @type {typeof lines} */
     const drawn = new Map()
     /** @type {typeof days} */
     const dated = new Map()
     // The day beside a time is the reader's own, as the time is.
     /** All that stands here in the order of its time: each question before the first sentence that is newer. @type {(Drawn | Gap | Asked)[]} */
-    const all = both.toReversed()
-    const [top] = apart?.entries.filter(known) ?? []
+    const all = entries.toReversed()
     if (top) all.splice(all.indexOf(top) + 1, 0, { gap: true, day: top.day, at: top.at })
     for (const one of asks) {
       const at = all.findIndex((other) => !('since' in other || 'gap' in other) && after(other, one.since))
@@ -159,7 +139,7 @@ export function talk(send, goes, seen) {
         // A question grows.
         if (one !== stood) where.watch(one.line)
         drawn.set(key, one)
-        if ('place' in entry && !('since' in entry)) marks(one.line, meant(entry))
+        if ('place' in entry && !('since' in entry)) marks(one.line, its.meant(entry))
         return one.line
       })
       const [head, body] = days.get(date) ?? [el('h3', '', date), el('ul', '')]
@@ -168,7 +148,7 @@ export function talk(send, goes, seen) {
     }
     clearTimeout(ages)
     ages = undefined
-    const soon = both.map(patience).filter((ms) => ms !== undefined && ms > 0)
+    const soon = entries.map(patience).filter((ms) => ms !== undefined && ms > 0)
     if (soon.length) ages = setTimeout(late, Math.min(...soon.map(Number)) + 50)
     const order = [...drawn.keys()]
     const last = Math.max(...[...lines.keys()].map((key) => order.indexOf(key)))
@@ -177,10 +157,10 @@ export function talk(send, goes, seen) {
     lines = drawn
     days = dated
     for (const [one, into, words] of /** @type {const} */ ([[earlier, 'start', 'Earlier'], [between, 'gap', 'Show what was said in between']])) {
-      one.textContent = digs?.into === into ? 'Reading…' : failed === into ? 'No answer. Read again' : words
+      one.textContent = digs === into ? 'Reading…' : failed === into ? 'No answer. Read again' : words
       one.ariaDisabled = String(!!digs)
     }
-    fill(log, [...(next ? [earlier] : []), ...(hidden ? [less] : []), ...(days.size ? [...days.values()].flat() : [none]), ...(link !== undefined && !both.some(meant) ? [missing] : [])])
+    fill(log, [...(next ? [earlier] : []), ...(hidden ? [less] : []), ...(days.size ? [...days.values()].flat() : [none]), ...(lacks ? [missing] : [])])
     refocus()
     stands(news)
   }
@@ -221,76 +201,6 @@ export function talk(send, goes, seen) {
     ages = undefined
   }
 
-  /** @param {Talk | null} now */
-  function put(now) {
-    if (held !== undefined && JSON.stringify(now) === JSON.stringify(held)) return
-    holds(now)
-    draw()
-  }
-
-  /** Holds the newest entries, in one with the part that stood apart once nothing is missing between them. @param {Talk | null | undefined} now */
-  function holds(now) {
-    held = now
-    if (!held || !apart || !meets(held, apart)) return
-    held = joined(held, apart)
-    apart = undefined
-  }
-
-  async function older() {
-    const before = (apart ?? held)?.next
-    if (!read || !before || digs) return
-    const control = new AbortController()
-    const { signal } = control
-    digs = { into: 'start', control }
-    draw()
-    const answer = await read({ before }, signal).catch(() => null)
-    if (signal.aborted) return
-    digs = undefined
-    failed = answer ? undefined : 'start'
-    // Many new ones may have moved the end meanwhile: then the older ones are asked for again.
-    if (answer && apart) apart = deeper(apart, before, answer)
-    else if (answer && held) held = deeper(held, before, answer)
-    draw()
-  }
-
-  /** Reads all between the newest entries and the part that stands apart. */
-  async function fills() {
-    if (!read || digs) return
-    const control = new AbortController()
-    const { signal } = control
-    digs = { into: 'gap', control }
-    failed = undefined
-    while (apart && held?.next) {
-      draw()
-      const before = held.next
-      const answer = await read({ before }, signal).catch(() => null)
-      if (signal.aborted) return
-      if (!answer) {
-        failed = 'gap'
-        break
-      }
-      holds(deeper(held, before, answer))
-    }
-    digs = undefined
-    draw()
-  }
-
-  /** Reads the part that holds the message of a link, unless it is held. @param {string} said */
-  async function seek(said) {
-    seeks?.abort()
-    seeks = undefined
-    link = said
-    if (!read || entries().some(meant)) return
-    const { signal } = seeks = new AbortController()
-    const answer = await read({ said }, signal).catch(() => null)
-    if (signal.aborted) return
-    seeks = undefined
-    // A part without it is no way to it.
-    if (answer?.entries.some((entry) => known(entry) && meant(entry))) apart = answer
-    holds(held)
-    draw()
-  }
-
   return {
     place,
     /**
@@ -309,28 +219,17 @@ export function talk(send, goes, seen) {
       this.clear()
       asks = sorted
       id = name
-      read = reader
+      its.begin(reader)
       foot.replaceChildren(...write(name, word))
       draw()
     },
     /** Reads it. @param {{ key?: string, anew?: boolean, said?: string }} [how] as `opened` of its place; `said` is the id of the message that a link leads to */
     opened({ key, anew, said } = {}) {
-      const back = anew && was?.name === id ? was : undefined
-      const to = said ?? back?.link
-      /** Whether he is on his way to the message; else he stands where he stood. */
-      const comes = said !== undefined || !!back?.comes
-      const changes = link !== undefined || to !== undefined
-      if (to !== undefined && (comes || back?.apart)) void seek(to)
-      else {
-        seeks?.abort()
-        seeks = undefined
-        link = to
-      }
-      if (changes) draw()
-      if (!where.opened(now(), { key, anew, link: comes })) void older()
+      const link = its.opened(id, said, anew)
+      if (!where.opened(now(), { key, anew, link })) void its.older()
       if (begun) return
       begun = true
-      newest.again()
+      its.newest.again()
     },
     /** Reads what was said since. */
     again() {
@@ -339,17 +238,14 @@ export function talk(send, goes, seen) {
         told.delete(id)
         where.look()
       }
-      newest.again()
+      its.newest.again()
     },
     /** A member began or ended a turn, which only changes what stands at a word without an answer. */
-    turned: () => void (id && held?.entries.some((one) => one.kind === 'word' && one.stands) && newest.again()),
+    turned: () => void (id && its.entries().some((one) => one.kind === 'word' && one.stands) && its.newest.again()),
     /** No text of a talk that may no longer be shown stays in the page. */
     clear() {
-      if (id !== undefined) was = link === undefined ? undefined : { name: id, link, apart: !!apart, comes: !!seeks || held === undefined }
-      newest.stop()
-      digs?.control.abort()
-      seeks?.abort()
-      digs = id = read = held = apart = link = seeks = failed = undefined
+      its.clear(id)
+      id = undefined
       asks = []
       begun = false
       where.clear()
