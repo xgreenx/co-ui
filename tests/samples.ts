@@ -981,7 +981,6 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
               "gives": "Small gardens buy too."
             },
             "comments": 0,
-            "unseen": 0,
             "more": {
               "says": null,
               "taken": null,
@@ -1060,7 +1059,6 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
               "gives": "No more calls about a delivery that never comes."
             },
             "comments": 2,
-            "unseen": 1,
             "more": {
               "says": null,
               "taken": "2026-05-04T09:35:00+00:00",
@@ -1099,7 +1097,6 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
             ],
             "plain": null,
             "comments": 0,
-            "unseen": 0,
             "more": {
               "says": null,
               "taken": null,
@@ -1129,7 +1126,6 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
             "requests": [],
             "plain": null,
             "comments": 0,
-            "unseen": 0,
             "more": {
               "says": null,
               "taken": null,
@@ -1168,7 +1164,6 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
             "requests": [],
             "plain": null,
             "comments": 0,
-            "unseen": 0,
             "more": {
               "says": null,
               "taken": null,
@@ -1200,7 +1195,6 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
             "requests": [],
             "plain": null,
             "comments": 0,
-            "unseen": 0,
             "more": null
           }
         },
@@ -1226,7 +1220,6 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
             "requests": [],
             "plain": null,
             "comments": 0,
-            "unseen": 0,
             "more": {
               "says": null,
               "taken": null,
@@ -1269,7 +1262,6 @@ export const samples: Omit<Routes, 'page.stream'> & Record<string, unknown> = {
               "gives": null
             },
             "comments": 0,
-            "unseen": 0,
             "more": {
               "says": null,
               "taken": null,
