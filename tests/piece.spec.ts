@@ -205,17 +205,20 @@ test('an address of no task opens nothing, one of no piece says so, and neither 
   expect(errors).toEqual([])
 })
 
-// Breaks: say that nobody works on a piece that waits for a pull request alone, or on one of a paused task, and not why.
+// Breaks: cut a wait that is no address, so that its line is empty; or say that nobody works on a piece that waits for a
+// pull request alone, or on one of a paused task, and not why.
 test('the card of a piece says that it waits for a pull request, or that its task is paused', async ({ company, page }, info) => {
   const task = big(company)
   const [first] = company.answers.tasks!.tasks
-  company.answers['page.rows'] = { rows: [{ ...row('Fence', 'waiting'), words: ['https://github.com/acme/site/pull/12'] }, row('Gate', 'held')] }
+  company.answers['page.rows'] = { rows: [{ ...row('Fence', 'waiting'), words: ['https://github.com/acme/site/pull/12', 'Q-0007 yes', 'run 41', 'release:acme/site@v1.2'] }, row('Gate', 'held')] }
   first!.rows = ['Fence', 'Gate'].map((id) => ({ ...first!.rows[0]!, id, owners: id === 'Gate' ? ['dev-3'] : [], state: id === 'Gate' ? 'taken' as const : 'waits' as const }))
   await company.open('/#task/T-0001%2FFence')
   await shows(page, 'Fence', task)
   const card = page.locator('.deck')
   await expect(card.locator('.tile.status .now')).toHaveText('Waits')
-  await expect(card.locator('.tile.status li').last()).toHaveText('acme/site#12it comes after this')
+  // The first line is what its row says.
+  const waits = ['acme/site#12', 'Q-0007 yes', 'run 41', 'release:acme/site@v1.2']
+  await expect(card.locator('.tile.status li > span')).toHaveText([/^Fence: /, ...waits])
   await page.setViewportSize({ width: 393, height: 659 })
   await page.screenshot({ path: info.outputPath('waits.png') })
   await card.locator('.tile.status').click()
