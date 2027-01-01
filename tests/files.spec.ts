@@ -150,6 +150,7 @@ for (const [what, kind] of [['come', 'picture'], ['do not come', 'none'], ['are 
       const files = page.locator('#card .talk .files')
       const small = files.first()
       // The chat opens at its end, and each picture is asked for once it comes into sight.
+      await expect(small.getByRole('link')).toHaveCount(pictures.length)
       for (const one of await small.getByRole('link').all()) await one.scrollIntoViewIfNeeded()
       const all = await asked
       await pressed(page, files.getByRole('link', { name: on }), async () => {
