@@ -2,7 +2,7 @@
 // of the page fails. co tells it each change by itself. It reads the talk of a row while that is opened; a comment goes
 // as the owner's word about that row.
 
-import { AGAIN_MS, byId, clock, day, el, linked, moment, plainButton, prLink, styled } from './dom.js'
+import { AGAIN_MS, byId, clock, counted, day, el, linked, moment, plainButton, prLink, styled } from './dom.js'
 import { finger, lifted } from './finger.js'
 import { store, stored } from './kept.js'
 import { sending } from './say/sending.js'
@@ -72,8 +72,6 @@ function held() {
 /** Whether an answer came while he was writing: it is drawn once he leaves the field, so nothing jumps under him. */
 let waiting = false
 
-/** A number of things, with its noun. @param {number} n @param {string} noun */
-const counted = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`
 /** @param {string} text @param {boolean} [bad] */
 function tell(text, bad = false) {
   const lost = byId('lost')
