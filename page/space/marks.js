@@ -22,13 +22,16 @@ const GROWS = 0.2
 export function mark() {
   const one = el('i', 'space-mark space-unseen', '!')
   one.role = 'img'
+  one.hidden = true
   return one
 }
 
 /** Whether a mark stands beside the task's planet, and which. @param {Marked} of */
 export function marked({ task, asks, mark }) {
   mark.ariaLabel = asks ? 'Waits for you' : 'Blocked'
-  mark.hidden = !asks && !task.blockers.length
+  const hidden = !asks && !task.blockers.length
+  // Safari looks through the page's rules anew at each write, one that changes nothing too.
+  if (mark.hidden !== hidden) mark.hidden = hidden
   mark.classList.toggle('space-asks', !!asks)
 }
 

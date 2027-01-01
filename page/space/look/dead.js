@@ -4,7 +4,7 @@
 import { Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from '../../three/three.js'
 import { COLOURS, towards } from '../../planets/colours.js'
 import { kind } from '../../planets.js'
-import { MOST } from '../look.js'
+import { room } from './room.js'
 import { colour, MIXED, square } from './square.js'
 import { tint } from './tint.js'
 import { CORNER, skin } from './worlds.js'
@@ -30,12 +30,11 @@ export function balls() {
   const geometry = new InstancedBufferGeometry()
   geometry.index = square.index
   geometry.setAttribute('position', square.getAttribute('position'))
-  const mids = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4)
-  const tones = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4)
-  const turns = new InstancedBufferAttribute(new Float32Array(MOST * 2), 2)
-  geometry.setAttribute('ball', mids)
-  geometry.setAttribute('tone', tones)
-  geometry.setAttribute('turn', turns)
+  const buffers = room(geometry, (many) => ({
+    ball: new InstancedBufferAttribute(new Float32Array(many * 4), 4),
+    tone: new InstancedBufferAttribute(new Float32Array(many * 4), 4),
+    turn: new InstancedBufferAttribute(new Float32Array(many * 2), 2),
+  }))
   geometry.instanceCount = 0
   const uniforms = { skin: { value: /** @type {ReturnType<typeof skin>['cube']['texture'] | null} */ (null) }, white: tint.white }
   const material = new ShaderMaterial({
@@ -103,16 +102,16 @@ void main() {
   return {
     object,
     frame(all, renderer, done) {
-      const drawn = all.slice(0, MOST)
-      drawn.forEach(({ at, size, tone, light, over }, i) => {
+      const { ball: mids, tone: tones, turn: turns } = buffers(all.length)
+      all.forEach(({ at, size, tone, light, over }, i) => {
         const { x, y, z } = colour(tone)
         mids.setXYZW(i, at.x, at.y, at.z, size)
         tones.setXYZW(i, x, y, z, light)
         turns.setXY(i, over === undefined ? -1 : over % 6.28, over === undefined ? 0 : (over * 2.4) % 6.28)
       })
-      geometry.instanceCount = drawn.length
+      geometry.instanceCount = all.length
       for (const one of [mids, tones, turns]) one.needsUpdate = true
-      if (!asked && drawn.some(({ over }) => over !== undefined)) paint(renderer, done).catch(reportError)
+      if (!asked && all.some(({ over }) => over !== undefined)) paint(renderer, done).catch(reportError)
     },
     close() {
       closed = true

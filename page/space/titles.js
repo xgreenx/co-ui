@@ -14,14 +14,20 @@ export function titles() {
   /** @type {WeakMap<HTMLElement, { said: string, sizes: Record<string, { w: number, h: number }>, seen?: boolean, side?: number, x?: number, y?: number }>} */
   const known = new WeakMap()
 
-  /** @param {HTMLElement} element @param {boolean} whole @param {boolean} [brief] without its second line */
-  function measured(element, whole, brief = false) {
+  /** What is known of it, its sizes for as long as it says the same. @param {HTMLElement} element */
+  function entry(element) {
     const said = element.textContent
     let one = known.get(element)
     if (one?.said !== said) {
       one = { ...one, said, sizes: {} }
       known.set(element, one)
     }
+    return one
+  }
+
+  /** @param {HTMLElement} element @param {boolean} whole @param {boolean} [brief] without its second line */
+  function measured(element, whole, brief = false) {
+    const one = entry(element)
     const kind = `${whole} ${brief}`
     if (!one.sizes[kind]?.w) {
       element.classList.toggle('space-brief', brief)
@@ -40,7 +46,8 @@ export function titles() {
   return function place(all, covered) {
     /** @type {Box[]} */
     const taken = []
-    const sizes = all.map(({ element, whole = false }) => measured(element, whole))
+    // What stands nowhere has no size to ask for: each asked for may lay the page out anew.
+    const sizes = all.map(({ element, spots, whole = false }) => (spots.length ? measured(element, whole) : { one: entry(element), size: { w: 0, h: 0 } }))
     all.forEach(({ element, spots, always = false, whole = false, gives = false }, i) => {
       const { one, size } = sizes[i]
       /** @param {{ w: number, h: number }} size */

@@ -96,8 +96,6 @@
  * @property {(place: HTMLElement, whole: () => void, changed: () => void) => Chooser} [chooser]
  */
 
-/** So many planets are drawn from far, and so many as plain balls; those past it are not drawn. */
-export const MOST = 1024
 /** From this radius on the screen a planet is drawn itself; at `GONE` its light from far has given way to it. */
 export const FULL = 3
 export const GONE = 6

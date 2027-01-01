@@ -3,7 +3,7 @@
 
 import { standing } from '../map/planet.js'
 import { letters, spots } from './marks.js'
-import { CARD, EDGE, measure, past } from './seats.js'
+import { CARD, EDGE, LARGE, measure, past } from './seats.js'
 import { titles } from './titles.js'
 
 /** @import { Chain } from '../answers.js' */
@@ -76,8 +76,12 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
   let settled = false
   /** How far all had turned when the cards got their widths. */
   let widened = 0
-  /** Whether new widths wait for the next picture. */
+  /** Whether new widths wait for the next picture with cards: until they are shown none is reckoned. */
   let due = false
+  /** The width that each card was given, px. @type {WeakMap<HTMLElement, number>} */
+  const given = new WeakMap()
+  /** Whether the cards stood in the last picture. */
+  let stood = false
   /** What was written over the last picture. @type {ReturnType<typeof setTitles>} */
   let written = []
 
@@ -91,8 +95,13 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
   /** The signs, and the cards where they are asked for: always at the right, and those that find no room are left out. With a
    * card come the names of those at its planet. @param {(Named & { place: string | null })[]} fliers the members in the picture */
   function write(fliers) {
-    const { named, turned, pointed, told, came, chain, order, begun, drawn, thumbs, decided, coming } = now()
-    if (due || (named && Math.abs(turned - widened) > (STRETCH / lap) * 2 * Math.PI)) give()
+    const { named: asked, turned, pointed, told, came, chain, order, begun, drawn, thumbs, decided, coming } = now()
+    const gives = asked && (due || Math.abs(turned - widened) > (STRETCH / lap) * 2 * Math.PI)
+    if (gives) give()
+    // The many cards of a large system get their widths in one picture and come with the next: both take long.
+    const named = asked && (stood || !gives || order.length <= LARGE)
+    if (asked && !named) ask()
+    stood = named
     const { w, h } = V.size
     /** @param {Thing} thing */
     // Before `begin` the eye stands nowhere yet, and what it sees lies in a corner. Before the first picture no name or sign
@@ -120,7 +129,7 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
       // Its whole words may be wider than what the window has at its right: then left of it, else under it.
       if (whole) spots.push(...ASIDE.map((by) => ({ x: one.x - past(one.px), y: y + by, up: 0.5, side: -1 })), { x: w - V.room.right - aside - EDGE, y: one.y + past(one.px), up: 0, side: -1 })
       // Where no place is free with its second line, it stands without it: its name counts more than how it stands.
-      return { element: one.title, spots: shown ? spots : [], always: shown && whole, whole, gives: true }
+      return { element: one.title, spots: shown ? spots : [], always: shown && whole, whole, gives: shown && !!says }
     }
     const head = covers()
     const { top } = edges(head)
@@ -197,7 +206,11 @@ export function cards(V, { sky, over, sun, sunTitle, bodies, beside, crewNames, 
     for (const [i, one] of order.entries()) {
       const { wide, down, tall } = cards.get(one.id) ?? { wide: CARD.most, down: 0, tall: false }
       // Where its room is too small for that, it stands while nothing is beside it, or not at all.
-      one.title.style.setProperty('--card', `${Math.max(wide, words[i])}px`)
+      const px = Math.max(wide, words[i])
+      if (given.get(one.title) !== px) {
+        given.set(one.title, px)
+        one.title.style.setProperty('--card', `${px}px`)
+      }
       one.down = down
       one.tall = tall
     }

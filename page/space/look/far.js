@@ -2,7 +2,8 @@
 
 import { BufferAttribute, BufferGeometry, Points, ShaderMaterial } from '../../three/three.js'
 import { within } from '../../map/camera.js'
-import { FULL, GONE, MOST } from '../look.js'
+import { FULL, GONE } from '../look.js'
+import { room } from './room.js'
 import { colour, MIXED } from './square.js'
 
 /** @import { Far } from '../look.js' */
@@ -13,12 +14,11 @@ const LEAST = 3
 /** @returns {Far} */
 export function far() {
   const geometry = new BufferGeometry()
-  const places = new BufferAttribute(new Float32Array(MOST * 3), 3)
-  const tones = new BufferAttribute(new Float32Array(MOST * 3), 3)
-  const sizes = new BufferAttribute(new Float32Array(MOST), 1)
-  geometry.setAttribute('position', places)
-  geometry.setAttribute('tone', tones)
-  geometry.setAttribute('size', sizes)
+  const buffers = room(geometry, (many) => ({
+    position: new BufferAttribute(new Float32Array(many * 3), 3),
+    tone: new BufferAttribute(new Float32Array(many * 3), 3),
+    size: new BufferAttribute(new Float32Array(many), 1),
+  }))
   const uniforms = { dots: { value: 1 } }
   const material = new ShaderMaterial({
     ...MIXED,
@@ -52,7 +52,8 @@ void main() {
   return {
     object,
     frame(lights) {
-      const drawn = lights.filter(({ px }) => px < GONE).slice(0, MOST)
+      const drawn = lights.filter(({ px }) => px < GONE)
+      const { position: places, tone: tones, size: sizes } = buffers(drawn.length)
       drawn.forEach(({ at, px, tone, light, least = LEAST }, i) => {
         const { x, y, z } = colour(tone).multiplyScalar(within((GONE - px) / (GONE - FULL), 0, 1) * light)
         places.setXYZ(i, at.x, at.y, at.z)

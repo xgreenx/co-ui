@@ -29,6 +29,10 @@ const HEIGHTS = [1, 0.6, 0.3]
 const TOGETHER = 0.6
 const LOOSE = 1.18
 const TRIES = 800
+/** More planets than this are a large system: nearly none of its cards would find room with the whole in sight, so none is sought. */
+export const LARGE = 160
+/** So much of the plane each planet needs at least, px²: nearer to the sun not all found a place. */
+const AREA = 5000
 /** The orbits, and outside them that of the finished pieces, which has no line. */
 const RINGS = [...ORBITS, 'done']
 
@@ -47,16 +51,44 @@ export function seated(tasks, radius, before) {
   /** @param {Spot[]} spots @param {Spot} one @param {number} wide */
   const fits = (spots, one, wide) => spots.every((other) => Math.hypot(one.x - other.x, one.y - other.y) >= least(one, other, wide))
 
+  const rMost = Math.max(0, ...all.map(({ r }) => r))
+  /**
+   * The spots by where they stand: a cell is as wide as the most that two must keep apart, so only the cells around a
+   * spot are asked. @param {number} up how far over or under the plane one stands at most
+   */
+  function grid(up) {
+    const cell = least({ id: '', r: rMost, up }, { id: '', r: rMost, up: -up }, WIDE)
+    /** @type {Map<string, Spot[]>} */
+    const bins = new Map()
+    return {
+      /** @param {Spot} one */
+      put(one) {
+        const key = `${Math.floor(one.x / cell)},${Math.floor(one.y / cell)}`
+        const bin = bins.get(key)
+        if (bin) bin.push(one)
+        else bins.set(key, [one])
+      },
+      /** Whether `one` keeps its distance from every spot. @param {Spot} one @param {number} wide */
+      free(one, wide) {
+        const [i, j] = [Math.floor(one.x / cell), Math.floor(one.y / cell)]
+        for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) if (!fits(bins.get(`${i + di},${j + dj}`) ?? [], one, wide)) return false
+        return true
+      },
+    }
+  }
+
   /** @type {Spot[]} */
   const stay = []
+  const stands = grid(Math.max(0, ...[...(before?.at.values() ?? [])].map(({ height }) => Math.abs(height * COS) / UNIT)))
   /** The seats of those that stay, as they were: reckoned anew they would differ in the last digits. @type {Seats['at']} */
   const kept = new Map()
   for (const { id, r } of all) {
     const was = before?.of?.get(id) === of.get(id) ? before?.at.get(id) : undefined
     if (!was) continue
     const one = { id, r, x: (Math.cos(was.angle) * was.distance) / UNIT, y: (Math.sin(was.angle) * was.distance) / UNIT, up: (was.height * COS) / UNIT }
-    if (!fits(stay, one, 0)) continue
+    if (!stands.free(one, 0)) continue
     stay.push(one)
+    stands.put(one)
     kept.set(id, was)
   }
   const come = all.filter(({ id }) => !kept.has(id))
@@ -78,30 +110,18 @@ export function seated(tasks, radius, before) {
   function placed(far, high) {
     const reach = bands(far)
     const spots = [...stay]
-    // No two stand further apart than this when they must keep apart, so only the cells around a spot are asked.
-    const rMost = Math.max(0, ...all.map(({ r }) => r))
-    const upMost = Math.max(high, ...stay.map(({ up }) => Math.abs(up)))
-    const cell = least({ id: '', r: rMost, up: upMost }, { id: '', r: rMost, up: -upMost }, WIDE)
-    /** @type {Map<string, Spot[]>} */
-    const grid = new Map()
-    const put = (/** @type {Spot} */ one) => {
-      const key = `${Math.floor(one.x / cell)},${Math.floor(one.y / cell)}`
-      const bin = grid.get(key)
-      if (bin) bin.push(one)
-      else grid.set(key, [one])
-    }
-    for (const one of spots) put(one)
-    /** Whether `one` keeps its distance from every spot. @param {Spot} one */
-    const free = (one) => {
-      const [i, j] = [Math.floor(one.x / cell), Math.floor(one.y / cell)]
-      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) if (!fits(grid.get(`${i + di},${j + dj}`) ?? [], one, WIDE)) return false
-      return true
+    const { put, free } = grid(Math.max(high, ...stay.map(({ up }) => Math.abs(up))))
+    /** The spots of each orbit. */
+    const rings = new Map(RINGS.map((group) => [group, /** @type {Spot[]} */ ([])]))
+    for (const one of spots) {
+      put(one)
+      rings.get(of.get(one.id) ?? '')?.push(one)
     }
     for (const { id, r } of come) {
       const next = numbers(seed(id, 9, 99991))
       const group = of.get(id)
       const [from, to] = reach[RINGS.findIndex((one) => one === group)]
-      const own = spots.filter((one) => of.get(one.id) === group)
+      const own = rings.get(group ?? '') ?? []
       let one
       for (let i = 0; i < TRIES && !one; i++) {
         const way = next() * 2 * Math.PI
@@ -110,20 +130,25 @@ export function seated(tasks, radius, before) {
         const off = other ? least({ id, r, up }, other, WIDE) * (1 + next() * (LOOSE - 1)) : Math.sqrt(from ** 2 + next() * (to ** 2 - from ** 2))
         const spot = { id, r, x: (other?.x ?? 0) + Math.cos(way) * off, y: (other?.y ?? 0) + Math.sin(way) * off, up }
         const out = Math.hypot(spot.x, spot.y)
-        if (out >= from && out <= to && Math.abs(up) <= out * SIN - CLEAR && free(spot)) one = spot
+        if (out >= from && out <= to && Math.abs(up) <= out * SIN - CLEAR && free(spot, WIDE)) one = spot
       }
       if (!one) return undefined
       spots.push(one)
+      own.push(one)
       put(one)
     }
     return spots
   }
 
   let far = Math.max(FAR * Math.min(1, Math.sqrt(all.length / MANY)), 180, ...stay.map(({ x, y }) => Math.hypot(x, y)))
+  const large = all.length > LARGE
+  // As far out as the steps below would come without room for all; a large system begins one step further, where it mostly has room.
+  while ((large ? far : far * 1.12) <= Math.sqrt(AREA * all.length)) far *= 1.12
+  const heights = large ? HEIGHTS.slice(-1) : HEIGHTS
   let spots
   for (;;) {
     const high = HEIGHT * Math.min(1, far / FAR)
-    for (const up of HEIGHTS) if ((spots = placed(far, high * up))) break
+    for (const up of heights) if ((spots = placed(far, high * up))) break
     if (spots) break
     far *= 1.12
   }
@@ -189,7 +214,7 @@ function nearPairs(order, ys, apart, meet) {
 
 /**
  * From where the whole system is seen, and how wide the card of each planet may be there so that it covers no other, no
- * sign and no planet.
+ * sign and no planet. In a large system each is as wide as a narrow one, and the view has the most room for the planets.
  * @param {Seats} placed @param {(id: string) => { radius: number, mark: { hidden: unknown }, mail: unknown }} planet its red mark and its letter count where they stand @param {{ w: number, h: number, top: number, foot: number, right: number, touch?: boolean }} size of the space and what lies over it, px, and whether a finger points in it
  */
 export function measure({ at }, planet, { w: all, h, top, foot, right: end, touch }) {
@@ -199,6 +224,7 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
   const outer = Math.max(NEAREST * UNIT, ...spots.map(({ r }) => r))
   const free = Math.max(h - top - foot, h * 0.3)
   const lens = h / 2 / HALF
+  const large = spots.length > LARGE
   /**
    * Where a place of the space stands on the screen, from the sun, px.
    * @param {number} r @param {number} a @param {number} y @param {{ slant: number, far: number, x?: number, z?: number }} view x, z: the point of the plane that the view looks at
@@ -212,11 +238,14 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
   /** How much room all take over a whole round. @param {number} slant @param {number} far */
   const ends = (slant, far) => {
     let [up, down, wide] = [0, 0, 0]
+    const [sin, cos] = [Math.sin(slant), Math.cos(slant)]
+    /** How far under the sun one is seen that stands so near before it. @param {number} near @param {number} y */
+    const row = (near, y) => (near * sin - y * cos) * (lens / (far - near * cos - y * sin))
     for (const { r, y, planet } of spots) {
       const px = (planet.radius * lens) / far
-      up = Math.min(up, seen(r, -Math.PI / 2, y, { slant, far }).y - Math.max(px, HIGH / 2))
-      down = Math.max(down, seen(r, Math.PI / 2, y, { slant, far }).y + Math.max(px, HIGH / 2))
-      wide = Math.max(wide, (r * lens) / Math.sqrt((far - y * Math.sin(slant)) ** 2 - (r * Math.cos(slant)) ** 2) + px)
+      up = Math.min(up, row(-r, y) - Math.max(px, HIGH / 2))
+      down = Math.max(down, row(r, y) + Math.max(px, HIGH / 2))
+      wide = Math.max(wide, (r * lens) / Math.sqrt((far - y * sin) ** 2 - (r * cos) ** 2) + px)
     }
     return { up, down, wide }
   }
@@ -307,7 +336,7 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
       }
       // Where no name fits, as on a phone, the view with the most room for the planets wins.
       const filled = (wide * (down - up)) / (w * free)
-      const room = rooms(view, round, (some) => worth(some) + filled <= best.score)
+      const room = large ? [] : rooms(view, round, (some) => worth(some) + filled <= best.score)
       const score = room ? worth(room) + filled : -Infinity
       if (score > best.score) best = { ...view, score }
     }
@@ -325,6 +354,7 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
      * @param {number} turned @param {number} on @returns {Map<string, { wide: number, down: number, tall: boolean }>}
      */
     cards(turned, on) {
+      if (large) return new Map(spots.map(({ id }) => [id, { wide: CARD.narrow, down: 0, tall: false }]))
       const px = spots.map(({ planet }) => (planet.radius * lens) / far)
       const things = spots.map(({ planet }, n) => ({ left: signs(px[n]), begins: past(px[n]), over: Math.max(px[n] + 2, planet.mark.hidden ? 0 : signs(px[n])), under: Math.max(px[n] + 2, planet.mail ? signs(px[n]) : 0) }))
       const ways = Array.from({ length: AHEAD }, (_, i) => spots.map(({ r, a, y }) => seen(r, a + turned + (i / (AHEAD - 1)) * on, y, best)))
