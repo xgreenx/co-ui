@@ -278,6 +278,8 @@
 .log .files .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .log .files :is(small, .save) { flex: none; }
 .write { flex: none; padding: 0.6rem 1rem 0 0; }
+.readby { margin: 0 0 0.4rem; color: var(--quiet); font-size: 0.875rem; overflow-wrap: anywhere; }
+.readby:empty { display: none; }
 .write fieldset { display: grid; grid-template: "files files files" "told told told" "tools text send" / auto minmax(0, 1fr) auto; align-items: end; gap: 0.5rem; margin: 0; padding: 0; border: 0; min-width: 0; }
 .write .field { display: contents; }
 .write .field > ul { grid-area: files; }
@@ -371,6 +373,7 @@
   .head { padding-block: 0.25rem; }
   .page:has(.talk:not([hidden])) .inside { padding-bottom: 0.25rem; }
   .write { padding-top: 0.25rem; }
+  .readby { display: none; }
   .write fieldset { row-gap: 0; }
   .write textarea { max-height: var(--touch); }
 }

@@ -12,6 +12,19 @@ export interface Tasks {
   bases?: { board: number; global: number }
 }
 
+/** The open pieces that wait for each other and take the longest together, up to the last one of an epic. */
+export interface LongestChain {
+  pieces: number
+  /** How many of them belong to other epics. */
+  elsewhere: number
+  /** Their time by their points. */
+  minutes: number
+  /** Whether the epic may take longer, as nobody can tell the time of all that it waits for. */
+  at_least: boolean
+  /** How many open pieces of the epic can never begin, and so stand in no chain. */
+  stuck: number
+}
+
 export interface Task {
   id: string
   /** Its own among the open tasks while it is open, the same on every device: its planet and star. None from an older co. */
@@ -39,6 +52,8 @@ export interface Task {
   filled: { done: number; all: number } | null
   /** How much work its plan is: the open and the done rows' points, and how many of each say none. */
   points?: { open: number; done: number; open_without: number; done_without: number }
+  /** What it waits for the longest; null where no row is open, and none from an older co. */
+  chain?: LongestChain | null
   prs: TaskPr[]
   /** The task's own that hold, the newest first. */
   decisions: Decision[]
@@ -924,7 +939,7 @@ export interface StreamEntries {
   /** `more` is what only the task's own page shows; none where the task came or went between co's two reads. */
   epic: Omit<TableEpic, 'place' | 'sum' | 'rows'> & {
     rows: (string | null)[]
-    more: Pick<Task, 'goal' | 'orbit' | 'placed' | 'merges_without_owner' | 'filled' | 'spec' | 'blockers'> | null
+    more: Pick<Task, 'goal' | 'orbit' | 'placed' | 'merges_without_owner' | 'filled' | 'points' | 'chain' | 'spec' | 'blockers'> | null
   }
   /** The same of its row. */
   row: Omit<TableRow, 'place' | 'global'> & { more: Pick<Row, 'says' | 'taken' | 'written' | 'on_hold' | 'state'> | null }
@@ -1009,7 +1024,7 @@ export interface Table {
   hidden: number
 }
 
-export interface TableEpic {
+export interface TableEpic extends Partial<Pick<Task, 'filled' | 'points' | 'chain'>> {
   id: string
   /** None where the page may not show it. */
   title: string | null
@@ -1384,12 +1399,21 @@ export interface Talk {
   next: string | null
   /** How many of these the page may not show. */
   hidden: number
+  /** Whom a comment written there now asks; none in the general talk. */
+  goes_to?: Reads | null
 }
+
+/** Whom a comment asks. */
+export type Reads =
+  /** Whoever works on a piece, now or once somebody takes it. `by` is none while nobody has it, and for a member without a name; `works`: whether their chat is on it now. */
+  | { is: 'piece'; key: string | null; by: string | null; works: boolean }
+  /** The team lead of the task, or the managers where `lead` is none; `why` says why no piece is asked. */
+  | { is: 'member'; lead: string | null; why: 'epic' | 'no_piece' | 'over' | 'closed' | 'other_program' }
 
 /** One thing said. `place` is its key in the order; `at` is none where only the day was written down. */
 export type Said = { place: string; day: string; at: string | null } & (
   /** A sentence or a press of the owner's on the page. */
-  | { kind: 'word'; id: string; text: string; files?: Attached[]; task: string | null; row?: string | null; readers: WordReader[]; stands?: Stands; settled: Settled[] }
+  | { kind: 'word'; id: string; text: string; files?: Attached[]; task: string | null; row?: string | null; /** The browser it was written in, as he named it. */ browser?: string | null; readers: WordReader[]; stands?: Stands; settled: Settled[] }
   /** What the owner said elsewhere; `message` is the id of the whole message that it is, none where that is not known. */
   | { kind: 'said'; message?: string; text: string; settled: Settled[] }
   /** An answer to a word. */

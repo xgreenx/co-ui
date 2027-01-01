@@ -145,6 +145,8 @@ export function parts(draw) {
       digs: digs?.into,
       failed,
     }),
+    /** Whom a comment asks, as the newest answer tells it. */
+    goes: () => held?.goes_to,
     /** The place of the newest entry. */
     last: () => held?.entries[0]?.place,
     /** The id of the message that the link leads to. */

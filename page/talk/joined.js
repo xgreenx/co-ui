@@ -11,7 +11,7 @@ export function joined(fresh, held) {
   const older = at >= 0 ? held.entries.slice(at + 1) : last !== undefined && held.entries.some(({ place }) => news.has(place)) ? held.entries.filter(({ place }) => place < last) : []
   if (!older.length) return fresh
   // The two may count the same one, and the window says only whether there are any.
-  return { entries: [...fresh.entries, ...older], next: held.next, hidden: Math.max(fresh.hidden, held.hidden) }
+  return { ...fresh, entries: [...fresh.entries, ...older], next: held.next, hidden: Math.max(fresh.hidden, held.hidden) }
 }
 
 /** Whether nothing is missing between the newest entries that are held and an older part. @param {Talk} held @param {Talk} part */

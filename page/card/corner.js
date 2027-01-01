@@ -40,12 +40,11 @@ export function bubble(open) {
   place.dataset.opens = ''
   return {
     place,
-    /** @param {number} left how many wait @param {string} [of] whose chat it is, on the card of a piece */
-    show(left, of) {
+    /** @param {number} left how many wait */
+    show(left) {
       mark.textContent = left ? `${left}` : ''
       mark.hidden = !left
-      const talk = of ? `Chat of ${of}` : 'Chat'
-      place.ariaLabel = left ? `${talk}, ${left} ${left === 1 ? 'question waits' : 'questions wait'} for you` : talk
+      place.ariaLabel = left ? `Chat, ${left} ${left === 1 ? 'question waits' : 'questions wait'} for you` : 'Chat'
     },
   }
 }

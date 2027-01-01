@@ -150,8 +150,8 @@ export const deploys = (task, signal) => read('page.deploys', signal, { task })
  * @typedef {{ before: string } | { said: string } | {}} Part
  */
 
-/** What was said about a task, the newest first. @param {string} task @param {Part} part @param {AbortSignal} signal */
-export const said = (task, part, signal) => read('page.talk', signal, { task, ...part })
+/** What was said about a task, or about one row of its plan, the newest first. @param {string} task @param {string | undefined} row @param {Part} part @param {AbortSignal} signal */
+export const said = (task, row, part, signal) => read('page.talk', signal, { task, ...(row !== undefined && { row }), ...part })
 
 /**
  * The marks as soon as one differs from those held, or the same ones when the server's wait ends.

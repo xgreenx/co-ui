@@ -91,8 +91,8 @@ test('a press on a piece opens its own card, at each orbit and size', async ({ c
   await shows(page, 'Roof', task)
 })
 
-// Breaks: leave the words or what it waits for off; open the chat without the task's questions, or say that they are the piece's; or show the task's forms, which would send the piece's id.
-test('the card of a piece tells its state, its member, its words and what it waits for, and has the task’s chat', async ({ company, page }) => {
+// Breaks: leave the words or what it waits for off; count or show the task's questions as the piece's; or show the task's forms, which would send the piece's id.
+test('the card of a piece tells its state, its member, its words and what it waits for, and no question of its task', async ({ company, page }) => {
   const task = big(company)
   const { blockers } = company.answers.waits!
   blockers.splice(0, blockers.length, { ...blockers[0]!, what: 'Which fence does the garden get?', blocker: { task: 'T-0001', id: 'B7' } })
@@ -106,12 +106,11 @@ test('the card of a piece tells its state, its member, its words and what it wai
   await expect(card.locator('.page')).toContainText('The Ground')
   await expect(card.getByRole('button', { name: 'Pause it' })).toHaveCount(0)
   await card.getByRole('button', { name: 'Back' }).click()
-  // The task's question stands in its chat alone, and its mark says so.
-  const chat = card.getByRole('button', { name: `Chat of ${task}, 1 question waits for you` })
-  await expect(chat).toBeVisible()
   await expect(card.locator('.tile.needs')).toBeHidden()
-  await chat.click()
-  await expect(card.locator('.page')).toContainText('Which fence does the garden get?')
+  await card.getByRole('button', { name: 'Chat', exact: true }).click()
+  await expect(card.locator('.page h3').first()).toHaveText('Chat')
+  await expect(card.locator('.page .log')).toContainText('Print the day on the bill too.')
+  await expect(card.locator('.page')).not.toContainText('Which fence does the garden get?')
   await card.getByRole('button', { name: 'Back' }).click()
   await card.locator('.tile.team').click()
   await expect(card.locator('.page')).toContainText('dev-3')

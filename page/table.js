@@ -12,6 +12,7 @@ import { REST_MS, follow, read } from './source.js'
 import { still } from './still.js'
 import { Things } from './stream.js'
 import { summed } from './summed.js'
+import { readBy } from './talk/reads.js'
 
 /** @import { Answered, Awaited, Marks, Named, Review, RowRequest, Said, Table, TableCancelled, TableEpic, TableRow, TableStage, Talk, TimePart, TimeUsed, Word } from './answers.js' */
 
@@ -47,7 +48,7 @@ const drafts = new Map()
 const told = new Map()
 /** The rows whose comment is on its way. */
 const going = new Set()
-/** The comments of each opened row with their answers, by key, as last read; null where they did not load. @type {Map<string, Said[] | null>} */
+/** The comments of each opened row with their answers, by key, as last read, and who reads a new one; null where they did not load. @type {Map<string, { said: Said[], goes: Talk['goes_to'] } | null>} */
 const talks = new Map()
 /** Each epic's place on the page and its head, which stay from one read to the next. @type {Map<string, { section: HTMLElement, head: HTMLButtonElement, sums: HTMLElement, place: Place }>} */
 const sections = new Map()
@@ -633,12 +634,12 @@ function openOf(epic, row) {
   if (talk === undefined) box.append(el('p', 'quiet', 'The comments are being read…'))
   else if (talk === null) box.append(el('p', 'quiet', 'The comments did not load; they are read again with the table.'))
   else {
-    const words = talk.filter((said) => said.kind === 'word')
+    const words = talk.said.filter((said) => said.kind === 'word')
     if (!words.length) box.append(el('p', 'quiet', 'No comment yet.'))
     for (const word of words) {
       if (word.kind !== 'word') continue
       box.append(el('div', 'said', el('span', 'quiet', `You, ${word.at ? moment(word.at) : day(word.day)}`), ...worded(word.text)))
-      for (const answer of talk) {
+      for (const answer of talk.said) {
         if (answer.kind === 'answer' && answer.to === word.id) {
           box.append(el('div', 'said answer', el('span', 'quiet', `${answer.by ?? 'A member'}, ${answer.at ? moment(answer.at) : day(answer.day)}`), ...worded(answer.text ?? '')))
         }
@@ -647,7 +648,7 @@ function openOf(epic, row) {
   }
   const field = el('textarea', '')
   field.rows = 2
-  field.placeholder = 'Your comment; the manager answers here'
+  field.placeholder = 'Your comment'
   field.value = drafts.get(row.key) ?? ''
   field.addEventListener('input', () => drafts.set(row.key, field.value))
   field.addEventListener('blur', left)
@@ -670,7 +671,7 @@ function openOf(epic, row) {
     draw()
     if (!refused) void talkOf(row.key)
   })
-  box.append(field, send, status)
+  box.append(el('p', 'readby', readBy(talk?.goes)), field, send, status)
   return box
 }
 
@@ -702,16 +703,22 @@ async function talkOf(key) {
   if (!at) return
   /** @type {Said[]} */
   const all = []
+  /** @type {Talk['goes_to']} */
+  let goes
   try {
     /** @type {string | null} */
     let before = null
     do {
       /** @type {Talk} */
       const part = await read('page.talk', new AbortController().signal, { task: at.task, row: at.row, ...(before && { before }) })
+      goes ??= part.goes_to
       all.push(...part.entries)
       before = part.next
     } while (before)
-    talks.set(key, all)
+    talks.set(key, { said: all, goes })
+    // Nothing is drawn anew while he writes, and then he wants to know who reads it.
+    const by = pieces.get(key)?.node.querySelector('.readby')
+    if (by && by.textContent !== readBy(goes)) by.textContent = readBy(goes)
     shown(key, at, all[0]?.place)
   } catch {
     talks.set(key, null)
@@ -843,7 +850,10 @@ async function hear() {
     const signal = await inView()
     try {
       const next = await follow(marks, signal)
-      if (!marks || TALKS.some((mark) => next[mark] !== marks?.[mark])) for (const key of opened.keys()) void talkOf(key)
+      const moved = !marks || TALKS.some((mark) => next[mark] !== marks?.[mark])
+      // A turn that began or ended changes only who works on a piece.
+      const turned = next.staff !== marks?.staff
+      for (const key of opened.keys()) if (moved || (turned && talks.get(key)?.goes?.is === 'piece')) void talkOf(key)
       marks = next
     } catch {
       if (!signal.aborted) await again()

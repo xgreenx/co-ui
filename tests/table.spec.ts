@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import type { Review, Said, Sent, Table } from '../page/answers.js'
+import type { Review, Said, Sent, Table, Talk } from '../page/answers.js'
 import { AGAIN_MS, SETTLES } from '../page/dom.js'
 import { REST_MS } from '../page/source.js'
 import { type Company, expect, hide, test } from './open.js'
@@ -341,6 +341,31 @@ test('comments that did not load say so at the row, not that there are none', as
   const calendar = page.locator('.piece').first()
   await calendar.locator('.what').click()
   await expect(calendar.locator('.open > .quiet')).toHaveText('The comments did not load; they are read again with the table.')
+})
+
+// Breaks: say that the manager answers each comment; draw the line anew only once he left the field; or hear of no turn.
+test('the field of a row says who reads a comment, also while he writes', async ({ company, page }, info) => {
+  const answer = (goes_to: Talk['goes_to']) => { company.answers['page.talk'] = { entries: talk().reverse(), next: null, hidden: 0, goes_to } }
+  const key = 'developer/work/T-0001/Calendar'
+  answer({ is: 'piece', key, by: null, works: false })
+  await company.open('/table.html')
+  const calendar = page.locator('.piece').first()
+  await calendar.locator('.what').click()
+  const reader = calendar.locator('.readby')
+  await expect(reader).toHaveText('Waits, nobody works on it')
+  await calendar.getByRole('textbox').fill('Sundays too?')
+  answer({ is: 'piece', key, by: 'dev-1', works: false })
+  company.move('store')
+  await expect(reader).toHaveText('dev-1 has it and is called back')
+  answer({ is: 'piece', key, by: 'dev-1', works: true })
+  company.move('staff')
+  await expect(reader).toHaveText('dev-1 works on it')
+  await expect(calendar.getByRole('textbox')).toBeFocused()
+  await expect(calendar.getByRole('textbox')).toHaveValue('Sundays too?')
+  answer({ is: 'member', lead: null, why: 'over' })
+  company.move('store')
+  await expect(reader).toHaveText('This piece is over. The manager answers here')
+  await page.screenshot({ path: info.outputPath('reader.png') })
 })
 
 // Break: read the first part of a row's talk alone.

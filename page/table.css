@@ -81,6 +81,8 @@ ul.reviews { list-style: none; padding-left: 0.6rem; border-left: 2px solid var(
 .said { margin: 0.4rem 0; padding: 0.4rem 0.7rem; border-left: 3px solid var(--rim); white-space: pre-wrap; overflow-wrap: anywhere; }
 .said.answer { margin-left: 1.25rem; border-left-color: var(--work); }
 .said .quiet { display: block; font-size: var(--t-small); }
+.open .readby { margin: 0.4rem 0; color: var(--quiet); font-size: var(--t-small); overflow-wrap: anywhere; }
+.open .readby:empty { display: none; }
 .open textarea { display: block; width: 100%; max-width: 44rem; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--rim); border-radius: 0.5rem; padding: 0.5rem; }
 .open .button { margin-top: 0.4rem; }
 .told { color: var(--quiet); font-size: var(--t-small); }
