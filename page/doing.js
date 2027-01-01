@@ -44,10 +44,12 @@ const stands = (member) => {
   if (!member) return ''
   const { holds, stands, state } = member
   // Where they wait for more than one thing, that of the piece in their chat counts.
-  const other = stands?.is !== 'unable' && !(stands && stands.row === holds?.row)
-  if (holds?.waits && state !== 'working' && other) return `Waits for ${holds.waits.replaceAll('`', '')}`
-  const since = member.stands?.is === 'waits' ? member.stands.since : member.since
-  return [standing(member), since && `since ${moment(since)}`].filter(Boolean).join(' ')
+  const same = stands?.is === 'waits' && stands.row === holds?.row && (stands.task ?? holds?.task) === holds?.task
+  if (holds?.waits && state !== 'working' && stands?.is !== 'unable' && !same) return `Waits for ${holds.waits.replaceAll('`', '')}`
+  const since = stands?.is === 'waits' ? stands.since : member.since
+  // What another piece waits for is not told of the one in their chat.
+  const other = holds && state !== 'working' && stands?.is === 'waits' && !same && stands.row
+  return [standing(member), other && `for ${other}`, since && `since ${moment(since)}`].filter(Boolean).join(' ')
 }
 
 /** A piece's short name; nothing where its title opens with it. @param {Row} row */

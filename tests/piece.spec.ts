@@ -205,6 +205,29 @@ test('an address of no task opens nothing, one of no piece says so, and neither 
   expect(errors).toEqual([])
 })
 
+// Breaks: say that nobody works on a piece that waits for a pull request alone, or on one of a paused task, and not why.
+test('the card of a piece says that it waits for a pull request, or that its task is paused', async ({ company, page }, info) => {
+  const task = big(company)
+  const [first] = company.answers.tasks!.tasks
+  company.answers['page.rows'] = { rows: [{ ...row('Fence', 'waiting'), words: ['https://github.com/acme/site/pull/12'] }, row('Gate', 'held')] }
+  first!.rows = ['Fence', 'Gate'].map((id) => ({ ...first!.rows[0]!, id, owners: id === 'Gate' ? ['dev-3'] : [], state: id === 'Gate' ? 'taken' as const : 'waits' as const }))
+  await company.open('/#task/T-0001%2FFence')
+  await shows(page, 'Fence', task)
+  const card = page.locator('.deck')
+  await expect(card.locator('.tile.status .now')).toHaveText('Waits')
+  await expect(card.locator('.tile.status li').last()).toHaveText('acme/site#12it comes after this')
+  await page.setViewportSize({ width: 393, height: 659 })
+  await page.screenshot({ path: info.outputPath('waits.png') })
+  await card.locator('.tile.status').click()
+  await expect(card.locator('.holds').getByRole('link')).toHaveAttribute('href', 'https://github.com/acme/site/pull/12')
+  first!.paused = '2026-05-04T09:00:00+00:00'
+  company.move('store')
+  await expect(card.locator('.page')).toContainText('Its task is paused since')
+  await page.evaluate(() => { location.hash = '#task/T-0001%2FGate' })
+  await expect(card.locator('#card-title')).toHaveText('The Gate')
+  await expect(card.locator('.tile.status .now')).toHaveText('Its task is paused')
+})
+
 // Breaks: take the pieces from the space; or say that a piece is not in the plan before that is read, or when it can't be.
 test.describe('without 3D', () => {
   test.use({ deep: false })

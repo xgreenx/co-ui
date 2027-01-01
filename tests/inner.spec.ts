@@ -1,7 +1,7 @@
 // The inside of a big task: a planet for each of its pieces, and the ways in and out.
 
 import { expect, test } from '@playwright/test'
-import type { Members, Parts, PlanRow, Task } from '../page/answers.js'
+import type { Members, Parts, PlanRow, Row, Task } from '../page/answers.js'
 import { underWay } from '../page/orbits.js'
 import { kind, numbered, settle } from '../page/planets.js'
 import { pieceIn } from '../page/card/piece.js'
@@ -190,11 +190,24 @@ test('a piece tells its own words, points and requests, and the open pieces it w
     { ...row('Old', 'done'), points: 5 }, { ...row('First', 'held', 'Old'), text: 'The First', points: 0 }, row('Gone', 'dropped'),
     { ...row('Second', 'waiting', 'First', 'Old'), elsewhere: [{ task: 'T-0009', row: 'Door', state: 'waiting' as const }, { task: 'T-0009', row: 'Key', state: 'done' as const }] },
   ]
-  expect(pieceIn(own, rows, 'Second')).toEqual({ name: 'The Second', words: 'Second', points: null, done: false, hold: 'the spring', waits: ['The First', 'Door of T-0009'], prs: [pr] })
+  expect(pieceIn(own, rows, 'Second')).toEqual({ name: 'The Second', words: 'Second', points: null, done: false, hold: 'the spring', waits: ['The First', 'Door of T-0009'], after: [], prs: [pr] })
   expect(pieceIn(own, rows, 'Second', { tasks: { ...company(), tasks: [{ ...task!, id: 'T-0009', title: 'Town hall' }] } })!.waits).toEqual(['The First', 'Door of Town hall'])
   expect(pieceIn(own, rows, 'First')).toMatchObject({ words: null, points: 0, waits: [], hold: null })
   expect(pieceIn(own, rows, 'Old')).toMatchObject({ points: 5, done: true })
   expect([pieceIn(own, rows, 'Gone'), pieceIn(own, rows, 'Nothing')]).toEqual([undefined, undefined])
+})
+
+// Breaks: leave out a wait for no row, name a row twice, or tell one of a piece that co says can begin.
+test('a piece tells what else it comes after while it waits, as its plan names it', () => {
+  const [task] = company().tasks
+  const words = ['First', 'T-0009 Door', 'https://github.com/acme/site/pull/12', 'Q-0007 yes', 'run 41']
+  const second = { ...row('Second', 'waiting', 'First'), words, elsewhere: [{ task: 'T-0009', row: 'Door', state: 'done' as const }] }
+  const after = (state: Row['state'], plan: PlanRow) =>
+    pieceIn({ ...task!, rows: [{ ...task!.rows[0]!, id: 'Second', state }] }, [row('First', 'done'), plan], 'Second')!.after
+  expect(after('waits', second)).toEqual(words.slice(2))
+  // An older co does not say whether it waits.
+  expect(after(undefined, second)).toEqual(words.slice(2))
+  expect([after('open', second), after('taken', { ...second, state: 'held' })]).toEqual([[], []])
 })
 
 // Breaks: go one step only; keep a finished piece in the chain; or walk back out from what the pressed one holds up.

@@ -197,7 +197,7 @@ export function card(place, acts, says, close, turned, step) {
     waiting = own.length
 
     const works = crew.show(task, parts, on.length, held)
-    if (within) stands.piece(piece ?? plans.why(), works)
+    if (within) stands.piece(piece ?? plans.why(), works, task.paused)
     else {
       stands.show(task, parts, own, left, busy)
       list.show(task)

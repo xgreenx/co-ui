@@ -99,7 +99,7 @@ test('a member whom a question in their window holds up says so in the list', as
   await page.screenshot({ path: info.outputPath('stuck.png') })
 })
 
-// Breaks: name the piece written last in place of the one in their chat; say nothing of a review; or say what another of their pieces waits for.
+// Breaks: name the piece written last in place of the one in their chat; say nothing of a review; or tell what another of their pieces waits for as what this one does.
 test('a member shows what their chat holds, and what that waits for', async ({ company, page }, info) => {
   const member = company.answers.members!.members.find(({ name }) => name === 'dev-1')!
   const [shop] = company.answers.tasks!.tasks
@@ -112,6 +112,9 @@ test('a member shows what their chat holds, and what that waits for', async ({ c
     [{ state: 'working', stands: null, holds: till }, /^Till.*At work/],
     [{ state: 'idle', stands: waits, holds: { ...till, waits: 'its review' } }, /^Till.*Waits for its review$/],
     [{ state: 'idle', stands: { ...waits, row: 'Till', for: 'merge' }, holds: { ...till, waits: 'its merge' } }, /^Till.*Waits for a merge since/],
+    [{ state: 'idle', stands: { ...waits, for: 'merge' }, holds: { action: 'review of site#12', task: shop.id, row: null, waits: null } }, /^Review of site#12Garden shopWaits for a merge for Calendar since/],
+    // Another task's piece of the same name is another piece.
+    [{ state: 'idle', stands: { ...waits, task: 'T-0002', row: 'Till', for: 'merge' }, holds: till }, /^Till.*Waits for a merge for Till since/],
     [{ state: 'working', stands: null, holds: { action: 'review of site#12', task: shop.id, row: null, waits: null } }, /^Review of site#12Garden shop.*At work/],
   ]
   for (const [now, words] of told) {
