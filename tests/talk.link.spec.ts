@@ -180,6 +180,36 @@ for (const [what, n, held] of [['the newest', 299, 290], ['far from what it hold
     await expect(line(page, 300)).toBeAttached()
   })
 
+// Break: let go of what is held and leave the read into the gap on its way: no button reads older ones from then on.
+test('a link to a newer message ends the read of what was said in between', async ({ company, page }) => {
+  const asks = long(company)
+  asks.ends(120)
+  await company.open(`/#task/T-0001/said/${id(31)}`)
+  await stands(page, 31)
+  const { part } = company
+  const [between, newest] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+  company.part = async (asked) => {
+    const answer = part(asked)
+    if (asked.has('before')) await between.promise
+    else if (!asked.has('said')) await newest.promise
+    return answer as never
+  }
+  const reads = (request: { url: () => string }) => request.url().includes('before=')
+  const over = Promise.race([page.waitForEvent('requestfinished', reads), page.waitForEvent('requestfailed', reads)])
+  await log(page).getByRole('button', { name: 'Show what was said in between' }).click()
+  await expect.poll(() => asks.filter((one) => one.includes('before=')).length).toBe(1)
+  asks.length = 0
+  asks.ends(300)
+  await page.evaluate((to) => { location.hash = to }, `#task/T-0001/said/${id(299)}`)
+  await expect.poll(() => asks).toContain('task=T-0001')
+  between.resolve()
+  await over
+  newest.resolve()
+  await stands(page, 299)
+  await log(page).getByRole('button', { name: 'Earlier' }).click()
+  await expect(line(page, 250)).toBeAttached()
+})
+
 test('a message whose read got no answer is read again by a press', async ({ company, page }) => {
   long(company)
   const { part } = company

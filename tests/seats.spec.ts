@@ -117,16 +117,16 @@ test('while the cards are shown no second line comes, and few go', () => {
   expect(went).toBeLessThan(had / 10)
 })
 
-// Breaks, each in turn, in seats.js: seek no room in any large system; seek it in each.
-test('of 300 planets many have a wide card on a large screen, and on a small one none is sought', () => {
-  const spread = seated(tasks(300), () => 40)
+// Breaks, each in turn, in seats.js: seek no room in any large system; seek it in each; take 1e4 for `MOST`.
+test('of 300 planets many have a wide card on a large screen, and on a small one or for 450 none is sought', () => {
   const planet = () => ({ radius: 40, mark: { hidden: true }, mail: null })
-  const wide = (w: number, h: number) => {
-    const { cards } = measure(spread, planet, { w, h, top: 60, foot: 60, right: 60 })
+  const wide = (many: number, w: number, h: number) => {
+    const { cards } = measure(seated(tasks(many), () => 40), planet, { w, h, top: 60, foot: 60, right: 60 })
     return [...cards(1, 0.16).values()].filter(({ wide }) => wide > 120).length
   }
-  expect(wide(2560, 1300)).toBeGreaterThan(100)
-  expect(wide(1440, 850)).toBe(0)
+  expect(wide(300, 2560, 1300)).toBeGreaterThan(100)
+  expect(wide(300, 1440, 850)).toBe(0)
+  expect(wide(450, 3840, 2000)).toBe(0)
 })
 
 // Break: leave `touch` out of the least in `measure`: a phone on its side, wider than a narrow window, cuts names to a
