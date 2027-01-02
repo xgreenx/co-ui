@@ -1,6 +1,6 @@
 import type { Said, Stands, Talk } from '../page/answers.js'
 import { expect, test } from './open.js'
-import { grown, opened, said } from './talk.js'
+import { grown, opened, page, said } from './talk.js'
 
 test('a sentence says what its reader waits for', async ({ company, page }) => {
   await page.clock.setFixedTime('2026-05-04T12:00:00Z')
@@ -108,4 +108,48 @@ test('the end of each piece stands in the chat of its task, and every entry name
   await expect(talk.locator('.theirs', { hasText: 'The calendar is ready' }).locator('small')).toHaveText(/^lead-1 · Calendar · /)
   await talk.getByRole('button', { name: 'Ask the lead now' }).scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('epic.png') })
+})
+
+/**
+ * Breaks: leave out a sentence that got no work, or one that waits for a second person; show them unfolded; fold them as the line is drawn
+ * anew; or move the chat under his hand as he opens them.
+ */
+test('under a decision stand, folded, his sentences that get no work and those that wait for a second person', async ({ company, page: tab }, info) => {
+  const older = { instead: 'The bill comes by mail.', decision: 'P-0003', words: 'Mail is fine.', fits: 'it is the same bill' }
+  const decision = {
+    id: 'P-0009', text: 'The shop prints a bill.', replaced_by: null,
+    without_work: [{ text: 'We have a printer.', why: 'settled' as const }, { text: 'Thanks.', why: 'no_wish' as const }],
+    by_older: [
+      { ...older, id: 'P-0009/d1', newer: 'Hand out the bill.' },
+      { ...older, id: 'P-0009/d2', newer: 'Sign the bill.', question: 'Is mail enough?', by: 'lead-1' },
+      { ...older, id: 'P-0009/d3', newer: 'Stamp the bill.', by: 'lead-1', doubt: 'mail has no stamp' },
+    ],
+  }
+  const entry: Said = { ...said(40), settled: [decision] }
+  const talk: Talk = { entries: [entry, ...page(39, 1).entries], next: null, hidden: 0 }
+  company.answers['page.talk'] = talk
+  const place = await opened(company, tab)
+  await grown(tab)
+  const unbuilt = place.locator('.unbuilt')
+  const title = unbuilt.locator('summary')
+  await expect(title).toHaveText('2 sentences get no work · 2 go by your older words · 1 waits for a second person')
+  await expect(unbuilt.getByText('Thanks.')).toBeHidden()
+  await title.scrollIntoViewIfNeeded()
+  const before = (await title.boundingBox())!.y
+  await title.click()
+  await expect(unbuilt.locator('li')).toHaveText([
+    /^Hand out the bill\.Instead: The bill comes by mail\.Your older words, P-0003: “Mail is fine\.”Why they fit: it is the same billWaits for a second person/,
+    /^Sign the bill\..*You were asked before: Is mail enough\?.*lead-1 confirmed that they fit$/,
+    /^Stamp the bill\..*lead-1 doubts that they fit, so you are asked: mail has no stamp$/,
+    'We have a printer.The decision holds it',
+    'Thanks.It asks for nothing',
+  ])
+  expect(Math.abs((await title.boundingBox())!.y - before)).toBeLessThan(2)
+  expect(await tab.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
+  await tab.screenshot({ path: info.outputPath('unbuilt.png') })
+
+  entry.settled = [{ ...decision, without_work: decision.without_work.slice(0, 1) }]
+  company.move('mail')
+  await expect(title).toHaveText(/^1 sentence gets no work · /)
+  await expect(unbuilt.getByText('We have a printer.')).toBeVisible()
 })
