@@ -14,11 +14,11 @@ export function pieceOf(id) {
 
 /**
  * What a planet stands for, as a word names it. A row's name is one word: a piece without one, numbered in two, is told as
- * its task.
+ * its task. The plan knows the second row of a word, `Menu~2`, by that word too.
  * @param {string} id @returns {{ task: string, row?: string }}
  */
 export function placeOf(id) {
   const at = pieceOf(id)
   if (!at) return { task: id }
-  return at.piece.includes(' ') ? { task: at.task } : { task: at.task, row: at.piece }
+  return at.piece.includes(' ') ? { task: at.task } : { task: at.task, row: at.piece.replace(/~\d+$/, '') }
 }

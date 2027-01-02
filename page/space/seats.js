@@ -36,6 +36,8 @@ export const LARGE = 160
  * cards are wider for the search, and it takes half a second with 300 planets; with much more it takes a tenth.
  */
 const ROOMY = 5000
+/** For more planets than this none is sought, however large the screen: the search takes longer with each, and halts the page. */
+const MOST = 400
 /** So much of the plane each planet needs at least, px²: nearer to the sun not all found a place. */
 const AREA = 5000
 /** The orbits, and outside them that of the finished pieces, which has no line. */
@@ -359,7 +361,7 @@ export function measure({ at }, planet, { w: all, h, top, foot, right: end, touc
      * @param {number} turned @param {number} on @returns {Map<string, { wide: number, down: number, tall: boolean }>}
      */
     cards(turned, on) {
-      if (large && w * free < ROOMY * spots.length) return new Map(spots.map(({ id }) => [id, { wide: CARD.narrow, down: 0, tall: false }]))
+      if (spots.length > MOST || (large && w * free < ROOMY * spots.length)) return new Map(spots.map(({ id }) => [id, { wide: CARD.narrow, down: 0, tall: false }]))
       const px = spots.map(({ planet }) => (planet.radius * lens) / far)
       const things = spots.map(({ planet }, n) => ({ left: signs(px[n]), begins: past(px[n]), over: Math.max(px[n] + 2, planet.mark.hidden ? 0 : signs(px[n])), under: Math.max(px[n] + 2, planet.mail ? signs(px[n]) : 0) }))
       const ways = Array.from({ length: AHEAD }, (_, i) => spots.map(({ r, a, y }) => seen(r, a + turned + (i / (AHEAD - 1)) * on, y, best)))

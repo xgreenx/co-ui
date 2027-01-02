@@ -194,7 +194,8 @@ export function card(place, acts, says, close, turned, step) {
 
     // What blocks a task is about no piece of it.
     const all = listed(waits).filter((wait) => wait.task === task.id)
-    const own = row === undefined ? all : all.filter((wait) => wait.row === row)
+    const { row: named } = placeOf(here)
+    const own = row === undefined ? all : all.filter((wait) => named !== undefined && wait.row === named)
     const held = row === undefined ? task.rows : task.rows.filter((one) => one.id === row)
     unread.hidden = waits !== null
     first.show(own, waits !== null)
@@ -212,11 +213,11 @@ export function card(place, acts, says, close, turned, step) {
       goals.show(task)
     }
     // A piece without a name has the chat of its task.
-    const { row: named } = placeOf(here)
+    const names = named !== undefined ? 'none' : big(task) ? 'all' : 'ends'
     words.show(named === undefined ? task.id : here, (part, signal) => said(task.id, named, part, signal), (text, goes) => {
       const at = named ?? rowIn(goes, task.id)
       return { says: 'about', task: task.id, ...(at !== undefined && { row: at }), text }
-    }, asked.show(named === undefined ? all : own, parts), named !== undefined ? 'none' : big(task) ? 'all' : 'ends')
+    }, asked.show(named === undefined ? all : own, parts, names === 'all'), names)
   }
 
   return {
