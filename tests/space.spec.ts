@@ -1836,7 +1836,7 @@ test('a member pulled onto a task is put on it, and let go elsewhere it is not',
   expect(words).toEqual([{ says: 'assign', member: expect.any(String), task: 'T-0004' }])
 })
 
-// Breaks: send the planet's own id as the task; or name a row where the piece has none to name.
+// Breaks: send the planet's own id as the task; name a row where the piece has none to name; or name the second piece of a word as the first.
 test('inside a task a member is put on the piece it is let go on, whatever kind that is', async ({ company, page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   company.press = (sent) => {
@@ -1853,6 +1853,7 @@ test('inside a task a member is put on the piece it is let go on, whatever kind 
     piece('After', 'waiting', { after: ['Taken'] }),
     piece('Done', 'done'),
     piece(null, 'waiting'),
+    piece('Free~2', 'waiting'),
   ]
   first!.filled = { done: 1, all: rows.length }
   first!.rows = first!.rows.slice(0, 1).map((one) => ({ ...one, id: 'Taken', owners: ['dev-1'] }))
@@ -1868,7 +1869,7 @@ test('inside a task a member is put on the piece it is let go on, whatever kind 
   await expect(title(page, 'T-0001/Free')).toBeAttached()
   await names(page)
 
-  for (const id of ['Free', 'Taken', 'Commas', 'After', 'Done', 'row 6']) {
+  for (const id of ['Free', 'Taken', 'Commas', 'After', 'Done', 'row 6', 'Free~2']) {
     const goal = `T-0001/${id}`
     await expect(seen(page, goal)).toBeVisible()
     await take(page, goal)

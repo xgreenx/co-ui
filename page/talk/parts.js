@@ -119,6 +119,9 @@ export function parts(draw) {
       // What is held is behind: how much is missing between the two only the newest entries tell.
       if (held && ahead(held, answer)) {
         held = undefined
+        // A read into the gap would go on from what is no longer held.
+        digs?.control.abort()
+        digs = undefined
         newest.again()
       } else holds(held)
     }

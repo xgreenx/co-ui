@@ -59,6 +59,25 @@ test('the card of each piece has its own chat, and a comment there is about that
   await expect((await chat(page)).text).toHaveValue('Not sent yet')
 })
 
+// Break: name the second row of one word by its id in the page, which no plan knows.
+test('the second piece of one word has the chat, the questions and the decisions of that word', async ({ company, page }) => {
+  pieces(company, { Walls: { entries: [word('W-0011', 'Walls', 'How high are the walls?')], next: null, hidden: 0, goes_to: working('dev-3', true) } }, ['Walls', 'Walls~2'])
+  const { waits } = company.answers
+  waits!.items = [{ ...waits!.items[0]!, n: 1, what: 'Brick or wood?', row: 'Walls' }]
+  company.answers.tasks!.tasks[0]!.decisions = [{ id: 'P-0002', day: '2026-05-04', text: 'Brick, not wood.', rows: ['Walls'] }]
+  await company.open('/#task/T-0001%2FWalls~2')
+  await expect(page.locator('#card .tile.decisions li')).toHaveText([/^Brick, not wood\./])
+  await expect(page.locator('#card .tile.needs .say')).toHaveText('Brick or wood?')
+  const { talk, text, send, reader } = await chat(page)
+  await expect(talk).toContainText('How high are the walls?')
+  await expect(reader).toHaveText('dev-3 works on it')
+  await expect.poll(() => company.seen).toEqual([{ send: 'seen', task: 'T-0001', row: 'Walls', place: '2026-05-04T09:00:00/W-0011' }])
+  await text.fill('Two metres')
+  await send.click()
+  await expect(text).toHaveValue('')
+  expect(about(company).map(({ word }) => word)).toEqual([{ says: 'about', task: 'T-0001', row: 'Walls', text: 'Two metres' }])
+})
+
 // Break: send the number that stands for a hidden name as a row, which co refuses.
 test('a piece whose name is hidden has the chat of its task', async ({ company, page }) => {
   pieces(company, { '': { ...part(3, 1), goes_to: { is: 'member', lead: 'lead-1', why: 'epic' } } })
@@ -251,7 +270,7 @@ test('the chat of a task names the piece that ended, and each entry’s once it 
   await expect(foot).toContainText('Walls')
 })
 
-// Breaks: show the questions or decisions of the whole task, or of another piece; or leave a tile over another one.
+// Breaks: show the questions or decisions of the whole task, or of another piece; leave a tile over another one; or leave the piece out at a question in the task's chat.
 test('the card of a piece has its own questions and decisions', async ({ company, page }, info) => {
   pieces(company, { '': part(1, 1), Walls: part(1, 1), Roof: part(1, 1) })
   const [first] = company.answers.tasks!.tasks
@@ -291,7 +310,11 @@ test('the card of a piece has its own questions and decisions', async ({ company
   const { talk } = await chat(page)
   await expect(talk).toContainText('How high are the walls?')
   await expect(talk).not.toContainText('Who pays?')
+  await expect(talk.locator('.ask .of')).toBeHidden()
   await page.evaluate(() => { location.hash = '#task/T-0001' })
   await expect((await chat(page)).talk).toContainText('Who pays?')
-  await expect(page.locator('#card .talk')).toContainText('How high are the walls?')
+  const asks = page.locator('#card .talk .ask')
+  await expect(asks.filter({ hasText: 'How high are the walls?' }).locator('.of')).toHaveText('Walls')
+  await expect(asks.filter({ hasText: 'Who pays?' }).locator('.of')).toBeHidden()
+  await page.screenshot({ path: info.outputPath('asks.png') })
 })

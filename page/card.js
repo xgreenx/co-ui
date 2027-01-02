@@ -16,7 +16,7 @@ import { TITLES, button, icon, tile } from './card/tile.js'
 import { held } from './held.js'
 import { another, called, el } from './dom.js'
 import { plan, said } from './source.js'
-import { placeOf, planetOf } from './space/ids.js'
+import { planetOf, talkOf } from './space/ids.js'
 import { big } from './space/inner.js'
 import { steady } from './steady.js'
 import { talk } from './talk.js'
@@ -69,8 +69,8 @@ export function card(place, acts, says, close, turned, step) {
   const goals = specified(features)
   const list = listing(pieces)
   const crew = working(team)
-  const words = (spoken ??= talk(says.send, (name) => says.goes(placeOf(name).task), async (name, place) => {
-    const { task, row } = placeOf(name)
+  const words = (spoken ??= talk(says.send, (name) => says.goes(talkOf(name).task), async (name, place) => {
+    const { task, row } = talkOf(name)
     return (await import('./send.js')).seen(task, place, row)
   }))
   const plans = planned()
@@ -125,7 +125,7 @@ export function card(place, acts, says, close, turned, step) {
     const [box, whole] = [from.getBoundingClientRect(), home.getBoundingClientRect()]
     page.style.transformOrigin = `${box.x + box.width / 2 - whole.x}px ${box.y + box.height / 2 - whole.y}px`
     page.className = `page glass ${which}`
-    name.textContent = which === 'chat' && within && id && placeOf(id).row === undefined ? `Chat of ${within}` : TITLES[which]
+    name.textContent = which === 'chat' && within && id && talkOf(id).row === undefined ? `Chat of ${within}` : TITLES[which]
     body.replaceChildren(...inside[which])
     page.hidden = false
     home.inert = drop.hidden = true
@@ -183,8 +183,9 @@ export function card(place, acts, says, close, turned, step) {
     within = row === undefined ? undefined : called(task)
     if (row === undefined) top.task(task)
     else top.piece(task, row, piece)
+    const { row: named } = talkOf(here)
     // A decision for the whole task stands on the task's card alone.
-    const settled = row === undefined ? task.decisions : task.decisions.filter((one) => one.rows.includes(row))
+    const settled = row === undefined ? task.decisions : task.decisions.filter((one) => named !== undefined && one.rows.includes(named))
     pieces.place.hidden = !!within
     decisions.place.hidden = !!within && !settled.length
     // The features are the whole task's. Its own tile says whether it stands, and until then it moves no other.
@@ -194,7 +195,7 @@ export function card(place, acts, says, close, turned, step) {
 
     // What blocks a task is about no piece of it.
     const all = listed(waits).filter((wait) => wait.task === task.id)
-    const own = row === undefined ? all : all.filter((wait) => wait.row === row)
+    const own = row === undefined ? all : all.filter((wait) => named !== undefined && wait.row === named)
     const held = row === undefined ? task.rows : task.rows.filter((one) => one.id === row)
     unread.hidden = waits !== null
     first.show(own, waits !== null)
@@ -212,11 +213,11 @@ export function card(place, acts, says, close, turned, step) {
       goals.show(task)
     }
     // A piece without a name has the chat of its task.
-    const { row: named } = placeOf(here)
+    const names = named !== undefined ? 'none' : big(task) ? 'all' : 'ends'
     words.show(named === undefined ? task.id : here, (part, signal) => said(task.id, named, part, signal), (text, goes) => {
       const at = named ?? rowIn(goes, task.id)
       return { says: 'about', task: task.id, ...(at !== undefined && { row: at }), text }
-    }, asked.show(named === undefined ? all : own, parts), named !== undefined ? 'none' : big(task) ? 'all' : 'ends')
+    }, asked.show(named === undefined ? all : own, parts, names === 'all'), names)
   }
 
   return {

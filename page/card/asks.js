@@ -26,20 +26,23 @@ export function pressed(acts, wait, open) {
 /** One thing that waits on the owner. @param {ReturnType<typeof buttons>} acts @param {ReturnType<typeof ways>} says @param {HTMLElement} title gets the focus of a button that is gone */
 function ask(acts, says, title) {
   const what = el('h4', 'what')
+  const of = el('small', 'of')
   const again = el('div', 'again')
   const why = el('p', '')
   const act = el('div', '')
   const all = fold()
-  const place = el('section', 'ask', what, again, why, act, all.place)
+  const place = el('section', 'ask', what, of, again, why, act, all.place)
   // By his own hand it takes its own height again.
   place.addEventListener('toggle', () => holds(place, false), true)
   let read = false
   return {
     place,
-    /** @param {Wait} wait @param {Parts} parts */
-    fill(wait, parts) {
+    /** @param {Wait} wait @param {Parts} parts @param {boolean} names whether it names its piece */
+    fill(wait, parts, names) {
       const { n, details, recommend } = wait
       what.textContent = wait.what
+      of.textContent = (names && wait.row) || ''
+      of.hidden = !of.textContent
       why.hidden = !details
       const button = pressed(acts, wait, read)
       read = true
@@ -111,8 +114,8 @@ export function asks(acts, says, title) {
   const gone = new Set()
   const open = opens(acts, says)
   return {
-    /** @param {Wait[]} own @param {Parts} parts */
-    show(own, parts) {
+    /** @param {Wait[]} own @param {Parts} parts @param {boolean} [names] whether each names its piece */
+    show(own, parts, names = false) {
       const now = new Map(own.map((wait) => [wait.key, wait]))
       const stood = new Map(all)
       // Where he sees none of them they are as they were read. Else each keeps its place, one that is off the list too,
@@ -121,7 +124,7 @@ export function asks(acts, says, title) {
       for (const wait of own) if (!all.has(wait.key)) all.set(wait.key, stood.get(wait.key) ?? { ...ask(acts, says, title), since: wait.since })
       return [...all].map(([key, one]) => {
         const wait = now.get(key)
-        if (wait) one.fill(wait, parts)
+        if (wait) one.fill(wait, parts, names)
         else {
           one.over()
           gone.add(key)

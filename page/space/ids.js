@@ -22,3 +22,13 @@ export function placeOf(id) {
   if (!at) return { task: id }
   return at.piece.includes(' ') ? { task: at.task } : { task: at.task, row: at.piece }
 }
+
+/**
+ * The same as a chat, a question and a decision name it: the second row of a word, `Menu~2`, by that word alone. What
+ * changes a piece names it by `placeOf`, else it would change the first one of the word.
+ * @param {string} id @returns {{ task: string, row?: string }}
+ */
+export function talkOf(id) {
+  const { task, row } = placeOf(id)
+  return row === undefined ? { task } : { task, row: row.replace(/~\d+$/, '') }
+}
