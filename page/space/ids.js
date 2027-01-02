@@ -14,11 +14,21 @@ export function pieceOf(id) {
 
 /**
  * What a planet stands for, as a word names it. A row's name is one word: a piece without one, numbered in two, is told as
- * its task. The plan knows the second row of a word, `Menu~2`, by that word too.
+ * its task.
  * @param {string} id @returns {{ task: string, row?: string }}
  */
 export function placeOf(id) {
   const at = pieceOf(id)
   if (!at) return { task: id }
-  return at.piece.includes(' ') ? { task: at.task } : { task: at.task, row: at.piece.replace(/~\d+$/, '') }
+  return at.piece.includes(' ') ? { task: at.task } : { task: at.task, row: at.piece }
+}
+
+/**
+ * The same as a chat, a question and a decision name it: the second row of a word, `Menu~2`, by that word alone. What
+ * changes a piece names it by `placeOf`, else it would change the first one of the word.
+ * @param {string} id @returns {{ task: string, row?: string }}
+ */
+export function talkOf(id) {
+  const { task, row } = placeOf(id)
+  return row === undefined ? { task } : { task, row: row.replace(/~\d+$/, '') }
 }

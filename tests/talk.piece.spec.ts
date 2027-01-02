@@ -60,11 +60,13 @@ test('the card of each piece has its own chat, and a comment there is about that
 })
 
 // Break: name the second row of one word by its id in the page, which no plan knows.
-test('the second piece of one word has the chat and the questions of that word', async ({ company, page }) => {
+test('the second piece of one word has the chat, the questions and the decisions of that word', async ({ company, page }) => {
   pieces(company, { Walls: { entries: [word('W-0011', 'Walls', 'How high are the walls?')], next: null, hidden: 0, goes_to: working('dev-3', true) } }, ['Walls', 'Walls~2'])
   const { waits } = company.answers
   waits!.items = [{ ...waits!.items[0]!, n: 1, what: 'Brick or wood?', row: 'Walls' }]
+  company.answers.tasks!.tasks[0]!.decisions = [{ id: 'P-0002', day: '2026-05-04', text: 'Brick, not wood.', rows: ['Walls'] }]
   await company.open('/#task/T-0001%2FWalls~2')
+  await expect(page.locator('#card .tile.decisions li')).toHaveText([/^Brick, not wood\./])
   await expect(page.locator('#card .tile.needs .say')).toHaveText('Brick or wood?')
   const { talk, text, send, reader } = await chat(page)
   await expect(talk).toContainText('How high are the walls?')
