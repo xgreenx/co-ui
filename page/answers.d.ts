@@ -1459,6 +1459,35 @@ export interface Settled {
   id: string
   text: string | null
   replaced_by: string | null
+  /** His sentences that get no work of their own. Those that the page may not show are left out, here and below. */
+  without_work?: WithoutWork[]
+  /** What is done otherwise than he says, or not at all, by older words of his. */
+  by_older?: ByOlder[]
+}
+
+/** A sentence of his that gets no work of its own: the decision's line holds it, or it asks for nothing. */
+export interface WithoutWork {
+  text: string
+  why: 'settled' | 'no_wish'
+}
+
+/** An older decision that is said to settle a sentence, in the place of a question to him. */
+export interface ByOlder {
+  id: string
+  /** The sentence. */
+  newer: string
+  instead: string
+  /** The older decision, and his words there. */
+  decision: string
+  words: string
+  /** What he was asked before those. */
+  question?: string
+  /** Why they fit. */
+  fits: string
+  /** Who said as the second person whether they do; none while nobody did. */
+  by?: string
+  /** Why that one doubts it, so that he is asked. */
+  doubt?: string
 }
 
 /** The topic `roles` of `page.stream`, laid together: how each role is set up, in the company's order. */

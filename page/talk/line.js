@@ -4,7 +4,7 @@ import { clock, el, linked, moment, worded } from '../dom.js'
 import { nameOf } from '../named.js'
 import { numbered } from '../waiting.js'
 
-/** @import { Reads, Said, Settled, Stands, WordReader } from '../answers.js' */
+/** @import { ByOlder, Reads, Said, Settled, Stands, WordReader } from '../answers.js' */
 
 /** A member reads a word within seconds, or at the end of the step it is in. */
 const LATE_MS = 2 * 60_000
@@ -34,11 +34,49 @@ export function aging(entries) {
   return soon.length ? Math.min(...soon.map(Number)) + 50 : undefined
 }
 
+/** The decisions whose sentences he unfolded: one that is drawn anew stays open. @type {Set<string>} */
+const unfolded = new Set()
+/** @param {number} count @param {string} one @param {string} more */
+const counted = (count, one, more) => (count ? [`${count} ${count === 1 ? one : more}`] : [])
+
+/** How far an older decision is that is said to settle a sentence. @param {ByOlder} one */
+const second = ({ by, doubt }) => {
+  if (!by) return 'Waits for a second person, who says whether they fit'
+  return doubt ? `${nameOf(by)} doubts that they fit, so you are asked: ${doubt}` : `${nameOf(by)} confirmed that they fit`
+}
+
+/** His sentences that get no work of their own, and those that older words of his settle, folded. @param {Settled} decision */
+function unbuilt({ id, without_work = [], by_older = [] }) {
+  if (!without_work.length && !by_older.length) return []
+  const waits = by_older.filter((one) => !one.by).length
+  const title = [
+    ...counted(without_work.length, 'sentence gets no work', 'sentences get no work'),
+    ...counted(by_older.length - waits, 'goes by your older words', 'go by your older words'),
+    ...counted(waits, 'waits for a second person', 'wait for a second person'),
+  ].join(' · ')
+  const item = el('details', 'unbuilt', el('summary', '', title), el('ul', '',
+    ...by_older.map((one) => el('li', '', el('q', '', one.newer),
+      el('small', '', `Instead: ${one.instead}`),
+      ...(one.question ? [el('small', '', `You were asked before: ${one.question}`)] : []),
+      el('small', '', `Your older words, ${one.decision}: “${one.words}”`),
+      el('small', '', `Why they fit: ${one.fits}`),
+      el('small', one.by ? '' : 'waits', second(one)))),
+    ...without_work.map(({ text, why }) => el('li', '', el('q', '', text), el('small', '', why === 'settled' ? 'The decision holds it' : 'It asks for nothing'))),
+  ))
+  item.open = unfolded.has(id)
+  item.addEventListener('toggle', () => void (item.open ? unfolded.add(id) : unfolded.delete(id)))
+  return [item]
+}
+
 /** The decisions that stand on a sentence. @param {Settled[]} settled */
 const outcome = (settled) =>
-  settled.map(({ id, text, replaced_by }) =>
-    el('p', `settled${replaced_by ? ' over' : ''}`, el('small', '', replaced_by ? `Decision, replaced by ${replaced_by}` : 'Decision'), ...(text === null ? numbered('A decision of yours that is hidden on this page', id) : [text])),
-  )
+  settled.flatMap((decision) => {
+    const { id, text, replaced_by } = decision
+    return [
+      el('p', `settled${replaced_by ? ' over' : ''}`, el('small', '', replaced_by ? `Decision, replaced by ${replaced_by}` : 'Decision'), ...(text === null ? numbered('A decision of yours that is hidden on this page', id) : [text])),
+      ...unbuilt(decision),
+    ]
+  })
 
 /** When a member answers. @param {string} until a moment, or what it waits for */
 const answers = (until) => (/^\d{4}-\d\d-\d\dT/.test(until) ? `answers after ${moment(until)}` : `waits for ${until}`)

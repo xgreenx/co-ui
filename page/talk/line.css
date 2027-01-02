@@ -26,6 +26,14 @@
 .log .settled { justify-self: stretch; padding: 0.5rem 0.8rem; border-left: 3px solid var(--bright); border-radius: 0.3rem 0.8rem 0.8rem 0.3rem; background: var(--soft); font-weight: 600; }
 .log .settled small { display: block; color: var(--quiet); font-weight: 400; }
 .log .over { border-color: var(--line); color: var(--quiet); font-weight: 400; }
+.log .unbuilt { justify-self: stretch; min-width: 0; padding-left: 0.8rem; font-size: var(--t-small); overflow-wrap: anywhere; }
+.log .unbuilt summary { display: flex; align-items: center; gap: 0.4rem; min-height: var(--touch); color: var(--quiet); font-size: inherit; }
+.log .unbuilt summary::before { content: "\25b8" / ""; }
+.log .unbuilt summary::after { content: none; }
+.log .unbuilt[open] > summary::before { content: "\25be" / ""; }
+.log .unbuilt ul { display: grid; gap: 0.7rem; padding-bottom: 0.5rem; }
+.log .unbuilt small { display: block; color: var(--quiet); }
+.log .unbuilt .waits { color: var(--work); }
 .log .lead { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; row-gap: 0.3rem; font-size: var(--t-small); overflow-wrap: anywhere; }
 .log .lead > .button + span:not(:empty) { margin-left: 0.6rem; }
 /* Three dots that move while somebody writes. */
